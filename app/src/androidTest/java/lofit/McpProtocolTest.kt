@@ -58,7 +58,7 @@ class McpProtocolTest {
                                         JSONObject()
                                             .put("type", "WARMUP")
                                             .put("reps", 10)
-                                            .put("weightKg", 20.25)
+                                            .put("weightKg", -20.25)
                                     ),
                             )
                     ),
@@ -124,7 +124,7 @@ class McpProtocolTest {
         assertEquals("Strength", routine.name)
         assertFalse(routine.autoStartCardio)
         assertEquals("Slow descent", routine.exercises.single().note)
-        assertEquals(20.25, routine.exercises.single().plannedSets.single().weightKg, 0.0)
+        assertEquals(-20.25, routine.exercises.single().plannedSets.single().weightKg, 0.0)
         assertEquals(SetType.WARMUP, routine.exercises.single().plannedSets.single().type)
         assertEquals(1, changes)
         val routines =
@@ -201,7 +201,7 @@ class McpProtocolTest {
                         .getJSONObject(0)
                         .put(
                             "plannedSets",
-                            JSONArray().put(JSONObject().put("weightKg", -10)),
+                            JSONArray().put(JSONObject().put("weightKg", "invalid")),
                         )
                 },
                 routineArgs().apply {

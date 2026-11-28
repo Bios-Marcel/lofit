@@ -51,6 +51,10 @@ internal class RecordScreens(
                                 )
                                 addView(ui.metaText("Highest set volume"))
                             }
+                            record.bodyweightRepsSet?.let { set ->
+                                addView(ui.accentText("${set.reps} reps").apply { textSize = 22f })
+                                addView(ui.metaText("Most bodyweight repetitions"))
+                            }
                         }
                         .apply {
                             contentDescription = "View ${record.exercise.name} trend"

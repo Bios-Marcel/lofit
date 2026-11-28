@@ -14,7 +14,14 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
         val mapped = exercises.associate { remote ->
             val local =
-                data.exercises.firstOrNull { sameMovement(it, remote) }
+                data.exercises.firstOrNull { candidate ->
+                    sameMovement(candidate, remote) ||
+                        (ExerciseLoadMigration.matchesOldMovement(candidate, remote) &&
+                            sameMovement(
+                                candidate,
+                                remote.copy(name = candidate.name, weighted = candidate.weighted),
+                            ))
+                }
                     ?: remote
                         .copy(id = UUID.randomUUID().toString(), custom = true)
                         .also(data.exercises::add)
@@ -27,9 +34,14 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
             exercises =
                 routine.exercises
                     .map { item ->
+                        val localId = mapped.getValue(item.exerciseId)
+                        val legacyId =
+                            item.exerciseId.takeIf {
+                                it != localId && ExerciseLoadMigration.exerciseId(it) == localId
+                            } ?: localId
                         WorkoutExercise(
-                            exerciseId = mapped.getValue(item.exerciseId),
-                            note = item.note,
+                            exerciseId = localId,
+                            note = ExerciseLoadMigration.note(legacyId, item.note),
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
@@ -39,6 +51,8 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                         it.copy(
                                             id = UUID.randomUUID().toString(),
                                             actualHoldSeconds = null,
+                                            weightKg =
+                                                ExerciseLoadMigration.weight(legacyId, it.weightKg),
                                         )
                                     }
                                     .toMutableList(),
@@ -203,7 +217,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                                         s.getDouble("weight").also {
                                                             require(
                                                                 it.isFinite() &&
-                                                                    it in 0.0..100_000.0
+                                                                    it in -100_000.0..100_000.0
                                                             )
                                                         },
                                                     reps = s.number("reps", 0, 100_000),

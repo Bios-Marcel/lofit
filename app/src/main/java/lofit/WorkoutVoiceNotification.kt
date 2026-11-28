@@ -41,15 +41,7 @@ internal fun WorkoutVoiceSession.notificationState(
                     item.plannedSets.isEmpty() -> "Add a set to continue"
                     set == null || exercise == null -> "All ${workout?.setCount() ?: 0} sets done"
                     else -> {
-                        val values = buildList {
-                            if (exercise.weighted) add("${formatWeight(set.weightKg)} kg")
-                            add(
-                                if (exercise.type.tracksDuration)
-                                    formatExerciseTime(set.holdSeconds, showSecondsUnit = true)
-                                else "${set.reps} reps"
-                            )
-                        }
-                            .joinToString(" × ")
+                        val values = set.notificationValues(exercise).joinToString(" × ")
                         "Set ${item.plannedSets.indexOf(set) + 1} of ${item.plannedSets.size} · $values"
                     }
                 }
@@ -63,12 +55,7 @@ internal fun WorkoutVoiceSession.notificationState(
                     add("Voice on")
                     if (set != null && exercise != null) {
                         add("Set ${item!!.plannedSets.indexOf(set) + 1}")
-                        if (exercise.weighted) add("${formatWeight(set.weightKg)} kg")
-                        add(
-                            if (exercise.type.tracksDuration)
-                                formatExerciseTime(set.holdSeconds, showSecondsUnit = true)
-                            else "${set.reps} reps"
-                        )
+                        addAll(set.notificationValues(exercise))
                     } else add("All sets done")
                     if (rest != null) add("Rest $rest")
                     if (hold != null) add("Hold $hold")
@@ -82,5 +69,17 @@ internal fun WorkoutVoiceSession.notificationState(
         restEndsAt = target?.restEndsAt,
         canComplete = set != null && item.sets.none { it.plannedSetId == set.id },
         voiceEnabled = voiceEnabled,
+    )
+}
+
+internal fun PlannedSet.notificationValues(exercise: Exercise): List<String> = buildList {
+    if (
+        exercise.weighted && (weightKg != 0.0 || exercise.id !in ExerciseCatalog.bodyweightLoadIds)
+    ) {
+        add("${formatWeight(weightKg)} kg")
+    }
+    add(
+        if (exercise.type.tracksDuration) formatExerciseTime(holdSeconds, showSecondsUnit = true)
+        else "$reps reps"
     )
 }

@@ -438,9 +438,15 @@ class WorkoutSessionTest {
     }
 
     @Test
-    fun loggedSet_rejectsNegativeValues() {
+    fun loggedSet_acceptsAssistanceAndRejectsInvalidValues() {
+        val assisted = LoggedSet(type = SetType.NORMAL, weightKg = -10.0, reps = 5)
+        assertEquals(-10.0, assisted.weightKg, 0.0)
+        assertEquals(0.0, assisted.volume(), 0.0)
         assertThrows(IllegalArgumentException::class.java) {
-            LoggedSet(type = SetType.NORMAL, weightKg = -1.0, reps = 5)
+            assisted.copy(reps = -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            assisted.copy(weightKg = Double.POSITIVE_INFINITY)
         }
     }
 
@@ -470,40 +476,38 @@ class WorkoutSessionTest {
                         "spiderman-push-up",
                         "leg-raise",
                         "seated-leg-raise",
+                        "alternating-seated-leg-raise",
+                        "single-leg-calf-raise",
                     )
                 )
         )
         assert(exercises.any { it.type == ExerciseType.REPETITIONS })
         assertEquals(exercises.size, exercises.map { it.id }.toSet().size)
         assertTrue(exercises.none { "fedb-" in it.id })
-        assertFalse(exercises.single { it.id == "push-up" }.weighted)
+        assertTrue(exercises.single { it.id == "push-up" }.weighted)
         assertTrue(exercises.single { it.id == "bench-press" }.weighted)
         assertTrue(exercises.single { it.id == "incline-dumbbell-bench-press" }.weighted)
         assertTrue(exercises.single { it.id == "cable-tricep-extension" }.weighted)
-        assertFalse(exercises.single { it.id == "plank" }.weighted)
+        assertTrue(exercises.single { it.id == "plank" }.weighted)
         assertTrue(exercises.single { it.id == "farmer-carry" }.weighted)
         assertFalse(exercises.single { it.id == "bodyweight-flyes" }.weighted)
         assertFalse(exercises.single { it.id == "bodyweight-squat" }.weighted)
         assertTrue(exercises.none { it.id == "weighted-bodyweight-squat" })
         assertTrue(exercises.single { it.id == "dumbbell-bulgarian-split-squat" }.asymmetric)
-        val weightedCopies = exercises.filter { it.id.startsWith("weighted-") }
-        weightedCopies.forEach { copy ->
-            val original = exercises.single { it.id == copy.id.removePrefix("weighted-") }
-            assertFalse(original.weighted)
-            assertTrue(copy.weighted)
-            assertEquals(original.type, copy.type)
-            assertEquals(original.asymmetric, copy.asymmetric)
-            assertEquals(original.primaryMuscle, copy.primaryMuscle)
-            assertEquals(original.secondaryMuscles, copy.secondaryMuscles)
-            assertEquals(original.imageResource, copy.imageResource)
-            val expectedImageName =
-                when (original.id) {
-                    "pistol-squat" -> "exercise_weighted_pistol_squat"
-                    "cossack-squat" -> "exercise_weighted_cossack_squat"
-                    else -> original.imageName
-                }
-            assertEquals(expectedImageName, copy.imageName)
+        assertTrue(exercises.none { it.id.startsWith("weighted-") })
+        ExerciseCatalog.bodyweightLoadIds.forEach { id ->
+            assertTrue(exercises.single { it.id == id }.weighted)
         }
+        assertTrue(exercises.single { it.id == "single-leg-calf-raise" }.asymmetric)
+        assertTrue(exercises.single { it.id == "alternating-seated-leg-raise" }.asymmetric)
+        assertEquals(
+            "exercise_weighted_pistol_squat",
+            exercises.single { it.id == "pistol-squat" }.imageName,
+        )
+        assertEquals(
+            "exercise_weighted_cossack_squat",
+            exercises.single { it.id == "cossack-squat" }.imageName,
+        )
         assertTrue(exercises.single { it.id == "pistol-squat" }.asymmetric)
         assertTrue(exercises.single { it.id == "cossack-squat" }.asymmetric)
         assertTrue(exercises.single { it.id == "back-extension" }.weighted)
@@ -515,14 +519,9 @@ class WorkoutSessionTest {
         assertTrue(exercises.single { it.id == "jefferson-curl" }.weighted)
         assert(exercises.all { it.primaryMuscle.isNotBlank() })
         assert(exercises.all { it.imageResource != null || it.imageName != null })
-        val pullUpImage = exercises.single { it.id == "pull-up" }.imageResource
-        assertEquals(
-            pullUpImage,
-            exercises.single { it.id == "machine-assisted-pull-up" }.imageResource,
-        )
-        assertEquals(
-            pullUpImage,
-            exercises.single { it.id == "band-assisted-pull-up" }.imageResource,
+        assertTrue(exercises.single { it.id == "pull-up" }.weighted)
+        assertTrue(
+            exercises.none { it.id in setOf("machine-assisted-pull-up", "band-assisted-pull-up") }
         )
     }
 

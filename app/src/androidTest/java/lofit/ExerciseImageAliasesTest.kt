@@ -27,9 +27,9 @@ class ExerciseImageAliasesTest {
     }
 
     @Test
-    fun sharedPicturesKeepResourceNamesAndGenderForWeightedAndUnweightedExercises() {
+    fun mergedExercisesKeepResourceNamesAndGender() {
         val catalog = ExerciseCatalog.exercises().associateBy { it.id }
-        for (id in listOf("push-up", "weighted-push-up", "plank", "weighted-plank")) {
+        for (id in listOf("push-up", "plank")) {
             val exercise = catalog.getValue(id)
             val name = if (id.endsWith("push-up")) "exercise_push_up" else "exercise_plank"
             val maleSource =
@@ -46,6 +46,20 @@ class ExerciseImageAliasesTest {
             assertImage(male, maleSource)
             assertImage(female, femaleSource)
             assertImage(pictures.bundledResource(exercise, BiologicalGender.MALE), maleSource)
+        }
+    }
+
+    @Test
+    fun newWeightedBodyweightExercisesHaveBothIllustrations() {
+        val catalog = ExerciseCatalog.exercises().associateBy { it.id }
+        for (id in listOf("single-leg-calf-raise", "alternating-seated-leg-raise")) {
+            val exercise = catalog.getValue(id)
+            assertTrue(exercise.weighted)
+            val name = "exercise_${id.replace('-', '_')}"
+            val male = requireNotNull(pictures.bundledResource(exercise, BiologicalGender.MALE))
+            val female = requireNotNull(pictures.bundledResource(exercise, BiologicalGender.FEMALE))
+            assertEquals(name, context.resources.getResourceEntryName(male))
+            assertEquals("${name}_female", context.resources.getResourceEntryName(female))
         }
     }
 

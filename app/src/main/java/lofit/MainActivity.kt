@@ -4606,15 +4606,7 @@ class MainActivity : AppCompatActivity() {
         val title = movement?.name ?: workout.name
         val target =
             if (plannedSet != null && movement != null) {
-                buildList {
-                        if (movement.weighted) add("${formatWeight(plannedSet.weightKg)} kg")
-                        add(
-                            if (movement.type.tracksDuration)
-                                formatExerciseTime(plannedSet.holdSeconds, showSecondsUnit = true)
-                            else "${plannedSet.reps} reps"
-                        )
-                    }
-                    .joinToString(" × ")
+                plannedSet.notificationValues(movement).joinToString(" × ")
             } else null
         val setText =
             when {

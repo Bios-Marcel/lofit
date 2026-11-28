@@ -18,20 +18,23 @@ class HevyExerciseMappingTest {
     private fun set(weight: Double = 0.0) =
         LoggedSet(type = SetType.NORMAL, weightKg = weight, reps = 8)
 
+    private fun bundledTemplates(): List<HevyTemplate> {
+        val text = File("src/main/assets/hevy_exercise_templates.json").readText()
+        return Regex("""\{\s*"id": "([^"]+)",\s*"title": "([^"]+)",\s*"type": "([^"]+)"""")
+            .findAll(text)
+            .map { match ->
+                HevyTemplate(
+                    match.groupValues[1],
+                    match.groupValues[2],
+                    match.groupValues[3],
+                )
+            }
+            .toList()
+    }
+
     @Test
     fun staticMatchesExistInBundledCatalogAndKeepTheirMetrics() {
-        val text = File("src/main/assets/hevy_exercise_templates.json").readText()
-        val templates =
-            Regex("""\{\s*"id": "([^"]+)",\s*"title": "([^"]+)",\s*"type": "([^"]+)"""")
-                .findAll(text)
-                .map { match ->
-                    HevyTemplate(
-                        match.groupValues[1],
-                        match.groupValues[2],
-                        match.groupValues[3],
-                    )
-                }
-                .toList()
+        val templates = bundledTemplates()
         assertTrue(templates.isNotEmpty())
         val exercises = ExerciseCatalog.exercises().associateBy { it.id }
         HevyExerciseMapping.defaultTemplateIds.forEach { (exerciseId, templateId) ->
@@ -41,12 +44,36 @@ class HevyExerciseMappingTest {
                 templateId,
                 HevyExerciseMapping.find(
                         exercise,
-                        listOf(set(if (exercise.weighted) 10.0 else 0.0)),
+                        listOf(
+                            set(
+                                if (
+                                    exercise.weighted &&
+                                        exercise.id !in ExerciseCatalog.bodyweightLoadIds
+                                )
+                                    10.0
+                                else 0.0
+                            )
+                        ),
                         templates,
                     )
                     ?.id,
             )
         }
+    }
+
+    @Test
+    fun singleLegCalfRaiseUsesBodyweightAndDumbbellTemplates() {
+        val calfRaise = ExerciseCatalog.exercises().single { it.id == "single-leg-calf-raise" }
+        val sets = listOf(set(), set(12.5))
+        val templates = bundledTemplates()
+        val matches =
+            HevyExerciseMapping.setGroups(calfRaise, sets).map {
+                requireNotNull(HevyExerciseMapping.find(calfRaise, it, templates))
+            }
+        assertEquals(listOf("238BA231", "5DA40761"), matches.map { it.id })
+        assertNull(HevyExerciseMapping.weight(calfRaise, matches[0], sets[0]))
+        assertEquals(12.5, HevyExerciseMapping.weight(calfRaise, matches[1], sets[1])!!, 0.0)
+        assertNull(HevyExerciseMapping.find(calfRaise, listOf(set(-12.5)), templates))
     }
 
     @Test
@@ -150,31 +177,29 @@ class HevyExerciseMappingTest {
     }
 
     @Test
-    fun weightedPullUpUsesWeightedTemplateEvenForZeroLoadSets() {
-        val exercises = ExerciseCatalog.exercises().associateBy { it.id }
+    fun mixedLoadSetsKeepOrderAndUseSeparateHevyTemplates() {
+        val pullUp = ExerciseCatalog.exercises().single { it.id == "pull-up" }
         val plain = HevyTemplate("1B2B1E7C", "Pull Up", "reps_only")
         val weighted = HevyTemplate("729237D1", "Pull Up (Weighted)", "bodyweight_reps")
-        val templates = listOf(plain, weighted)
-        for (weight in listOf(0.0, 20.0)) {
-            val match =
-                HevyExerciseMapping.find(
-                    exercises.getValue("weighted-pull-up"),
-                    listOf(set(weight)),
-                    templates,
-                )
-            assertEquals(weighted, match)
-            assertTrue(requireNotNull(match).supportsWeight)
-        }
+        val assisted = HevyTemplate("2C37EC5E", "Pull Up (Assisted)", "bodyweight_assisted_reps")
+        val templates = listOf(plain, weighted, assisted)
+        val sets = listOf(set(), set(20.0), set(10.0), set(-15.5), set())
+        val groups = HevyExerciseMapping.setGroups(pullUp, sets)
+
+        assertEquals(sets, groups.flatten())
         assertEquals(
-            plain,
-            HevyExerciseMapping.find(exercises.getValue("pull-up"), listOf(set()), templates),
+            listOf(plain, weighted, assisted, plain),
+            groups.map { HevyExerciseMapping.find(pullUp, it, templates) },
         )
-        assertFalse(plain.supportsWeight)
+        assertNull(HevyExerciseMapping.weight(pullUp, plain, sets.first()))
+        assertEquals(20.0, HevyExerciseMapping.weight(pullUp, weighted, sets[1])!!, 0.0)
+        assertEquals(15.5, HevyExerciseMapping.weight(pullUp, assisted, sets[3])!!, 0.0)
+        assertNull(HevyExerciseMapping.find(pullUp, groups[2], listOf(plain, weighted)))
     }
 
     @Test
     fun weightedPullUpAliasMatchesOlderTemplateLists() {
-        val pullUp = ExerciseCatalog.exercises().single { it.id == "weighted-pull-up" }
+        val pullUp = ExerciseCatalog.exercises().single { it.id == "pull-up" }
         val template = HevyTemplate("older-id", "Pull Up (weighted)", "bodyweight_reps")
         assertEquals(
             template,

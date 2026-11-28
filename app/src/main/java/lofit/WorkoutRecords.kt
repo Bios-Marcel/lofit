@@ -35,21 +35,15 @@ internal fun AppData.workoutRecords(workout: WorkoutSession): List<WorkoutRecord
                     workout.completedAt == null || record.recordedAt < workout.startedAt
                 } ?: return@flatMap emptyList()
             val sets = loggedSets.filter { it.isRecordEligible(exercise) }
-            val metrics =
-                when {
-                    exercise.type.tracksDuration -> listOf(TrendMetric.HOLD)
-                    exercise.weighted -> listOf(TrendMetric.WEIGHT, TrendMetric.VOLUME)
-                    else -> listOf(TrendMetric.REPS)
-                }
-            metrics.mapNotNull { metric ->
-                val baseline =
-                    if (metric == TrendMetric.VOLUME) previous.volumeSet ?: return@mapNotNull null
-                    else previous.set
+            exercise.recordMetrics().mapNotNull { metric ->
+                val baseline = previous.setFor(metric) ?: return@mapNotNull null
                 val best =
-                    sets.maxWithOrNull(
-                        compareBy<LoggedSet> { metric.value(it, exercise.asymmetric) }
-                            .thenByDescending { it.completedAt }
-                    ) ?: return@mapNotNull null
+                    sets
+                        .filter { metric.accepts(it, exercise) }
+                        .maxWithOrNull(
+                            compareBy<LoggedSet> { metric.value(it, exercise.asymmetric) }
+                                .thenByDescending { it.completedAt }
+                        ) ?: return@mapNotNull null
                 val value = metric.value(best, exercise.asymmetric)
                 if (value <= metric.value(baseline, exercise.asymmetric)) return@mapNotNull null
                 WorkoutRecord(exerciseId, exercise.name, best.id, metric, value)

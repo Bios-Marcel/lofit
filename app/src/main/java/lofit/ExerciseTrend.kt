@@ -38,6 +38,13 @@ enum class TrendMetric(val label: String, val unit: String) {
             REPS -> set.reps.toDouble()
             VOLUME -> set.volume(asymmetric)
         }
+
+    internal fun accepts(set: LoggedSet, exercise: Exercise): Boolean =
+        when (this) {
+            VOLUME -> set.weightKg > 0
+            REPS -> !exercise.weighted || set.weightKg == 0.0
+            else -> true
+        }
 }
 
 data class TrendPoint(val completedAt: Long, val value: Double)
@@ -47,8 +54,17 @@ data class TrendSeries(val metric: TrendMetric, val points: List<TrendPoint>)
 data class ExerciseTrendData(val startedAt: Long, val endedAt: Long, val series: List<TrendSeries>)
 
 fun LoggedSet.isRecordEligible(exercise: Exercise): Boolean =
-    (!exercise.weighted || weightKg > 0) &&
+    (!exercise.weighted || weightKg != 0.0 || exercise.id in ExerciseCatalog.bodyweightLoadIds) &&
         (if (exercise.type.tracksDuration) holdSeconds > 0 else reps > 0)
+
+internal fun Exercise.recordMetrics(): List<TrendMetric> =
+    when {
+        type.tracksDuration -> listOf(TrendMetric.HOLD)
+        !weighted -> listOf(TrendMetric.REPS)
+        id in ExerciseCatalog.bodyweightLoadIds ->
+            listOf(TrendMetric.WEIGHT, TrendMetric.VOLUME, TrendMetric.REPS)
+        else -> listOf(TrendMetric.WEIGHT, TrendMetric.VOLUME)
+    }
 
 fun AppData.exerciseTrend(
     exerciseId: String,
@@ -58,17 +74,11 @@ fun AppData.exerciseTrend(
 ): ExerciseTrendData {
     val records = exerciseRecords[exerciseId].orEmpty()
     val exercise = exercises.firstOrNull { it.id == exerciseId }
-    val metrics =
-        when {
-            exercise == null -> emptyList()
-            exercise.type.tracksDuration -> listOf(TrendMetric.HOLD)
-            exercise.weighted -> listOf(TrendMetric.WEIGHT, TrendMetric.VOLUME)
-            else -> listOf(TrendMetric.REPS)
-        }
+    val metrics = exercise?.recordMetrics().orEmpty()
     val series = metrics.map { metric ->
         val sets =
             records
-                .mapNotNull { if (metric == TrendMetric.VOLUME) it.volumeSet else it.set }
+                .mapNotNull { it.setFor(metric) }
                 .asReversed()
                 .distinctBy { it.id }
                 .filter { it.completedAt <= now }

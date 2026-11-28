@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lofit exercise merges</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 100%/1.55 system-ui, sans-serif;
+      --border: light-dark(#d4dad7, #414b45);
+      --surface: light-dark(#f1f5f2, #232b26);
+      --muted: light-dark(#48594e, #b8c9be);
+      --link: light-dark(#175e44, #a1deb9);
+      color: light-dark(#17251c, #eef4f0);
+      background: light-dark(#fafcfb, #141a16);
+    }
+    body { margin: 0; }
+    main { max-width: 76rem; padding: clamp(1rem, 4vw, 3rem); margin: auto; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; }
+    a { color: var(--link); }
+    .muted { color: var(--muted); }
+    .table-container { overflow-x: auto; }
+    table { width: 100%; min-width: 44rem; border-collapse: collapse; }
+    caption { text-align: left; font-weight: 650; padding-block: 0.75rem; }
+    th, td { padding: 0.65rem 0.9rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+    thead { background: var(--surface); }
+    th:first-child { width: 26%; }
+    td:nth-child(2) { width: 40%; }
+    footer { margin-top: 1.5rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Lofit exercise merges</h1>
+    <p>39 bundled exercises now use one entry each. Enter <strong>0 kg</strong> for bodyweight,
+      a <strong>positive</strong> load for added weight, or a <strong>negative</strong> load for assistance.
+      Assistance contributes zero to Lofit’s added-weight volume.</p>
+    <p>Lofit migrates saved workouts, routines, and any workout in progress on first launch.
+      Existing rows keep their order, sets, and routine links. Old assisted pull-ups with a saved
+      load become negative. Historical sets with unknown assistance stay at 0 kg and keep the
+      original assisted variation in the exercise note.</p>
+    <div class="table-container" role="region" aria-labelledby="merge-list" tabindex="0">
+      <table>
+        <caption id="merge-list">Catalog entries and bundled Hevy matches</caption>
+        <thead>
+          <tr>
+            <th scope="col">Exercise in Lofit</th>
+            <th scope="col">Previous entries</th>
+            <th scope="col">Hevy with added weight</th>
+            <th scope="col">Hevy with assistance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3/4 Sit-Up</th><td>3/4 Sit-Up, Weighted 3/4 Sit-Up</td><td>Sit Up (Weighted)</td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Bench Dips</th><td>Bench Dips, Weighted Bench Dips</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Bent-Knee Hip Raise</th><td>Bent-Knee Hip Raise, Weighted Bent-Knee Hip Raise</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Bodyweight Walking Lunge</th><td>Bodyweight Walking Lunge, Weighted Bodyweight Walking Lunge</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Butt Lift (Bridge)</th><td>Butt Lift (Bridge), Weighted Butt Lift (Bridge)</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Calf raise hold</th><td>Calf raise hold, Weighted Calf raise hold</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Chin-Up</th><td>Chin-Up, Weighted Chin-Up</td><td>Chin Up (Weighted)</td><td>Chin Up (Assisted)</td></tr>
+          <tr><th scope="row">Close-grip push-up</th><td>Close-grip push-up, Weighted Close-grip push-up</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Cossack squat</th><td>Cossack squat, Weighted Cossack squat</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Cross-Body Crunch</th><td>Cross-Body Crunch, Weighted Cross-Body Crunch</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Crunch - Hands Overhead</th><td>Crunch - Hands Overhead, Weighted Crunch - Hands Overhead</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Crunch - Legs On Exercise Ball</th><td>Crunch - Legs On Exercise Ball, Weighted Crunch - Legs On Exercise Ball</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Crunches</th><td>Crunches, Weighted Crunches</td><td>Crunch (Weighted)</td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Dead hang</th><td>Dead hang, Weighted Dead hang</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Decline Crunch</th><td>Decline Crunch, Weighted Decline Crunch</td><td>Decline Crunch (Weighted)</td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Decline Oblique Crunch</th><td>Decline Oblique Crunch, Weighted Decline Oblique Crunch</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Decline push-up</th><td>Decline push-up, Weighted Decline push-up</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Decline Reverse Crunch</th><td>Decline Reverse Crunch, Weighted Decline Reverse Crunch</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Diamond push-up</th><td>Diamond push-up, Weighted Diamond push-up</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Dips - Triceps Version</th><td>Dips - Triceps Version, Weighted Dips - Triceps Version</td><td>Triceps Dip (Weighted)</td><td>Triceps Dip (Assisted)</td></tr>
+          <tr><th scope="row">Flat Bench Leg Pull-In</th><td>Flat Bench Leg Pull-In, Weighted Flat Bench Leg Pull-In</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Flat Bench Lying Leg Raise</th><td>Flat Bench Lying Leg Raise, Weighted Flat Bench Lying Leg Raise</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Frog Sit-Ups</th><td>Frog Sit-Ups, Weighted Frog Sit-Ups</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Glute bridge hold</th><td>Glute bridge hold, Weighted Glute bridge hold</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Glute Kickback</th><td>Glute Kickback, Weighted Glute Kickback</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Hanging Leg Raise</th><td>Hanging Leg Raise, Weighted Hanging Leg Raise</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Horse stance</th><td>Horse stance, Weighted Horse stance</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Hyperextensions With No Hyperextension Bench</th><td>Hyperextensions With No Hyperextension Bench, Weighted Hyperextensions With No Hyperextension Bench</td><td>Back Extension (Weighted Hyperextension)</td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Jackknife Sit-Up</th><td>Jackknife Sit-Up, Weighted Jackknife Sit-Up</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Leg Lift</th><td>Leg Lift, Weighted Leg Lift</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Leg Pull-In</th><td>Leg Pull-In, Weighted Leg Pull-In</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Pistol squat</th><td>Pistol squat, Weighted Pistol squat</td><td><span class="muted">—</span></td><td>Assisted Pistol Squats<sup><a href="#pistol-note" aria-label="Assisted Pistol Squats note">1</a></sup></td></tr>
+          <tr><th scope="row">Plank</th><td>Plank, Weighted Plank</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Pull-up</th><td>Pull-up, Weighted Pull-up, Machine-assisted pull-up, Band-assisted pull-up</td><td>Pull Up (Weighted)</td><td>Pull Up (Assisted)</td></tr>
+          <tr><th scope="row">Push-up</th><td>Push-up, Weighted Push-up</td><td>Push Up (Weighted)</td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Side Bridge</th><td>Side Bridge, Weighted Side Bridge</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Split squat hold</th><td>Split squat hold, Weighted Split squat hold</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Wall sit</th><td>Wall sit, Weighted Wall sit</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+          <tr><th scope="row">Wide-grip push-up</th><td>Wide-grip push-up, Weighted Wide-grip push-up</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer>
+      <p>A dash means there is no bundled Hevy match for that load. Export can use a compatible
+        account template or a placeholder. Hevy receives the amount of assistance as a positive
+        value. <a href="https://help.hevyapp.com/hc/en-us/articles/44098622782487-Bodyweight-Exercises-in-Hevy-Bodyweight-vs-Assisted-vs-Weighted">Hevy help on bodyweight exercises</a></p>
+      <p id="pistol-note"><sup>1</sup> Hevy records repetitions for Assisted Pistol Squats.
+        Lofit includes each set’s assistance in the Hevy exercise note.</p>
+    </footer>
+  </main>
+</body>
+</html>

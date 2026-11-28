@@ -201,6 +201,36 @@ class SharedWorkoutPlanTest {
     }
 
     @Test
+    fun oldAndNewAssistedPlansUseTheMergedCatalogExercise() {
+        val data = AppData()
+        val pullUp = data.exercises.single { it.id == "pull-up" }
+        val assistedPullUp =
+            pullUp.copy(
+                id = "machine-assisted-pull-up",
+                name = "Machine-assisted pull-up",
+                weighted = false,
+            )
+        for ((exercise, load) in listOf(assistedPullUp to 15.5, pullUp to -15.5)) {
+            val source =
+                WorkoutSession(
+                    name = "Pull day",
+                    exercises =
+                        mutableListOf(
+                            WorkoutExercise(
+                                exerciseId = exercise.id,
+                                plannedSets = mutableListOf(PlannedSet(weightKg = load)),
+                            )
+                        ),
+                )
+            val payload = SharedWorkoutPlan.encode(source, listOf(exercise))
+            val item = SharedWorkoutPlan.decode(payload).startIn(data).exercises.single()
+            assertEquals(pullUp.id, item.exerciseId)
+            assertEquals(-15.5, item.plannedSets.single().weightKg, 0.0)
+        }
+        assertEquals(DefaultData.exercises().size, data.exercises.size)
+    }
+
+    @Test
     fun cardioSurvivesTransferAndImportWithoutLosingMetadataToLocalMatch() {
         val cardio = movement.copy(cardio = true)
         val payload = SharedWorkoutPlan.encode(workout(), listOf(cardio))
@@ -273,7 +303,7 @@ class SharedWorkoutPlanTest {
                     .getJSONObject(0)
                     .getJSONArray("sets")
                     .getJSONObject(0)
-                    .put("weight", -1)
+                    .put("weight", -100_001)
             }
         assertThrows(IllegalArgumentException::class.java) {
             SharedWorkoutPlan.decode(badWeight.toString().toByteArray())

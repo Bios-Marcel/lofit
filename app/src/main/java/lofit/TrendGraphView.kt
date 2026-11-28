@@ -56,7 +56,7 @@ class TrendGraphView(
         val high = series.points.maxOf { it.value }
         val minimumPadding = if (hold) 4.0 else 1.0
         val padding = max((high - low) * 0.15, max(high * 0.05, minimumPadding))
-        val minimum = max(0.0, low - padding)
+        val minimum = if (low < 0) low - padding else max(0.0, low - padding)
         val maximum = high + padding
         paint.textSize = dp(11)
         paint.typeface = android.graphics.Typeface.DEFAULT

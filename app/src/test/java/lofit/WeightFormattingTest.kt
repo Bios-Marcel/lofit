@@ -16,7 +16,7 @@ class WeightFormattingTest {
 
     @Test
     fun fractionalWeights_keepAllDecimalPlaces() {
-        listOf("0", "60", "1.25", "1.125", "1.23456789", "0.0000125", "1234567890.25").forEach {
+        listOf("0", "60", "1.25", "-1.125", "1.23456789", "0.0000125", "1234567890.25").forEach {
             text ->
             val weight = text.toDouble()
             assertEquals(text, formatWeight(weight, Locale.US))
@@ -27,7 +27,7 @@ class WeightFormattingTest {
     @Test
     fun localizedWeights_canBeEditedWithoutLosingPrecision() {
         assertEquals("1,25", formatWeight(1.25, Locale.GERMANY))
-        assertEquals(1.25, parseWeight("1,25", Locale.GERMANY)!!, 0.0)
+        assertEquals(-1.25, parseWeight("-1,25", Locale.GERMANY)!!, 0.0)
         assertEquals(1.25, parseWeight("1.25", Locale.GERMANY)!!, 0.0)
     }
 

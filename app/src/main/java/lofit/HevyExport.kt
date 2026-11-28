@@ -123,68 +123,38 @@ class HevyExport(private val context: Context, private val settings: HevySetting
             .filter { it.sets.isNotEmpty() }
             .forEach { item ->
                 val exercise = exercises[item.exerciseId] ?: error("Exercise missing from library")
-                if (
-                    !accountTemplatesLoaded &&
-                        HevyExerciseMapping.find(exercise, item.sets, templates) == null
-                ) {
-                    // LEGACY: Account templates still cover custom exercises and missing defaults.
-                    if (key == null) appendPrivateTemplates(bearer!!, templates)
-                    else templates.addAll(loadPublicTemplates(key))
-                    accountTemplatesLoaded = true
-                }
-                val template = resolveTemplate(exercise, item.sets, templates, key, bearer)
-                val note = exerciseNote(exercise, item, template)
-                val sets = JSONArray()
-                item.sets.forEachIndexed { index, set ->
-                    sets.put(
+                HevyExerciseMapping.setGroups(exercise, item.sets).forEach { sets ->
+                    if (
+                        !accountTemplatesLoaded &&
+                            HevyExerciseMapping.find(exercise, sets, templates) == null
+                    ) {
+                        // LEGACY: Account templates still cover custom exercises and missing
+                        // defaults.
+                        if (key == null) appendPrivateTemplates(bearer!!, templates)
+                        else templates.addAll(loadPublicTemplates(key))
+                        accountTemplatesLoaded = true
+                    }
+                    val template = resolveTemplate(exercise, sets, templates, key, bearer)
+                    hevyExercises.put(
                         JSONObject().apply {
-                            put("type", set.type.name.lowercase())
+                            put("exercise_template_id", template.id)
+                            put("notes", exerciseNote(exercise, item, sets, template))
+                            put(
+                                "sets",
+                                encodeSets(exercise, sets, template, privateApi = key == null),
+                            )
                             if (key == null) {
-                                put("index", index)
+                                put("title", template.title)
                                 put(
-                                    "weight_kg",
-                                    if (exercise.weighted && template.supportsWeight) set.weightKg
-                                    else JSONObject.NULL,
+                                    "rest_timer_seconds",
+                                    item.restSeconds(workout.defaultRestSeconds),
                                 )
-                                put(
-                                    "reps",
-                                    if (exercise.type.tracksDuration) JSONObject.NULL else set.reps,
-                                )
-                                put(
-                                    "duration_seconds",
-                                    if (exercise.type.tracksDuration) set.holdSeconds
-                                    else JSONObject.NULL,
-                                )
-                                put("distance_meters", JSONObject.NULL)
-                                put("rpe", JSONObject.NULL)
-                                put("custom_metric", JSONObject.NULL)
-                                put(
-                                    "completed_at",
-                                    Instant.ofEpochMilli(set.completedAt).toString(),
-                                )
-                            } else {
-                                if (exercise.type.tracksDuration)
-                                    put("duration_seconds", set.holdSeconds)
-                                else put("reps", set.reps)
-                                if (exercise.weighted && template.supportsWeight)
-                                    put("weight_kg", set.weightKg)
+                                put("volume_doubling_enabled", false)
+                                put("superset_id", JSONObject.NULL)
                             }
                         }
                     )
                 }
-                hevyExercises.put(
-                    JSONObject().apply {
-                        put("exercise_template_id", template.id)
-                        put("notes", note)
-                        put("sets", sets)
-                        if (key == null) {
-                            put("title", template.title)
-                            put("rest_timer_seconds", item.restSeconds(workout.defaultRestSeconds))
-                            put("volume_doubling_enabled", false)
-                            put("superset_id", JSONObject.NULL)
-                        }
-                    }
-                )
             }
         if (key == null) {
             val body =
@@ -250,9 +220,49 @@ class HevyExport(private val context: Context, private val settings: HevySetting
         return if (remoteId == null) "Exported to Hevy" else "Updated on Hevy"
     }
 
+    private fun encodeSets(
+        exercise: Exercise,
+        sets: List<LoggedSet>,
+        template: HevyTemplate,
+        privateApi: Boolean,
+    ): JSONArray =
+        JSONArray().apply {
+            sets.forEachIndexed { index, set ->
+                put(
+                    JSONObject().apply {
+                        val weight = HevyExerciseMapping.weight(exercise, template, set)
+                        put("type", set.type.name.lowercase())
+                        if (privateApi) {
+                            put("index", index)
+                            put("weight_kg", weight ?: JSONObject.NULL)
+                            put(
+                                "reps",
+                                if (exercise.type.tracksDuration) JSONObject.NULL else set.reps,
+                            )
+                            put(
+                                "duration_seconds",
+                                if (exercise.type.tracksDuration) set.holdSeconds
+                                else JSONObject.NULL,
+                            )
+                            put("distance_meters", JSONObject.NULL)
+                            put("rpe", JSONObject.NULL)
+                            put("custom_metric", JSONObject.NULL)
+                            put("completed_at", Instant.ofEpochMilli(set.completedAt).toString())
+                        } else {
+                            if (exercise.type.tracksDuration)
+                                put("duration_seconds", set.holdSeconds)
+                            else put("reps", set.reps)
+                            weight?.let { put("weight_kg", it) }
+                        }
+                    }
+                )
+            }
+        }
+
     private fun exerciseNote(
         exercise: Exercise,
         item: WorkoutExercise,
+        sets: List<LoggedSet>,
         template: HevyTemplate,
     ): String {
         return buildString {
@@ -264,11 +274,16 @@ class HevyExport(private val context: Context, private val settings: HevySetting
             ) {
                 append(exercise.name)
             }
-            if (exercise.asymmetric && item.sets.any { it.side != Side.BOTH }) {
+            if (HevyExerciseMapping.isAssisted(exercise, sets) && !template.supportsWeight) {
+                if (isNotEmpty()) append("\n")
+                append("Assistance (kg) by set: ")
+                append(sets.joinToString(", ") { formatWeight(-it.weightKg) })
+            }
+            if (exercise.asymmetric && sets.any { it.side != Side.BOTH }) {
                 if (isNotEmpty()) append("\n")
                 append("Set sides: ")
                 append(
-                    item.sets
+                    sets
                         .mapIndexed { index, set -> "${index + 1} ${set.side.label}" }
                         .joinToString(", ")
                 )
@@ -351,11 +366,15 @@ class HevyExport(private val context: Context, private val settings: HevySetting
         key: String?,
         bearer: String?,
     ): HevyTemplate {
-        val type = HevyExerciseMapping.type(exercise)
         HevyExerciseMapping.find(exercise, sets, templates)?.let {
             return it
         }
-        val name = HevyExerciseMapping.placeholder(type)
+        val type = HevyExerciseMapping.fallbackType(exercise, sets)
+        val name =
+            HevyExerciseMapping.placeholder(
+                type,
+                assisted = HevyExerciseMapping.isAssisted(exercise, sets),
+            )
         templates
             .firstOrNull { it.title == name && it.type == type }
             ?.let {

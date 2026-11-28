@@ -114,18 +114,16 @@ internal class PlannedSetViews(
                             "Set ${setIndex + 1} weight",
                         )
                     else
-                        ui.decimalField("Weight in kg").apply {
+                        ui.decimalField("Weight in kg", signed = true).apply {
                             setText(formatWeight(plannedSet.weightKg))
                             contentDescription = "Set ${currentSetIndex + 1} weight"
                             setPadding(ui.dp(6), 0, ui.dp(6), 0)
                             doAfterTextChanged { value ->
                                 if (isUpdating()) return@doAfterTextChanged
-                                parseWeight(value.toString())
-                                    ?.takeIf { it >= 0 }
-                                    ?.let {
-                                        plannedSet.weightKg = it
-                                        onChanged()
-                                    }
+                                parseWeight(value.toString())?.let {
+                                    plannedSet.weightKg = it
+                                    onChanged()
+                                }
                             }
                         }
                 } else null

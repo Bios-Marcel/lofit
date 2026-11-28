@@ -65,13 +65,13 @@ data class LoggedSet(
     var plannedSetId: String? = null,
 ) {
     init {
-        require(weightKg >= 0) { "Weight cannot be negative" }
+        require(weightKg.isFinite()) { "Weight must be finite" }
         require(reps >= 0) { "Repetitions cannot be negative" }
         require(holdSeconds >= 0) { "Hold duration cannot be negative" }
     }
 
     fun volume(asymmetric: Boolean = false, timed: Boolean = false): Double =
-        (weightKg.toBigDecimal() *
+        (weightKg.coerceAtLeast(0.0).toBigDecimal() *
                 // LEGACY: Repetition sets keep using weight multiplied by their rep count.
                 (if (timed) 1 else reps).toBigDecimal() *
                 (if (asymmetric && side == Side.BOTH) 2 else 1).toBigDecimal())
@@ -88,7 +88,7 @@ data class PlannedSet(
     var side: Side = Side.BOTH,
 ) {
     init {
-        require(weightKg >= 0) { "Weight cannot be negative" }
+        require(weightKg.isFinite()) { "Weight must be finite" }
         require(reps >= 0) { "Repetitions cannot be negative" }
         require(holdSeconds >= 0) { "Hold duration cannot be negative" }
         require(actualHoldSeconds == null || actualHoldSeconds!! >= 0) {
@@ -340,9 +340,22 @@ data class ExerciseRecord(
     val exercise: Exercise,
     val set: LoggedSet,
     val volumeSet: LoggedSet?,
+    val bodyweightRepsSet: LoggedSet? = null,
 ) {
     val recordedAt: Long
-        get() = maxOf(set.completedAt, volumeSet?.completedAt ?: set.completedAt)
+        get() =
+            maxOf(
+                set.completedAt,
+                volumeSet?.completedAt ?: set.completedAt,
+                bodyweightRepsSet?.completedAt ?: set.completedAt,
+            )
+
+    internal fun setFor(metric: TrendMetric): LoggedSet? =
+        when (metric) {
+            TrendMetric.VOLUME -> volumeSet
+            TrendMetric.REPS -> if (exercise.weighted) bodyweightRepsSet else set
+            else -> set
+        }
 }
 
 enum class BiologicalGender(val label: String) {
@@ -420,6 +433,7 @@ data class AppData(
         exerciseId: String,
         preferredRoutineId: String? = null,
         sameRoutineOnly: Boolean = false,
+        routineExerciseId: String? = null,
     ): WorkoutExercise? =
         history
             .withIndex()
@@ -434,7 +448,12 @@ data class AppData(
             )
             .firstNotNullOfOrNull { (_, workout) ->
                 workout.exercises
-                    .lastOrNull { it.exerciseId == exerciseId && it.sets.isNotEmpty() }
+                    .lastOrNull {
+                        it.exerciseId == exerciseId &&
+                            it.sets.isNotEmpty() &&
+                            (routineExerciseId == null ||
+                                it.sourceRoutineExerciseId == routineExerciseId)
+                    }
                     ?.let { workout to it }
             }
             ?.let { (workout, item) ->
@@ -468,40 +487,7 @@ data class AppData(
             .groupBy { it.exerciseId }
             .forEach { (exerciseId, items) ->
                 val exercise = exercisesById[exerciseId] ?: return@forEach
-                val sets =
-                    items
-                        .flatMap { it.sets }
-                        .filter { it.isRecordEligible(exercise) }
-                        .sortedBy { it.completedAt }
-                val bestOrder =
-                    compareBy<LoggedSet> {
-                            when {
-                                exercise.type.tracksDuration -> it.holdSeconds.toDouble()
-                                exercise.weighted -> it.weightKg
-                                else -> it.reps.toDouble()
-                            }
-                        }
-                        .thenBy { it.completedAt }
-                val volumeOrder =
-                    compareBy<LoggedSet> { it.volume(exercise.asymmetric) }
-                        .thenBy { it.completedAt }
-                val tracksVolume = exercise.weighted && !exercise.type.tracksDuration
-                sets.forEach { set ->
-                    val previous = exerciseRecords[exerciseId]?.lastOrNull()
-                    val best = previous?.set?.takeUnless { bestOrder.compare(set, it) > 0 } ?: set
-                    val volumeSet =
-                        if (tracksVolume) {
-                            previous?.volumeSet?.takeUnless { volumeOrder.compare(set, it) > 0 }
-                                ?: set
-                        } else null
-                    if (
-                        previous == null || best != previous.set || volumeSet != previous.volumeSet
-                    ) {
-                        exerciseRecords
-                            .getOrPut(exerciseId) { mutableListOf() }
-                            .add(ExerciseRecord(exercise, best.copy(), volumeSet?.copy()))
-                    }
-                }
+                exerciseRecords.appendExerciseRecords(exercise, items.flatMap { it.sets })
             }
     }
 
@@ -514,6 +500,37 @@ data class AppData(
         // LEGACY: Set crowns stay deduplicated when one set earns multiple record types.
         return workoutRecords(workout).mapTo(mutableSetOf()) { it.setId }
     }
+}
+
+internal fun MutableMap<String, MutableList<ExerciseRecord>>.appendExerciseRecords(
+    exercise: Exercise,
+    sets: List<LoggedSet>,
+) {
+    val metrics = exercise.recordMetrics()
+    sets
+        .filter { it.isRecordEligible(exercise) }
+        .sortedBy { it.completedAt }
+        .forEach { set ->
+            val previous = this[exercise.id]?.lastOrNull()
+            fun best(metric: TrendMetric): LoggedSet? {
+                val baseline = previous?.setFor(metric)
+                if (!metric.accepts(set, exercise)) return baseline
+                val order =
+                    compareBy<LoggedSet> { metric.value(it, exercise.asymmetric) }
+                        .thenBy { it.completedAt }
+                return baseline?.takeUnless { order.compare(set, it) > 0 } ?: set
+            }
+            val record =
+                ExerciseRecord(
+                    exercise,
+                    best(metrics.first())!!.copy(),
+                    if (TrendMetric.VOLUME in metrics) best(TrendMetric.VOLUME)?.copy() else null,
+                    if (exercise.weighted && TrendMetric.REPS in metrics)
+                        best(TrendMetric.REPS)?.copy()
+                    else null,
+                )
+            if (record != previous) getOrPut(exercise.id) { mutableListOf() }.add(record)
+        }
 }
 
 object DefaultData {

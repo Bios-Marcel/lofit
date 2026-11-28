@@ -3,7 +3,7 @@ package lofit
 /** Bundled default catalog. Source exercise data: yuhonas/free-exercise-db (Unlicense). */
 object ExerciseCatalog {
     fun exercises(): List<Exercise> {
-        val baseExercises =
+        val exercises =
             listOf(
                     Exercise(
                         "barbell-squat",
@@ -268,26 +268,6 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_pullup,
                     ),
                     Exercise(
-                        "machine-assisted-pull-up",
-                        "Machine-assisted pull-up",
-                        ExerciseType.REPETITIONS,
-                        false,
-                        "Lats",
-                        "Biceps, upper back",
-                        30,
-                        imageResource = R.drawable.exercise_pullup,
-                    ),
-                    Exercise(
-                        "band-assisted-pull-up",
-                        "Band-assisted pull-up",
-                        ExerciseType.REPETITIONS,
-                        false,
-                        "Lats",
-                        "Biceps, upper back",
-                        30,
-                        imageResource = R.drawable.exercise_pullup,
-                    ),
-                    Exercise(
                         "overhead-press",
                         "Overhead press",
                         ExerciseType.REPETITIONS,
@@ -327,7 +307,18 @@ object ExerciseCatalog {
                         "Hip flexors",
                         30,
                         imageName = "exercise_seated_leg_raise",
-                        weighted = false,
+                        weighted = true,
+                    ),
+                    Exercise(
+                        "alternating-seated-leg-raise",
+                        "Alternating seated leg raise",
+                        ExerciseType.REPETITIONS,
+                        true,
+                        "Abdominals",
+                        "Hip flexors",
+                        30,
+                        imageName = "exercise_alternating_seated_leg_raise",
+                        weighted = true,
                     ),
                     Exercise(
                         "farmer-carry",
@@ -409,6 +400,17 @@ object ExerciseCatalog {
                         "Feet",
                         20,
                         imageName = "exercise_calf_raise_hold",
+                    ),
+                    Exercise(
+                        "single-leg-calf-raise",
+                        "Single-leg calf raise",
+                        ExerciseType.REPETITIONS,
+                        true,
+                        "Calves",
+                        "Feet",
+                        30,
+                        imageName = "exercise_single_leg_calf_raise",
+                        weighted = true,
                     ),
                     Exercise(
                         "horse-stance",
@@ -4314,28 +4316,23 @@ object ExerciseCatalog {
                         imageName = "exercise_db_384",
                     ),
                 )
-                .onEach { exercise ->
-                    if (exercise.id in bodyweightRepetitionIds) exercise.weighted = false
+                .map { exercise ->
+                    when (exercise.id) {
+                        in mergedLoadIds ->
+                            exercise.copy(
+                                weighted = true,
+                                imageName =
+                                    weightedVariantImageNames[exercise.id] ?: exercise.imageName,
+                            )
+                        in bodyweightRepetitionIds -> exercise.copy(weighted = false)
+                        else -> exercise
+                    }
                 }
-        val exercisesById = baseExercises.associateBy { it.id }
-        val weightedCopies = weightedVariantSourceIds.map { sourceId ->
-            requireNotNull(exercisesById[sourceId]) {
-                    "Missing weighted exercise source: $sourceId"
-                }
-                .copy(
-                    id = "weighted-$sourceId",
-                    name = "Weighted ${exercisesById.getValue(sourceId).name}",
-                    imageName =
-                        weightedVariantImageNames[sourceId]
-                            ?: exercisesById.getValue(sourceId).imageName,
-                    weighted = true,
-                )
-        }
-        return baseExercises + weightedCopies
+        return exercises
     }
 
-    private val weightedVariantSourceIds =
-        listOf(
+    internal val mergedLoadIds =
+        setOf(
             "pistol-squat",
             "cossack-squat",
             "push-up",
@@ -4377,6 +4374,10 @@ object ExerciseCatalog {
             "leg-pull-in",
         )
 
+    internal val bodyweightLoadIds =
+        mergedLoadIds +
+            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise")
+
     private val weightedVariantImageNames =
         mapOf(
             "pistol-squat" to "exercise_weighted_pistol_squat",
@@ -4385,77 +4386,46 @@ object ExerciseCatalog {
 
     private val bodyweightRepetitionIds =
         setOf(
-            "push-up",
-            "close-grip-push-up",
-            "wide-grip-push-up",
-            "diamond-push-up",
             "knee-push-up",
-            "decline-push-up",
             "wall-push-up",
             "pike-push-up",
             "archer-push-up",
             "one-arm-push-up",
             "clap-push-up",
             "spiderman-push-up",
-            "pull-up",
-            "machine-assisted-pull-up",
-            "band-assisted-pull-up",
             "band-shoulder-external-rotation",
             "band-shoulder-internal-rotation",
             "band-shoulder-external-rotation-90",
             "band-shoulder-internal-rotation-90",
             "alternate-heel-touchers",
             "alternate-leg-diagonal-bound",
-            "bodyweight-walking-lunge",
-            "3-4-sit-up",
             "air-bike",
-            "bench-dips",
             "bench-jump",
-            "bent-knee-hip-raise",
             "body-up",
             "body-tricep-press",
             "bodyweight-squat",
             "bottoms-up",
             "butt-ups",
-            "butt-lift-bridge",
-            "chin-up",
             "clock-push-up",
             "close-grip-push-up-off-of-a-dumbbell",
             "cocoons",
-            "cross-body-crunch",
-            "crunch-hands-overhead",
-            "crunch-legs-on-exercise-ball",
-            "crunches",
             "dead-bug",
-            "decline-crunch",
-            "decline-oblique-crunch",
-            "decline-reverse-crunch",
-            "dips-triceps-version",
             "double-leg-butt-kick",
             "elbow-to-knee",
             "fast-skipping",
-            "flat-bench-leg-pull-in",
-            "flat-bench-lying-leg-raise",
             "flutter-kicks",
             "freehand-jump-squat",
-            "frog-sit-ups",
-            "glute-kickback",
             "gorilla-chin-crunch",
             "handstand-push-ups",
-            "hanging-leg-raise",
             "hanging-pike",
-            "hyperextensions-with-no-hyperextension-bench",
             "incline-push-up",
             "incline-push-up-close-grip",
             "incline-push-up-medium",
             "incline-push-up-reverse-grip",
             "incline-push-up-wide",
-            "jackknife-sit-up",
             "janda-sit-up",
             "knee-tuck-jump",
             "lateral-bound",
-            "leg-lift",
-            "leg-pull-in",
             "ab-roller",
             "back-flyes-with-bands",
             "bodyweight-flyes",

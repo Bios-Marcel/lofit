@@ -1,5 +1,7 @@
 package lofit
 
+import kotlin.math.abs
+
 internal data class HevyTemplate(
     val id: String,
     val title: String,
@@ -7,7 +9,14 @@ internal data class HevyTemplate(
     val custom: Boolean = false,
 ) {
     val supportsWeight: Boolean
-        get() = type in setOf("weight_reps", "weight_duration", "bodyweight_reps")
+        get() =
+            type in
+                setOf(
+                    "weight_reps",
+                    "weight_duration",
+                    "bodyweight_reps",
+                    "bodyweight_assisted_reps",
+                )
 }
 
 /** Match reviewed default exercises by stable Hevy IDs; uncertain matches use a placeholder. */
@@ -339,11 +348,31 @@ internal object HevyExerciseMapping {
             "pull-up" to "1B2B1E7C", // Pull Up
             "push-up" to "392887AA", // Push Up
             "seated-leg-raise" to "0482DA98", // Leg Raise Parallel Bars
+            "single-leg-calf-raise" to "238BA231", // Single Leg Standing Calf Raise
             "spiderman-push-up" to "392887AA", // Push Up
             "wall-push-up" to "392887AA", // Push Up
             "wall-sit" to "C8706C80", // Wall Sit
-            "weighted-pull-up" to "729237D1", // Pull Up (Weighted)
             "wide-grip-push-up" to "392887AA", // Push Up
+        )
+
+    private val weightedTemplateIds =
+        mapOf(
+            "pull-up" to "729237D1",
+            "push-up" to "19372ABC",
+            "chin-up" to "023943F1",
+            "dips-triceps-version" to "10347BAC",
+            "crunches" to "D928C232",
+            "decline-crunch" to "B2398CD1",
+            "3-4-sit-up" to "9237BA12",
+            "single-leg-calf-raise" to "5DA40761", // Single Leg Standing Calf Raise (Dumbbell)
+        )
+
+    private val assistedTemplateIds =
+        mapOf(
+            "pull-up" to "2C37EC5E",
+            "chin-up" to "D23C609B",
+            "dips-triceps-version" to "4B4BF8C2",
+            "pistol-squat" to "5BFF35BA",
         )
 
     // LEGACY: Keep the Hevy templates for saved workouts that use retired exercises.
@@ -368,9 +397,43 @@ internal object HevyExerciseMapping {
             "deadlift" to "Deadlift (Barbell)",
             "overhead-press" to "Shoulder Press (Barbell)",
             "pull-up" to "Pull Up",
-            "weighted-pull-up" to "Pull Up (Weighted)",
             "push-up" to "Push Up",
+            "single-leg-calf-raise" to "Single Leg Standing Calf Raise",
         )
+
+    private enum class Load {
+        STANDARD,
+        BODYWEIGHT,
+        WEIGHTED,
+        ASSISTED,
+    }
+
+    private fun load(exercise: Exercise, set: LoggedSet): Load =
+        when {
+            !exercise.weighted -> Load.STANDARD
+            set.weightKg < 0.0 -> Load.ASSISTED
+            exercise.id !in ExerciseCatalog.bodyweightLoadIds -> Load.STANDARD
+            set.weightKg == 0.0 -> Load.BODYWEIGHT
+            else -> Load.WEIGHTED
+        }
+
+    // Keep runs of the same load together so a switch of Hevy template preserves set order.
+    fun setGroups(exercise: Exercise, sets: List<LoggedSet>): List<List<LoggedSet>> {
+        if (sets.isEmpty()) return emptyList()
+        val boundaries =
+            sets.indices.filter { index ->
+                index == 0 || load(exercise, sets[index]) != load(exercise, sets[index - 1])
+            }
+        return boundaries.mapIndexed { index, start ->
+            sets.subList(start, boundaries.getOrElse(index + 1) { sets.size })
+        }
+    }
+
+    fun isAssisted(exercise: Exercise, sets: List<LoggedSet>): Boolean =
+        sets.firstOrNull()?.let { load(exercise, it) == Load.ASSISTED } == true
+
+    fun weight(exercise: Exercise, template: HevyTemplate, set: LoggedSet): Double? =
+        abs(set.weightKg).takeIf { exercise.weighted && template.supportsWeight }
 
     fun type(exercise: Exercise): String =
         when {
@@ -380,11 +443,17 @@ internal object HevyExerciseMapping {
             else -> "reps_only"
         }
 
-    fun placeholder(type: String): String =
+    fun fallbackType(exercise: Exercise, sets: List<LoggedSet>): String =
+        if (sets.firstOrNull()?.let { load(exercise, it) } == Load.BODYWEIGHT) {
+            if (exercise.type.tracksDuration) "duration" else "reps_only"
+        } else type(exercise)
+
+    fun placeholder(type: String, assisted: Boolean = false): String =
         when (type) {
             "duration" -> "Placeholder Timed"
-            "weight_duration" -> "Placeholder Weighted Timed"
-            "weight_reps" -> "Placeholder Weighted"
+            "weight_duration" ->
+                if (assisted) "Placeholder Assisted Timed" else "Placeholder Weighted Timed"
+            "weight_reps" -> if (assisted) "Placeholder Assisted" else "Placeholder Weighted"
             else -> "Placeholder Reps"
         }
 
@@ -394,16 +463,29 @@ internal object HevyExerciseMapping {
         templates: List<HevyTemplate>,
     ): HevyTemplate? {
         val expectedType = type(exercise)
-        val templateId = defaultTemplateIds[exercise.id] ?: retiredTemplateIds[exercise.id]
-        templateId?.let { id ->
-            templates
-                .firstOrNull { !it.custom && it.id == id && compatible(it, expectedType, sets) }
+        val name = aliases[exercise.id] ?: exercise.name
+        val load = sets.firstOrNull()?.let { load(exercise, it) } ?: Load.STANDARD
+        if (load == Load.ASSISTED || load == Load.WEIGHTED) {
+            val assisted = load == Load.ASSISTED
+            val modifier = if (assisted) "Assisted" else "Weighted"
+            val ids = if (assisted) assistedTemplateIds else weightedTemplateIds
+            val variantNames =
+                listOf(name, exercise.name).flatMap {
+                    listOf("$it ($modifier)", "$modifier $it")
+                }
+            match(ids[exercise.id], variantNames, templates) { template ->
+                    if (assisted) {
+                        if (exercise.type.tracksDuration) template.type == "weight_duration"
+                        else template.type in setOf("bodyweight_assisted_reps", "reps_only")
+                    } else compatible(template, expectedType, sets)
+                }
                 ?.let {
                     return it
                 }
+            if (assisted) return null
         }
+
         // LEGACY: Name matching still handles custom exercises and older template lists.
-        val name = aliases[exercise.id] ?: exercise.name
         val names = buildList {
             add(name)
             val equipment =
@@ -412,11 +494,31 @@ internal object HevyExerciseMapping {
                 }
             if (equipment != null) add("${name.drop(equipment.length + 1)} ($equipment)")
         }
+        return match(
+            defaultTemplateIds[exercise.id] ?: retiredTemplateIds[exercise.id],
+            names,
+            templates,
+        ) {
+            compatible(it, expectedType, sets)
+        }
+    }
+
+    private fun match(
+        id: String?,
+        names: List<String>,
+        templates: List<HevyTemplate>,
+        compatible: (HevyTemplate) -> Boolean,
+    ): HevyTemplate? {
+        templates
+            .firstOrNull { !it.custom && it.id == id && compatible(it) }
+            ?.let {
+                return it
+            }
+        val normalizedNames = names.mapTo(mutableSetOf(), ::normalize)
         return templates
             .sortedBy { it.custom }
             .firstOrNull { template ->
-                names.any { normalize(template.title) == normalize(it) } &&
-                    compatible(template, expectedType, sets)
+                normalize(template.title) in normalizedNames && compatible(template)
             }
     }
 

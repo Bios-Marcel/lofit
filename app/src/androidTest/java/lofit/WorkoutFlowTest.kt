@@ -8,12 +8,14 @@ import android.content.IntentFilter
 import android.health.connect.HealthPermissions
 import android.net.Uri
 import android.os.SystemClock
+import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.ScrollView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -1366,7 +1368,7 @@ class WorkoutFlowTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "push-up",
+                            exerciseId = "knee-push-up",
                             plannedSets = mutableListOf(PlannedSet(reps = 8)),
                         )
                     ),
@@ -1395,7 +1397,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun weightedBodyweightCopy_showsWeightColumn() {
+    fun mergedBodyweightExercise_logsNegativeWeight() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val repository = LofitRepository(instrumentation.targetContext)
         repository.data.activeWorkout =
@@ -1404,7 +1406,7 @@ class WorkoutFlowTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "weighted-push-up",
+                            exerciseId = "push-up",
                             plannedSets = mutableListOf(PlannedSet(weightKg = 10.0, reps = 8)),
                         )
                     ),
@@ -1417,9 +1419,24 @@ class WorkoutFlowTest {
         onView(allOf(withText("Weighted bodyweight workout"), isDisplayed()))
             .check(matches(isDisplayed()))
 
-        onView(withText("Weighted Push-up")).check(matches(isDisplayed()))
-        onView(withContentDescription("Set 1 weight")).check(matches(withText("10")))
-        onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("8")))
+        onView(withText("Push-up")).check(matches(isDisplayed()))
+        onView(withContentDescription("Set 1 weight"))
+            .check { view, _ ->
+                val input = view as EditText
+                assertTrue(input.inputType and InputType.TYPE_NUMBER_FLAG_SIGNED != 0)
+            }
+            .perform(replaceText("-12"))
+        onView(withContentDescription("Set 1 done")).perform(click())
+        val set =
+            LofitRepository(instrumentation.targetContext)
+                .data
+                .activeWorkout!!
+                .exercises
+                .single()
+                .sets
+                .single()
+        assertEquals(-12.0, set.weightKg, 0.0)
+        assertEquals(8, set.reps)
     }
 
     @Test
@@ -1434,11 +1451,11 @@ class WorkoutFlowTest {
         onView(withText("Add exercise")).perform(scrollTo(), click())
         onView(withHint("Search name or muscle")).perform(replaceText("SqUa BARB"))
         onView(withContentDescription("Add Barbell Squat")).check(matches(isDisplayed()))
-        onView(withHint("Search name or muscle")).perform(replaceText("weighted push"))
-        onView(withContentDescription("Add Weighted Push-up"))
+        onView(withHint("Search name or muscle")).perform(replaceText("push-up"))
+        onView(withContentDescription("Add Push-up"))
             .perform(scrollTo())
             .check(matches(isDisplayed()))
-        onView(withContentDescription("Add Push-up")).check(doesNotExist())
+        onView(withContentDescription("Add Weighted Push-up")).check(doesNotExist())
 
         activity.finish()
     }
@@ -1579,6 +1596,11 @@ class WorkoutFlowTest {
         }
     }
 
+    private fun inCard(name: String) =
+        isDescendantOfA(
+            allOf(isAssignableFrom(MaterialCardView::class.java), hasDescendant(withText(name)))
+        )
+
     @Test
     fun cancelRoutine_multipleExercisesUsesModalAndKeepsDraftOnCancel() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -1592,14 +1614,15 @@ class WorkoutFlowTest {
                 onView(withHint("Search name or muscle")).perform(replaceText(name))
                 onView(withContentDescription("Add $name")).perform(scrollTo(), click())
             }
-            onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("60"))
+            onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
+                .perform(scrollTo(), replaceText("60"))
             onView(withText("Cancel")).perform(scrollTo(), click())
             onView(withText("Discard routine?")).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withText("Cancel")).inRoot(isDialog()).perform(click())
             onView(withHint("Routine name"))
                 .perform(scrollTo())
                 .check(matches(withText("Strength")))
-            onView(withContentDescription("Set 1 weight"))
+            onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
                 .perform(scrollTo())
                 .check(matches(withText("60")))
             onView(withText("Plank")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -2209,13 +2232,6 @@ class WorkoutFlowTest {
             val workout = LofitRepository(context).data.activeWorkout!!
             assertEquals(listOf(3, 1), workout.exercises.map { it.plannedSets.size })
             assertEquals(listOf(45, 20), workout.exercises.map { it.restSecondsOverride })
-            fun inCard(name: String) =
-                isDescendantOfA(
-                    allOf(
-                        isAssignableFrom(MaterialCardView::class.java),
-                        hasDescendant(withText(name)),
-                    )
-                )
             onView(allOf(withContentDescription("Set 3 Repetitions"), inCard("Bench press")))
                 .check(matches(withText("1")))
             onView(allOf(withContentDescription("Set 1 Goal time"), inCard("Plank")))
@@ -2749,8 +2765,10 @@ class WorkoutFlowTest {
         onView(withText("New routine")).check(matches(isDisplayed()))
         onView(withHint("Routine name")).check(matches(withText("Push day")))
         onView(withText("Plank")).perform(scrollTo()).check(matches(isDisplayed()))
-        onView(withContentDescription("Set 1 weight")).check(matches(withText("20")))
-        onView(withContentDescription("Set 2 weight")).check(matches(withText("67.5")))
+        onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
+            .check(matches(withText("20")))
+        onView(allOf(withContentDescription("Set 2 weight"), inCard("Bench press")))
+            .check(matches(withText("67.5")))
         onView(withText("Add Exercise")).perform(scrollTo())
         var exerciseCardBottom = 0
         onView(withText("Bench press")).check { view, _ ->

@@ -19,4 +19,10 @@ fun formatBodyWeight(value: Double, locale: Locale = Locale.getDefault()): Strin
         .replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
 
 fun parseWeight(value: String, locale: Locale = Locale.getDefault()): Double? =
-    value.replace(DecimalFormatSymbols.getInstance(locale).decimalSeparator, '.').toDoubleOrNull()
+    with(DecimalFormatSymbols.getInstance(locale)) {
+        value
+            .replace(decimalSeparator, '.')
+            .replace(minusSign, '-')
+            .toDoubleOrNull()
+            ?.takeIf(Double::isFinite)
+    }

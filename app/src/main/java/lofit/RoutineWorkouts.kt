@@ -25,6 +25,7 @@ internal fun Routine.estimatedWorkoutSeconds(exercisesById: Map<String, Exercise
 
 /** Keep the routine's count and set kinds; refresh loads only from this routine's history. */
 fun AppData.workoutFromRoutine(routine: Routine): WorkoutSession {
+    val exerciseCounts = routine.exercises.groupingBy { it.exerciseId }.eachCount()
     val items =
         routine.exercises
             .map { item ->
@@ -33,6 +34,9 @@ fun AppData.workoutFromRoutine(routine: Routine): WorkoutSession {
                         item.exerciseId,
                         preferredRoutineId = routine.id,
                         sameRoutineOnly = true,
+                        // Repeated rows can have different loads and notes for the same exercise.
+                        routineExerciseId =
+                            item.id.takeIf { exerciseCounts[item.exerciseId]!! > 1 },
                     )
                 val latest = previousExercise?.plannedSets
                 WorkoutExercise(

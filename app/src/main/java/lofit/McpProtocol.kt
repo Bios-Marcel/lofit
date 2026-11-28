@@ -207,8 +207,8 @@ internal class McpProtocol(
                                             "weightKg must be a number"
                                         )
                                 } else 0.0
-                            require(weight.isFinite() && weight >= 0) {
-                                "weightKg must be finite and nonnegative"
+                            require(weight.isFinite()) {
+                                "weightKg must be finite"
                             }
                             PlannedSet(
                                 type = set.enum("type", SetType.NORMAL),
@@ -502,7 +502,7 @@ internal class McpProtocol(
                                 "plannedSets":{"type":"array","minItems":1,"maxItems":100,"items":{
                                     "type":"object","additionalProperties":false,"properties":{
                                         "type":{"type":"string","enum":["WARMUP","NORMAL","FAILURE"],"default":"NORMAL"},
-                                        "weightKg":{"type":"number","minimum":0,"default":0},
+                                        "weightKg":{"type":"number","default":0},
                                         "reps":{"type":"integer","minimum":0,"maximum":2147483647,"default":8},
                                         "holdSeconds":{"type":"integer","minimum":0,"maximum":2147483647},
                                         "side":{"type":"string","enum":["BOTH","LEFT","RIGHT"],"default":"BOTH"}

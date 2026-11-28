@@ -968,9 +968,10 @@ internal class LofitViews(
             }
         }
 
-    fun decimalField(hint: String): EditText =
+    fun decimalField(hint: String, signed: Boolean = false): EditText =
         textField(hint).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            if (signed) inputType = inputType or InputType.TYPE_NUMBER_FLAG_SIGNED
             setSelectAllOnFocus(true)
             setOnClickListener { selectAll() }
         }

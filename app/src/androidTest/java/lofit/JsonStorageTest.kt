@@ -157,7 +157,7 @@ class JsonStorageTest {
     @Test
     fun invalidOrFutureJson_doesNotFallBackToStaleXmlOrOverwriteEitherFile() {
         val xml = seedXml(sampleJson())
-        listOf("broken JSON", """{"schemaVersion":5}""").forEach { raw ->
+        listOf("broken JSON", """{"schemaVersion":6}""").forEach { raw ->
             stateFile.writeText(raw)
 
             assertThrows(Exception::class.java) { LofitRepository(context) }
@@ -165,6 +165,104 @@ class JsonStorageTest {
             assertEquals(raw, stateFile.readText())
             assertArrayEquals(xml, context.legacyXmlFile.readBytes())
         }
+    }
+
+    @Test
+    fun schema4_mergesLoadVariantsAndCanRetryAfterWritingHistory() {
+        val repository = LofitRepository(context)
+        val plain = repository.data.exercises.single { it.id == "pull-up" }.copy(weighted = false)
+        val weighted =
+            plain.copy(id = "weighted-pull-up", name = "Weighted Pull-up", weighted = true)
+        val assisted = plain.copy(id = "band-assisted-pull-up", name = "Band-assisted pull-up")
+        val planned = listOf(0.0, 12.5, 17.5).map { PlannedSet(weightKg = it) }
+        val movements = listOf(plain, weighted, assisted)
+        val logged =
+            listOf(
+                LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 14, completedAt = 200),
+                LoggedSet(type = SetType.NORMAL, weightKg = 12.5, reps = 6, completedAt = 201),
+                LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 8, completedAt = 202),
+            )
+        val routine =
+            Routine(name = "Pull day").apply {
+                exercises.addAll(
+                    movements.zip(planned).map { (exercise, set) ->
+                        RoutineExercise(exerciseId = exercise.id, plannedSets = mutableListOf(set))
+                    }
+                )
+            }
+        val exercises =
+            routine.exercises.zip(logged).map { (item, set) ->
+                WorkoutExercise(
+                    exerciseId = item.exerciseId,
+                    sourceRoutineExerciseId = item.id,
+                    sets = mutableListOf(set.copy(plannedSetId = item.plannedSets.single().id)),
+                    plannedSets = item.plannedSets,
+                    note = "Keep note",
+                )
+            }
+        val workout =
+            WorkoutSession(
+                name = "Past",
+                startedAt = 100,
+                completedAt = 300,
+                sourceRoutine = routine,
+                exercises = exercises.toMutableList(),
+            )
+        repository.data.apply {
+            this.exercises.removeAll { it.id == plain.id }
+            this.exercises.addAll(movements)
+            routines.add(routine)
+            history.add(workout)
+            activeWorkout =
+                workout.copy(id = "active", intervals = mutableListOf(WorkoutInterval(400)))
+            exerciseLastSelectedAt.putAll(
+                mapOf(plain.id to 100L, weighted.id to 250L, assisted.id to 150L)
+            )
+            movements.zip(logged).forEach { (exercise, set) ->
+                exerciseRecords[exercise.id] =
+                    mutableListOf(ExerciseRecord(exercise, set, set.takeIf { exercise.weighted }))
+            }
+        }
+        repository.saveHistory()
+        repository.save()
+        val legacy = JSONObject(stateFile.readText()).put("schemaVersion", 4).toString()
+        stateFile.writeText(legacy)
+
+        val migrated = LofitRepository(context).data
+        assertEquals(5, JSONObject(stateFile.readText()).getInt("schemaVersion"))
+        assertEquals("Pull-up", migrated.exercises.single { it.id == plain.id }.name)
+        assertTrue(migrated.exercises.single { it.id == plain.id }.weighted)
+        assertTrue(migrated.exercises.none { it.id == weighted.id || it.id == assisted.id })
+        assertEquals(mapOf(plain.id to 250L), migrated.exerciseLastSelectedAt)
+        val savedRoutine = migrated.routines.single()
+        assertEquals(routine.exercises.map { it.id }, savedRoutine.exercises.map { it.id })
+        assertEquals(List(3) { plain.id }, savedRoutine.exercises.map { it.exerciseId })
+        assertEquals(
+            listOf(0.0, 12.5, -17.5),
+            savedRoutine.exercises.map { it.plannedSets.single().weightKg },
+        )
+        for (saved in listOf(migrated.history.single(), migrated.activeWorkout!!)) {
+            assertEquals(savedRoutine, saved.sourceRoutine)
+            assertEquals(exercises.map { it.id }, saved.exercises.map { it.id })
+            assertEquals(List(3) { plain.id }, saved.exercises.map { it.exerciseId })
+            assertEquals(logged.map { it.id }, saved.exercises.map { it.sets.single().id })
+            assertEquals(listOf(0.0, 12.5, 0.0), saved.exercises.map { it.sets.single().weightKg })
+            assertEquals("Keep note\nBand-assisted pull-up", saved.exercises.last().note)
+        }
+        val record = migrated.exerciseRecords.getValue(plain.id).last()
+        assertEquals(logged[1].id, record.set.id)
+        assertEquals(logged[0].id, record.bodyweightRepsSet?.id)
+        val nextWorkout = migrated.workoutFromRoutine(savedRoutine)
+        assertEquals(
+            listOf(14, 6, 8),
+            nextWorkout.exercises.map { it.plannedSets.single().reps },
+        )
+        assertEquals(migrated, LofitRepository(context).data)
+
+        stateFile.writeText(legacy)
+        val migratedHistory = context.repositoryHistoryFile.readText()
+        assertEquals(migrated, LofitRepository(context).data)
+        assertEquals(migratedHistory, context.repositoryHistoryFile.readText())
     }
 
     @Test
@@ -200,7 +298,7 @@ class JsonStorageTest {
                 current,
                 JSONObject(current).put("schemaVersion", 3).toString(),
                 "broken JSON",
-                """{"schemaVersion":5}""",
+                """{"schemaVersion":6}""",
             )
             .forEach { raw ->
                 val xml = seedXml(raw)
@@ -213,7 +311,7 @@ class JsonStorageTest {
                 assertEquals("[]", context.repositoryHistoryFile.readText())
                 assertArrayEquals(xml, context.legacyXmlFile.readBytes())
                 repository.save()
-                assertEquals(4, JSONObject(stateFile.readText()).getInt("schemaVersion"))
+                assertEquals(5, JSONObject(stateFile.readText()).getInt("schemaVersion"))
                 assertEquals(AppData(), LofitRepository(jsonOnlyContext).data)
                 assertArrayEquals(xml, context.legacyXmlFile.readBytes())
             }
