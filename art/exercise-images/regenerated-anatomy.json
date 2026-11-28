@@ -1,0 +1,98 @@
+{
+  "mode": "built-in image_gen",
+  "size": [
+    627,
+    314
+  ],
+  "reason": "Replace illustrations with duplicated legs or disjointed arms.",
+  "images": [
+    {
+      "exercise": "Lying Crossover",
+      "variant": "male",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_114.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-cc47fe42-9bbd-4276-9480-10785038a9f3.png",
+      "references": [
+        "art/exercise-images/style-seed.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration\nInput image: strict reference for character identity, anatomy, outfit, palette,\nbackground, lighting, linework, and rendering style.\n\nExercise: Lying Crossover\nPose: Supine with both shoulder blades against the mat, the right leg extending straight and relaxed toward the left edge of the image, the left knee bent at 90 degrees and guided across the body by the right hand into a gentle twist, the left arm extended away palm up, with two distinctly visible shoes, one per leg.\nEquipment: one plain dark blue exercise mat\nView: slightly elevated three-quarter view with head to the right and both legs fully traceable\n\nCreate one polished instructional illustration of the reference athlete doing\nthe exercise. Keep his face, hair, build, off-white T-shirt, deep green shorts,\nand white socks. Match the seed's hairstyle with broad, matte chestnut-brown\nshapes and faint shading at overlaps. Omit highlights, streaks, and individual\nstrands. Render the shirt and shorts with smooth color, broad shading, and only\nthe folds needed for the pose. Match the seed's plain, solid light warm gray\nslip-ons with smooth uppers and flat soles in the same color. Omit laces,\neyelets, seams, stripes, logos, tread, and texture. Use the same near-black\ncharcoal card background and softly cel-shaded 2D finish as the reference. Show\nthe whole body and all equipment, centered with generous padding, on a wide 2:1\ncanvas. Choose a clear, anatomically correct key position.\n\nNo text, labels, logos, watermark, scenery, panel borders, motion trail,\ncropped body parts, extra limbs, or extra equipment. Do not change the outfit,\ncharacter, colors, or art style."
+    },
+    {
+      "exercise": "Lying Crossover",
+      "variant": "female",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_114_female.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-52c56d40-009d-4f42-af00-cbe9f47054de.png",
+      "references": [
+        "art/exercise-images/style-seed.png",
+        "art/exercise-images/style-seed-female.png",
+        "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-cc47fe42-9bbd-4276-9480-10785038a9f3.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration, female variant\nInput image 1: strict Lofit style and palette reference.\nInput image 2: strict female character reference for face, hairstyle, build, and outfit.\nInput image 3: exact reference for the corrected exercise pose, equipment, camera view, scale, and composition.\n\nExercise: Lying Crossover\nCreate one polished wide 2:1 instructional illustration. Replace the man from image 3 with the same adult woman from image 2, preserving her matte chestnut-brown ponytail, off-white T-shirt, deep green shorts, white socks, and plain light warm gray slip-ons. Match the charcoal background, softly cel-shaded style, blue mat or equipment when present, and generous framing. Keep the entire athlete and the equipment visible. Trace exactly two legs from hip to shoe. One leg is straight on the mat and the other leg is bent across the body with the opposite hand on the crossed knee. Both shoulders remain on the mat and the other arm extends relaxed with palm up.\nOne athlete and one pose. No text, labels, logos, watermark, border, scenery, motion trail, cropped parts, duplicate hands or feet, or extra equipment."
+    },
+    {
+      "exercise": "Lying Glute",
+      "variant": "male",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_115.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-7d497032-7db2-42c7-93c4-11eadcd52eac.png",
+      "references": [
+        "art/exercise-images/style-seed.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration\nInput image: strict reference for character identity, anatomy, outfit, palette,\nbackground, lighting, linework, and rendering style.\n\nExercise: Lying Glute\nPose: Lying face up on the mat, with the right knee bent and right foot planted flat, the outer left ankle resting across the right thigh just above the knee in a figure four, the left knee open outward and both arms resting by the torso; show exactly one planted shoe and one crossed shoe, with each leg traceable from hip to heel.\nEquipment: one plain dark blue exercise mat\nView: slightly elevated three-quarter side view, head to the left\n\nCreate one polished instructional illustration of the reference athlete doing\nthe exercise. Keep his face, hair, build, off-white T-shirt, deep green shorts,\nand white socks. Match the seed's hairstyle with broad, matte chestnut-brown\nshapes and faint shading at overlaps. Omit highlights, streaks, and individual\nstrands. Render the shirt and shorts with smooth color, broad shading, and only\nthe folds needed for the pose. Match the seed's plain, solid light warm gray\nslip-ons with smooth uppers and flat soles in the same color. Omit laces,\neyelets, seams, stripes, logos, tread, and texture. Use the same near-black\ncharcoal card background and softly cel-shaded 2D finish as the reference. Show\nthe whole body and all equipment, centered with generous padding, on a wide 2:1\ncanvas. Choose a clear, anatomically correct key position.\n\nNo text, labels, logos, watermark, scenery, panel borders, motion trail,\ncropped body parts, extra limbs, or extra equipment. Do not change the outfit,\ncharacter, colors, or art style."
+    },
+    {
+      "exercise": "Lying Glute",
+      "variant": "female",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_115_female.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-8bb39104-b8fd-4cdb-bd74-c69609a2e38e.png",
+      "references": [
+        "art/exercise-images/style-seed.png",
+        "art/exercise-images/style-seed-female.png",
+        "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-7d497032-7db2-42c7-93c4-11eadcd52eac.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration, female variant\nInput image 1: strict Lofit style and palette reference.\nInput image 2: strict female character reference for face, hairstyle, build, and outfit.\nInput image 3: exact reference for the corrected exercise pose, equipment, camera view, scale, and composition.\n\nExercise: Lying Glute\nCreate one polished wide 2:1 instructional illustration. Replace the man from image 3 with the same adult woman from image 2, preserving her matte chestnut-brown ponytail, off-white T-shirt, deep green shorts, white socks, and plain light warm gray slip-ons. Match the charcoal background, softly cel-shaded style, blue mat or equipment when present, and generous framing. Keep the entire athlete and the equipment visible. Show exactly two legs with one shoe planted flat and the other ankle resting across the planted leg's thigh just above the knee. The crossed knee opens outward, and both legs have clear, natural anatomically connected outlines. Keep the arms relaxed on the mat.\nOne athlete and one pose. No text, labels, logos, watermark, border, scenery, motion trail, cropped parts, duplicate hands or feet, or extra equipment."
+    },
+    {
+      "exercise": "Lying Bent Leg Groin",
+      "variant": "male",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_113.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-17b02cb8-a06c-4557-be7d-fafcc4e35865.png",
+      "references": [
+        "art/exercise-images/style-seed.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration\nInput image: strict reference for character identity, anatomy, outfit, palette,\nbackground, lighting, linework, and rendering style.\n\nExercise: Lying Bent Leg Groin\nPose: Lying flat face up with both knees bent and relaxed wide apart symmetrically, the soles of the two shoes meeting heel-to-heel and toe-to-toe close to the pelvis in a supine butterfly stretch, with two distinct thighs and shins and both arms resting on the mat.\nEquipment: one plain dark blue exercise mat\nView: slightly elevated three-quarter view with head to the right, enough elevation to show the butterfly shape clearly\n\nCreate one polished instructional illustration of the reference athlete doing\nthe exercise. Keep his face, hair, build, off-white T-shirt, deep green shorts,\nand white socks. Match the seed's hairstyle with broad, matte chestnut-brown\nshapes and faint shading at overlaps. Omit highlights, streaks, and individual\nstrands. Render the shirt and shorts with smooth color, broad shading, and only\nthe folds needed for the pose. Match the seed's plain, solid light warm gray\nslip-ons with smooth uppers and flat soles in the same color. Omit laces,\neyelets, seams, stripes, logos, tread, and texture. Use the same near-black\ncharcoal card background and softly cel-shaded 2D finish as the reference. Show\nthe whole body and all equipment, centered with generous padding, on a wide 2:1\ncanvas. Choose a clear, anatomically correct key position.\n\nNo text, labels, logos, watermark, scenery, panel borders, motion trail,\ncropped body parts, extra limbs, or extra equipment. Do not change the outfit,\ncharacter, colors, or art style."
+    },
+    {
+      "exercise": "Lying Bent Leg Groin",
+      "variant": "female",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_113_female.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-2d12861b-b238-486d-ab6e-343a08cf68eb.png",
+      "references": [
+        "art/exercise-images/style-seed.png",
+        "art/exercise-images/style-seed-female.png",
+        "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-17b02cb8-a06c-4557-be7d-fafcc4e35865.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration, female variant\nInput image 1: strict Lofit style and palette reference.\nInput image 2: strict female character reference for face, hairstyle, build, and outfit.\nInput image 3: exact reference for the corrected exercise pose, equipment, camera view, scale, and composition.\n\nExercise: Lying Bent Leg Groin\nCreate one polished wide 2:1 instructional illustration. Replace the man from image 3 with the same adult woman from image 2, preserving her matte chestnut-brown ponytail, off-white T-shirt, deep green shorts, white socks, and plain light warm gray slip-ons. Match the charcoal background, softly cel-shaded style, blue mat or equipment when present, and generous framing. Keep the entire athlete and the equipment visible. Show exactly two bent legs in a relaxed supine butterfly stretch, each traceable from hip to shoe. The inner soles of the two shoes meet, with both knees falling outward and two hands resting separately on the mat.\nOne athlete and one pose. No text, labels, logos, watermark, border, scenery, motion trail, cropped parts, duplicate hands or feet, or extra equipment."
+    },
+    {
+      "exercise": "Decline Dumbbell Flyes",
+      "variant": "male",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_284.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-21901843-5b40-4d18-8ba1-9487dcb42231.png",
+      "references": [
+        "art/exercise-images/style-seed.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration\nInput image: strict reference for character identity, anatomy, outfit, palette,\nbackground, lighting, linework, and rendering style.\n\nExercise: Decline Dumbbell Flyes\nPose: Lying face up with head at the low end of the decline bench and both ankles secured under the high end pads, holding one dumbbell in each hand with palms facing each other and both arms spread symmetrically out to either side at chest level, each with a slight bend at the elbow and a fully visible continuous shoulder-to-elbow-to-wrist line.\nEquipment: one simple charcoal decline bench with ankle rollers and two dark gray dumbbells\nView: elevated three-quarter view from the foot end, looking diagonally along the bench to show both arms and the decline slope\n\nCreate one polished instructional illustration of the reference athlete doing\nthe exercise. Keep his face, hair, build, off-white T-shirt, deep green shorts,\nand white socks. Match the seed's hairstyle with broad, matte chestnut-brown\nshapes and faint shading at overlaps. Omit highlights, streaks, and individual\nstrands. Render the shirt and shorts with smooth color, broad shading, and only\nthe folds needed for the pose. Match the seed's plain, solid light warm gray\nslip-ons with smooth uppers and flat soles in the same color. Omit laces,\neyelets, seams, stripes, logos, tread, and texture. Use the same near-black\ncharcoal card background and softly cel-shaded 2D finish as the reference. Show\nthe whole body and all equipment, centered with generous padding, on a wide 2:1\ncanvas. Choose a clear, anatomically correct key position.\n\nNo text, labels, logos, watermark, scenery, panel borders, motion trail,\ncropped body parts, extra limbs, or extra equipment. Do not change the outfit,\ncharacter, colors, or art style."
+    },
+    {
+      "exercise": "Decline Dumbbell Flyes",
+      "variant": "female",
+      "output": "app/src/main/res/drawable-nodpi/exercise_db_284_female.webp",
+      "generated_source": "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-fe0d3704-a524-4775-9ec6-e9a6d43ea205.png",
+      "references": [
+        "art/exercise-images/style-seed.png",
+        "art/exercise-images/style-seed-female.png",
+        "/home/marcel/.codex/generated_images/01a22219-512c-7c93-a629-71e4d335a70d/exec-21901843-5b40-4d18-8ba1-9487dcb42231.png"
+      ],
+      "prompt": "Use case: stylized-concept\nAsset type: Lofit exercise card illustration, female variant\nInput image 1: strict Lofit style and palette reference.\nInput image 2: strict female character reference for face, hairstyle, build, and outfit.\nInput image 3: exact reference for the corrected exercise pose, equipment, camera view, scale, and composition.\n\nExercise: Decline Dumbbell Flyes\nCreate one polished wide 2:1 instructional illustration. Replace the man from image 3 with the same adult woman from image 2, preserving her matte chestnut-brown ponytail, off-white T-shirt, deep green shorts, white socks, and plain light warm gray slip-ons. Match the charcoal background, softly cel-shaded style, blue mat or equipment when present, and generous framing. Keep the entire athlete and the equipment visible. Both hands visibly grip separate dumbbells at chest level, with both arms tracing naturally from shoulder through a slightly bent elbow to a neutral wrist. Head at the low end of the bench, two ankles secured under the high roller pads.\nOne athlete and one pose. No text, labels, logos, watermark, border, scenery, motion trail, cropped parts, duplicate hands or feet, or extra equipment."
+    }
+  ]
+}
