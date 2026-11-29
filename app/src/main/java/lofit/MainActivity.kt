@@ -4432,7 +4432,11 @@ class MainActivity : AppCompatActivity() {
             if (workoutVoice.session.startFollowingCardio(item, plannedSet)) {
                 if (currentScreen == Screen.WORKOUT && route == Route.Root) {
                     render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
-                    revealNextWorkoutSet(plannedSet.id)
+                    activeHoldPlannedSetId?.let(workoutSetRows::get)?.doOnPreDraw { row ->
+                        val bounds = Rect()
+                        row.getDrawingRect(bounds)
+                        row.requestRectangleOnScreen(bounds, true)
+                    }
                 }
                 updateWorkoutNotification(force = true)
                 updateTimerVoice()
@@ -4480,6 +4484,7 @@ class MainActivity : AppCompatActivity() {
         if (!editingHistory && !completingHoldAutomatically) startRest(item)
     }
 
+    // LEGACY: Set completion only scrolls down when all following rows are clipped or hidden.
     private fun revealNextWorkoutSet(completedSetId: String) {
         if (currentScreen != Screen.WORKOUT || route != Route.Root) return
         val scroll = content.getChildAt(0) as? ScrollView ?: return

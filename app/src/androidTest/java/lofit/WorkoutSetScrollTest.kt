@@ -38,12 +38,27 @@ class WorkoutSetScrollTest {
         }
     }
 
-    private fun seed(timed: Boolean = false, rest: Int = 0, count: Int = 20) {
+    private fun seed(
+        timed: Boolean = false,
+        rest: Int = 0,
+        count: Int = 20,
+        cardio: Boolean = false,
+    ) {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
-            val movement = data.exercises.first { it.id == if (timed) "plank" else "bench-press" }
+            val exercise = data.exercises.first { it.id == if (timed) "plank" else "bench-press" }
+            val movement =
+                if (cardio) {
+                    exercise.copy(id = "scroll-cardio", custom = true, cardio = true).also {
+                        data.exercises.add(it)
+                    }
+                } else exercise
             val sets = MutableList(count) { PlannedSet(holdSeconds = 1) }
+            if (cardio) {
+                sets[9].holdSeconds = 3
+                sets[10].holdSeconds = 60
+            }
             data.activeWorkout =
                 WorkoutSession(
                     voiceCommandsEnabled = true,
@@ -99,6 +114,12 @@ class WorkoutSetScrollTest {
     private fun assertNextVisible() {
         row(11).perform(waitUntilMatches(isCompletelyDisplayed()))
         row(11).check(matches(isCompletelyDisplayed()))
+    }
+
+    private fun assertAutoStartedSetVisible() {
+        onView(isRoot())
+            .perform(waitUntilMatches(hasDescendant(withContentDescription("Stop set 11 hold"))))
+        assertNextVisible()
     }
 
     private fun assertFinishCancellationRestoresScroll(cancel: () -> Unit) {
@@ -261,6 +282,30 @@ class WorkoutSetScrollTest {
             onView(withContentDescription("Start set 10 hold")).perform(click())
             done(10).perform(waitUntilMatches(isChecked()))
             assertNextVisible()
+        }
+    }
+
+    @Test
+    fun immediateAutoStart_scrollsDownToRunningSet() {
+        seed(timed = true, cardio = true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            row(10).perform(position(0f))
+            row(11).check(matches(not(isCompletelyDisplayed())))
+            onView(withContentDescription("Start set 10 hold")).perform(click())
+            assertAutoStartedSetVisible()
+        }
+    }
+
+    @Test
+    fun immediateAutoStart_scrollsUpToRunningSet() {
+        seed(timed = true, count = 40, cardio = true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            row(10).perform(position(0f))
+            onView(withContentDescription("Start set 10 hold")).perform(click())
+            row(35).perform(position(0f))
+            row(11).check(matches(not(isDisplayed())))
+
+            assertAutoStartedSetVisible()
         }
     }
 }
