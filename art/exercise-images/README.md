@@ -2,11 +2,12 @@
 
 Use [`style-seed.png`](style-seed.png) as the first reference image for each
 new exercise image. It fixes the athlete, clothes, palette, background, and
-rendering style. An old exercise photo may be added as a second reference for
-pose and equipment only. Image generation is not pixel-deterministic; this
-seed makes separate generations visually consistent.
+rendering style. An existing illustration or exercise photo can provide a
+reference for the pose and equipment. The seed helps generations stay
+visually consistent.
 
-Use this prompt and replace only the four `{{...}}` fields:
+Use this prompt and fill in the four `{{...}}` fields. For gym machines, also
+append the prompt below.
 
 ```text
 Use case: stylized-concept
@@ -36,9 +37,36 @@ cropped body parts, extra limbs, or extra equipment. Do not change the outfit,
 character, colors, or art style.
 ```
 
-Keep the seed and prompt unchanged between images. Change only exercise, pose,
-equipment, and view. Always process the original generated PNG with the prep
-script, for both new images and regenerated replacements:
+## Gym machines
+
+Use the [Narrow Stance Leg Press illustration](../../app/src/main/res/drawable-nodpi/exercise_db_205.webp)
+as the machine style reference after the athlete seed. When regenerating an
+illustration, also include the existing exercise image as the pose and
+equipment reference.
+
+```text
+Match the leg press reference's simple machine rendering using this exercise's
+own machine design. Use smooth matte gray steel tubes, dark pads, broad planes
+of shading, and simple base rails that meet the floor directly. Leave clear
+floor space wherever the athlete plants their feet. Keep the structural
+supports, seat, pads, platforms, moving arms, and resistance
+mechanism needed for the exercise. Show where the cable or lever connects and
+keep any pivots visually simple. Include only the grips used in the pictured
+pose and only the working plates or weight stack that load the movement.
+Omit spare handles, side storage plates and pegs, visible screws and bolts,
+adjustment markings, decals, and separate feet, leveling pads, and floor flanges.
+Keep the machine stable and mechanically plausible.
+
+For a regeneration, preserve the existing athlete's position, joint angles,
+grip, and contact with the pads or footplate. Preserve the exercise phase,
+camera angle, and framing. Use a flat dark blue-gray background (#1B1F24)
+without texture or cast shadows so preparation can normalize it to app charcoal.
+```
+
+## Preparing images
+
+Always process the original generated PNG with the prep script, for both new
+images and regenerated replacements:
 
 ```sh
 ./scripts/prepare-exercise-image.sh generated.png exercise_lateral_raise
@@ -91,9 +119,10 @@ names. User-uploaded pictures keep priority over bundled illustrations.
 Use `style-seed.png` as the first reference, `style-seed-female.png` as the
 female character reference, and the original exercise illustration as the
 pose and equipment reference. Preserve the exercise, view, outfit, background,
-and rendering style. The female athlete has matte chestnut-brown hair tied
-behind her head. The ponytail stays hidden in a straight-on front view. Match
-her off-white T-shirt, deep green shorts, white socks, and plain gray slip-ons.
+and rendering style. Apply the same gym machine prompt when needed. The female
+athlete has matte chestnut-brown hair tied behind her head. The ponytail stays
+hidden in a straight-on front view. Match her off-white T-shirt, deep green
+shorts, white socks, and plain gray slip-ons.
 Keep only the folds needed for the pose.
 
 `female-variants.json` records every source, destination, exercise name, and
