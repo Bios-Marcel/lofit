@@ -1,5 +1,13 @@
 package lofit
 
+internal fun AppData.lastLoggedSetAt(exerciseIds: Set<String>): Long? =
+    history
+        .asSequence()
+        .flatMap { it.exercises.asSequence() }
+        .filter { it.exerciseId in exerciseIds }
+        .flatMap { it.sets.asSequence() }
+        .maxOfOrNull { it.completedAt }
+
 fun AppData.exercisesByRecency(includeUnused: Boolean = true): List<Exercise> {
     val lastUsedAt = exerciseLastSelectedAt.toMutableMap()
     history.forEach { workout ->

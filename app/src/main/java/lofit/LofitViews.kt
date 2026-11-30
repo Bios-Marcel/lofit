@@ -359,6 +359,7 @@ internal class LofitViews(
         onUseScaleChange: (Boolean) -> Unit = {},
         pauseEverySecondSet: () -> Boolean = { false },
         onPauseEverySecondSetChange: (Boolean) -> Unit = {},
+        onInfo: (() -> Unit)? = null,
     ): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -415,6 +416,12 @@ internal class LofitViews(
                                             onPauseEverySecondSetChange(!isChecked)
                                             true
                                         }
+                                    }
+                                }
+                                onInfo?.let { showInfo ->
+                                    menu.add("Info").setOnMenuItemClickListener {
+                                        showInfo()
+                                        true
                                     }
                                 }
                                 show()

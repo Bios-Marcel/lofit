@@ -1438,6 +1438,33 @@ class MainActivity : AppCompatActivity() {
         clearActiveHold()
     }
 
+    private fun showWorkoutExerciseInfo(exercise: Exercise) {
+        val data = repository.data
+        val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        fun date(time: Long?): String = time?.let { dateFormat.format(Date(it)) } ?: "Never"
+        fun primaryMuscle(movement: Exercise): String =
+            MuscleGroups.canonical(movement.primaryMuscle) ?: movement.primaryMuscle.trim()
+
+        val muscle = primaryMuscle(exercise)
+        val message = buildString {
+            if (muscle.isNotBlank() && muscle != "—") {
+                val exerciseIds =
+                    data.exercises
+                        .filter { primaryMuscle(it).equals(muscle, ignoreCase = true) }
+                        .mapTo(mutableSetOf()) { it.id }
+                append(
+                    "$muscle last trained as primary: ${date(data.lastLoggedSetAt(exerciseIds))}\n\n"
+                )
+            }
+            append("Exercise last done: ${date(data.lastLoggedSetAt(setOf(exercise.id)))}")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(exercise.name)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun workoutExerciseCard(
         workout: WorkoutSession,
         item: WorkoutExercise,
@@ -1463,6 +1490,9 @@ class MainActivity : AppCompatActivity() {
                         ui.exerciseActions(
                             exercise = exercise,
                             onRemove = onRemove,
+                            onInfo =
+                                if (editingHistory) null
+                                else ({ showWorkoutExerciseInfo(exercise) }),
                             onReorderHandleReady = onReorderHandleReady,
                             onSelectExercise = { placement ->
                                 openExercisePicker(

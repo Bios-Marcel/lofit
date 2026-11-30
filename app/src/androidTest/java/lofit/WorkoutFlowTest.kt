@@ -16,6 +16,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ListView
 import android.widget.ScrollView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -114,6 +115,116 @@ class WorkoutFlowTest {
             data.activeWorkout =
                 WorkoutSession(name = "Open workout", exercises = exercises.toMutableList())
             save()
+        }
+    }
+
+    @Test
+    fun exerciseInfoShowsLastLoggedExerciseAndPrimaryMuscleDates() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val benchTime = Instant.parse("2025-01-02T12:00:00Z").toEpochMilli()
+        val chestTime = Instant.parse("2025-01-03T12:00:00Z").toEpochMilli()
+        val secondaryTime = Instant.parse("2025-01-04T12:00:00Z").toEpochMilli()
+        fun done(id: String, time: Long): WorkoutExercise {
+            val plan = PlannedSet(weightKg = 20.0, reps = 8)
+            return WorkoutExercise(
+                exerciseId = id,
+                plannedSets = mutableListOf(plan),
+                sets =
+                    mutableListOf(
+                        LoggedSet(
+                            type = SetType.NORMAL,
+                            weightKg = 20.0,
+                            reps = 8,
+                            completedAt = time,
+                            plannedSetId = plan.id,
+                        )
+                    ),
+            )
+        }
+        LofitRepository(context).apply {
+            data.history.add(
+                WorkoutSession(
+                    name = "Recent workout",
+                    startedAt = chestTime - 60_000,
+                    completedAt = secondaryTime + 60_000,
+                    exercises =
+                        mutableListOf(
+                            done("push-up", chestTime),
+                            done("close-grip-push-up", secondaryTime),
+                            WorkoutExercise(exerciseId = "bench-press"),
+                        ),
+                )
+            )
+            data.history.add(
+                WorkoutSession(
+                    name = "Older workout",
+                    startedAt = benchTime - 60_000,
+                    completedAt = benchTime + 60_000,
+                    exercises = mutableListOf(done("bench-press", benchTime)),
+                )
+            )
+            saveHistory()
+        }
+        seedWorkout(done("bench-press", System.currentTimeMillis()))
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withText("Info")).perform(click())
+            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            val message =
+                "Chest last trained as primary: ${format.format(Date(chestTime))}\n\n" +
+                    "Exercise last done: ${format.format(Date(benchTime))}"
+            onView(withText(message)).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText("OK")).inRoot(isDialog()).perform(click())
+            onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun exerciseInfoShowsNeverWhenThereAreNoLoggedSets() {
+        val exercise =
+            Exercise(
+                id = "side-steps",
+                name = "Side steps",
+                type = ExerciseType.REPETITIONS,
+                asymmetric = true,
+                primaryMuscle = "",
+                secondaryMuscles = "",
+                custom = true,
+                cardio = true,
+            )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.exercises.add(exercise)
+            save()
+        }
+        seedWorkout(
+            WorkoutExercise(exerciseId = "bench-press"),
+            WorkoutExercise(exerciseId = exercise.id),
+        )
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withText("Info")).perform(click())
+            onView(withText("Chest last trained as primary: Never\n\nExercise last done: Never"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
+            onView(withText("OK")).inRoot(isDialog()).perform(click())
+
+            onView(withContentDescription("Options for Side steps")).perform(scrollTo(), click())
+            onView(withText("Info"))
+                .check { view, error ->
+                    if (error != null) throw error
+                    val menu =
+                        generateSequence(view.parent) { it.parent }
+                            .filterIsInstance<ListView>()
+                            .first()
+                    assertEquals(menu.count - 1, menu.getPositionForView(view))
+                }
+                .perform(click())
+            onView(withText("Exercise last done: Never"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
         }
     }
 
