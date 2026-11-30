@@ -4,12 +4,11 @@ import android.graphics.Rect
 import java.text.NumberFormat
 import java.time.LocalDate
 
-internal enum class FoodSection(val label: String) {
-    // LEGACY: Existing editor intents and saved navigation use the INGREDIENTS name.
-    INGREDIENTS("Items"),
-    RECIPES("Recipes"),
-    MEALS("Meals"),
-    STATISTICS("Statistics"),
+internal enum class FoodSection {
+    // LEGACY: Existing editor intents use the INGREDIENTS name.
+    INGREDIENTS,
+    RECIPES,
+    MEALS,
 }
 
 internal enum class FoodSpan(override val label: String, override val description: String) :

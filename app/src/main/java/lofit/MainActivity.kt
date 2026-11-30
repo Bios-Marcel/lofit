@@ -87,17 +87,14 @@ class MainActivity : AppCompatActivity() {
         const val HISTORY_PAGE_SIZE = 10
     }
 
-    private enum class Screen(val food: FoodSection? = null) {
+    private enum class Screen {
         HOME,
         WORKOUT,
         ROUTINES,
         EXERCISES,
         RECORDS,
         BODY_MEASUREMENTS,
-        INGREDIENTS(FoodSection.INGREDIENTS),
-        RECIPES(FoodSection.RECIPES),
-        MEALS(FoodSection.MEALS),
-        FOOD_STATISTICS(FoodSection.STATISTICS),
+        FOOD,
         HISTORY,
         LIVE_MEASUREMENT,
         SETTINGS,
@@ -194,11 +191,10 @@ class MainActivity : AppCompatActivity() {
             onCancel = ::navigateBack,
         )
     }
-    private var foodExpanded = false
     private val foodStore = lazy { FoodStore(this) }
     private val editFood =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK && currentScreen.food != null) render()
+            if (it.resultCode == RESULT_OK && currentScreen == Screen.FOOD) render()
         }
     private val foodScreens by lazy {
         FoodScreens(
@@ -573,12 +569,11 @@ class MainActivity : AppCompatActivity() {
                         Route.BodyMeasurementDetail(it)
                     } ?: Route.Root
         }
-        foodExpanded = savedInstanceState?.getBoolean("foodExpanded") ?: false
-        savedInstanceState?.getString("foodScreen")?.let {
-            currentScreen = Screen.valueOf(it)
+        savedInstanceState?.getString("foodScreen")?.let { screen ->
+            currentScreen = Screen.FOOD
             route = Route.Root
+            savedInstanceState.getBundle("foodState")?.let { foodScreens.restoreState(it, screen) }
         }
-        savedInstanceState?.getBundle("foodState")?.let(foodScreens::restoreState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         onBackPressedDispatcher.addCallback(
             this,
@@ -678,8 +673,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("foodExpanded", foodExpanded)
-        if (currentScreen.food != null) {
+        if (currentScreen == Screen.FOOD) {
             outState.putString("foodScreen", currentScreen.name)
             outState.putBundle("foodState", foodScreens.saveState())
         }
@@ -833,34 +827,39 @@ class MainActivity : AppCompatActivity() {
                 }
             )
             val states = arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf())
-            fun button(label: String, nested: Boolean = false, action: () -> Unit) =
-                ui.actionButton(label, secondary = true, action = action).apply {
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-                    setPadding(ui.dp(if (nested) 32 else 12), 0, ui.dp(12), 0)
-                    backgroundTintList =
-                        ColorStateList(
-                            states,
-                            intArrayOf(ui.color(R.color.charcoal_surface_high), Color.TRANSPARENT),
-                        )
-                    setTextColor(
-                        ColorStateList(
-                            states,
-                            intArrayOf(ui.color(R.color.coral), ui.color(R.color.cream)),
-                        )
-                    )
-                    layoutParams =
-                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52))
-                            .apply { bottomMargin = ui.dp(6) }
-                }
-            fun item(screen: Screen, label: String, parent: LinearLayout = menu) {
+            fun item(screen: Screen, label: String) {
                 val item =
-                    button(label, screen.food != null) {
-                        drawerLayout.closeDrawer(GravityCompat.START, false)
-                        openScreen(screen)
-                    }
+                    ui.actionButton(label, secondary = true) {
+                            drawerLayout.closeDrawer(GravityCompat.START, false)
+                            openScreen(screen)
+                        }
+                        .apply {
+                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                            textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+                            setPadding(ui.dp(12), 0, ui.dp(12), 0)
+                            backgroundTintList =
+                                ColorStateList(
+                                    states,
+                                    intArrayOf(
+                                        ui.color(R.color.charcoal_surface_high),
+                                        Color.TRANSPARENT,
+                                    ),
+                                )
+                            setTextColor(
+                                ColorStateList(
+                                    states,
+                                    intArrayOf(ui.color(R.color.coral), ui.color(R.color.cream)),
+                                )
+                            )
+                            layoutParams =
+                                LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ui.dp(52),
+                                    )
+                                    .apply { bottomMargin = ui.dp(6) }
+                        }
                 drawerMenuItems[screen] = item
-                parent.addView(item)
+                menu.addView(item)
             }
             item(Screen.HOME, getString(R.string.nav_workout))
             item(Screen.ROUTINES, getString(R.string.nav_routines))
@@ -868,29 +867,7 @@ class MainActivity : AppCompatActivity() {
             item(Screen.RECORDS, getString(R.string.nav_records))
             item(Screen.HISTORY, getString(R.string.nav_history))
             item(Screen.BODY_MEASUREMENTS, getString(R.string.nav_body_measurements))
-            val submenu = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            val food = button("Food") {}
-            fun updateSubmenu() {
-                food.stateDescription = if (foodExpanded) "Expanded" else "Collapsed"
-                food.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    0,
-                    0,
-                    if (foodExpanded) android.R.drawable.arrow_up_float
-                    else android.R.drawable.arrow_down_float,
-                    0,
-                )
-                submenu.visibility = if (foodExpanded) View.VISIBLE else View.GONE
-            }
-            food.setOnClickListener {
-                foodExpanded = !foodExpanded
-                updateSubmenu()
-            }
-            menu.addView(food)
-            menu.addView(submenu)
-            Screen.entries.forEach { screen ->
-                screen.food?.let { item(screen, it.label, submenu) }
-            }
-            updateSubmenu()
+            item(Screen.FOOD, "Food")
             item(Screen.LIVE_MEASUREMENT, getString(R.string.nav_live_measurement))
             item(Screen.SETTINGS, getString(R.string.nav_settings))
         }
@@ -1038,10 +1015,7 @@ class MainActivity : AppCompatActivity() {
             Screen.EXERCISES -> exerciseScreens.exercisesScreen()
             Screen.RECORDS -> records.recordsScreen()
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
-            Screen.INGREDIENTS,
-            Screen.RECIPES,
-            Screen.MEALS,
-            Screen.FOOD_STATISTICS -> foodScreens.page(currentScreen.food!!)
+            Screen.FOOD -> foodScreens.page()
             Screen.HISTORY -> historyScreen()
             Screen.LIVE_MEASUREMENT -> craneScaleScreens.liveScreen()
             Screen.SETTINGS -> settings.settingsScreen()
@@ -3788,7 +3762,7 @@ class MainActivity : AppCompatActivity() {
                         false
                     else {
                         repository.saveBodyWeight(savedWorkout, weight)
-                        if (currentScreen == Screen.FOOD_STATISTICS) render()
+                        if (currentScreen == Screen.FOOD && foodScreens.isLogging) render()
                         else refreshHealthHistory()
                         true
                     }
@@ -3963,6 +3937,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         currentScreen = screen
+        if (screen == Screen.FOOD) foodScreens.enterLogging()
         if (screen == Screen.HISTORY) historyPage = 0
         route = Route.Root
         routineDraft = null
@@ -3991,6 +3966,8 @@ class MainActivity : AppCompatActivity() {
                 showHome()
             } else {
                 currentScreen = previous.screen
+                if (currentScreen == Screen.FOOD && foodScreens.isLogging)
+                    foodScreens.enterLogging()
                 route = previous.route
                 routineDraft = previous.routineDraft
                 historyPage = previous.historyPage

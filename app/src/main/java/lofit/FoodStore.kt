@@ -234,10 +234,21 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
         }
     }
 
-    fun meals(id: String? = null): List<CookedMeal> {
-        val args = listOfNotNull(id).toTypedArray()
-        val itemFilter = if (id == null) "" else "WHERE meal = ?"
-        val mealFilter = if (id == null) "" else "WHERE id = ?"
+    fun meals(id: String? = null): List<CookedMeal> =
+        mealRows(if (id == null) "" else "WHERE id = ?", *listOfNotNull(id).toTypedArray())
+
+    fun mealsBetween(firstDay: LocalDate, lastDay: LocalDate): List<CookedMeal> =
+        mealRows("WHERE day BETWEEN ? AND ?", firstDay.toString(), lastDay.toString())
+
+    fun latestMealDayBefore(day: LocalDate): LocalDate? =
+        rows("SELECT day FROM meals WHERE day < ? ORDER BY day DESC LIMIT 1", day.toString()) {
+                LocalDate.parse(getString(0))
+            }
+            .firstOrNull()
+
+    private fun mealRows(mealFilter: String, vararg args: String): List<CookedMeal> {
+        val itemFilter =
+            if (mealFilter.isEmpty()) "" else "WHERE meal IN (SELECT id FROM meals $mealFilter)"
         val items =
             rows("SELECT * FROM meal_items $itemFilter ORDER BY rowid", *args) {
                     getString(0) to CookedItem(getString(1), amounts())

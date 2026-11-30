@@ -45,8 +45,12 @@ internal class FoodDailyTotalsView(
                 ),
             )
         )
-        addTileRow(listOf(limitGauge(salt, salt.valueIn(amounts), goals.saltLimit)))
-        addTileRow(listOf(limitGauge(sugar, sugar.valueIn(amounts), goals.sugarLimit)))
+        addTileRow(
+            listOf(
+                limitGauge(salt, salt.valueIn(amounts), goals.saltLimit),
+                limitGauge(sugar, sugar.valueIn(amounts), goals.sugarLimit),
+            )
+        )
         addView(ui.sectionTitle("Other totals"))
         FoodMetric.entries
             .filter { it != calories && it != protein && it != salt && it != sugar }
@@ -156,16 +160,18 @@ internal class FoodDailyTotalsView(
         val over = amount > limit
         val accent = if (over) ui.color(R.color.coral) else metric.graphColor
         val balance = metric.balanceText(limit - amount, "At limit")
-        fun line(start: View, end: View) =
-            LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                isBaselineAligned = false
-                addView(start, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = ui.dp(8) })
-                addView(end)
-            }
-
         return tile(metric).apply {
-            addView(line(metricLabel(metric), ui.titleText(metric.format(amount))))
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    isBaselineAligned = false
+                    addView(
+                        metricLabel(metric),
+                        LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = ui.dp(8) },
+                    )
+                    addView(ui.titleText(metric.format(amount)))
+                }
+            )
             addView(
                 LinearProgressIndicator(context).apply {
                     isIndeterminate = false
@@ -182,14 +188,11 @@ internal class FoodDailyTotalsView(
                     bottomMargin = ui.dp(4)
                 },
             )
+            addView(ui.metaText("Limit ${formatWeight(limit)} g"))
             addView(
-                line(
-                    ui.metaText("Limit ${formatWeight(limit)} g"),
-                    ui.metaText(if (over) balance else "$balance · ${percent.format(fraction)}")
-                        .apply {
-                            setTextColor(accent)
-                        },
-                )
+                ui.metaText(if (over) balance else "$balance · ${percent.format(fraction)}").apply {
+                    setTextColor(accent)
+                }
             )
         }
     }
