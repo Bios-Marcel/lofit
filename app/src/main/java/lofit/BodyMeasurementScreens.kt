@@ -1,6 +1,5 @@
 package lofit
 
-import android.app.DatePickerDialog
 import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
@@ -193,7 +192,7 @@ internal class BodyMeasurementScreens(
                         val dateButton = ui.smallButton(dateFormat.format(measuredOn)) {}
                         dateButton.contentDescription = "Measurement date"
                         dateButton.setOnClickListener {
-                            chooseDate(measuredOn) {
+                            ui.chooseDate(measuredOn) {
                                 measuredOn = it
                                 draftDate = it
                                 dateButton.text = dateFormat.format(it)
@@ -285,18 +284,6 @@ internal class BodyMeasurementScreens(
         return valid
     }
 
-    private fun chooseDate(current: LocalDate, selected: (LocalDate) -> Unit) {
-        DatePickerDialog(
-                context,
-                { _, year, month, day -> selected(LocalDate.of(year, month + 1, day)) },
-                current.year,
-                current.monthValue - 1,
-                current.dayOfMonth,
-            )
-            .apply { datePicker.maxDate = System.currentTimeMillis() }
-            .show()
-    }
-
     private fun edit(measurement: BodyMeasurement) {
         val field =
             ui.decimalField("cm").apply {
@@ -307,7 +294,7 @@ internal class BodyMeasurementScreens(
         val dateButton = ui.smallButton(dateFormat.format(measuredOn)) {}
         dateButton.contentDescription = "Edit measurement date"
         dateButton.setOnClickListener {
-            chooseDate(measuredOn) {
+            ui.chooseDate(measuredOn) {
                 measuredOn = it
                 dateButton.text = dateFormat.format(it)
             }

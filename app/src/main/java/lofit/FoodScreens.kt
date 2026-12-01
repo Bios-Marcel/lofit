@@ -1,6 +1,5 @@
 package lofit
 
-import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -428,7 +427,7 @@ internal class FoodScreens(
                 if (day == today) "Today"
                 else day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
             fun selectDay(date: LocalDate) {
-                statisticsDay = date.takeUnless { it == today }
+                statisticsDay = date.takeUnless { it == LocalDate.now() }
                 refresh()
             }
             fun addArrow(symbol: String, label: String, date: LocalDate) {
@@ -445,19 +444,7 @@ internal class FoodScreens(
             }
             addArrow("‹", "Previous day", day.minusDays(1))
             addView(
-                ui.smallButton(title) {
-                        DatePickerDialog(
-                                context,
-                                { _, year, month, dayOfMonth ->
-                                    selectDay(LocalDate.of(year, month + 1, dayOfMonth))
-                                },
-                                day.year,
-                                day.monthValue - 1,
-                                day.dayOfMonth,
-                            )
-                            .apply { datePicker.maxDate = System.currentTimeMillis() }
-                            .show()
-                    }
+                ui.smallButton(title) { ui.chooseDate(day, ::selectDay) }
                     .apply { minHeight = ui.dp(48) },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                     marginStart = ui.dp(6)

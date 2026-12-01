@@ -1,6 +1,5 @@
 package lofit
 
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -762,23 +761,10 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 val dateLabel = if (date == LocalDate.now()) "Today" else date.toString()
                 body.addView(
                     ui.smallButton("Meal date · $dateLabel") {
-                        DatePickerDialog(
-                                this,
-                                { _, year, month, day ->
-                                    draft.putString(
-                                        "day",
-                                        LocalDate.of(year, month + 1, day).toString(),
-                                    )
-                                    render()
-                                },
-                                date.year,
-                                date.monthValue - 1,
-                                date.dayOfMonth,
-                            )
-                            .apply {
-                                datePicker.maxDate = System.currentTimeMillis()
-                            }
-                            .show()
+                        ui.chooseDate(date) {
+                            draft.putString("day", it.toString())
+                            render()
+                        }
                     },
                     ui.foodSpacing(),
                 )

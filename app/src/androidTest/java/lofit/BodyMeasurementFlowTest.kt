@@ -13,6 +13,7 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.*
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyRightOf
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -135,11 +136,19 @@ class BodyMeasurementFlowTest {
             onView(withContentDescription("Edit circumference in centimeters"))
                 .perform(replaceText("31"))
             closeSoftKeyboard()
+            onView(withContentDescription("Edit measurement date")).perform(click())
+            val today = LocalDate.now()
+            val todayButton = withText(R.string.today)
+            val cancelButton = withText(android.R.string.cancel)
+            onView(cancelButton).check(isCompletelyRightOf(todayButton))
+            onView(withText(android.R.string.ok)).check(isCompletelyRightOf(cancelButton))
+            onView(todayButton).perform(click())
             onView(withText("Save")).perform(click())
+            val edited = LofitRepository(context).data.bodyMeasurements.first()
+            assertEquals(31.0, edited.centimeters, 0.0)
             assertEquals(
-                31.0,
-                LofitRepository(context).data.bodyMeasurements.first().centimeters,
-                0.0,
+                today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                edited.measuredAt,
             )
             onView(withContentDescription("Delete measurement ${saved.last().id}"))
                 .perform(scrollTo(), click())

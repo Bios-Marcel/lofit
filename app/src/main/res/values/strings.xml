@@ -9,6 +9,7 @@
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_live_measurement">Live Measurement</string>
+    <string name="today">Today</string>
     <string name="body_weight">Body weight: %1$s kg</string>
     <string name="average_heart_rate">♥ %1$d bpm · average</string>
     <string name="estimated_workout_time">Estimated workout time · %1$s</string>

@@ -15,6 +15,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.CheckBox
+import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.Filter
 import android.widget.FrameLayout
@@ -26,6 +27,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
@@ -34,6 +36,7 @@ import androidx.viewpager.widget.PagerAdapter
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import java.time.LocalDate
 import java.util.Locale
 
 private const val MAX_REST_SECONDS = 3_600
@@ -701,6 +704,47 @@ internal class LofitViews(
             minimumWidth = 0
             setPadding(dp(5), 0, dp(5), 0)
         }
+
+    fun chooseDate(current: LocalDate, onSelect: (LocalDate) -> Unit) {
+        val dialog = AlertDialog.Builder(activityContext).create()
+        val picker =
+            DatePicker(dialog.context).apply {
+                maxDate = System.currentTimeMillis()
+                updateDate(current.year, current.monthValue - 1, current.dayOfMonth)
+            }
+        val actions =
+            horizontalActions(
+                    smallButton(activityContext.getString(R.string.today)) {
+                        dialog.dismiss()
+                        onSelect(LocalDate.now())
+                    },
+                    smallButton(activityContext.getString(android.R.string.cancel), dialog::cancel),
+                    actionButton(activityContext.getString(android.R.string.ok)) {
+                        picker.clearFocus()
+                        val date = LocalDate.of(picker.year, picker.month + 1, picker.dayOfMonth)
+                        dialog.dismiss()
+                        onSelect(date)
+                    },
+                )
+                .apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        dialog.setView(
+            LinearLayout(dialog.context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(
+                    picker,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                addView(
+                    actions,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+        )
+        dialog.show()
+    }
 
     fun titleText(value: String): TextView =
         TextView(activityContext).apply {
