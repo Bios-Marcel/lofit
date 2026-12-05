@@ -14,14 +14,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
         val mapped = exercises.associate { remote ->
             val local =
-                data.exercises.firstOrNull { candidate ->
-                    sameMovement(candidate, remote) ||
-                        (ExerciseLoadMigration.matchesOldMovement(candidate, remote) &&
-                            sameMovement(
-                                candidate,
-                                remote.copy(name = candidate.name, weighted = candidate.weighted),
-                            ))
-                }
+                data.exercises.firstOrNull { candidate -> sameMovement(candidate, remote) }
                     ?: remote
                         .copy(id = UUID.randomUUID().toString(), custom = true)
                         .also(data.exercises::add)
@@ -34,29 +27,14 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
             exercises =
                 routine.exercises
                     .map { item ->
-                        val localId = mapped.getValue(item.exerciseId)
-                        val legacyId =
-                            item.exerciseId.takeIf {
-                                it != localId && ExerciseLoadMigration.exerciseId(it) == localId
-                            } ?: localId
                         WorkoutExercise(
-                            exerciseId = localId,
-                            note = ExerciseLoadMigration.note(legacyId, item.note),
+                            exerciseId = mapped.getValue(item.exerciseId),
+                            note = item.note,
                             tag = item.tag,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
-                            plannedSets =
-                                item.plannedSets
-                                    .map {
-                                        it.copy(
-                                            id = UUID.randomUUID().toString(),
-                                            actualHoldSeconds = null,
-                                            weightKg =
-                                                ExerciseLoadMigration.weight(legacyId, it.weightKg),
-                                        )
-                                    }
-                                    .toMutableList(),
+                            plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
                         )
                     }
                     .toMutableList(),

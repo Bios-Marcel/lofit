@@ -99,28 +99,15 @@ class LofitRepository(context: Context) {
             if (!exists(stateFile)) return AppData().also { write("[]", historyFile) }
             val root = JSONObject(stateFile.readFully().toString(Charsets.UTF_8))
             val version = root.optInt("schemaVersion", 0)
-            check(version in 4..SCHEMA_VERSION) { "Unsupported data schema: $version" }
+            check(version == SCHEMA_VERSION) { "Unsupported data schema: $version" }
             val history = JSONArray(historyFile.readFully().toString(Charsets.UTF_8))
-            // LEGACY: Schema 4 stored separate bodyweight, weighted and assisted exercise IDs.
-            val migrateLoads = version == 4
-            if (migrateLoads) {
-                ExerciseLoadMigration.migrateState(root)
-                history.mapObjects(ExerciseLoadMigration::migrateWorkout)
-            }
-            val loaded =
-                decode(root, history.mapObjects(::decodeWorkout).toMutableList(), migrateLoads)
+            val loaded = decode(root, history.mapObjects(::decodeWorkout).toMutableList())
             // LEGACY: Older saves kept body weight only on workouts. Backfill the cache once.
             if (!root.has("latestBodyWeight")) {
                 loaded.history.forEach { loaded.rememberBodyWeight(it) }
                 loaded.activeWorkout?.let(loaded::rememberBodyWeight)
                 root.put("latestBodyWeight", encodeBodyWeight(loaded.latestBodyWeight))
-                if (!migrateLoads) write(root.toString())
-            }
-            if (migrateLoads) {
-                // A retry can read migrated history under schema 4. Old IDs are replaced only once.
-                val state = encode(loaded).toString()
-                write(history.toString(), historyFile)
-                write(state)
+                write(root.toString())
             }
             loaded
         }
@@ -369,11 +356,7 @@ class LofitRepository(context: Context) {
             put("plannedSetId", set.plannedSetId ?: JSONObject.NULL)
         }
 
-    private fun decode(
-        root: JSONObject,
-        history: MutableList<WorkoutSession>,
-        migrateLoads: Boolean,
-    ): AppData {
+    private fun decode(root: JSONObject, history: MutableList<WorkoutSession>): AppData {
         val savedExercises = root.getJSONArray("exercises").mapObjects(::decodeExercise)
         val defaults = DefaultData.exercises()
         val defaultIds = defaults.mapTo(mutableSetOf()) { it.id }
@@ -461,8 +444,7 @@ class LofitRepository(context: Context) {
                     root.optString("biologicalGender", BiologicalGender.MALE.name)
                 ),
             onboardingComplete = root.optBoolean("onboardingComplete", false),
-            exerciseRecords =
-                decodeRecords(root.optJSONObject("exerciseRecords"), exercises, migrateLoads),
+            exerciseRecords = decodeRecords(root.optJSONObject("exerciseRecords"), exercises),
             exerciseLastSelectedAt =
                 mutableMapOf<String, Long>().apply {
                     root.optJSONObject("exerciseLastSelectedAt")?.let { timestamps ->
@@ -477,17 +459,14 @@ class LofitRepository(context: Context) {
     private fun decodeRecords(
         value: JSONObject?,
         exercises: List<Exercise>,
-        migrateLoads: Boolean,
     ): MutableMap<String, MutableList<ExerciseRecord>> {
         val records = mutableMapOf<String, MutableList<ExerciseRecord>>()
         if (value == null) return records
         val exercisesById = exercises.associateBy { it.id }
-        val mergedSets = mutableMapOf<Exercise, MutableList<LoggedSet>>()
-        value.keys().forEach { oldId ->
-            val exerciseId = if (migrateLoads) ExerciseLoadMigration.exerciseId(oldId) else oldId
+        value.keys().forEach { exerciseId ->
             val exercise = exercisesById[exerciseId] ?: return@forEach
             val entries =
-                value.getJSONArray(oldId).mapObjects { entry ->
+                value.getJSONArray(exerciseId).mapObjects { entry ->
                     val set = decodeLoggedSet(entry.getJSONObject("set"))
                     ExerciseRecord(
                         exercise = exercise,
@@ -501,22 +480,7 @@ class LofitRepository(context: Context) {
                                 },
                     )
                 }
-            if (migrateLoads && exerciseId in ExerciseCatalog.mergedLoadIds) {
-                val sets = mergedSets.getOrPut(exercise) { mutableListOf() }
-                entries.forEach { record ->
-                    listOfNotNull(record.set, record.volumeSet, record.bodyweightRepsSet).forEach {
-                        set ->
-                        sets.add(
-                            set.copy(weightKg = ExerciseLoadMigration.weight(oldId, set.weightKg))
-                        )
-                    }
-                }
-            } else if (entries.isNotEmpty()) {
-                records[exerciseId] = entries.toMutableList()
-            }
-        }
-        mergedSets.forEach { (exercise, sets) ->
-            records.appendExerciseRecords(exercise, sets.distinctBy { it.id })
+            if (entries.isNotEmpty()) records[exerciseId] = entries.toMutableList()
         }
         return records
     }

@@ -201,32 +201,24 @@ class SharedWorkoutPlanTest {
     }
 
     @Test
-    fun oldAndNewAssistedPlansUseTheMergedCatalogExercise() {
+    fun assistedPlanReusesCatalogExerciseAndKeepsNegativeLoad() {
         val data = AppData()
         val pullUp = data.exercises.single { it.id == "pull-up" }
-        val assistedPullUp =
-            pullUp.copy(
-                id = "machine-assisted-pull-up",
-                name = "Machine-assisted pull-up",
-                weighted = false,
+        val source =
+            WorkoutSession(
+                name = "Pull day",
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(
+                            exerciseId = pullUp.id,
+                            plannedSets = mutableListOf(PlannedSet(weightKg = -15.5)),
+                        )
+                    ),
             )
-        for ((exercise, load) in listOf(assistedPullUp to 15.5, pullUp to -15.5)) {
-            val source =
-                WorkoutSession(
-                    name = "Pull day",
-                    exercises =
-                        mutableListOf(
-                            WorkoutExercise(
-                                exerciseId = exercise.id,
-                                plannedSets = mutableListOf(PlannedSet(weightKg = load)),
-                            )
-                        ),
-                )
-            val payload = SharedWorkoutPlan.encode(source, listOf(exercise))
-            val item = SharedWorkoutPlan.decode(payload).startIn(data).exercises.single()
-            assertEquals(pullUp.id, item.exerciseId)
-            assertEquals(-15.5, item.plannedSets.single().weightKg, 0.0)
-        }
+        val payload = SharedWorkoutPlan.encode(source, listOf(pullUp))
+        val item = SharedWorkoutPlan.decode(payload).startIn(data).exercises.single()
+        assertEquals(pullUp.id, item.exerciseId)
+        assertEquals(-15.5, item.plannedSets.single().weightKg, 0.0)
         assertEquals(DefaultData.exercises().size, data.exercises.size)
     }
 

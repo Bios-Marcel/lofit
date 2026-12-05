@@ -324,7 +324,7 @@ class ExerciseRecencyTest {
     }
 
     @Test
-    fun routineMultiSelectSavesExercisesWithDefaultSets() {
+    fun routineMultiSelectUsesHistoryAndFallsBackToDefaultSets() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
@@ -346,8 +346,11 @@ class ExerciseRecencyTest {
                 listOf("bench-press", "plank"),
                 exercises.map { exercise -> exercise.exerciseId },
             )
-            assertTrue(exercises.all { exercise -> exercise.plannedSets.size == 3 })
-            assertTrue(exercises.last().plannedSets.all { set -> set.holdSeconds == 45 })
+            val (benchPress, plank) = exercises
+            val benchSet = benchPress.plannedSets.single()
+            assertEquals(20.0, benchSet.weightKg, 0.0)
+            assertEquals(8, benchSet.reps)
+            assertEquals(listOf(45, 45, 45), plank.plannedSets.map { it.holdSeconds })
         }
     }
 

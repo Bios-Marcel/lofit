@@ -893,8 +893,8 @@ class WorkoutFlowTest {
             onView(withText("Open .lofit file")).perform(click())
             awaitWindowText("Shared file plan")
             assertEquals(1, monitor.hits)
-            onView(withText("Shared file plan")).check(matches(isDisplayed()))
-            onView(withText("Start workout")).perform(click())
+            onView(withText("Shared file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText("Start workout")).inRoot(isDialog()).perform(click())
             val saved = LofitRepository(context).data.activeWorkout!!
             assertEquals("Shared file plan", saved.name)
             assertEquals(45, saved.defaultRestSeconds)

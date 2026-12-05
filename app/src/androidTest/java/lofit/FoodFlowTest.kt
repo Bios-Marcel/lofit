@@ -83,6 +83,10 @@ class FoodFlowTest {
 
     @Before
     fun setup() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // A service left by a workout test can keep using its own repository snapshot.
+        instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
+        instrumentation.waitForIdleSync()
         original = runCatching { state.readFully() }.getOrNull()
         LofitRepository(context).apply {
             data.onboardingComplete = true
