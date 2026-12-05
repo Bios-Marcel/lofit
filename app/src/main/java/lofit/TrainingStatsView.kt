@@ -41,7 +41,8 @@ internal class TrainingStatsView(
             "Calendar and training stats",
             listOf(
                 "Calendar" to ::calendarGrid,
-                "Weekly rhythm" to ::weeklyRhythmPage,
+                rhythmPage("Cardio", cardio = true),
+                rhythmPage("Strength", cardio = false),
                 "Muscle balance" to ::muscleBalancePage,
             ),
             calendarPage,
@@ -53,13 +54,16 @@ internal class TrainingStatsView(
             calendarPage = it
         }
 
-    private fun weeklyRhythmPage(): View {
-        val rhythm = data().history.weeklyRhythm()
+    private fun rhythmPage(trainingType: String, cardio: Boolean): Pair<String, () -> View> =
+        "$trainingType rhythm" to { weeklyRhythmPage(trainingType, data().weeklyRhythm(cardio)) }
+
+    private fun weeklyRhythmPage(trainingType: String, rhythm: WeeklyRhythm): View {
         val weekLabel = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+        val dayType = trainingType.lowercase(Locale.ROOT)
         return LinearLayout(activityContext).apply {
             orientation = LinearLayout.VERTICAL
             addView(
-                ui.titleText("Weekly rhythm").apply { gravity = Gravity.CENTER_VERTICAL },
+                ui.titleText("$trainingType rhythm").apply { gravity = Gravity.CENTER_VERTICAL },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(42)),
             )
             addView(
@@ -108,7 +112,7 @@ internal class TrainingStatsView(
                                 orientation = LinearLayout.VERTICAL
                                 gravity = Gravity.CENTER_HORIZONTAL
                                 contentDescription =
-                                    "Week of ${week.startsOn.format(weekLabel)}, ${week.days} training days"
+                                    "Week of ${week.startsOn.format(weekLabel)}, ${week.days} $dayType day${if (week.days == 1) "" else "s"}"
                                 addView(
                                     ui.accentText(week.days.toString()).apply {
                                         gravity = Gravity.CENTER

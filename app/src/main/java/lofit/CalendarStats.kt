@@ -15,17 +15,25 @@ data class WeeklyRhythm(
 )
 
 internal fun WorkoutSession.hasCardio(exercisesById: Map<String, Exercise>): Boolean =
-    exercises.any {
-        it.sets.isNotEmpty() && exercisesById[it.exerciseId]?.cardio == true
-    }
+    hasLoggedTraining(exercisesById, cardio = true)
 
-fun List<WorkoutSession>.weeklyRhythm(
+private fun WorkoutSession.hasLoggedTraining(
+    exercisesById: Map<String, Exercise>,
+    cardio: Boolean,
+): Boolean = exercises.any {
+    it.sets.isNotEmpty() && exercisesById[it.exerciseId]?.cardio == cardio
+}
+
+internal fun AppData.weeklyRhythm(
+    cardio: Boolean,
     today: LocalDate = LocalDate.now(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): WeeklyRhythm {
+    val exercisesById = exercises.associateBy { it.id }
     val trainingDays =
-        asSequence()
-            .filter { it.completedAt != null }
+        history
+            .asSequence()
+            .filter { it.completedAt != null && it.hasLoggedTraining(exercisesById, cardio) }
             .map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
             .toSet()
     val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

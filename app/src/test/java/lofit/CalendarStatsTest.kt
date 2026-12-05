@@ -62,24 +62,49 @@ class CalendarStatsTest {
     }
 
     @Test
-    fun rhythmCountsDistinctDaysAndUsesFourCompletedWeeksForAverage() {
+    fun rhythmsCountDistinctDaysByTrainingTypeAndAverageFourCompletedWeeks() {
+        val cardio = Exercise("run", "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
+        val strength = Exercise("plank", "Plank", ExerciseType.TIMED, false, "Core", "")
+        fun session(daysAgo: Long, vararg logged: Exercise, completed: Boolean = true) =
+            workout(today.minusDays(daysAgo), completed).apply {
+                logged.forEach { exercise ->
+                    exercises.add(
+                        WorkoutExercise(exerciseId = exercise.id, sets = mutableListOf(loggedSet()))
+                    )
+                }
+            }
         val history =
-            listOf(
-                workout(today.minusDays(1)),
-                workout(today.minusDays(1)),
-                workout(today.minusDays(2)),
-                workout(today.minusDays(7)),
-                workout(today.minusDays(8)),
-                workout(today.minusDays(14)),
-                workout(today.minusDays(28)),
-                workout(today, completed = false),
+            mutableListOf(
+                session(1, cardio, strength),
+                session(1, cardio),
+                session(2, cardio),
+                session(7, cardio),
+                session(8, strength),
+                session(14, cardio, strength),
+                session(28, strength),
+                session(0, cardio, strength, completed = false),
+                session(0, strength.copy(id = "missing")).apply {
+                    exercises.addAll(
+                        listOf(cardio, strength).map { exercise ->
+                            WorkoutExercise(
+                                exerciseId = exercise.id,
+                                plannedSets = mutableListOf(PlannedSet()),
+                            )
+                        }
+                    )
+                },
             )
+        val data = AppData(exercises = mutableListOf(cardio, strength), history = history)
 
-        val rhythm = history.weeklyRhythm(today, ZoneOffset.UTC)
+        val cardioRhythm = data.weeklyRhythm(cardio = true, today = today, zone = ZoneOffset.UTC)
+        val strengthRhythm = data.weeklyRhythm(cardio = false, today = today, zone = ZoneOffset.UTC)
 
-        assertEquals(listOf(0, 1, 0, 1, 2, 2), rhythm.weeks.map { it.days })
-        assertEquals(2, rhythm.thisWeekDays)
-        assertEquals(1.0, rhythm.previousFourWeekAverage, 0.0)
+        assertEquals(listOf(0, 0, 0, 1, 1, 2), cardioRhythm.weeks.map { it.days })
+        assertEquals(2, cardioRhythm.thisWeekDays)
+        assertEquals(0.5, cardioRhythm.previousFourWeekAverage, 0.0)
+        assertEquals(listOf(0, 1, 0, 1, 1, 1), strengthRhythm.weeks.map { it.days })
+        assertEquals(1, strengthRhythm.thisWeekDays)
+        assertEquals(0.75, strengthRhythm.previousFourWeekAverage, 0.0)
     }
 
     @Test
