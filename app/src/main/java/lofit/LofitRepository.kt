@@ -264,6 +264,7 @@ class LofitRepository(context: Context) {
                                     item.restSecondsOverride ?: JSONObject.NULL,
                                 )
                                 put("note", item.note)
+                                put("tag", item.tag)
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
                                     put("pauseEverySecondSet", item.pauseEverySecondSet)
@@ -334,6 +335,7 @@ class LofitRepository(context: Context) {
                                     item.sourceRoutineExerciseId ?: JSONObject.NULL,
                                 )
                                 put("note", item.note)
+                                put("tag", item.tag)
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
                                     put("pauseEverySecondSet", item.pauseEverySecondSet)
@@ -553,6 +555,8 @@ class LofitRepository(context: Context) {
                         RoutineExercise(
                             id = item.getString("id"),
                             note = item.optString("note", ""),
+                            // LEGACY: Exercises saved before tags are untagged.
+                            tag = item.optString("tag", "").trim().ifEmpty { null },
                             exerciseId = item.getString("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),
                             pauseEverySecondSet = item.optBoolean("pauseEverySecondSet", false),
@@ -629,6 +633,8 @@ class LofitRepository(context: Context) {
                         WorkoutExercise(
                             id = item.getString("id"),
                             note = item.optString("note", ""),
+                            // LEGACY: Exercises saved before tags are untagged.
+                            tag = item.optString("tag", "").trim().ifEmpty { null },
                             previousNote = item.optString("previousNote", ""),
                             exerciseId = item.getString("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),

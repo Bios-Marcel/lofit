@@ -5,6 +5,51 @@ import org.junit.Test
 
 class HistoryWorkoutsTest {
     @Test
+    fun historyStartsAndDerivedRoutinesUseLatestSetsForEachTag() {
+        fun bench(tag: String?, vararg weights: Double) =
+            WorkoutExercise(
+                exerciseId = "bench",
+                tag = tag,
+                sets =
+                    weights.map { LoggedSet(type = SetType.NORMAL, weightKg = it) }.toMutableList(),
+            )
+        val source =
+            WorkoutSession(
+                name = "Old workout",
+                completedAt = 100,
+                exercises =
+                    mutableListOf(bench("Paused", 60.0), bench(null, 70.0), bench("Wide", 40.0)),
+            )
+        val recent =
+            WorkoutSession(
+                name = "Recent workout",
+                completedAt = 200,
+                exercises = mutableListOf(bench("Paused", 65.0, 62.5), bench(null, 75.0)),
+            )
+        val newest =
+            WorkoutSession(
+                name = "Newest workout",
+                completedAt = 300,
+                exercises = mutableListOf(bench("Paused"), bench("Touch and go", 100.0)),
+            )
+        val data = AppData(history = mutableListOf(recent, source, newest))
+        val expected = listOf(listOf(65.0, 62.5), listOf(75.0), listOf(40.0))
+        val fresh = source.freshWorkout(data::latestHistorySets)
+        val routine = source.toRoutine(data::latestHistorySets)
+        val fromRoutine = data.workoutFromRoutine(routine)
+
+        assertEquals(expected, fresh.exercises.map { row -> row.plannedSets.map { it.weightKg } })
+        assertEquals(
+            expected,
+            fromRoutine.exercises.map { row -> row.plannedSets.map { it.weightKg } },
+        )
+        assertEquals(listOf("Paused", null, "Wide"), fresh.exercises.map { it.tag })
+        assertEquals(listOf("Paused", null, "Wide"), fromRoutine.exercises.map { it.tag })
+        assertEquals(0, fresh.setCount())
+        assertEquals(60.0, source.exercises.first().sets.single().weightKg, 0.0)
+    }
+
+    @Test
     fun freshWorkoutResetsSessionStateWithoutLinkingToTheOldRoutine() {
         val history =
             WorkoutSession(

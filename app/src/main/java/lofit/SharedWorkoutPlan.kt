@@ -42,6 +42,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                         WorkoutExercise(
                             exerciseId = localId,
                             note = ExerciseLoadMigration.note(legacyId, item.note),
+                            tag = item.tag,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
@@ -134,6 +135,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                     JSONObject()
                                         .put("movement", item.exerciseId)
                                         .put("note", item.effectiveNote)
+                                        .put("tag", item.tag)
                                         .put("manualMeasurement", item.manualMeasurement)
                                         .put("pauseEverySecondSet", item.pauseEverySecondSet)
                                         .put("rest", item.restSecondsOverride ?: JSONObject.NULL)
@@ -202,6 +204,8 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                 RoutineExercise(
                                     exerciseId = movement,
                                     note = e.optString("note", ""),
+                                    // LEGACY: Older shared plans have untagged exercises.
+                                    tag = e.optString("tag", "").trim().ifEmpty { null },
                                     manualMeasurement = e.optBoolean("manualMeasurement", false),
                                     pauseEverySecondSet =
                                         e.optBoolean("pauseEverySecondSet", false),

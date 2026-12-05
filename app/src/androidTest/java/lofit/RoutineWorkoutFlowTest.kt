@@ -115,6 +115,16 @@ class RoutineWorkoutFlowTest {
         onView(withText("Edit")).perform(scrollTo(), click())
     }
 
+    private fun setExerciseTag(name: String, current: String, next: String) {
+        onView(withContentDescription("Options for $name")).perform(scrollTo(), click())
+        onView(withText("Set tag")).perform(click())
+        onView(withHint("Tag"))
+            .inRoot(isDialog())
+            .check(matches(withText(current)))
+            .perform(replaceText(next))
+        onView(withText("Save")).inRoot(isDialog()).perform(click())
+    }
+
     private fun preparePairedRoutine(
         type: ExerciseType,
         leftWeight: Double = 10.0,
@@ -552,7 +562,66 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun sameRoutineHistoryWinsAndOpenWorkoutStillUsesNewestHistory() {
+    fun routineTagWithoutMatchingHistoryKeepsConfiguredSets() {
+        launch().use { scenario ->
+            editRoutine(scenario)
+            onView(withText("Add Exercise")).perform(scrollTo(), click())
+            onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
+            onView(withContentDescription("Add Plank")).perform(scrollTo(), click())
+            val goal = onView(allOf(withContentDescription("Set 1 Hold duration"), inCard("Plank")))
+            goal.perform(scrollTo(), replaceText("55"))
+            setExerciseTag("Plank", "", "  Long hold  ")
+            goal.check(matches(withText("55")))
+            onView(withText("Save routine")).perform(scrollTo(), click())
+            val plank = LofitRepository(context).data.routines.single().exercises.last()
+            assertEquals("Long hold", plank.tag)
+            assertEquals(55, plank.plannedSets.first().holdSeconds)
+        }
+    }
+
+    @Test
+    fun workoutTagSwitchesBetweenMatchingAndUntaggedHistory() {
+        LofitRepository(context).apply {
+            data.history.add(
+                WorkoutSession(
+                    name = "Paused bench",
+                    completedAt = 300,
+                    exercises =
+                        mutableListOf(
+                            WorkoutExercise(
+                                exerciseId = "bench-press",
+                                tag = "Paused",
+                                sets =
+                                    mutableListOf(
+                                        LoggedSet(type = SetType.NORMAL, weightKg = 55.0)
+                                    ),
+                            )
+                        ),
+                )
+            )
+            saveHistory()
+        }
+        launch().use { scenario ->
+            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+            val weight = onView(withContentDescription("Set 1 weight"))
+            weight.check(matches(withText("20")))
+            setExerciseTag("Bench press", "", "Paused")
+            weight.check(matches(withText("55")))
+            weight.perform(scrollTo(), replaceText("57"))
+            setExerciseTag("Bench press", "Paused", "New tag")
+            weight.check(matches(withText("57")))
+            scenario.recreate()
+            setExerciseTag("Bench press", "New tag", " ")
+            weight.check(matches(withText("20")))
+            assertNull(LofitRepository(context).data.activeWorkout!!.exercises.single().tag)
+        }
+    }
+
+    @Test
+    fun routineAndOpenWorkoutUseNewestMatchingHistory() {
         LofitRepository(context).apply {
             val source = data.routines.single()
             source.exercises.single().plannedSets.apply {
@@ -634,13 +703,13 @@ class RoutineWorkoutFlowTest {
         }
         launch().use {
             onView(withText("Start routine")).perform(scrollTo(), click())
-            onView(withContentDescription("Set 1 weight")).check(matches(withText("70")))
-            onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("8")))
+            onView(withContentDescription("Set 1 weight")).check(matches(withText("120")))
+            onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("2")))
             onView(withContentDescription("Set 4 row")).check(doesNotExist())
             onView(withText("Add exercise")).perform(scrollTo(), click())
             onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
             onView(withContentDescription("Add Plank")).perform(scrollTo(), click())
-            onView(withContentDescription("Set 1 Goal time")).check(matches(withText("45")))
+            onView(withContentDescription("Set 1 Goal time")).check(matches(withText("90")))
             onView(withText("Discard workout")).perform(scrollTo(), click())
             onView(withText("Discard workout")).inRoot(isDialog()).perform(click())
             onView(withText(R.string.start_workout)).perform(scrollTo(), click())
@@ -657,7 +726,7 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun routineWithoutOwnHistoryKeepsSavedSetsAndOpenWorkoutUsesLatestHistory() {
+    fun routineWithoutOwnHistoryRefreshesTargetsAndKeepsSetCounts() {
         LofitRepository(context).apply {
             val source = data.routines.single()
             source.exercises.single().plannedSets.apply {
@@ -738,16 +807,16 @@ class RoutineWorkoutFlowTest {
         launch().use {
             onView(withText("Start routine")).perform(scrollTo(), click())
             onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
-                .check(matches(withText("20")))
+                .check(matches(withText("200")))
             onView(allOf(withContentDescription("Set 2 weight"), inCard("Bench press")))
-                .check(matches(withText("60")))
+                .check(matches(withText("200")))
             onView(allOf(withContentDescription("Set 3 weight"), inCard("Bench press")))
-                .check(matches(withText("65")))
-            onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
-            onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("5")))
-            onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("3")))
-            onView(withContentDescription("Set 1 Goal time")).check(matches(withText("45")))
-            onView(withContentDescription("Set 2 Goal time")).check(matches(withText("60")))
+                .check(matches(withText("200")))
+            onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("2")))
+            onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("2")))
+            onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("2")))
+            onView(withContentDescription("Set 1 Goal time")).check(matches(withText("3m00")))
+            onView(withContentDescription("Set 2 Goal time")).check(matches(withText("3m00")))
             onView(allOf(withContentDescription("Set 4 row"), inCard("Bench press")))
                 .check(doesNotExist())
             onView(allOf(withContentDescription("Set 3 row"), inCard("Plank")))
@@ -775,7 +844,7 @@ class RoutineWorkoutFlowTest {
             onView(withContentDescription("Set 1 weight")).check(matches(withText("80")))
             onView(withContentDescription("Set 1 done")).perform(click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Update sets, weights and notes in Strength")).check(doesNotExist())
+            onView(withText("Update sets, notes and tags in Strength")).check(doesNotExist())
             onView(withText("Add new exercises to Strength")).check(doesNotExist())
             onView(withText("Finish and save")).perform(click())
             assertEquals(
@@ -809,11 +878,11 @@ class RoutineWorkoutFlowTest {
             // reload.
             assertNotNull(LofitRepository(context).data.activeWorkout!!.sourceRoutine)
             onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Update sets, weights and notes in Strength"))
+            onView(withText("Update sets, notes and tags in Strength"))
                 .check(matches(not(isChecked())))
             onView(withText("Add new exercises to Strength")).check(matches(not(isChecked())))
             if (includeUpdates)
-                onView(withText("Update sets, weights and notes in Strength")).perform(click())
+                onView(withText("Update sets, notes and tags in Strength")).perform(click())
             if (includeAdded) onView(withText("Add new exercises to Strength")).perform(click())
             onView(withText("Finish and save")).perform(scrollTo(), click())
             val data = LofitRepository(context).data
@@ -863,10 +932,10 @@ class RoutineWorkoutFlowTest {
             onView(withContentDescription("Set 1 weight")).perform(replaceText("85"))
             onView(withContentDescription("Set 1 done")).perform(click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Update sets, weights and notes in Strength")).perform(click())
+            onView(withText("Update sets, notes and tags in Strength")).perform(click())
             onView(withText("Cancel")).perform(click())
             onView(withText("Discard workout")).perform(scrollTo(), click())
-            onView(withText("Update sets, weights and notes in Strength")).check(doesNotExist())
+            onView(withText("Update sets, notes and tags in Strength")).check(doesNotExist())
             onView(withText("Discard workout")).inRoot(isDialog()).perform(click())
             val data = LofitRepository(context).data
             assertNull(data.activeWorkout)

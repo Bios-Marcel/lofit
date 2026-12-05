@@ -21,6 +21,7 @@ internal class RoutineScreens(
     private val onDelete: (String) -> Unit,
     private val onAddExercise: () -> Unit,
     private val onSelectExercise: (String, ExercisePlacement) -> Unit,
+    private val onTagChange: (RoutineExercise, String?) -> Unit,
     private val onSave: (String?) -> Unit,
     private val onCancel: (String?) -> Unit,
 ) {
@@ -141,9 +142,12 @@ internal class RoutineScreens(
                             ui.exerciseHeading(
                                 movement,
                                 large = true,
+                                tag = item.tag,
                                 actions =
                                     ui.exerciseActions(
                                         exercise = movement,
+                                        tag = item.tag,
+                                        onTagChange = { onTagChange(item, it) },
                                         onRemove = { removeExercise(item) },
                                         onReorderHandleReady = { handle = it },
                                         onSelectExercise = { placement ->

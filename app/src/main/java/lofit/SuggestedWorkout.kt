@@ -107,6 +107,7 @@ private fun AppData.suggestWorkout(
         workout.exercises.add(
             WorkoutExercise(
                 exerciseId = next.id,
+                tag = source.tag,
                 plannedSets = sets,
                 restSecondsOverride = source.restSecondsOverride,
                 previousNote = source.effectiveNote,

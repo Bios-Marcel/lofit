@@ -23,59 +23,24 @@ internal fun Routine.estimatedWorkoutSeconds(exercisesById: Map<String, Exercise
     return totalSeconds
 }
 
-/** Keep the routine's count and set kinds; refresh loads only from this routine's history. */
+/** Keep the routine's set structure and refresh targets from matching exercise history. */
 fun AppData.workoutFromRoutine(routine: Routine): WorkoutSession {
-    val exerciseCounts = routine.exercises.groupingBy { it.exerciseId }.eachCount()
     val items =
         routine.exercises
             .map { item ->
-                val previousExercise =
-                    lastKnownExercise(
-                        item.exerciseId,
-                        preferredRoutineId = routine.id,
-                        sameRoutineOnly = true,
-                        // Repeated rows can have different loads and notes for the same exercise.
-                        routineExerciseId =
-                            item.id.takeIf { exerciseCounts[item.exerciseId]!! > 1 },
-                    )
-                val latest = previousExercise?.plannedSets
+                val previous = lastKnownExercise(item.exerciseId, item.tag)
+                val plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList()
+                previous?.let { plannedSets.refreshSetTargets(it.plannedSets) }
                 WorkoutExercise(
                     exerciseId = item.exerciseId,
                     manualMeasurement = item.manualMeasurement,
                     pauseEverySecondSet = item.pauseEverySecondSet,
                     restSecondsOverride = item.restSecondsOverride,
                     sourceRoutineExerciseId = item.id,
-                    note = if (previousExercise == null) item.note else "",
-                    previousNote = previousExercise?.effectiveNote.orEmpty(),
-                    plannedSets =
-                        item.plannedSets
-                            .mapIndexed { index, saved ->
-                                // Match warm-ups, working sets, and sides before falling back to
-                                // row position.
-                                val matching =
-                                    latest
-                                        .orEmpty()
-                                        .filter { it.type == saved.type && it.side == saved.side }
-                                        .ifEmpty {
-                                            latest.orEmpty().filter { it.type == saved.type }
-                                        }
-                                val occurrence =
-                                    item.plannedSets.take(index).count {
-                                        it.type == saved.type && it.side == saved.side
-                                    }
-                                val previous =
-                                    if (matching.isNotEmpty())
-                                        matching.getOrNull(occurrence) ?: matching.last()
-                                    else latest?.getOrNull(index) ?: latest?.lastOrNull()
-                                saved.freshCopy().apply {
-                                    previous?.let {
-                                        weightKg = it.weightKg
-                                        reps = it.reps
-                                        holdSeconds = it.holdSeconds
-                                    }
-                                }
-                            }
-                            .toMutableList(),
+                    note = if (previous == null) item.note else "",
+                    previousNote = previous?.previousNote.orEmpty(),
+                    plannedSets = plannedSets,
+                    tag = item.tag,
                 )
             }
             .toMutableList()
@@ -88,6 +53,30 @@ fun AppData.workoutFromRoutine(routine: Routine): WorkoutSession {
             sourceRoutine = routine,
         )
     return workout.copy(sourceRoutine = workout.captureRoutineBaseline())
+}
+
+internal fun List<PlannedSet>.refreshSetTargets(
+    latest: List<PlannedSet>,
+    shouldUpdate: (PlannedSet) -> Boolean = { true },
+) {
+    if (latest.isEmpty()) return
+    val byKind = latest.groupBy { it.type }
+    val byKindAndSide = latest.groupBy { it.type to it.side }
+    val occurrences = mutableMapOf<Pair<SetType, Side>, Int>()
+    forEachIndexed { index, set ->
+        val key = set.type to set.side
+        val occurrence = occurrences.getOrDefault(key, 0)
+        occurrences[key] = occurrence + 1
+        if (!shouldUpdate(set)) return@forEachIndexed
+        // LEGACY: Preserve the prescription and match kinds and sides before using row position.
+        val matching = byKindAndSide[key] ?: byKind[set.type]
+        val previous =
+            if (matching != null) matching.getOrNull(occurrence) ?: matching.last()
+            else latest.getOrNull(index) ?: latest.last()
+        set.weightKg = previous.weightKg
+        set.reps = previous.reps
+        set.holdSeconds = previous.holdSeconds
+    }
 }
 
 /** Baseline uses workout row IDs, so repeated movements and later additions stay distinct. */
@@ -104,6 +93,7 @@ fun WorkoutSession.captureRoutineBaseline(): Routine? =
                         note = item.effectiveNote,
                         restSecondsOverride = item.restSecondsOverride,
                         plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
+                        tag = item.tag,
                     )
                 }
                 .toMutableList()
@@ -127,6 +117,7 @@ class RoutineWorkoutChanges(
                 saved.note = trained.effectiveNote
                 saved.manualMeasurement = trained.manualMeasurement
                 saved.pauseEverySecondSet = trained.pauseEverySecondSet
+                saved.tag = trained.tag
                 saved.plannedSets.clear()
                 saved.plannedSets.addAll(trained.plannedSets.map { it.freshCopy() })
             }
@@ -140,6 +131,7 @@ class RoutineWorkoutChanges(
                         note = item.effectiveNote,
                         restSecondsOverride = item.restSecondsOverride,
                         plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
+                        tag = item.tag,
                     )
                 routine.exercises.add(saved)
                 item.sourceRoutineExerciseId = saved.id
@@ -160,6 +152,7 @@ fun WorkoutSession.routineChanges(routines: List<Routine>): RoutineWorkoutChange
         if (
             initial.plannedSets.prescription() == item.plannedSets.prescription() &&
                 initial.note == item.effectiveNote &&
+                initial.tag == item.tag &&
                 initial.manualMeasurement == item.manualMeasurement &&
                 initial.pauseEverySecondSet == item.pauseEverySecondSet
         )

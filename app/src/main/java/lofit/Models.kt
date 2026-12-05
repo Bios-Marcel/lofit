@@ -108,6 +108,7 @@ data class WorkoutExercise(
     var previousNote: String = "",
     var manualMeasurement: Boolean = false,
     var pauseEverySecondSet: Boolean = false,
+    var tag: String? = null,
 ) {
     fun restSeconds(defaultRestSeconds: Int): Int = restSecondsOverride ?: defaultRestSeconds
 
@@ -253,7 +254,9 @@ data class WorkoutSession(
             Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     }
 
-    fun freshWorkout(): WorkoutSession =
+    fun freshWorkout(
+        setsFor: (WorkoutExercise) -> MutableList<PlannedSet> = WorkoutExercise::freshPlannedSets
+    ): WorkoutSession =
         WorkoutSession(
             name = name,
             defaultRestSeconds = defaultRestSeconds,
@@ -264,16 +267,19 @@ data class WorkoutSession(
                         WorkoutExercise(
                             exerciseId = item.exerciseId,
                             restSecondsOverride = item.restSecondsOverride,
-                            plannedSets = item.freshPlannedSets(),
+                            plannedSets = setsFor(item),
                             previousNote = item.effectiveNote,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
+                            tag = item.tag,
                         )
                     }
                     .toMutableList(),
         )
 
-    fun toRoutine(): Routine =
+    fun toRoutine(
+        setsFor: (WorkoutExercise) -> MutableList<PlannedSet> = WorkoutExercise::freshPlannedSets
+    ): Routine =
         Routine(
             name = name,
             defaultRestSeconds = defaultRestSeconds,
@@ -284,10 +290,11 @@ data class WorkoutSession(
                         RoutineExercise(
                             exerciseId = item.exerciseId,
                             restSecondsOverride = item.restSecondsOverride,
-                            plannedSets = item.freshPlannedSets(),
+                            plannedSets = setsFor(item),
                             note = item.effectiveNote,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
+                            tag = item.tag,
                         )
                     }
                     .toMutableList(),
@@ -334,6 +341,7 @@ data class RoutineExercise(
     var note: String = "",
     var manualMeasurement: Boolean = false,
     var pauseEverySecondSet: Boolean = false,
+    var tag: String? = null,
 )
 
 data class ExerciseRecord(
@@ -420,65 +428,44 @@ data class AppData(
             .also { activeWorkout = it }
     }
 
-    fun lastKnownSets(
-        exerciseId: String,
-        preferredRoutineId: String? = null,
-        sameRoutineOnly: Boolean = false,
-    ): MutableList<PlannedSet>? =
-        lastKnownExercise(exerciseId, preferredRoutineId, sameRoutineOnly)?.plannedSets
+    fun lastKnownSets(exerciseId: String, tag: String? = null): MutableList<PlannedSet>? =
+        latestHistoryExercise(exerciseId, tag)?.second?.freshPlannedSets()
 
-    // Saved prescriptions restrict history to their routine; newly added exercises can use other
-    // history.
-    fun lastKnownExercise(
+    internal fun latestHistorySets(item: WorkoutExercise): MutableList<PlannedSet> =
+        lastKnownSets(item.exerciseId, item.tag) ?: item.freshPlannedSets()
+
+    private fun latestHistoryExercise(
         exerciseId: String,
-        preferredRoutineId: String? = null,
-        sameRoutineOnly: Boolean = false,
-        routineExerciseId: String? = null,
-    ): WorkoutExercise? =
+        tag: String?,
+    ): Pair<WorkoutSession, WorkoutExercise>? =
         history
-            .withIndex()
-            .filter { !sameRoutineOnly || it.value.sourceRoutine?.id == preferredRoutineId }
-            .sortedWith(
-                compareByDescending<IndexedValue<WorkoutSession>> {
-                        preferredRoutineId != null &&
-                            it.value.sourceRoutine?.id == preferredRoutineId
-                    }
-                    .thenByDescending { it.value.completedAt ?: it.value.startedAt }
-                    .thenByDescending { it.index }
-            )
-            .firstNotNullOfOrNull { (_, workout) ->
+            .asReversed()
+            .asSequence()
+            .mapNotNull { workout ->
                 workout.exercises
                     .lastOrNull {
-                        it.exerciseId == exerciseId &&
-                            it.sets.isNotEmpty() &&
-                            (routineExerciseId == null ||
-                                it.sourceRoutineExerciseId == routineExerciseId)
+                        it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
                     }
                     ?.let { workout to it }
             }
-            ?.let { (workout, item) ->
-                WorkoutExercise(
-                    exerciseId = item.exerciseId,
-                    previousNote = item.effectiveNote,
-                    pauseEverySecondSet = item.pauseEverySecondSet,
-                    restSecondsOverride =
-                        if (preferredRoutineId == null) null
-                        // LEGACY: Routine workouts retain the previous exercise's effective rest.
-                        else item.restSecondsOverride ?: workout.defaultRestSeconds,
-                    plannedSets =
-                        item.sets
-                            .map { set ->
-                                PlannedSet(
-                                    type = set.type,
-                                    weightKg = set.weightKg,
-                                    reps = set.reps,
-                                    holdSeconds = set.holdSeconds,
-                                    side = set.side,
-                                )
-                            }
-                            .toMutableList(),
-                )
-            }
+            .maxByOrNull { (workout, _) -> workout.completedAt ?: workout.startedAt }
+
+    fun lastKnownExercise(
+        exerciseId: String,
+        tag: String? = null,
+        copyRest: Boolean = false,
+    ): WorkoutExercise? {
+        val (workout, item) = latestHistoryExercise(exerciseId, tag) ?: return null
+        return WorkoutExercise(
+            exerciseId = exerciseId,
+            tag = tag,
+            previousNote = item.effectiveNote,
+            pauseEverySecondSet = item.pauseEverySecondSet,
+            restSecondsOverride =
+                if (copyRest) item.restSeconds(workout.defaultRestSeconds) else null,
+            plannedSets = item.freshPlannedSets(),
+        )
+    }
 
     // Append snapshots only when a workout is saved; never rebuild records from history.
     fun recordWorkout(workout: WorkoutSession) {

@@ -127,19 +127,28 @@ class RoutineWorkoutsTest {
     }
 
     @Test
-    fun sameRoutineHistoryWinsOverNewerOpenAndOtherRoutineWorkouts() {
+    fun newestMatchingHistoryWinsOverOlderRoutineWorkouts() {
         val saved = routine()
         val other = Routine(name = saved.name)
         val data = AppData(routines = mutableListOf(saved))
-        fun session(at: Long, source: Routine?, weight: Double, count: Int) =
+        fun session(
+            at: Long,
+            source: Routine?,
+            weight: Double,
+            count: Int,
+            note: String = "",
+            restSeconds: Int = 120,
+        ) =
             WorkoutSession(
                 name = saved.name,
                 completedAt = at,
                 sourceRoutine = source,
+                defaultRestSeconds = restSeconds,
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
                             exerciseId = "bench",
+                            note = note,
                             sets =
                                 MutableList(count) {
                                     LoggedSet(type = SetType.NORMAL, weightKg = weight, reps = 7)
@@ -151,20 +160,25 @@ class RoutineWorkoutsTest {
             listOf(
                 session(500, other, 150.0, 4),
                 session(100, saved, 50.0, 1),
-                session(600, null, 120.0, 5),
-                session(300, saved, 70.0, 2),
+                session(600, null, 120.0, 5, note = "Open workout cue", restSeconds = 90),
+                session(300, saved, 70.0, 2, note = "Routine cue", restSeconds = 45),
                 session(700, saved, 0.0, 0),
             )
         )
-        val sets = data.workoutFromRoutine(saved).exercises.single().plannedSets
-        assertEquals(List(3) { 70.0 }, sets.map { it.weightKg })
+        val started = data.workoutFromRoutine(saved).exercises.single()
+        val added = data.lastKnownExercise("bench", copyRest = true)!!
+        val sets = started.plannedSets
+        assertEquals(List(3) { 120.0 }, sets.map { it.weightKg })
         assertEquals(List(3) { 7 }, sets.map { it.reps })
-        assertEquals(5, data.lastKnownExercise("bench")!!.plannedSets.size)
+        assertEquals("Open workout cue", started.previousNote)
+        assertEquals("Open workout cue", added.previousNote)
+        assertEquals(90, added.restSecondsOverride)
+        assertEquals(5, added.plannedSets.size)
         assertEquals(List(5) { 120.0 }, data.lastKnownSets("bench")!!.map { it.weightKg })
     }
 
     @Test
-    fun missingRoutineExerciseHistoryUsesSavedPrescription() {
+    fun routineWithoutOwnLoggedSetsUsesLatestMatchingHistory() {
         val saved = routine()
         saved.exercises.add(
             RoutineExercise(
@@ -229,13 +243,14 @@ class RoutineWorkoutsTest {
                     ),
             )
         val workout = data.workoutFromRoutine(saved)
-        assertEquals(List(3) { 70.0 }, workout.exercises.first().plannedSets.map { it.weightKg })
-        assertEquals(30, workout.exercises.last().plannedSets.single().holdSeconds)
+        assertEquals(List(3) { 120.0 }, workout.exercises.first().plannedSets.map { it.weightKg })
+        assertEquals(90, workout.exercises.last().plannedSets.single().holdSeconds)
     }
 
     @Test
-    fun routineWithoutOwnHistoryUsesExactSavedPrescriptionDespiteOtherHistory() {
+    fun routineWithoutMatchingTagKeepsExactSavedPrescription() {
         val saved = routine()
+        saved.exercises.single().tag = "Competition"
         saved.exercises.single().plannedSets.apply {
             clear()
             add(
@@ -339,14 +354,14 @@ class RoutineWorkoutsTest {
     fun routineExerciseCopiesPreviousEffectiveRest() {
         val saved = routine()
         val data = data(saved)
-        assertEquals(45, data.lastKnownExercise("bench", saved.id)!!.restSecondsOverride)
+        assertEquals(45, data.lastKnownExercise("bench", copyRest = true)!!.restSecondsOverride)
         data.history.single().defaultRestSeconds = 75
         data.history.single().exercises.single().restSecondsOverride = null
-        assertEquals(75, data.lastKnownExercise("bench", saved.id)!!.restSecondsOverride)
+        assertEquals(75, data.lastKnownExercise("bench", copyRest = true)!!.restSecondsOverride)
     }
 
     @Test
-    fun notesUseSavedRoutineUntilItsOwnPreviousSetsAreAvailable() {
+    fun notesUseSavedRoutineUntilMatchingHistoryIsAvailable() {
         val saved = routine()
         saved.exercises.single().note = "Keep elbows tucked"
         val data = AppData(routines = mutableListOf(saved))
@@ -368,10 +383,8 @@ class RoutineWorkoutsTest {
                     ),
             )
         data.history.add(previous)
-        assertEquals("Keep elbows tucked", data.workoutFromRoutine(saved).exercises.single().note)
         assertEquals("", data.lastKnownExercise("bench")!!.note)
         assertEquals("Pause at the bottom", data.lastKnownExercise("bench")!!.previousNote)
-        data.history[0] = previous.copy(sourceRoutine = saved)
         val workout = data.workoutFromRoutine(saved)
         assertEquals("", workout.exercises.single().note)
         assertEquals("Pause at the bottom", workout.exercises.single().previousNote)

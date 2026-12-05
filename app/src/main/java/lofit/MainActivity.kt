@@ -235,6 +235,14 @@ class MainActivity : AppCompatActivity() {
             onSelectExercise = { id, placement ->
                 openExercisePicker(PickerTarget.ROUTINE, id, placement)
             },
+            onTagChange = { item, tag ->
+                item.tag = tag
+                repository.data.lastKnownSets(item.exerciseId, tag)?.let { latest ->
+                    item.plannedSets.clear()
+                    item.plannedSets.addAll(latest)
+                }
+                render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
+            },
             onSave = ::saveRoutineDraft,
             onCancel = ::cancelRoutineEditor,
         )
@@ -1460,9 +1468,37 @@ class MainActivity : AppCompatActivity() {
                     exercise,
                     large = true,
                     showMuscle = false,
+                    tag = item.tag,
                     actions =
                         ui.exerciseActions(
                             exercise = exercise,
+                            tag = item.tag,
+                            onTagChange = { tag ->
+                                item.tag = tag
+                                repository.data.lastKnownSets(item.exerciseId, tag)?.let { latest ->
+                                    val runningHold = activeHoldPlannedSetId
+                                    val liveSet = liveWorkoutMeasurement.active?.set?.id
+                                    if (
+                                        item.sets.isEmpty() &&
+                                            item.plannedSets.none {
+                                                it.id == runningHold || it.id == liveSet
+                                            }
+                                    ) {
+                                        item.plannedSets.clear()
+                                        item.plannedSets.addAll(latest)
+                                    } else {
+                                        item.plannedSets.refreshSetTargets(latest) {
+                                            it.id != runningHold &&
+                                                it.id != liveSet &&
+                                                loggedSetFor(item, it) == null
+                                        }
+                                    }
+                                }
+                                saveChanges()
+                                render(
+                                    restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY
+                                )
+                            },
                             onRemove = onRemove,
                             onInfo =
                                 if (editingHistory) null
@@ -1900,10 +1936,13 @@ class MainActivity : AppCompatActivity() {
                             exercise(anchor.exerciseId)
                                 ?.let(movements.single()::canKeepLoggedSetsFrom) == true
                     val added = movements.map { movement ->
+                        val tag = anchor?.tag.takeIf { replacing }
                         val previous =
                             repository.data.lastKnownExercise(
                                 movement.id,
-                                preferredRoutineId = workout.sourceRoutine?.id,
+                                tag = tag,
+                                // LEGACY: Open workouts use their own default rest for additions.
+                                copyRest = workout.sourceRoutine != null,
                             )
                         if (keepLoggedSets) {
                             anchor.copy(exerciseId = movement.id)
@@ -1914,6 +1953,7 @@ class MainActivity : AppCompatActivity() {
                                 anchor.plannedSets.filter { loggedSetFor(anchor, it) == null }
                             WorkoutExercise(
                                 exerciseId = movement.id,
+                                tag = tag,
                                 restSecondsOverride = anchor.restSecondsOverride,
                                 pauseEverySecondSet =
                                     movement.asymmetric && anchor.pauseEverySecondSet,
@@ -1990,16 +2030,19 @@ class MainActivity : AppCompatActivity() {
                                         anchor.plannedSets,
                                         exercise(anchor.exerciseId) ?: return,
                                         movement,
-                                        repository.data.lastKnownSets(movement.id).orEmpty(),
+                                        repository.data
+                                            .lastKnownSets(movement.id, anchor.tag)
+                                            .orEmpty(),
                                     ),
                             )
                         else
                             RoutineExercise(
                                 exerciseId = movement.id,
                                 plannedSets =
-                                    MutableList(3) {
-                                        PlannedSet(holdSeconds = movement.minimumHoldSeconds)
-                                    },
+                                    repository.data.lastKnownSets(movement.id)
+                                        ?: MutableList(3) {
+                                            PlannedSet(holdSeconds = movement.minimumHoldSeconds)
+                                        },
                             )
                     }
                     val insertionIndex =
@@ -2461,13 +2504,13 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         menu.add("Derive Routine").setOnMenuItemClickListener {
-                            routineDraft = workout.toRoutine()
+                            routineDraft = workout.toRoutine(repository.data::latestHistorySets)
                             route = Route.RoutineEditor(null)
                             render()
                             true
                         }
                         menu.add("Start new workout").setOnMenuItemClickListener {
-                            startWorkout(workout.freshWorkout())
+                            startWorkout(workout.freshWorkout(repository.data::latestHistorySets))
                             true
                         }
                         if (repository.data.debugMode) {
@@ -2674,7 +2717,12 @@ class MainActivity : AppCompatActivity() {
                         exerciseCards.addView(
                             ui.card(horizontalPadding = 0) {
                                 addView(
-                                    ui.exerciseHeading(movement, large = true, showMuscle = false)
+                                    ui.exerciseHeading(
+                                            movement,
+                                            large = true,
+                                            showMuscle = false,
+                                            tag = item.tag,
+                                        )
                                         .apply {
                                             contentDescription = "View ${movement.name} trend"
                                             setOnClickListener { openExerciseTrend(movement.id) }
@@ -2862,7 +2910,7 @@ class MainActivity : AppCompatActivity() {
                 routineChanges
                     ?.takeIf { it.changed.isNotEmpty() }
                     ?.let {
-                        updateChoice("Update sets, weights and notes in ${it.routine.name}")
+                        updateChoice("Update sets, notes and tags in ${it.routine.name}")
                     }
             val includeAdded =
                 routineChanges

@@ -96,7 +96,7 @@ class ExerciseNotesTest {
                 .check(matches(withText("Pause at bottom\nBreathe out")))
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Update sets, weights and notes in Strength"))
+            onView(withText("Update sets, notes and tags in Strength"))
                 .check(matches(not(isChecked())))
             onView(withText("Finish and save")).perform(scrollTo(), click())
             val data = LofitRepository(context).data

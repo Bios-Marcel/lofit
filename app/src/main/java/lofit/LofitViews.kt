@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -331,6 +332,7 @@ internal class LofitViews(
         large: Boolean,
         showMuscle: Boolean = true,
         actions: View? = null,
+        tag: String? = null,
     ): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -347,6 +349,14 @@ internal class LofitViews(
                     addView(titleText(exercise.name))
                     if (showMuscle)
                         addView(metaText(if (exercise.cardio) "Cardio" else exercise.primaryMuscle))
+                    tag?.let {
+                        addView(
+                            metaText(it).apply {
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            }
+                        )
+                    }
                 },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
@@ -355,6 +365,8 @@ internal class LofitViews(
 
     fun exerciseActions(
         exercise: Exercise,
+        tag: String?,
+        onTagChange: (String?) -> Unit,
         onRemove: () -> Unit,
         onReorderHandleReady: (View) -> Unit,
         onSelectExercise: (ExercisePlacement) -> Unit,
@@ -401,6 +413,10 @@ internal class LofitViews(
                                     onSelectExercise(ExercisePlacement.BELOW)
                                     true
                                 }
+                                menu.add("Set tag").setOnMenuItemClickListener {
+                                    showExerciseTagDialog(tag, onTagChange)
+                                    true
+                                }
                                 useScale?.let { checked ->
                                     menu.add("Use crane scale").apply {
                                         isCheckable = true
@@ -434,6 +450,32 @@ internal class LofitViews(
                 LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) },
             )
         }
+
+    private fun showExerciseTagDialog(tag: String?, onTagChange: (String?) -> Unit) {
+        val input =
+            textField("Tag").apply {
+                setText(tag.orEmpty())
+                setSelection(length())
+            }
+        AlertDialog.Builder(activityContext)
+            .setTitle("Exercise tag")
+            .setView(
+                LinearLayout(activityContext).apply {
+                    setPadding(dp(24), dp(8), dp(24), dp(8))
+                    addView(
+                        input,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                }
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val value = input.text.toString().trim().ifEmpty { null }
+                if (value != tag) onTagChange(value)
+            }
+            .show()
+    }
 
     fun exerciseThumbnail(exercise: Exercise, width: Int, height: Int): View {
         val resource = exercisePictures.bundledResource(exercise, biologicalGender())
