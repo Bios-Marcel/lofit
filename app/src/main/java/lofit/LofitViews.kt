@@ -49,7 +49,7 @@ internal class LofitViews(
     private val biologicalGender: () -> BiologicalGender,
 ) {
     fun page(
-        title: String,
+        title: String? = null,
         subtitle: String? = null,
         headerEnd: View? = null,
         onTitleChange: ((String) -> Unit)? = null,
@@ -61,43 +61,47 @@ internal class LofitViews(
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(20))
             }
-        body.addView(
-            LinearLayout(activityContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = if (headerEnd is TextView) Gravity.TOP else Gravity.CENTER_VERTICAL
-                addView(
-                    LinearLayout(activityContext).apply {
-                        orientation = LinearLayout.VERTICAL
-                        addView(
-                            if (onTitleChange != null) editableTitle(title, onTitleChange)
-                            else
-                                titleText(title).apply {
-                                    textSize = 26f
-                                    setPadding(0, dp(5), 0, 0)
-                                }
-                        )
-                        baselineAlignedChildIndex = 0
-                        subtitle?.let {
-                            addView(metaText(it).apply { setPadding(0, 0, 0, dp(10)) })
-                        }
-                    },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
-                headerEnd?.let {
+        if (title != null || subtitle != null || headerEnd != null) {
+            body.addView(
+                LinearLayout(activityContext).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = if (headerEnd is TextView) Gravity.TOP else Gravity.CENTER_VERTICAL
                     addView(
-                        it,
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply {
-                                marginStart = dp(12)
-                                bottomMargin = dp(5)
-                            },
+                        LinearLayout(activityContext).apply {
+                            orientation = LinearLayout.VERTICAL
+                            if (title != null) {
+                                addView(
+                                    if (onTitleChange != null) editableTitle(title, onTitleChange)
+                                    else
+                                        titleText(title).apply {
+                                            textSize = 26f
+                                            setPadding(0, dp(5), 0, 0)
+                                        }
+                                )
+                                baselineAlignedChildIndex = 0
+                            }
+                            subtitle?.let {
+                                addView(metaText(it).apply { setPadding(0, 0, 0, dp(10)) })
+                            }
+                        },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                     )
+                    headerEnd?.let {
+                        addView(
+                            it,
+                            LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                )
+                                .apply {
+                                    marginStart = dp(12)
+                                    bottomMargin = dp(5)
+                                },
+                        )
+                    }
                 }
-            }
-        )
+            )
+        }
         build(body)
         return if (scrollable) {
             ScrollView(activityContext).apply {

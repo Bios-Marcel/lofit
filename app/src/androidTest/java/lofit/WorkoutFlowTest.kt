@@ -584,6 +584,7 @@ class WorkoutFlowTest {
         try {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_workout)).check(matches(withText("Home"))).perform(click())
+            onView(withText("Ready to move?")).check(doesNotExist())
             listOf(
                     R.string.nav_routines,
                     R.string.nav_exercises,
@@ -595,7 +596,7 @@ class WorkoutFlowTest {
                     onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
                     onView(allOf(withText(tab), isClickable())).perform(click())
                     pressBack()
-                    onView(withText("Ready to move?")).check(matches(isDisplayed()))
+                    onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
                 }
 
             pressBackUnconditionally()
@@ -603,11 +604,11 @@ class WorkoutFlowTest {
             instrumentation.runOnMainSync { assertFalse(activity.hasWindowFocus()) }
 
             context.startActivity(intent)
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_settings)).perform(click())
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -637,7 +638,7 @@ class WorkoutFlowTest {
             onView(withText("Create routine")).check(matches(isDisplayed()))
             assertTrue(LofitRepository(context).data.routines.isEmpty())
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -659,7 +660,7 @@ class WorkoutFlowTest {
             pressBack()
             onView(withText("Create routine")).check(matches(isDisplayed()))
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -680,7 +681,7 @@ class WorkoutFlowTest {
             pressBack()
             onView(withText("Health data privacy")).check(matches(isDisplayed()))
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -711,7 +712,7 @@ class WorkoutFlowTest {
         try {
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(isDisplayed()))
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withText("Active workout")).check(matches(isDisplayed()))
             onView(withText("Resume workout"))
                 .check(matches(isDisplayed()))
@@ -724,7 +725,7 @@ class WorkoutFlowTest {
             val storedState = context.repositoryStateFile.readText()
 
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withContentDescription("Open active workout")).perform(click())
             onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
@@ -732,7 +733,7 @@ class WorkoutFlowTest {
 
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_workout)).perform(click())
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             val notification =
                 context
                     .getSystemService(NotificationManager::class.java)
@@ -744,7 +745,7 @@ class WorkoutFlowTest {
             onView(withText("Finish workout")).perform(scrollTo(), click())
             onView(withText("Export to Hevy")).check(matches(not(isChecked())))
             onView(withText("Finish and save")).perform(click())
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withContentDescription("Open active workout")).check(doesNotExist())
             onView(withText(R.string.start_workout))
                 .perform(scrollTo())
@@ -811,7 +812,7 @@ class WorkoutFlowTest {
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             val workoutId = LofitRepository(context).data.activeWorkout!!.id
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withText("Resume workout")).check(matches(isDisplayed()))
             pressBackUnconditionally()
             instrumentation.uiAutomation.waitForIdle(100, 5_000)
@@ -820,12 +821,12 @@ class WorkoutFlowTest {
             context.startActivity(intent)
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             pressBack()
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withText("Resume workout")).perform(waitForStableLayout(), click())
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
             onView(withText("Discard workout")).perform(scrollTo(), click())
-            onView(withText("Ready to move?")).check(matches(isDisplayed()))
+            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withText("Resume workout")).check(doesNotExist())
             assertEquals(null, LofitRepository(context).data.activeWorkout)
         } finally {

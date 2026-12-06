@@ -1139,66 +1139,47 @@ class MainActivity : AppCompatActivity() {
         return server
     }
 
-    private fun workoutHome(): View =
-        ui.page("Ready to move?") { body ->
-            repository.data.activeWorkout?.let { workout ->
-                body.addView(
-                    ui.card {
-                        addView(ui.titleText("Active workout"))
-                        addView(ui.metaText(workout.name))
-                        addView(
-                            ui.actionButton("Resume workout") { openActiveWorkout() }
-                                .apply {
-                                    contentDescription = "Open active workout"
-                                },
-                            LinearLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                                )
-                                .apply {
-                                    topMargin = ui.dp(12)
-                                },
-                        )
-                    }
-                )
-            }
+    private fun workoutHome(): View = ui.page { body ->
+        repository.data.activeWorkout?.let { workout ->
             body.addView(
-                trainingStats.workoutCalendar().apply {
-                    (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(12)
+                ui.card {
+                    addView(ui.titleText("Active workout"))
+                    addView(ui.metaText(workout.name))
+                    addView(
+                        ui.actionButton("Resume workout") { openActiveWorkout() }
+                            .apply {
+                                contentDescription = "Open active workout"
+                            },
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply {
+                                topMargin = ui.dp(12)
+                            },
+                    )
                 }
             )
-            body.addView(ui.sectionTitle("Routines"))
-            if (repository.data.activeWorkout == null) {
-                val label = getString(R.string.start_workout)
-                val start = { startWorkout(WorkoutSession(name = "Open workout")) }
-                body.addView(
-                    if (repository.data.suggestedWorkoutsEnabled)
-                        splitMenuButton(
-                            label,
-                            label,
-                            start,
-                            "Suggest workout",
-                            ::openWorkoutSuggestion,
-                        )
-                    else ui.actionButton(label, secondary = true, action = start),
-                    LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply {
-                            bottomMargin = ui.dp(16)
-                        },
-                )
+        }
+        body.addView(
+            trainingStats.workoutCalendar().apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(12)
             }
+        )
+        body.addView(ui.sectionTitle("Routines"))
+        if (repository.data.activeWorkout == null) {
+            val label = getString(R.string.start_workout)
+            val start = { startWorkout(WorkoutSession(name = "Open workout")) }
             body.addView(
-                splitMenuButton(
-                    "Workout Together",
-                    "Bluetooth",
-                    ::scanTogetherWorkouts,
-                    "Open .lofit file",
-                ) {
-                    openWorkoutFile.launch(arrayOf("*/*"))
-                },
+                if (repository.data.suggestedWorkoutsEnabled)
+                    splitMenuButton(
+                        label,
+                        label,
+                        start,
+                        "Suggest workout",
+                        ::openWorkoutSuggestion,
+                    )
+                else ui.actionButton(label, secondary = true, action = start),
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1207,32 +1188,48 @@ class MainActivity : AppCompatActivity() {
                         bottomMargin = ui.dp(16)
                     },
             )
-            if (repository.data.routines.isEmpty()) {
-                body.addView(
-                    ui.emptyText(
-                        "No routines yet. Build one in the Routines tab, or start empty and add exercises as you go."
-                    )
-                )
-            }
-            val exercisesById = repository.data.exercises.associateBy(Exercise::id)
-            repository.data.routines.forEach { routine ->
-                body.addView(
-                    ui.card {
-                        addView(ui.titleText(routine.name))
-                        addView(ui.metaText("${routine.exercises.size} exercises"))
-                        addView(
-                            ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById))
-                        )
-                        addView(
-                            exerciseMuscleMaps(
-                                routine.exercises.map { it.exerciseId to it.plannedSets.size }
-                            )
-                        )
-                        addView(ui.actionButton("Start routine") { startRoutine(routine) })
-                    }
-                )
-            }
         }
+        body.addView(
+            splitMenuButton(
+                "Workout Together",
+                "Bluetooth",
+                ::scanTogetherWorkouts,
+                "Open .lofit file",
+            ) {
+                openWorkoutFile.launch(arrayOf("*/*"))
+            },
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply {
+                    bottomMargin = ui.dp(16)
+                },
+        )
+        if (repository.data.routines.isEmpty()) {
+            body.addView(
+                ui.emptyText(
+                    "No routines yet. Build one in the Routines tab, or start empty and add exercises as you go."
+                )
+            )
+        }
+        val exercisesById = repository.data.exercises.associateBy(Exercise::id)
+        repository.data.routines.forEach { routine ->
+            body.addView(
+                ui.card {
+                    addView(ui.titleText(routine.name))
+                    addView(ui.metaText("${routine.exercises.size} exercises"))
+                    addView(ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById)))
+                    addView(
+                        exerciseMuscleMaps(
+                            routine.exercises.map { it.exerciseId to it.plannedSets.size }
+                        )
+                    )
+                    addView(ui.actionButton("Start routine") { startRoutine(routine) })
+                }
+            )
+        }
+    }
 
     private fun activeWorkoutScreen(workout: WorkoutSession): View {
         val workoutTotals =
