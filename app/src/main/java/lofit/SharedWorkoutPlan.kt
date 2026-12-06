@@ -10,7 +10,7 @@ import org.json.JSONObject
 
 /** A plan only: no history, completed sets, body metrics, or running timers. */
 data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>) {
-    fun startIn(data: AppData): WorkoutSession {
+    fun startIn(data: AppData, useLastKnownSets: Boolean = false): WorkoutSession {
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
         val mapped = exercises.associate { remote ->
             val local =
@@ -27,14 +27,20 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
             exercises =
                 routine.exercises
                     .map { item ->
+                        val exerciseId = mapped.getValue(item.exerciseId)
+                        val lastKnownSets =
+                            if (useLastKnownSets) data.lastKnownSets(exerciseId, item.tag) else null
                         WorkoutExercise(
-                            exerciseId = mapped.getValue(item.exerciseId),
+                            exerciseId = exerciseId,
                             note = item.note,
                             tag = item.tag,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
-                            plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
+                            // LEGACY: Keep the shared prescription when no history sets are used.
+                            plannedSets =
+                                lastKnownSets
+                                    ?: item.plannedSets.map { it.freshCopy() }.toMutableList(),
                         )
                     }
                     .toMutableList(),

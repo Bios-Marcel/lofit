@@ -894,7 +894,7 @@ class WorkoutFlowTest {
             awaitWindowText("Shared file plan")
             assertEquals(1, monitor.hits)
             onView(withText("Shared file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
-            onView(withText("Start workout")).inRoot(isDialog()).perform(click())
+            onView(withText("Start with shared sets")).inRoot(isDialog()).perform(click())
             val saved = LofitRepository(context).data.activeWorkout!!
             assertEquals("Shared file plan", saved.name)
             assertEquals(45, saved.defaultRestSeconds)
@@ -904,6 +904,44 @@ class WorkoutFlowTest {
             assertTrue(saved.exercises.single().sets.isEmpty())
         } finally {
             instrumentation.removeMonitor(monitor)
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun workoutTogether_fileImportCanUseLastKnownSets() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        LofitRepository(context).apply {
+            data.history.add(
+                WorkoutSession(
+                    name = "Previous workout",
+                    completedAt = System.currentTimeMillis(),
+                    exercises =
+                        mutableListOf(
+                            loggedWorkoutExercise(
+                                exerciseId = "bench-press",
+                                sets =
+                                    mutableListOf(
+                                        LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8)
+                                    ),
+                            )
+                        ),
+                )
+            )
+            saveHistory()
+        }
+        val activity = instrumentation.startActivitySync(workoutFileIntent("Shared file plan"))
+        try {
+            awaitWindowText("Shared file plan")
+            onView(withText("Start with my last sets")).inRoot(isDialog()).perform(click())
+            val saved = LofitRepository(context).data.activeWorkout!!
+            assertEquals("Shared file plan", saved.name)
+            val exercise = saved.exercises.single()
+            assertEquals(60.0, exercise.plannedSets.single().weightKg, 0.0)
+            assertEquals(8, exercise.plannedSets.single().reps)
+            assertTrue(exercise.sets.isEmpty())
+        } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
@@ -935,7 +973,7 @@ class WorkoutFlowTest {
             onView(withText("Warm file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
             assertEquals(null, activity.intent.data)
             assertFalse(activity.isFinishing)
-            onView(withText("Start workout")).inRoot(isDialog()).perform(click())
+            onView(withText("Start with shared sets")).inRoot(isDialog()).perform(click())
             assertEquals("Mine", LofitRepository(context).data.activeWorkout?.name)
             onView(withText("Cancel")).inRoot(isDialog()).perform(click())
         } finally {

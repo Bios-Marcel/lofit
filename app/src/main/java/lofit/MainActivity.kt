@@ -3570,27 +3570,31 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         val dialog = togetherDialog("Workout Together", body)
-        body.addView(
-            ui.actionButton("Start workout") {
-                if (repository.data.activeWorkout == null) {
-                    dialog.dismiss()
-                    startWorkout(plan.startIn(repository.data))
-                } else
-                    Toast.makeText(
-                            this,
-                            "Finish or discard the active workout first",
-                            Toast.LENGTH_SHORT,
-                        )
-                        .show()
-            },
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply {
-                    topMargin = ui.dp(16)
+        fun addStartButton(label: String, useLastKnownSets: Boolean) {
+            body.addView(
+                ui.actionButton(label, secondary = useLastKnownSets) {
+                    if (repository.data.activeWorkout == null) {
+                        dialog.dismiss()
+                        startWorkout(plan.startIn(repository.data, useLastKnownSets))
+                    } else
+                        Toast.makeText(
+                                this,
+                                "Finish or discard the active workout first",
+                                Toast.LENGTH_SHORT,
+                            )
+                            .show()
                 },
-        )
+                LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply {
+                        topMargin = ui.dp(12)
+                    },
+            )
+        }
+        addStartButton("Start with shared sets", useLastKnownSets = false)
+        addStartButton("Start with my last sets", useLastKnownSets = true)
     }
 
     private fun startRoutine(routine: Routine) {

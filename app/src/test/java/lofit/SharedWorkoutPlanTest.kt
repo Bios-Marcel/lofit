@@ -201,6 +201,54 @@ class SharedWorkoutPlanTest {
     }
 
     @Test
+    fun startWithLastKnownSets_usesMatchingLocalExerciseAndTagWithSharedFallback() {
+        val source = workout()
+        val tagged = source.exercises.single().apply { tag = "Wide" }
+        source.exercises.add(tagged.copy(tag = "Narrow"))
+        val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(source, listOf(movement)))
+        val local = movement.copy(id = "local-id")
+        val data = AppData(exercises = mutableListOf(local))
+        data.history.add(
+            WorkoutSession(
+                name = "Previous workout",
+                completedAt = 1,
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(
+                            exerciseId = local.id,
+                            tag = "Wide",
+                            sets =
+                                mutableListOf(
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = 12.5,
+                                        holdSeconds = 32,
+                                        side = Side.RIGHT,
+                                    )
+                                ),
+                        )
+                    ),
+            )
+        )
+
+        val shared = plan.startIn(data).exercises.first()
+        assertEquals(2, shared.plannedSets.size)
+        assertEquals(2.5, shared.plannedSets.first().weightKg, 0.0)
+
+        val (fromHistory, fallback) = plan.startIn(data, useLastKnownSets = true).exercises
+        assertEquals(local.id, fromHistory.exerciseId)
+        assertEquals(tagged.note, fromHistory.note)
+        val set = fromHistory.plannedSets.single()
+        assertEquals(SetType.NORMAL, set.type)
+        assertEquals(12.5, set.weightKg, 0.0)
+        assertEquals(32, set.holdSeconds)
+        assertEquals(Side.RIGHT, set.side)
+        assertTrue(fromHistory.sets.isEmpty())
+        assertEquals(2, fallback.plannedSets.size)
+        assertEquals(2.5, fallback.plannedSets.first().weightKg, 0.0)
+    }
+
+    @Test
     fun assistedPlanReusesCatalogExerciseAndKeepsNegativeLoad() {
         val data = AppData()
         val pullUp = data.exercises.single { it.id == "pull-up" }
