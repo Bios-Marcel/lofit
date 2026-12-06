@@ -63,11 +63,11 @@ class WorkoutVolumeTest {
             )
         val catalog = listOf(weightedHold)
 
-        assertEquals(203.75, workout.totalVolume(catalog), 0.0)
+        assertEquals(202.75, workout.totalVolume(catalog), 0.0)
 
         workout.finish()
 
-        assertEquals(203.75, workout.totalVolume(catalog), 0.0)
+        assertEquals(202.75, workout.totalVolume(catalog), 0.0)
     }
 
     @Test

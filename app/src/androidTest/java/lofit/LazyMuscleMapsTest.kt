@@ -33,7 +33,7 @@ class LazyMuscleMapsTest {
                     asymmetric = false,
                     primaryMuscle = muscle,
                     secondaryMuscles = "",
-                ) to 8
+                ) to 8.0
             )
         )
 

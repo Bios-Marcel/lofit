@@ -108,7 +108,7 @@ class CalendarStatsTest {
     }
 
     @Test
-    fun muscleCreditsUseRecentLoggedSetsAndCountSecondaryAsQuarter() {
+    fun muscleCreditsWeightRecentWarmupsAndCountSecondaryAsQuarter() {
         val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "Triceps")
         val plank = Exercise("plank", "Plank", ExerciseType.TIMED, false, "Core", "Shoulders")
         val recent =
@@ -118,11 +118,20 @@ class CalendarStatsTest {
                         mutableListOf(
                             WorkoutExercise(
                                 exerciseId = bench.id,
-                                sets = MutableList(4) { loggedSet() },
+                                sets =
+                                    MutableList(3) { loggedSet() }
+                                        .apply {
+                                            add(loggedSet(SetType.FAILURE))
+                                        },
                             ),
                             WorkoutExercise(
                                 exerciseId = plank.id,
-                                sets = MutableList(2) { loggedSet() },
+                                sets =
+                                    mutableListOf(
+                                        loggedSet(),
+                                        loggedSet(SetType.WARMUP),
+                                        loggedSet(SetType.WARMUP),
+                                    ),
                             ),
                         )
                 )
@@ -140,20 +149,23 @@ class CalendarStatsTest {
         val data =
             AppData(exercises = mutableListOf(bench, plank), history = mutableListOf(recent, old))
 
-        val credits = data.recentMuscleWorkload(7, today, ZoneOffset.UTC).regionSetCredits()
+        val workload = data.recentMuscleWorkload(7, today, ZoneOffset.UTC)
+        val credits = workload.regionSetCredits()
 
         assertEquals(4.0, credits.getValue("Chest"), 0.0)
         assertEquals(1.0, credits.getValue("Arms"), 0.0)
-        assertEquals(2.0, credits.getValue("Core"), 0.0)
-        assertEquals(0.5, credits.getValue("Shoulders"), 0.0)
+        assertEquals(1.4, credits.getValue("Core"), 1e-9)
+        assertEquals(0.35, credits.getValue("Shoulders"), 1e-9)
         assertEquals(0.0, credits.getValue("Legs"), 0.0)
+        assertEquals(0.175f, workload.saturationFor(setOf("Core")), 0f)
+        assertEquals(0.04375f, workload.saturationFor(setOf("Shoulders")), 0f)
 
-        val percentages = data.recentMuscleWorkload(7, today, ZoneOffset.UTC).regionPercentages()
+        val percentages = workload.regionPercentages()
         assertEquals(100, percentages.values.sum())
-        assertEquals(53, percentages.getValue("Chest"))
-        assertEquals(13, percentages.getValue("Arms"))
-        assertEquals(27, percentages.getValue("Core"))
-        assertEquals(7, percentages.getValue("Shoulders"))
+        assertEquals(59, percentages.getValue("Chest"))
+        assertEquals(15, percentages.getValue("Arms"))
+        assertEquals(21, percentages.getValue("Core"))
+        assertEquals(5, percentages.getValue("Shoulders"))
     }
 
     @Test
@@ -171,5 +183,6 @@ class CalendarStatsTest {
         )
     }
 
-    private fun loggedSet() = LoggedSet(type = SetType.NORMAL, weightKg = 10.0, reps = 8)
+    private fun loggedSet(type: SetType = SetType.NORMAL) =
+        LoggedSet(type = type, weightKg = 10.0, reps = 8)
 }

@@ -341,7 +341,7 @@ class WorkoutSessionTest {
     }
 
     @Test
-    fun totals_includeAllLoggedSets() {
+    fun totals_countEverySetAndWeightWarmupVolume() {
         val workout =
             WorkoutSession(
                 name = "Volume",
@@ -370,7 +370,8 @@ class WorkoutSessionTest {
             )
 
         assertEquals(3, workout.setCount())
-        assertEquals(500.0, workout.totalVolume(emptyList()), 0.001)
+        assertEquals(340.0, workout.totalVolume(emptyList()), 0.0)
+        assertEquals(200.0, workout.exercises.first().sets.first().volume(), 0.0)
     }
 
     @Test

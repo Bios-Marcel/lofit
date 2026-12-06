@@ -12,10 +12,10 @@ enum class ExerciseType(val label: String) {
         get() = this == TIMED
 }
 
-enum class SetType(val label: String) {
-    WARMUP("Warm-up"),
-    NORMAL("Normal"),
-    FAILURE("Failure"),
+enum class SetType(val label: String, internal val statisticsWeight: Double) {
+    WARMUP("Warm-up", 0.2),
+    NORMAL("Normal", 1.0),
+    FAILURE("Failure", 1.0),
 }
 
 enum class Side(val label: String, val marker: String) {
@@ -70,6 +70,7 @@ data class LoggedSet(
         require(holdSeconds >= 0) { "Hold duration cannot be negative" }
     }
 
+    // LEGACY: Exercise records and trends use the full volume of the logged set.
     fun volume(asymmetric: Boolean = false, timed: Boolean = false): Double =
         (weightKg.coerceAtLeast(0.0).toBigDecimal() *
                 // LEGACY: Repetition sets keep using weight multiplied by their rep count.
@@ -240,6 +241,7 @@ data class WorkoutSession(
                             timed = exercise?.type?.tracksDuration == true,
                         )
                         .toBigDecimal()
+                        .multiply(it.type.statisticsWeight.toBigDecimal())
                 }
             }
             .toDouble()

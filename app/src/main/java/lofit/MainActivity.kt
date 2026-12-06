@@ -1220,11 +1220,7 @@ class MainActivity : AppCompatActivity() {
                     addView(ui.titleText(routine.name))
                     addView(ui.metaText("${routine.exercises.size} exercises"))
                     addView(ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById)))
-                    addView(
-                        exerciseMuscleMaps(
-                            routine.exercises.map { it.exerciseId to it.plannedSets.size }
-                        )
-                    )
+                    addView(exerciseMuscleMaps(routine))
                     addView(ui.actionButton("Start routine") { startRoutine(routine) })
                 }
             )
@@ -2423,7 +2419,10 @@ class MainActivity : AppCompatActivity() {
                             addView(
                                 muscleMaps.slot {
                                     exerciseMuscleWorkload(
-                                        workout.exercises.map { it.exerciseId to it.sets.size }
+                                        workout.exercises.map { item ->
+                                            item.exerciseId to
+                                                item.sets.sumOf { it.type.statisticsWeight }
+                                        }
                                     )
                                 }
                             )
@@ -2854,18 +2853,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private fun exerciseMuscleWorkload(exerciseSets: List<Pair<String, Int>>): MuscleWorkload =
+    private fun exerciseMuscleWorkload(exerciseSets: List<Pair<String, Double>>): MuscleWorkload =
         MuscleWorkload(
             exerciseSets.mapNotNull { (exerciseId, sets) ->
                 exercise(exerciseId)?.let { it to sets }
             }
         )
 
-    // LEGACY: Routine and active-workout screens still construct their single pager eagerly.
-    private fun exerciseMuscleMaps(exerciseSets: List<Pair<String, Int>>): View =
+    // LEGACY: Routine cards still construct their pager eagerly.
+    private fun exerciseMuscleMaps(routine: Routine): View =
         MuscleTargetPager(
             this,
-            exerciseMuscleWorkload(exerciseSets),
+            exerciseMuscleWorkload(
+                routine.exercises.map { item ->
+                    item.exerciseId to item.plannedSets.sumOf { it.type.statisticsWeight }
+                }
+            ),
             repository.data.biologicalGender,
         )
 

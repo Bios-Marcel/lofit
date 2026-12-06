@@ -15,7 +15,7 @@ internal class RoutineScreens(
     private val ui: LofitViews,
     private val sets: PlannedSetViews,
     private val data: () -> AppData,
-    private val muscleMaps: (List<Pair<String, Int>>) -> View,
+    private val muscleMaps: (Routine) -> View,
     private val onEdit: (Routine?) -> Unit,
     private val onStart: (Routine) -> Unit,
     private val onDelete: (String) -> Unit,
@@ -62,11 +62,7 @@ internal class RoutineScreens(
                         addView(
                             ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById))
                         )
-                        addView(
-                            muscleMaps(
-                                routine.exercises.map { it.exerciseId to it.plannedSets.size }
-                            )
-                        )
+                        addView(muscleMaps(routine))
                         addView(
                             ui.horizontalActions(
                                 ui.actionButton("Start") { onStart(routine) },

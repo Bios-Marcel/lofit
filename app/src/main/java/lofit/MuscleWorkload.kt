@@ -1,7 +1,7 @@
 package lofit
 
 /** Set-based coverage shared by individual muscles and anatomy regions. */
-class MuscleWorkload(exerciseSets: List<Pair<Exercise, Int>>) {
+class MuscleWorkload(exerciseSets: List<Pair<Exercise, Double>>) {
     companion object {
         private val targetGroups =
             linkedMapOf(
@@ -46,7 +46,7 @@ class MuscleWorkload(exerciseSets: List<Pair<Exercise, Int>>) {
         private val coreGroups = setOf("Abdominals", "Core", "Obliques")
     }
 
-    private data class Work(val primary: String?, val secondary: Set<String>, val sets: Int)
+    private data class Work(val primary: String?, val secondary: Set<String>, val sets: Double)
 
     private val work =
         exerciseSets
@@ -62,11 +62,11 @@ class MuscleWorkload(exerciseSets: List<Pair<Exercise, Int>>) {
                 )
             }
 
-    /** Primary sets count once; secondary sets count a quarter, including for core. */
+    /** Primary muscles get the weighted set total. Secondary muscles get a quarter. */
     fun regionSetCredits(): Map<String, Double> =
         (targetGroups + ("Core" to coreGroups)).mapValues { (_, groups) ->
             work.sumOf { exercise ->
-                exercise.sets.toDouble() *
+                exercise.sets *
                     when {
                         exercise.primary in groups -> 1.0
                         exercise.secondary.any(groups::contains) -> 0.25
@@ -90,12 +90,12 @@ class MuscleWorkload(exerciseSets: List<Pair<Exercise, Int>>) {
 
     /**
      * Relative share within these five regions; core and neck work is outside this breakdown. Each
-     * region gets one primary credit or a quarter secondary credit per set, without heat-map caps.
+     * region gets full primary credit or a quarter secondary credit, without heat-map caps.
      */
     fun targetPercentages(): Map<String, Int> {
         val credits = targetGroups.mapValues { (_, groups) ->
             work.sumOf { exercise ->
-                exercise.sets.toDouble() *
+                exercise.sets *
                     when {
                         exercise.primary in groups -> 1.0
                         exercise.secondary.any(groups::contains) -> 0.25
@@ -117,16 +117,16 @@ class MuscleWorkload(exerciseSets: List<Pair<Exercise, Int>>) {
 
     fun saturationFor(groups: Set<String>): Float {
         val canonicalGroups = groups.mapNotNull(MuscleGroups::canonical).toSet()
-        var primarySets = 0
-        var secondarySets = 0
+        var primarySets = 0.0
+        var secondarySets = 0.0
         work.forEach { exercise ->
             // Count each set once even when several muscle names share a region.
             if (exercise.primary in canonicalGroups) primarySets += exercise.sets
             else if (exercise.secondary.any(canonicalGroups::contains))
                 secondarySets += exercise.sets
         }
-        return (primarySets / 8f + (secondarySets / 8f * 0.25f).coerceAtMost(0.25f)).coerceAtMost(
-            1f
-        )
+        return (primarySets / 8 + (secondarySets / 8 * 0.25).coerceAtMost(0.25))
+            .coerceAtMost(1.0)
+            .toFloat()
     }
 }

@@ -74,7 +74,7 @@ class MuscleMapViewTest {
                             MuscleMapView(
                                 instrumentation.targetContext,
                                 side,
-                                MuscleWorkload(listOf(exercise to sets)),
+                                MuscleWorkload(listOf(exercise to sets.toDouble())),
                                 gender,
                             )
                         view.measure(

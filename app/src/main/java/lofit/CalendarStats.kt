@@ -63,7 +63,9 @@ fun AppData.recentMuscleWorkload(
             }
             .flatMap { it.exercises.asSequence() }
             .mapNotNull { item ->
-                exercisesById[item.exerciseId]?.let { exercise -> exercise to item.sets.size }
+                exercisesById[item.exerciseId]?.let { exercise ->
+                    exercise to item.sets.sumOf { it.type.statisticsWeight }
+                }
             }
             .toList()
     return MuscleWorkload(sets)
