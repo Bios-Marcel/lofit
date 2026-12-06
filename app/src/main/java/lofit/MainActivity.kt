@@ -45,6 +45,7 @@ import android.view.WindowManager
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -145,6 +146,14 @@ class MainActivity : AppCompatActivity() {
         ) : Route()
 
         data class BodyMeasurementDetail(val bodyPart: BodyPart) : Route()
+
+        data class WorkoutSuggestion(
+            val suggestion: SuggestedWorkout,
+            val homeScrollY: Int,
+            val selectedMuscles: MutableSet<String> = suggestion.suggestedMuscles.toMutableSet(),
+            val preview: Boolean = false,
+            var mapSide: MuscleMapSide = MuscleMapSide.FRONT,
+        ) : Route()
 
         data class Confirm(
             val action: ConfirmAction,
@@ -582,6 +591,7 @@ class MainActivity : AppCompatActivity() {
             route = Route.Root
             savedInstanceState.getBundle("foodState")?.let { foodScreens.restoreState(it, screen) }
         }
+        savedInstanceState?.getBundle("workoutSuggestion")?.let(::restoreWorkoutSuggestion)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         onBackPressedDispatcher.addCallback(
             this,
@@ -694,6 +704,23 @@ class MainActivity : AppCompatActivity() {
         }
         (route as? Route.BodyMeasurementDetail)?.let {
             outState.putString("measurementBodyPart", it.bodyPart.name)
+        }
+        (route as? Route.WorkoutSuggestion)?.let { draft ->
+            outState.putBundle(
+                "workoutSuggestion",
+                Bundle().apply {
+                    putString("wifiName", draft.suggestion.wifiName)
+                    draft.suggestion.location?.let {
+                        putDouble("latitude", it.latitude)
+                        putDouble("longitude", it.longitude)
+                    }
+                    putLong("suggestedAt", draft.suggestion.suggestedAt)
+                    putInt("homeScrollY", draft.homeScrollY)
+                    putStringArrayList("selectedMuscles", ArrayList(draft.selectedMuscles))
+                    putBoolean("preview", draft.preview)
+                    putString("mapSide", draft.mapSide.name)
+                },
+            )
         }
         outState.putBoolean("healthPermissionPending", healthPermissionPending)
         outState.putString("onboardingGender", onboardingGender.name)
@@ -989,6 +1016,7 @@ class MainActivity : AppCompatActivity() {
                         render()
                     }
                 is Route.BodyMeasurementDetail -> bodyMeasurements.detail(activeRoute.bodyPart)
+                is Route.WorkoutSuggestion -> workoutSuggestionScreen(activeRoute)
                 is Route.Confirm -> confirmationScreen(activeRoute)
             }
         content.addView(view)
@@ -1149,8 +1177,8 @@ class MainActivity : AppCompatActivity() {
                             label,
                             label,
                             start,
-                            "Start suggested workout",
-                            ::startSuggestedWorkout,
+                            "Suggest workout",
+                            ::openWorkoutSuggestion,
                         )
                     else ui.actionButton(label, secondary = true, action = start),
                     LinearLayout.LayoutParams(
@@ -3584,19 +3612,31 @@ class MainActivity : AppCompatActivity() {
             ensureWorkoutNotification()
         }
 
-    private fun startSuggestedWorkout() {
+    private fun openWorkoutSuggestion() {
+        fun canShowSuggestion() =
+            currentScreen == Screen.HOME &&
+                route == Route.Root &&
+                repository.data.activeWorkout == null &&
+                repository.data.suggestedWorkoutsEnabled
+
+        fun showSuggestion(suggestion: SuggestedWorkout) {
+            val homeScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0
+            route = Route.WorkoutSuggestion(suggestion, homeScrollY)
+            render()
+        }
+
         withWorkoutWifi { wifiName ->
-            if (!repository.data.suggestedWorkoutsEnabled) return@withWorkoutWifi
-            val wifiWorkout = wifiName?.let { repository.data.suggestWorkoutOnWifi(it) }
-            if (wifiWorkout != null) {
-                startWorkout(wifiWorkout)
+            if (!canShowSuggestion()) return@withWorkoutWifi
+            val suggestion = repository.data.suggestWorkout(wifiName)
+            if (suggestion != null) {
+                showSuggestion(suggestion)
                 return@withWorkoutWifi
             }
             requestGps { point ->
-                val workout = point?.let { repository.data.suggestWorkout(it) }
-                if (workout != null) {
-                    workout.startWifiName = wifiName
-                    startWorkout(workout)
+                if (!canShowSuggestion()) return@requestGps
+                val nearby = point?.let { repository.data.suggestWorkout(wifiName, it) }
+                if (nearby != null) {
+                    showSuggestion(nearby)
                 } else {
                     val message =
                         when {
@@ -3609,6 +3649,253 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun restoreWorkoutSuggestion(state: Bundle) {
+        if (repository.data.activeWorkout != null || !repository.data.suggestedWorkoutsEnabled)
+            return
+        val location =
+            if (state.containsKey("latitude"))
+                WorkoutLocation(state.getDouble("latitude"), state.getDouble("longitude"))
+            else null
+        val suggestion =
+            repository.data.suggestWorkout(
+                state.getString("wifiName"),
+                location,
+                state.getLong("suggestedAt"),
+            ) ?: return
+        val selected =
+            state
+                .getStringArrayList("selectedMuscles")
+                .orEmpty()
+                .filter { it in suggestion.availableMuscles }
+                .take(suggestion.maxSelectedMuscles)
+                .toMutableSet()
+        currentScreen = Screen.HOME
+        route =
+            Route.WorkoutSuggestion(
+                suggestion,
+                state.getInt("homeScrollY"),
+                selected,
+                preview = state.getBoolean("preview") && selected.isNotEmpty(),
+                mapSide =
+                    state.getString("mapSide")?.let(MuscleMapSide::valueOf) ?: MuscleMapSide.FRONT,
+            )
+    }
+
+    private fun workoutSuggestionScreen(draft: Route.WorkoutSuggestion): View {
+        val suggestion = draft.suggestion
+        val selected = draft.selectedMuscles
+        val planned = if (draft.preview) suggestion.exercisesFor(selected) else null
+        val action =
+            ui.actionButton(if (draft.preview) "Start workout" else "Show exercises") {
+                if (planned == null) {
+                    route = draft.copy(preview = true)
+                    render()
+                } else {
+                    route = Route.Root
+                    startWorkout(
+                        WorkoutSession(name = "Suggested workout", exercises = planned).apply {
+                            startWifiName = suggestion.wifiName
+                            startLocation = suggestion.location
+                        }
+                    )
+                }
+            }
+        return ui.page(
+            if (draft.preview) "Suggested workout" else "Choose muscles",
+            scrollable = false,
+        ) { body ->
+            val list = ScrollView(this).apply { isFillViewport = false }
+            if (planned == null) {
+                val limitMessage = ui.metaText("Remove a muscle to add another.")
+                list.addView(workoutMusclePicker(draft, action, limitMessage))
+                body.addView(limitMessage)
+            } else {
+                list.addView(workoutSuggestionExercises(planned))
+            }
+            body.addView(
+                list,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                    topMargin = ui.dp(12)
+                },
+            )
+            body.addView(
+                action,
+                LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply {
+                        topMargin = ui.dp(12)
+                    },
+            )
+        }
+    }
+
+    private fun workoutSuggestionExercises(planned: List<WorkoutExercise>): View =
+        workoutSuggestionGrid(
+            planned.map { item ->
+                val movement = exercise(item.exerciseId)
+                val sets = item.plannedSets.size
+                val count = if (sets == 1) "1 set" else "$sets sets"
+                val muscle = movement?.primaryMuscle?.let(MuscleGroups::canonical)
+                ui.card {
+                    addView(ui.titleText(movement?.name ?: item.exerciseId))
+                    addView(ui.metaText(listOfNotNull(muscle, count).joinToString(" · ")))
+                }
+            },
+            minColumnWidthDp = 160,
+            rowGapDp = 8,
+        )
+
+    private fun workoutSuggestionGrid(
+        items: Collection<View>,
+        minColumnWidthDp: Int,
+        rowGapDp: Int = 0,
+    ): View =
+        object : GridLayout(this) {
+                private val gap = ui.dp(8)
+                private val minColumnWidth =
+                    ui.dp(minColumnWidthDp) * max(1f, resources.configuration.fontScale)
+                private var columns = 0
+
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val width = MeasureSpec.getSize(widthMeasureSpec)
+                    val nextColumns =
+                        if (childCount > 1 && width >= 2 * minColumnWidth + gap) 2 else 1
+                    if (columns != nextColumns) {
+                        columns = nextColumns
+                        for (index in 0 until childCount) {
+                            val column = index % columns
+                            getChildAt(index).layoutParams =
+                                LayoutParams(spec(index / columns, FILL), spec(column, FILL, 1f))
+                                    .apply {
+                                        this.width = 0
+                                        height = ViewGroup.LayoutParams.WRAP_CONTENT
+                                        bottomMargin = ui.dp(rowGapDp)
+                                        if (column > 0) marginStart = gap
+                                    }
+                        }
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
+            }
+            .apply { items.forEach { addView(it) } }
+
+    private fun workoutMusclePicker(
+        draft: Route.WorkoutSuggestion,
+        action: MaterialButton,
+        limitMessage: TextView,
+    ): View {
+        val suggestion = draft.suggestion
+        val selected = draft.selectedMuscles
+        fun checkbox(muscle: String) =
+            CheckBox(this).apply {
+                text = muscle
+                textSize = 15f
+                setTextColor(ui.color(R.color.cream))
+                buttonTintList = ui.toggleTint()
+                minHeight = ui.dp(48)
+            }
+
+        val choices = suggestion.availableMuscles.associateWith(::checkbox)
+        lateinit var maps: Map<MuscleMapSide, MuscleMapView>
+        fun atLimit() = selected.size >= suggestion.maxSelectedMuscles
+        fun updateChecks(checks: Map<String, CheckBox>) {
+            checks.forEach { (muscle, check) ->
+                check.isChecked = muscle in selected
+                check.isEnabled = check.isChecked || !atLimit()
+            }
+        }
+
+        fun updatePicker() {
+            updateChecks(choices)
+            maps.values.forEach { it.bindSelection(selected) }
+            action.isEnabled = selected.isNotEmpty()
+            action.alpha = if (action.isEnabled) 1f else 0.5f
+            limitMessage.visibility =
+                if (atLimit() && selected.size < choices.size) View.VISIBLE else View.GONE
+        }
+
+        fun toggle(muscle: String) {
+            if (!selected.remove(muscle) && !atLimit()) selected.add(muscle)
+            updatePicker()
+        }
+
+        fun chooseRegion(groups: List<String>) {
+            if (groups.size == 1) {
+                toggle(groups.single())
+                return
+            }
+            val regionChecks = groups.associateWith(::checkbox)
+            updateChecks(regionChecks)
+            regionChecks.forEach { (muscle, check) ->
+                check.setOnClickListener {
+                    toggle(muscle)
+                    updateChecks(regionChecks)
+                }
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Choose muscles")
+                .setView(dialogBody().apply { regionChecks.values.forEach { addView(it) } })
+                .setPositiveButton("Done", null)
+                .show()
+        }
+
+        val available = choices.keys
+        maps =
+            MuscleMapSide.entries.associateWith { side ->
+                MuscleMapView(
+                    this,
+                    side,
+                    repository.data.biologicalGender,
+                    available,
+                    ::chooseRegion,
+                )
+            }
+        choices.forEach { (muscle, check) -> check.setOnClickListener { toggle(muscle) } }
+        updatePicker()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(workoutMuscleMapCard(draft, maps))
+            addView(
+                ui.card { addView(workoutSuggestionGrid(choices.values, minColumnWidthDp = 144)) }
+            )
+        }
+    }
+
+    private fun workoutMuscleMapCard(
+        draft: Route.WorkoutSuggestion,
+        maps: Map<MuscleMapSide, MuscleMapView>,
+    ): View = ui.card {
+        val viewport = FrameLayout(this@MainActivity)
+        fun showSide(side: MuscleMapSide) {
+            draft.mapSide = side
+            viewport.removeAllViews()
+            viewport.addView(
+                maps.getValue(side),
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
+
+        addView(
+            ui.choiceGroup(listOf("Front", "Back"), draft.mapSide.ordinal).apply {
+                setOnCheckedChangeListener { group, _ ->
+                    showSide(MuscleMapSide.entries[ui.selectedChoice(group)])
+                }
+            }
+        )
+        addView(
+            viewport,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(480)).apply {
+                topMargin = ui.dp(8)
+            },
+        )
+        showSide(draft.mapSide)
     }
 
     private fun clearWorkoutPlace(workout: WorkoutSession) {
@@ -4027,6 +4314,8 @@ class MainActivity : AppCompatActivity() {
         route =
             when (previousRoute) {
                 is Route.ExerciseTrend -> previousRoute.returnRoute
+                is Route.WorkoutSuggestion ->
+                    if (previousRoute.preview) previousRoute.copy(preview = false) else Route.Root
                 is Route.ExercisePicker ->
                     when (previousRoute.target) {
                         PickerTarget.ROUTINE ->
@@ -4061,6 +4350,8 @@ class MainActivity : AppCompatActivity() {
                     is Route.ExercisePicker -> previousRoute.returnScrollY
                     is Route.WorkoutHistory -> previousRoute.returnScrollY
                     is Route.ExerciseTrend -> previousRoute.returnScrollY
+                    is Route.WorkoutSuggestion ->
+                        previousRoute.homeScrollY.takeUnless { previousRoute.preview }
                     else -> null
                 }
         )

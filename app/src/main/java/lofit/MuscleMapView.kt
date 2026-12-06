@@ -2,15 +2,19 @@ package lofit
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Region as HitRegion
 import android.graphics.Shader
+import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import org.json.JSONObject
@@ -21,13 +25,36 @@ enum class MuscleMapSide {
 }
 
 /** Native, scalable anatomy. Artwork attribution: assets/MUSCLE_MAP_NOTICE.txt. */
-class MuscleMapView(
+class MuscleMapView
+private constructor(
     context: Context,
     private val side: MuscleMapSide,
-    workload: MuscleWorkload,
-    val biologicalGender: BiologicalGender = BiologicalGender.MALE,
+    val biologicalGender: BiologicalGender,
 ) : View(context) {
+    constructor(
+        context: Context,
+        side: MuscleMapSide,
+        workload: MuscleWorkload,
+        biologicalGender: BiologicalGender = BiologicalGender.MALE,
+    ) : this(context, side, biologicalGender) {
+        bind(workload)
+    }
+
+    internal constructor(
+        context: Context,
+        side: MuscleMapSide,
+        gender: BiologicalGender,
+        available: Set<String>,
+        onSelect: (List<String>) -> Unit,
+    ) : this(context, side, gender) {
+        selection = Selection(available, onSelect)
+        isClickable = true
+        // The checkboxes expose the same choices individually to assistive technology.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
     private val anatomy = anatomy(context, side, biologicalGender)
+    private val viewport = anatomy.viewport
     private val surface = ContextCompat.getColor(context, R.color.charcoal_light)
     private val sage = ContextCompat.getColor(context, R.color.sage)
     private val coral = ContextCompat.getColor(context, R.color.coral)
@@ -51,12 +78,12 @@ class MuscleMapView(
         }
     // Geometry is shared; shading is rebound when a history map is reused.
     private var muscles = emptyList<ShadedPath>()
+    private var selection: Selection? = null
 
     init {
         contentDescription =
             if (side == MuscleMapSide.FRONT) "Front muscle map" else "Back muscle map"
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        bind(workload)
     }
 
     fun bind(workload: MuscleWorkload) {
@@ -105,6 +132,11 @@ class MuscleMapView(
         invalidate()
     }
 
+    internal fun bindSelection(selected: Set<String>) {
+        checkNotNull(selection).selected = selected.toSet()
+        invalidate()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(
             resolveSize(dp(148), widthMeasureSpec),
@@ -114,25 +146,132 @@ class MuscleMapView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val viewport = anatomy.viewport
-        val availableWidth = (width - paddingLeft - paddingRight).toFloat()
-        val availableHeight = (height - paddingTop - paddingBottom).toFloat()
-        val scale = min(availableWidth / viewport.width(), availableHeight / viewport.height())
+        val scale = mapScale()
         if (scale <= 0f) return
         canvas.save()
-        canvas.translate(
-            paddingLeft + (availableWidth - viewport.width() * scale) / 2f,
-            paddingTop + (availableHeight - viewport.height() * scale) / 2f,
-        )
+        canvas.translate(mapLeft(scale), mapTop(scale))
         canvas.scale(scale, scale)
         canvas.translate(-viewport.left, -viewport.top)
         canvas.drawPath(anatomy.outline, bodyPaint)
         canvas.drawPath(anatomy.outline, outlinePaint)
-        muscles.forEach { muscle ->
-            canvas.drawPath(muscle.path, muscle.paint)
-            canvas.drawPath(muscle.path, separationPaint)
+        val activeSelection = selection
+        if (activeSelection == null) {
+            muscles.forEach { muscle -> drawMuscle(canvas, muscle.path, muscle.paint) }
+        } else {
+            activeSelection.draw(canvas)
         }
         canvas.restore()
+    }
+
+    private fun drawMuscle(canvas: Canvas, path: Path, paint: Paint) {
+        canvas.drawPath(path, paint)
+        canvas.drawPath(path, separationPaint)
+    }
+
+    private fun mapScale() =
+        min(
+            (width - paddingLeft - paddingRight) / viewport.width(),
+            (height - paddingTop - paddingBottom) / viewport.height(),
+        )
+
+    private fun mapLeft(scale: Float) =
+        paddingLeft + (width - paddingLeft - paddingRight - viewport.width() * scale) / 2f
+
+    private fun mapTop(scale: Float) =
+        paddingTop + (height - paddingTop - paddingBottom - viewport.height() * scale) / 2f
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val picker = selection ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                picker.pressed =
+                    picker.targetAt(event.x, event.y)?.takeIf { it.groups.isNotEmpty() }
+                return picker.pressed != null
+            }
+            MotionEvent.ACTION_UP -> {
+                val target = picker.pressed
+                picker.pressed = null
+                if (target != null && target === picker.targetAt(event.x, event.y)) {
+                    performClick()
+                    picker.onSelect(target.groups)
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                picker.pressed = null
+                return true
+            }
+        }
+        return picker.pressed != null
+    }
+
+    override fun performClick(): Boolean = super.performClick() || selection != null
+
+    private data class SelectionTarget(
+        val paths: List<Path>,
+        val groups: List<String>,
+        val area: HitRegion,
+    )
+
+    private inner class Selection(available: Set<String>, val onSelect: (List<String>) -> Unit) {
+        private val unavailablePaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ColorUtils.blendARGB(surface, Color.GRAY, 0.6f)
+            }
+        private val availablePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sage }
+        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = coral }
+        private val targets: List<SelectionTarget>
+        var selected = emptySet<String>()
+        var pressed: SelectionTarget? = null
+
+        init {
+            val clip =
+                HitRegion(
+                    viewport.left.toInt(),
+                    viewport.top.toInt(),
+                    viewport.right.toInt(),
+                    viewport.bottom.toInt(),
+                )
+            targets =
+                anatomy.regions.map { region ->
+                    val area = HitRegion()
+                    val pathArea = HitRegion()
+                    region.paths.forEach { path ->
+                        pathArea.setPath(path, clip)
+                        area.op(pathArea, HitRegion.Op.UNION)
+                    }
+                    // Give abs their own tap target when available. Core is also mapped to the
+                    // obliques and lower back.
+                    val groups =
+                        if (region.name == "abs" && "Abdominals" in available) listOf("Abdominals")
+                        else groupsFor(region.name, side).filter { it in available }.sorted()
+                    SelectionTarget(
+                        region.paths,
+                        groups,
+                        area,
+                    )
+                }
+        }
+
+        fun draw(canvas: Canvas) {
+            targets.forEach { target ->
+                val paint =
+                    when {
+                        target.groups.isEmpty() -> unavailablePaint
+                        target.groups.any { it in selected } -> selectedPaint
+                        else -> availablePaint
+                    }
+                target.paths.forEach { drawMuscle(canvas, it, paint) }
+            }
+        }
+
+        fun targetAt(x: Float, y: Float): SelectionTarget? {
+            val scale = mapScale()
+            if (scale <= 0f) return null
+            val modelX = floor((x - mapLeft(scale)) / scale + viewport.left).toInt()
+            val modelY = floor((y - mapTop(scale)) / scale + viewport.top).toInt()
+            return targets.lastOrNull { it.area.contains(modelX, modelY) }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

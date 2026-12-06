@@ -1,11 +1,18 @@
 package lofit
 
 import android.net.wifi.WifiManager
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.GridLayout
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.GeneralClickAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Tap
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -15,6 +22,9 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.card.MaterialCardView
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.junit.Assert.*
@@ -182,6 +192,53 @@ class HistoryWorkoutStartTest {
         return ssid!!.removeSurrounding("\"")
     }
 
+    private fun tapMuscle(side: MuscleMapSide, x: Float, y: Float) =
+        GeneralClickAction(
+            Tap.SINGLE,
+            { view ->
+                val viewport = MuscleMapView.anatomy(context, side, BiologicalGender.MALE).viewport
+                val scale = min(view.width / viewport.width(), view.height / viewport.height())
+                val location = IntArray(2).also(view::getLocationOnScreen)
+                floatArrayOf(
+                    location[0] +
+                        (view.width - viewport.width() * scale) / 2f +
+                        (x - viewport.left) * scale,
+                    location[1] +
+                        (view.height - viewport.height() * scale) / 2f +
+                        (y - viewport.top) * scale,
+                )
+            },
+            Press.FINGER,
+            InputDevice.SOURCE_TOUCHSCREEN,
+            MotionEvent.BUTTON_PRIMARY,
+        )
+
+    private fun checkWorkoutGrid(widthDp: Int, twoColumns: Boolean) {
+        val preview = onView(isAssignableFrom(GridLayout::class.java))
+        preview.check { view, error ->
+            error?.let { throw it }
+            view.layoutParams =
+                view.layoutParams.apply {
+                    width = (widthDp * view.resources.displayMetrics.density).roundToInt()
+                }
+        }
+        preview.check { view, error ->
+            error?.let { throw it }
+            val grid = view as GridLayout
+            val first = grid.getChildAt(0)
+            val second = grid.getChildAt(1)
+            if (twoColumns) {
+                assertEquals(first.top, second.top)
+                assertTrue(abs(first.width - second.width) <= 1)
+                assertTrue(first.right < second.left)
+            } else {
+                assertEquals(first.left, second.left)
+                assertEquals(grid.width, first.width)
+                assertTrue(first.bottom <= second.top)
+            }
+        }
+    }
+
     @Test
     fun defaultWorkoutSavesOnlyWifi() {
         val wifiName = connectedWifiName()
@@ -196,11 +253,24 @@ class HistoryWorkoutStartTest {
     }
 
     @Test
-    fun debugHistoryWifiStartsSuggestedWorkoutWithoutSavedCoordinates() {
+    fun debugHistoryWifiOffersExercisesAfterMuscleSelection() {
         LofitRepository(context).apply {
             data.debugMode = true
-            val sets = data.history.single().exercises.first().sets
+            data.biologicalGender = BiologicalGender.MALE
+            val exercises = data.history.single().exercises
+            val sets = exercises.first().sets
             sets[0] = sets.single().copy(completedAt = System.currentTimeMillis() - 7L * 86400000)
+            exercises
+                .last()
+                .sets
+                .add(LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 45))
+            exercises.add(
+                WorkoutExercise(
+                    exerciseId = "leg-raise",
+                    sets =
+                        mutableListOf(LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 8)),
+                )
+            )
             saveHistory()
             save()
         }
@@ -217,14 +287,55 @@ class HistoryWorkoutStartTest {
             data.suggestedWorkoutsEnabled = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .perform(scrollTo(), click())
-            onView(withText("Start suggested workout")).perform(click())
+            onView(withText("Suggest workout")).perform(click())
+            onView(withText("Bench press")).check(doesNotExist())
+            checkWorkoutGrid(280, twoColumns = false)
+            checkWorkoutGrid(312, twoColumns = true)
+            val frontMap = onView(withContentDescription("Front muscle map"))
+            val backMap = onView(withContentDescription("Back muscle map"))
+            onView(withText("Front")).check(matches(isChecked()))
+            backMap.check(doesNotExist())
+            frontMap.check { view, error ->
+                error?.let { throw it }
+                assertTrue(view.height / view.resources.displayMetrics.density >= 450f)
+            }
+            frontMap.perform(
+                tapMuscle(MuscleMapSide.FRONT, 205f, 442f)
+            ) // No biceps exercise found.
+            onView(withText("Chest")).check(matches(isChecked()))
+            frontMap.perform(tapMuscle(MuscleMapSide.FRONT, 310f, 375f))
+            onView(withText("Chest")).check(matches(not(isChecked())))
+            onView(withText("Show exercises")).check(matches(not(isEnabled())))
+            frontMap.perform(tapMuscle(MuscleMapSide.FRONT, 331f, 516f))
+            onView(withText("Abdominals")).check(matches(isChecked()))
+            onView(withText("Core")).check(matches(not(isChecked())))
+            frontMap.perform(tapMuscle(MuscleMapSide.FRONT, 331f, 516f))
+            onView(withText("Abdominals")).check(matches(not(isChecked())))
+            onView(withText("Back")).perform(click()).check(matches(isChecked()))
+            frontMap.check(doesNotExist())
+            backMap.perform(tapMuscle(MuscleMapSide.BACK, 1062f, 575f))
+            onView(withText("Core")).check(matches(isChecked()))
+            onView(withText("Show exercises")).perform(click())
+            scenario.recreate()
+            onView(withText("Plank")).check(matches(isDisplayed()))
+            onView(withText("Bench press")).check(doesNotExist())
+            assertNull(LofitRepository(context).data.activeWorkout)
+            pressBack()
+            onView(withText("Back")).check(matches(isChecked()))
+            backMap.check(matches(isDisplayed()))
+            onView(withText("Core")).check(matches(isChecked()))
+            onView(withText("Chest")).check(matches(not(isChecked()))).perform(scrollTo(), click())
+            onView(withText("Show exercises")).perform(click())
+            checkWorkoutGrid(332, twoColumns = true)
+            checkWorkoutGrid(300, twoColumns = false)
+            onView(withText("Start workout")).perform(click())
             onView(withContentDescription("Workout timer")).check(matches(isDisplayed()))
             val active = LofitRepository(context).data.activeWorkout!!
             assertEquals(wifiName, active.startWifiName)
-            assertEquals(listOf("bench-press"), active.exercises.map { it.exerciseId })
+            assertEquals(listOf("bench-press", "plank"), active.exercises.map { it.exerciseId })
         }
     }
 

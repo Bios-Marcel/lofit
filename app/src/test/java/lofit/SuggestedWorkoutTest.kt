@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SuggestedWorkoutTest {
+    private fun SuggestedWorkout.defaultExercises() = exercisesFor(suggestedMuscles)
+
     @Test
     fun ignoresCardioEvenWhenItTargetsTheSameMusclesAsStrengthWork() {
         val day = 86400000L
@@ -31,13 +33,13 @@ class SuggestedWorkoutTest {
             )
         }
         log(bike, 7)
-        assertNull(data.suggestWorkoutOnWifi("Gym", now))
+        assertNull(data.suggestWorkout("Gym", now = now))
 
         log(squat, 7)
         log(bike, 1)
         assertEquals(
             listOf(squat.id),
-            data.suggestWorkoutOnWifi("Gym", now)?.exercises?.map { it.exerciseId },
+            data.suggestWorkout("Gym", now = now)?.defaultExercises()?.map { it.exerciseId },
         )
     }
 
@@ -69,14 +71,14 @@ class SuggestedWorkoutTest {
         log("Back", "gym", null)
         log("Glutes", null, here)
 
-        val wifiWorkout = data.suggestWorkoutOnWifi("Gym", now)!!
-        assertEquals("Gym", wifiWorkout.startWifiName)
-        assertNull(wifiWorkout.startLocation)
-        assertEquals(listOf("Chest"), wifiWorkout.exercises.map { it.exerciseId })
-        assertNull(data.suggestWorkoutOnWifi("Unknown gym", now))
+        val wifiWorkout = data.suggestWorkout("Gym", now = now)!!
+        assertEquals("Gym", wifiWorkout.wifiName)
+        assertNull(wifiWorkout.location)
+        assertEquals(listOf("Chest"), wifiWorkout.defaultExercises().map { it.exerciseId })
+        assertNull(data.suggestWorkout("Unknown gym", now = now))
         assertEquals(
             listOf("Glutes"),
-            data.suggestWorkout(here, now)!!.exercises.map { it.exerciseId },
+            data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.exerciseId },
         )
     }
 
@@ -114,11 +116,15 @@ class SuggestedWorkoutTest {
         fun checkBoth(vararg groups: String) {
             assertEquals(
                 groups.toList(),
-                data.suggestWorkoutOnWifi("Gym", now)?.exercises.orEmpty().map { it.exerciseId },
+                data.suggestWorkout("Gym", now = now)?.defaultExercises().orEmpty().map {
+                    it.exerciseId
+                },
             )
             assertEquals(
                 groups.toList(),
-                data.suggestWorkout(here, now)?.exercises.orEmpty().map { it.exerciseId },
+                data.suggestWorkout(null, here, now)?.defaultExercises().orEmpty().map {
+                    it.exerciseId
+                },
             )
         }
         checkBoth("Glutes")
@@ -168,7 +174,9 @@ class SuggestedWorkoutTest {
         log("Back", "Biceps", 5, 20, here)
         log("Quadriceps", "", 30, 3, here)
         fun plan() =
-            data.suggestWorkout(here, now)!!.exercises.map { it.exerciseId to it.plannedSets.size }
+            data.suggestWorkout(null, here, now)!!.defaultExercises().map {
+                it.exerciseId to it.plannedSets.size
+            }
         assertEquals(listOf("Quadriceps" to 30), plan())
         data.history.last().exercises.single().sets.removeAt(0)
         assertEquals(listOf("Quadriceps" to 29), plan())
@@ -201,7 +209,7 @@ class SuggestedWorkoutTest {
         log("Quadriceps", 3, 21)
         assertEquals(
             listOf("Quadriceps", "Biceps"),
-            data.suggestWorkout(here, now)!!.exercises.map { it.exerciseId },
+            data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.exerciseId },
         )
     }
 
@@ -250,18 +258,69 @@ class SuggestedWorkoutTest {
         log("Shoulders", 0.001, threeDaysAgo, 1)
         log("Glutes", 0.001, threeDaysAgo, 2)
         log("Grip", 0.001, threeDaysAgo, 3)
-        val plan = data.suggestWorkout(here, now)!!
-        assertEquals(listOf("Chest", "Glutes", "Shoulders"), plan.exercises.map { it.exerciseId })
-        assertEquals(listOf(12, 12, 6), plan.exercises.map { it.plannedSets.size })
+        val plan = data.suggestWorkout(null, here, now)!!.defaultExercises()
+        assertEquals(listOf("Chest", "Glutes", "Shoulders"), plan.map { it.exerciseId })
+        assertEquals(listOf(12, 12, 6), plan.map { it.plannedSets.size })
         data.suggestedWorkoutSets = 15
         assertEquals(
             listOf(12, 3),
-            data.suggestWorkout(here, now)!!.exercises.map { it.plannedSets.size },
+            data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.plannedSets.size },
         )
         data.suggestedWorkoutSets = 36
         assertEquals(
             listOf(12, 12, 12),
-            data.suggestWorkout(here, now)!!.exercises.map { it.plannedSets.size },
+            data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.plannedSets.size },
+        )
+    }
+
+    @Test
+    fun selectedMusclesEachGetOnePrimaryExerciseWithinTheSetLimit() {
+        val day = 86400000L
+        val now = 40 * day
+        val data = AppData(exercises = mutableListOf(), suggestedWorkoutSets = 3)
+        fun log(id: String, primary: String, count: Int, daysAgo: Int) {
+            data.exercises.add(
+                Exercise(id, id, ExerciseType.REPETITIONS, false, primary, "Triceps")
+            )
+            val time = now - daysAgo * day
+            data.history.add(
+                WorkoutSession(
+                        name = id,
+                        startedAt = time,
+                        exercises =
+                            mutableListOf(
+                                WorkoutExercise(
+                                    exerciseId = id,
+                                    sets =
+                                        MutableList(count) {
+                                            LoggedSet(
+                                                type = SetType.NORMAL,
+                                                weightKg = 10.0,
+                                                completedAt = time,
+                                            )
+                                        },
+                                )
+                            ),
+                    )
+                    .apply { startWifiName = "Gym" }
+            )
+        }
+        log("Incline press", "Chest", 3, 21)
+        log("Bench press", "chest", 3, 20)
+        log("Overhead press", "Shoulders", 10, 7)
+
+        val suggestion = data.suggestWorkout("Gym", now = now)!!
+        assertEquals(listOf("Chest", "Shoulders"), suggestion.availableMuscles)
+        assertEquals(setOf("Chest"), suggestion.suggestedMuscles)
+        assertEquals(
+            listOf("Bench press" to 2, "Overhead press" to 1),
+            suggestion.exercisesFor(setOf("Chest", "Shoulders")).map {
+                it.exerciseId to it.plannedSets.size
+            },
+        )
+        assertEquals(
+            listOf("Overhead press"),
+            suggestion.exercisesFor(setOf("Shoulders")).map { it.exerciseId },
         )
     }
 }

@@ -40,23 +40,80 @@ private fun WorkoutLocation.within100Meters(other: WorkoutLocation): Boolean {
     return 2 * 6371000 * asin(sqrt(a.coerceIn(0.0, 1.0))) <= 100
 }
 
+internal class SuggestedWorkout(
+    private val ranked: List<Candidate>,
+    private val setLimit: Int,
+    val wifiName: String?,
+    val location: WorkoutLocation?,
+    val suggestedAt: Long,
+) {
+    data class Candidate(
+        val primary: String,
+        val muscles: Set<String>,
+        val source: WorkoutExercise,
+        val recovered: Boolean,
+    )
+
+    val availableMuscles = ranked.map { it.primary }.distinct().sorted()
+    val maxSelectedMuscles = minOf(setLimit, availableMuscles.size)
+    val suggestedMuscles = buildSet {
+        var remaining = setLimit
+        for (next in ranked.filter { it.recovered }.workoutOrder(allowOverlap = false)) {
+            if (remaining <= 0) break
+            add(next.primary)
+            remaining -= next.source.sets.size
+        }
+    }
+
+    fun exercisesFor(selectedMuscles: Set<String>): MutableList<WorkoutExercise> {
+        require(selectedMuscles.size <= maxSelectedMuscles)
+        val selected = ranked.filter { it.primary in selectedMuscles }
+        val recoveredMuscles = selected.filter { it.recovered }.map { it.primary }.toSet()
+        val ordered =
+            selected
+                .filter { it.recovered || it.primary !in recoveredMuscles }
+                .workoutOrder(allowOverlap = true)
+                .toList()
+        var remaining = setLimit
+        return ordered
+            .mapIndexed { index, next ->
+                val source = next.source
+                // Reserve one set for each remaining muscle the user selected.
+                val sets = source.freshPlannedSets().take(remaining - (ordered.lastIndex - index))
+                remaining -= sets.size
+                WorkoutExercise(
+                    exerciseId = source.exerciseId,
+                    tag = source.tag,
+                    plannedSets = sets.toMutableList(),
+                    restSecondsOverride = source.restSecondsOverride,
+                    previousNote = source.effectiveNote,
+                    manualMeasurement = source.manualMeasurement,
+                    pauseEverySecondSet = source.pauseEverySecondSet,
+                )
+            }
+            .toMutableList()
+    }
+
+    private fun List<Candidate>.workoutOrder(allowOverlap: Boolean) = sequence {
+        val remaining = toMutableList()
+        var previous = emptySet<String>()
+        while (remaining.isNotEmpty()) {
+            val next =
+                remaining.firstOrNull { it.muscles.none(previous::contains) }
+                    ?: if (allowOverlap) remaining.first() else break
+            yield(next)
+            remaining.removeAll { it.primary == next.primary }
+            previous = next.muscles
+        }
+    }
+}
+
 internal fun AppData.suggestWorkout(
-    point: WorkoutLocation,
+    wifiName: String?,
+    location: WorkoutLocation? = null,
     now: Long = System.currentTimeMillis(),
-): WorkoutSession? =
-    suggestWorkout(now) { it.startLocation?.within100Meters(point) == true }
-        ?.apply { startLocation = point }
-
-internal fun AppData.suggestWorkoutOnWifi(
-    wifiName: String,
-    now: Long = System.currentTimeMillis(),
-): WorkoutSession? =
-    suggestWorkout(now) { it.startWifiName == wifiName }?.apply { startWifiName = wifiName }
-
-private fun AppData.suggestWorkout(
-    now: Long,
-    matchesPlace: (WorkoutSession) -> Boolean,
-): WorkoutSession? {
+): SuggestedWorkout? {
+    if (wifiName == null && location == null) return null
     val catalog = exercises.associateBy { it.id }
     val recent = lookbackStart(suggestedWorkoutLookback, now)..now
     if (recent.first == now) return null
@@ -70,7 +127,9 @@ private fun AppData.suggestWorkout(
             .mapNotNull(MuscleGroups::canonical)
             .toSet()
     for (session in history.sortedByDescending { it.startedAt }) {
-        val local = matchesPlace(session)
+        val local =
+            if (location != null) session.startLocation?.within100Meters(location) == true
+            else session.startWifiName == wifiName
         for (entry in session.exercises) {
             val exercise = catalog[entry.exerciseId] ?: continue
             if (exercise.cardio) continue
@@ -79,8 +138,7 @@ private fun AppData.suggestWorkout(
                 recovering.add(primary)
             val recentSets = entry.sets.filter { it.completedAt in recent }
             if (recentSets.isEmpty()) continue
-            if (local && !exercise.retired && muscles(exercise).isNotEmpty())
-                nearby.putIfAbsent(exercise, entry)
+            if (local && !exercise.retired && primary != null) nearby.putIfAbsent(exercise, entry)
             // Training credit fades linearly to zero at the lookback cutoff.
             val weightedSets = recentSets.sumOf { set ->
                 (set.completedAt.toDouble() - recent.first) / windowMillis
@@ -92,31 +150,17 @@ private fun AppData.suggestWorkout(
         }
     }
     val ranked =
-        nearby.keys
-            .filter { muscles(it).none(recovering::contains) }
-            .sortedBy { credits[MuscleGroups.canonical(it.primaryMuscle)] ?: 0.0 }
-            .toMutableList()
-    val workout = WorkoutSession(name = "Suggested workout")
-    var remaining = suggestedWorkoutSets
-    var previous = emptySet<String>()
-    while (ranked.isNotEmpty() && remaining > 0) {
-        val next = ranked.firstOrNull { muscles(it).none(previous::contains) } ?: break
-        ranked.remove(next)
-        val source = nearby.getValue(next)
-        val sets = source.freshPlannedSets().take(remaining).toMutableList()
-        workout.exercises.add(
-            WorkoutExercise(
-                exerciseId = next.id,
-                tag = source.tag,
-                plannedSets = sets,
-                restSecondsOverride = source.restSecondsOverride,
-                previousNote = source.effectiveNote,
-                manualMeasurement = source.manualMeasurement,
-                pauseEverySecondSet = source.pauseEverySecondSet,
-            )
-        )
-        remaining -= sets.size
-        previous = muscles(next)
-    }
-    return workout.takeIf { it.exercises.isNotEmpty() }
+        nearby
+            .map { (exercise, source) ->
+                val groups = muscles(exercise)
+                SuggestedWorkout.Candidate(
+                    primary = checkNotNull(MuscleGroups.canonical(exercise.primaryMuscle)),
+                    muscles = groups,
+                    source = source,
+                    recovered = groups.none(recovering::contains),
+                )
+            }
+            .sortedBy { credits[it.primary] ?: 0.0 }
+    if (ranked.isEmpty()) return null
+    return SuggestedWorkout(ranked, suggestedWorkoutSets, wifiName, location, now)
 }
