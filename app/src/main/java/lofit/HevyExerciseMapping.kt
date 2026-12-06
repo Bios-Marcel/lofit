@@ -25,8 +25,11 @@ internal object HevyExerciseMapping {
     internal val defaultTemplateIds =
         mapOf(
             "archer-push-up" to "392887AA", // Push Up
+            "australian-pull-up" to "425805F4", // Inverted Row
             "back-extension" to "A05C064D", // Back Extension (Machine)
             "bench-press" to "79D0BB3A", // Bench Press (Barbell)
+            "bird-dog" to "BD0AD077", // Bird Dog
+            "burpee" to "BB792A36", // Burpee
             "cable-tricep-extension" to "21310F5F", // Triceps Extension (Cable)
             "clap-push-up" to "10D76E8F", // Clap Push Ups
             "close-grip-push-up" to "947DAC23", // Push Up - Close Grip
@@ -35,6 +38,10 @@ internal object HevyExerciseMapping {
             "deadlift" to "C6272009", // Deadlift (Barbell)
             "decline-push-up" to "C43825EA", // Decline Push Up
             "diamond-push-up" to "6575F52D", // Diamond Push Up
+            "mountain-climber" to "F49E31D6", // Mountain Climber
+            "nordic-hamstring-curl" to "108D7A14", // Nordic Hamstrings Curls
+            "scapular-pull-up" to "C7AE420A", // Scapular Pull Ups
+            "single-leg-glute-bridge" to "CBC0D834", // Single Leg Glute Bridge
             "3-4-sit-up" to "022DF610", // Sit Up
             "90-90-hamstring" to "527DA061", // Stretching
             "ab-crunch-machine" to "EB43ADD4", // Crunch (Machine)
