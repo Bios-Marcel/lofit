@@ -50,6 +50,35 @@ class HistoryWorkoutsTest {
     }
 
     @Test
+    fun timedHistoryKeepsLinkedGoalsAndFallsBackToTheLoggedTime() {
+        val plank = DefaultData.exercises().first { it.id == "plank" }
+        val goal = PlannedSet(holdSeconds = 45, actualHoldSeconds = 36)
+        val linked = loggedSetFrom(goal, plank)
+        val legacy = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 30)
+        val history =
+            WorkoutSession(
+                name = "Plank",
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(
+                            exerciseId = plank.id,
+                            plannedSets = mutableListOf(goal),
+                            sets = mutableListOf(legacy, linked),
+                        )
+                    ),
+            )
+
+        val fresh = history.freshWorkout()
+        val sets = fresh.exercises.single().plannedSets
+        assertEquals(listOf(45, 30), sets.map { it.holdSeconds })
+        assertEquals(listOf(36, 30), sets.map { it.activeHoldSeconds })
+        assertEquals(0, fresh.setCount())
+        assertEquals(36, loggedSetFrom(sets.first(), plank).holdSeconds)
+        sets.first().actualHoldSeconds = 0
+        assertEquals(0, loggedSetFrom(sets.first(), plank).holdSeconds)
+    }
+
+    @Test
     fun freshWorkoutResetsSessionStateWithoutLinkingToTheOldRoutine() {
         val history =
             WorkoutSession(

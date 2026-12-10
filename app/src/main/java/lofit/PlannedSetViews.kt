@@ -179,7 +179,7 @@ internal class PlannedSetViews(
                     else
                         ui.exerciseTimeField(
                                 "Active time",
-                                { plannedSet.actualHoldSeconds ?: 0 },
+                                { plannedSet.activeHoldSeconds },
                                 0,
                                 isUpdating,
                             ) {

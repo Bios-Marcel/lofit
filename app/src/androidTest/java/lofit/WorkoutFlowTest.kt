@@ -70,6 +70,7 @@ import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.startsWith
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -2338,15 +2339,16 @@ class WorkoutFlowTest {
                             ),
                         ),
                         loggedWorkoutExercise(
-                            "plank",
-                            MutableList(4) {
-                                LoggedSet(
-                                    type = SetType.NORMAL,
-                                    weightKg = 0.0,
-                                    holdSeconds = 20,
-                                )
-                            },
-                        ),
+                                "plank",
+                                MutableList(4) {
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = 0.0,
+                                        holdSeconds = 20,
+                                    )
+                                },
+                            )
+                            .apply { plannedSets.forEach { it.holdSeconds = 45 } },
                     ),
             )
         )
@@ -2385,7 +2387,14 @@ class WorkoutFlowTest {
             onView(allOf(withContentDescription("Set 3 Repetitions"), inCard("Bench press")))
                 .check(matches(withText("1")))
             onView(allOf(withContentDescription("Set 1 Goal time"), inCard("Plank")))
+                .check(matches(withText("45")))
+            onView(allOf(withContentDescription("Set 1 Active time"), inCard("Plank")))
                 .check(matches(withText("20")))
+            onView(allOf(withContentDescription("Set 1 done"), inCard("Plank")))
+                .check(matches(not(isChecked())))
+            val plank = workout.exercises.last().plannedSets.single()
+            assertEquals(20, plank.activeHoldSeconds)
+            assertNull(plank.actualHoldSeconds)
             onView(allOf(withContentDescription("Set 2 row"), inCard("Plank")))
                 .check(doesNotExist())
             assertEquals(

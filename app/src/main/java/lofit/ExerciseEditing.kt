@@ -1,7 +1,5 @@
 package lofit
 
-import java.util.UUID
-
 internal enum class ExercisePlacement {
     REPLACE,
     ABOVE,
@@ -34,7 +32,7 @@ internal fun nextPlannedSets(sets: List<PlannedSet>, exercise: Exercise): List<P
             sets.takeLast(1)
         }
     return previous
-        .map { it.copy(id = UUID.randomUUID().toString(), actualHoldSeconds = null) }
+        .map { it.freshCopy() }
         .ifEmpty { listOf(PlannedSet(holdSeconds = exercise.minimumHoldSeconds)) }
 }
 

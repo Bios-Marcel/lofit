@@ -87,6 +87,7 @@ data class PlannedSet(
     var holdSeconds: Int = 30,
     var actualHoldSeconds: Int? = null,
     var side: Side = Side.BOTH,
+    var previousHoldSeconds: Int? = null,
 ) {
     init {
         require(weightKg.isFinite()) { "Weight must be finite" }
@@ -95,7 +96,13 @@ data class PlannedSet(
         require(actualHoldSeconds == null || actualHoldSeconds!! >= 0) {
             "Active hold duration cannot be negative"
         }
+        require(previousHoldSeconds == null || previousHoldSeconds!! >= 0) {
+            "Previous hold duration cannot be negative"
+        }
     }
+
+    internal val activeHoldSeconds: Int
+        get() = actualHoldSeconds ?: previousHoldSeconds ?: 0
 }
 
 data class WorkoutExercise(
@@ -296,7 +303,10 @@ data class WorkoutSession(
                         RoutineExercise(
                             exerciseId = item.exerciseId,
                             restSecondsOverride = item.restSecondsOverride,
-                            plannedSets = setsFor(item),
+                            plannedSets =
+                                setsFor(item)
+                                    .map { it.copy(previousHoldSeconds = null) }
+                                    .toMutableList(),
                             note = item.effectiveNote,
                             manualMeasurement = item.manualMeasurement,
                             pauseEverySecondSet = item.pauseEverySecondSet,
@@ -307,28 +317,27 @@ data class WorkoutSession(
         )
 }
 
-internal fun WorkoutExercise.freshPlannedSets(): MutableList<PlannedSet> {
+internal fun WorkoutExercise.freshPlannedSets(
+    tracksDuration: Boolean? = null
+): MutableList<PlannedSet> {
+    if (sets.isEmpty()) return plannedSets.map { it.freshCopy() }.toMutableList()
     val plannedSetOrder = plannedSets.mapIndexed { index, set -> set.id to index }.toMap()
-    val completedSets = sets.sortedBy { plannedSetOrder[it.plannedSetId] ?: Int.MAX_VALUE }
-    return if (completedSets.isNotEmpty()) {
-        completedSets
-            .map { set ->
-                PlannedSet(
-                    type = set.type,
-                    weightKg = set.weightKg,
-                    reps = set.reps,
-                    holdSeconds = set.holdSeconds,
-                    side = set.side,
-                )
-            }
-            .toMutableList()
-    } else {
-        plannedSets
-            .map { set ->
-                set.copy(id = UUID.randomUUID().toString(), actualHoldSeconds = null)
-            }
-            .toMutableList()
-    }
+    return sets
+        .sortedBy { plannedSetOrder[it.plannedSetId] ?: Int.MAX_VALUE }
+        .map { set ->
+            val timed = tracksDuration ?: (set.reps == 0)
+            val goal = plannedSetOrder[set.plannedSetId]?.let(plannedSets::get)
+            PlannedSet(
+                type = set.type,
+                weightKg = set.weightKg,
+                reps = set.reps,
+                // LEGACY: Use the logged duration when history has no linked goal.
+                holdSeconds = if (timed && goal != null) goal.holdSeconds else set.holdSeconds,
+                side = set.side,
+                previousHoldSeconds = set.holdSeconds.takeIf { timed },
+            )
+        }
+        .toMutableList()
 }
 
 data class Routine(
@@ -434,11 +443,20 @@ data class AppData(
             .also { activeWorkout = it }
     }
 
-    fun lastKnownSets(exerciseId: String, tag: String? = null): MutableList<PlannedSet>? =
-        latestHistoryExercise(exerciseId, tag)?.second?.freshPlannedSets()
+    fun lastKnownSets(
+        exerciseId: String,
+        tag: String? = null,
+        includePreviousHold: Boolean = true,
+    ): MutableList<PlannedSet>? =
+        latestHistoryExercise(exerciseId, tag)?.second?.historySetDefaults()?.also { sets ->
+            if (!includePreviousHold) sets.forEach { it.previousHoldSeconds = null }
+        }
 
     internal fun latestHistorySets(item: WorkoutExercise): MutableList<PlannedSet> =
-        lastKnownSets(item.exerciseId, item.tag) ?: item.freshPlannedSets()
+        lastKnownSets(item.exerciseId, item.tag) ?: item.historySetDefaults()
+
+    private fun WorkoutExercise.historySetDefaults(): MutableList<PlannedSet> =
+        freshPlannedSets(exercises.firstOrNull { it.id == exerciseId }?.type?.tracksDuration)
 
     private fun latestHistoryExercise(
         exerciseId: String,
@@ -469,7 +487,7 @@ data class AppData(
             pauseEverySecondSet = item.pauseEverySecondSet,
             restSecondsOverride =
                 if (copyRest) item.restSeconds(workout.defaultRestSeconds) else null,
-            plannedSets = item.freshPlannedSets(),
+            plannedSets = item.historySetDefaults(),
         )
     }
 

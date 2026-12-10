@@ -51,6 +51,7 @@ internal class SuggestedWorkout(
         val primary: String,
         val muscles: Set<String>,
         val source: WorkoutExercise,
+        val tracksDuration: Boolean,
         val recovered: Boolean,
     )
 
@@ -79,7 +80,10 @@ internal class SuggestedWorkout(
             .mapIndexed { index, next ->
                 val source = next.source
                 // Reserve one set for each remaining muscle the user selected.
-                val sets = source.freshPlannedSets().take(remaining - (ordered.lastIndex - index))
+                val sets =
+                    source
+                        .freshPlannedSets(next.tracksDuration)
+                        .take(remaining - (ordered.lastIndex - index))
                 remaining -= sets.size
                 WorkoutExercise(
                     exerciseId = source.exerciseId,
@@ -157,6 +161,7 @@ internal fun AppData.suggestWorkout(
                     primary = checkNotNull(MuscleGroups.canonical(exercise.primaryMuscle)),
                     muscles = groups,
                     source = source,
+                    tracksDuration = exercise.type.tracksDuration,
                     recovered = groups.none(recovering::contains),
                 )
             }

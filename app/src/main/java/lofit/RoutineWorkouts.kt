@@ -76,6 +76,7 @@ internal fun List<PlannedSet>.refreshSetTargets(
         set.weightKg = previous.weightKg
         set.reps = previous.reps
         set.holdSeconds = previous.holdSeconds
+        set.previousHoldSeconds = previous.previousHoldSeconds
     }
 }
 
@@ -100,7 +101,7 @@ fun WorkoutSession.captureRoutineBaseline(): Routine? =
     )
 
 internal fun PlannedSet.freshCopy() =
-    copy(id = UUID.randomUUID().toString(), actualHoldSeconds = null)
+    copy(id = UUID.randomUUID().toString(), actualHoldSeconds = null, previousHoldSeconds = null)
 
 private fun List<PlannedSet>.prescription() = map {
     listOf(it.type, it.weightKg, it.reps, it.holdSeconds, it.side)

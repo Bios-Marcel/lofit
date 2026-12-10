@@ -646,6 +646,7 @@ class LofitRepository(context: Context) {
                         put("reps", set.reps)
                         put("holdSeconds", set.holdSeconds)
                         put("actualHoldSeconds", set.actualHoldSeconds ?: JSONObject.NULL)
+                        set.previousHoldSeconds?.let { put("previousHoldSeconds", it) }
                         put("side", set.side.name)
                     }
                 )
@@ -665,6 +666,10 @@ class LofitRepository(context: Context) {
                         if (set.isNull("actualHoldSeconds")) null
                         else set.getInt("actualHoldSeconds"),
                     side = Side.valueOf(set.getString("side")),
+                    // LEGACY: Older plans have no previous active duration.
+                    previousHoldSeconds =
+                        if (set.isNull("previousHoldSeconds")) null
+                        else set.getInt("previousHoldSeconds"),
                 )
             }
             .toMutableList()

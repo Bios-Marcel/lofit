@@ -252,10 +252,12 @@ class MainActivity : AppCompatActivity() {
             onTagChange = { item, tag ->
                 item.tag = tag
                 item.note = ""
-                repository.data.lastKnownSets(item.exerciseId, tag)?.let { latest ->
-                    item.plannedSets.clear()
-                    item.plannedSets.addAll(latest)
-                }
+                repository.data
+                    .lastKnownSets(item.exerciseId, tag, includePreviousHold = false)
+                    ?.let { latest ->
+                        item.plannedSets.clear()
+                        item.plannedSets.addAll(latest)
+                    }
                 render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
             },
             onSave = ::saveRoutineDraft,
@@ -2105,7 +2107,10 @@ class MainActivity : AppCompatActivity() {
                             RoutineExercise(
                                 exerciseId = movement.id,
                                 plannedSets =
-                                    repository.data.lastKnownSets(movement.id)
+                                    repository.data.lastKnownSets(
+                                        movement.id,
+                                        includePreviousHold = false,
+                                    )
                                         ?: MutableList(3) {
                                             PlannedSet(holdSeconds = movement.minimumHoldSeconds)
                                         },
