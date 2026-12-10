@@ -115,6 +115,25 @@ class RoutineWorkoutFlowTest {
         onView(withText("Edit")).perform(scrollTo(), click())
     }
 
+    private fun seedScrollableRoutines() {
+        LofitRepository(context).apply {
+            data.routines.addAll((1..12).map { Routine(name = "Routine $it") })
+            save()
+        }
+    }
+
+    private fun routinesScrollY(): Int {
+        var scrollY = 0
+        onView(
+                allOf(
+                    isAssignableFrom(ScrollView::class.java),
+                    hasDescendant(withHint("Search routines")),
+                )
+            )
+            .check { view, _ -> scrollY = (view as ScrollView).scrollY }
+        return scrollY
+    }
+
     private fun setExerciseTag(name: String, current: String, next: String) {
         onView(withContentDescription("Options for $name")).perform(scrollTo(), click())
         onView(withText("Set tag")).perform(click())
@@ -203,6 +222,50 @@ class RoutineWorkoutFlowTest {
             search.perform(replaceText(""))
             strength.perform(scrollTo()).check(matches(isDisplayed()))
             upperBody.perform(scrollTo()).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun routineEditorBackRestoresListScroll() {
+        seedScrollableRoutines()
+        launch().use { scenario ->
+            openRoutines(scenario)
+            val edit = onView(allOf(withText("Edit"), inCard("Routine 10")))
+            edit.perform(scrollTo())
+            val scrollY = routinesScrollY()
+            assertTrue(scrollY > 0)
+            edit.perform(click())
+            onView(withHint("Routine name")).check(matches(withText("Routine 10")))
+
+            pressBack()
+
+            assertEquals(scrollY, routinesScrollY())
+            edit.check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun routineEditorBackAfterPickerRestoresFilteredListScroll() {
+        seedScrollableRoutines()
+        launch().use { scenario ->
+            openRoutines(scenario)
+            val search = onView(withHint("Search routines"))
+            search.perform(replaceText("Routine"))
+            val edit = onView(allOf(withText("Edit"), inCard("Routine 10")))
+            edit.perform(scrollTo())
+            val scrollY = routinesScrollY()
+            assertTrue(scrollY > 0)
+            edit.perform(click())
+            onView(withText("Add Exercise")).perform(scrollTo(), click())
+            pressBack()
+            onView(withText("Add Exercise")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+
+            pressBack()
+
+            search.check(matches(withText("Routine")))
+            assertEquals(scrollY, routinesScrollY())
+            edit.check(matches(isDisplayed()))
         }
     }
 

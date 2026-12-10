@@ -126,9 +126,14 @@ class MainActivity : AppCompatActivity() {
             val anchorName: String? = null,
             val anchorExerciseId: String? = null,
             val placement: ExercisePlacement? = null,
+            val routineEditor: RoutineEditor? = null,
         ) : Route()
 
-        data class RoutineEditor(val originalId: String?) : Route()
+        data class RoutineEditor(
+            val originalId: String?,
+            val returnScrollY: Int? = null,
+            val returnSearchQuery: String = "",
+        ) : Route()
 
         data class ExerciseEditor(val exerciseId: String?) : Route()
 
@@ -629,7 +634,15 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         buildShell()
-        render()
+        val restoredWorkoutScroll =
+            savedInstanceState
+                ?.getBundle("workoutScroll")
+                ?.takeIf {
+                    currentScreen == Screen.WORKOUT &&
+                        it.getString("id") == repository.data.activeWorkout?.id
+                }
+                ?.getInt("y")
+        render(restoreScrollY = restoredWorkoutScroll)
         updateMcpServer()
         exerciseDraft?.getString("pendingPicture")?.let { importExercisePicture(Uri.parse(it)) }
         if (repository.data.onboardingComplete && !healthPermissionPending) {
@@ -687,7 +700,12 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == ACTION_OPEN_WORKOUT) openActiveWorkout()
+        if (
+            intent.action == ACTION_OPEN_WORKOUT &&
+                (currentScreen != Screen.WORKOUT || route != Route.Root)
+        ) {
+            openActiveWorkout()
+        }
         handleWorkoutFileIntent(intent)
     }
 
@@ -698,6 +716,19 @@ class MainActivity : AppCompatActivity() {
         }
         outState.putBoolean("voicePermissionAsked", voicePermissionAsked)
         outState.putBoolean("showActiveWorkout", currentScreen == Screen.WORKOUT)
+        if (currentScreen == Screen.WORKOUT && route == Route.Root) {
+            val workout = repository.data.activeWorkout
+            val scroll = content.getChildAt(0) as? ScrollView
+            if (workout != null && scroll != null) {
+                outState.putBundle(
+                    "workoutScroll",
+                    Bundle().apply {
+                        putString("id", workout.id)
+                        putInt("y", scroll.scrollY)
+                    },
+                )
+            }
+        }
         outState.putBoolean("showLiveMeasurement", currentScreen == Screen.LIVE_MEASUREMENT)
         outState.putBoolean("showBodyMeasurements", currentScreen == Screen.BODY_MEASUREMENTS)
         if (currentScreen == Screen.BODY_MEASUREMENTS) {
@@ -912,6 +943,7 @@ class MainActivity : AppCompatActivity() {
         restoreScrollY: Int? = null,
         scrollToBottom: Boolean = false,
         focusExerciseId: String? = null,
+        routineSearchQuery: String = "",
     ) {
         repository.flushPendingSave()
         refreshWorkoutSetStates = null
@@ -992,7 +1024,7 @@ class MainActivity : AppCompatActivity() {
         }
         val view =
             when (val activeRoute = route) {
-                Route.Root -> rootScreen()
+                Route.Root -> rootScreen(routineSearchQuery)
                 is Route.ExercisePicker -> exercisePickerScreen(activeRoute)
                 is Route.RoutineEditor ->
                     routines.routineEditorScreen(routineDraft, activeRoute.originalId)
@@ -1043,12 +1075,12 @@ class MainActivity : AppCompatActivity() {
         updateWorkoutNotification()
     }
 
-    private fun rootScreen(): View =
+    private fun rootScreen(routineSearchQuery: String): View =
         when (currentScreen) {
             Screen.HOME -> workoutHome()
             Screen.WORKOUT ->
                 repository.data.activeWorkout?.let(::activeWorkoutScreen) ?: workoutHome()
-            Screen.ROUTINES -> routines.routinesScreen()
+            Screen.ROUTINES -> routines.routinesScreen(routineSearchQuery)
             Screen.EXERCISES -> exerciseScreens.exercisesScreen()
             Screen.RECORDS -> records.recordsScreen()
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
@@ -1899,6 +1931,7 @@ class MainActivity : AppCompatActivity() {
                 anchorName = exerciseId?.let(::exercise)?.name,
                 anchorExerciseId = exerciseId,
                 placement = placement,
+                routineEditor = route as? Route.RoutineEditor,
             )
         render()
     }
@@ -2110,10 +2143,7 @@ class MainActivity : AppCompatActivity() {
                             picker.historyReturnScrollY,
                             editing = true,
                         )
-                    PickerTarget.ROUTINE ->
-                        Route.RoutineEditor(
-                            repository.data.routines.firstOrNull { it.id == routineDraft?.id }?.id
-                        )
+                    PickerTarget.ROUTINE -> picker.routineEditor ?: return
                 }
             if (target != PickerTarget.HISTORY) repository.save()
             render(
@@ -3167,9 +3197,14 @@ class MainActivity : AppCompatActivity() {
                     .toMutableList()
         )
 
-    private fun openRoutineEditor(existing: Routine?) {
+    private fun openRoutineEditor(existing: Routine?, searchQuery: String) {
         routineDraft = existing?.editableCopy() ?: Routine(name = "")
-        route = Route.RoutineEditor(existing?.id)
+        route =
+            Route.RoutineEditor(
+                existing?.id,
+                (content.getChildAt(0) as? ScrollView)?.scrollY,
+                searchQuery,
+            )
         render()
     }
 
@@ -3189,11 +3224,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cancelRoutineEditor(originalId: String?) {
-        fun discard() {
-            routineDraft = null
-            route = Route.Root
-            render()
-        }
         val editing = originalId != null
         val original = repository.data.routines.firstOrNull { it.id == originalId }
         val needsConfirmation =
@@ -3205,11 +3235,11 @@ class MainActivity : AppCompatActivity() {
                 .setMessage("Unsaved changes to this routine will be removed.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(if (editing) "Discard changes" else "Discard routine") { _, _ ->
-                    discard()
+                    navigateBack()
                 }
                 .show()
         } else {
-            discard()
+            navigateBack()
         }
     }
 
@@ -4334,12 +4364,7 @@ class MainActivity : AppCompatActivity() {
                     if (previousRoute.preview) previousRoute.copy(preview = false) else Route.Root
                 is Route.ExercisePicker ->
                     when (previousRoute.target) {
-                        PickerTarget.ROUTINE ->
-                            Route.RoutineEditor(
-                                repository.data.routines
-                                    .firstOrNull { it.id == routineDraft?.id }
-                                    ?.id
-                            )
+                        PickerTarget.ROUTINE -> previousRoute.routineEditor ?: return
                         PickerTarget.HISTORY ->
                             Route.WorkoutHistory(
                                 previousRoute.historyWorkoutId ?: return,
@@ -4364,12 +4389,15 @@ class MainActivity : AppCompatActivity() {
                 when (previousRoute) {
                     is Route.Confirm -> previousRoute.returnScrollY
                     is Route.ExercisePicker -> previousRoute.returnScrollY
+                    is Route.RoutineEditor -> previousRoute.returnScrollY
                     is Route.WorkoutHistory -> previousRoute.returnScrollY
                     is Route.ExerciseTrend -> previousRoute.returnScrollY
                     is Route.WorkoutSuggestion ->
                         previousRoute.homeScrollY.takeUnless { previousRoute.preview }
                     else -> null
-                }
+                },
+            routineSearchQuery =
+                (previousRoute as? Route.RoutineEditor)?.returnSearchQuery.orEmpty(),
         )
     }
 

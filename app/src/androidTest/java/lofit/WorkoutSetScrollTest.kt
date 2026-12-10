@@ -2,9 +2,12 @@ package lofit
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.Intent
 import android.graphics.Rect
 import android.view.View
 import android.widget.ScrollView
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -16,6 +19,8 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
@@ -149,6 +154,80 @@ class WorkoutSetScrollTest {
     @Test
     fun finishWorkout_backRestoresScroll() {
         assertFinishCancellationRestoresScroll { pressBack() }
+    }
+
+    @Test
+    fun notificationReopensBackgroundWorkoutAtItsScrollPosition() {
+        seed()
+        val activity =
+            instrumentation.startActivitySync(
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            ) as MainActivity
+        try {
+            var before = 0
+            row(10).perform(position(), waitForStableLayout()).check { view, _ ->
+                before = scroll(view).scrollY
+                assertTrue(before > 0)
+            }
+            val notification =
+                context
+                    .getSystemService(NotificationManager::class.java)
+                    .activeNotifications
+                    .single { it.id == 1 }
+                    .notification
+            val stopped = CountDownLatch(1)
+            val reopened = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                val launchIntent = activity.intent
+                activity.lifecycle.addObserver(
+                    object : DefaultLifecycleObserver {
+                        override fun onStop(owner: LifecycleOwner) {
+                            stopped.countDown()
+                        }
+
+                        override fun onResume(owner: LifecycleOwner) {
+                            if (activity.intent !== launchIntent) {
+                                owner.lifecycle.removeObserver(this)
+                                reopened.countDown()
+                            }
+                        }
+                    }
+                )
+                assertTrue(activity.moveTaskToBack(true))
+            }
+            assertTrue("Workout did not move to the background", stopped.await(5, TimeUnit.SECONDS))
+
+            notification.contentIntent.send()
+
+            assertTrue(
+                "Notification did not reopen the workout",
+                reopened.await(5, TimeUnit.SECONDS),
+            )
+            row(10).perform(waitForStableLayout()).check { view, _ ->
+                assertEquals(before, scroll(view).scrollY)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun recreatedWorkoutRestoresItsScrollPosition() {
+        seed()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var before = 0
+            row(10).perform(position(), waitForStableLayout()).check { view, _ ->
+                before = scroll(view).scrollY
+                assertTrue(before > 0)
+            }
+
+            scenario.recreate()
+
+            row(10).perform(waitForStableLayout()).check { view, _ ->
+                assertEquals(before, scroll(view).scrollY)
+            }
+        }
     }
 
     @Test

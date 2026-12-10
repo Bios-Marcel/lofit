@@ -16,7 +16,7 @@ internal class RoutineScreens(
     private val sets: PlannedSetViews,
     private val data: () -> AppData,
     private val muscleMaps: (Routine) -> View,
-    private val onEdit: (Routine?) -> Unit,
+    private val onEdit: (Routine?, String) -> Unit,
     private val onStart: (Routine) -> Unit,
     private val onDelete: (String) -> Unit,
     private val onAddExercise: () -> Unit,
@@ -25,10 +25,11 @@ internal class RoutineScreens(
     private val onSave: (String?) -> Unit,
     private val onCancel: (String?) -> Unit,
 ) {
-    fun routinesScreen(): View =
+    fun routinesScreen(searchQuery: String = ""): View =
         ui.page("Routines", "Prescribe each movement before you train.") { body ->
+            val search = ui.textField("Search routines")
             body.addView(
-                ui.actionButton("Create routine") { onEdit(null) },
+                ui.actionButton("Create routine") { onEdit(null, search.text.toString()) },
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -37,7 +38,6 @@ internal class RoutineScreens(
                         bottomMargin = ui.dp(16)
                     },
             )
-            val search = ui.textField("Search routines")
             body.addView(
                 search,
                 LinearLayout.LayoutParams(
@@ -67,7 +67,7 @@ internal class RoutineScreens(
                             ui.horizontalActions(
                                 ui.actionButton("Start") { onStart(routine) },
                                 ui.actionButton("Edit", secondary = true) {
-                                    onEdit(routine)
+                                    onEdit(routine, search.text.toString())
                                 },
                                 ui.actionButton("Delete", secondary = true) {
                                     onDelete(routine.id)
@@ -83,6 +83,7 @@ internal class RoutineScreens(
                 cards.forEach { (name, card) -> card.isVisible = query.matches(name) }
                 empty.isVisible = cards.none { (_, card) -> card.isVisible }
             }
+            if (searchQuery.isNotEmpty()) search.setText(searchQuery)
         }
 
     fun routineEditorScreen(draft: Routine?, originalId: String?): View {
