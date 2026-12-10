@@ -35,6 +35,7 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyRightOf
 import androidx.test.espresso.assertion.ViewAssertions.*
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -125,6 +126,50 @@ class FoodFlowTest {
     }
 
     private fun selectFoodTab(label: String) = onView(withText(label)).perform(click())
+
+    @Test
+    fun itemAndRecipeShowPricePerProteinAndCalories() {
+        store.save(oats.copy(product = oats.product + (FoodMetric.PROTEIN to 20.0)))
+        store.save(rice.copy(product = rice.product + (FoodMetric.PRICE to 6.0)))
+        store.save(
+            FoodRecipe(
+                "porridge-$suffix",
+                porridge,
+                listOf(RecipeItem(oats.id, 100.0), RecipeItem(rice.id, 200.0)),
+            )
+        )
+
+        fun checkPrices(protein: Double, calories: Double, stacked: Boolean) {
+            for ((label, price) in
+                listOf("Price per 100 g protein" to protein, "Price per 100 kcal" to calories)) {
+                val labelView = withText(label)
+                onView(allOf(withText(FoodMetric.PRICE.format(price)), hasSibling(labelView)))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()))
+                    .check(
+                        if (stacked) isCompletelyBelow(labelView)
+                        else isCompletelyRightOf(labelView)
+                    )
+            }
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openFood(scenario)
+            selectFoodTab("Items")
+            onView(withText(oats.name)).perform(scrollTo(), click())
+            checkPrices(protein = 2.0, calories = 0.14, stacked = true)
+            onView(withHint("Product weight (g)")).perform(scrollTo(), replaceText("250"))
+            checkPrices(protein = 4.0, calories = 0.29, stacked = true)
+            pressBack()
+
+            selectFoodTab("Recipes")
+            onView(withText(porridge)).perform(scrollTo(), click())
+            checkPrices(protein = 14.0, calories = 0.41, stacked = false)
+            onView(withContentDescription("${rice.name} weight (g)"))
+                .perform(scrollTo(), replaceText("100"))
+            checkPrices(protein = 8.0, calories = 0.33, stacked = false)
+        }
+    }
 
     @Test
     fun ingredientFormSavesAndSearchFindsProduct() {

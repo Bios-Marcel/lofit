@@ -313,15 +313,18 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         field(body, it.ingredientLabel, it.name, decimal = true)
                     }
             val energy = FoodMetric.CALORIES
-            body.addView(ui.fieldLabel(energy.ingredientLabel))
-            val calories = ui.titleText("")
-            body.addView(calories)
-            fun updateCalories() {
+            val energyField = FoodAmountView(this, ui, energy.ingredientLabel, stacked = true)
+            body.addView(energyField)
+            val calories = energyField.value
+            val unitPrices = FoodUnitPrices(this, ui, stacked = true)
+            body.addView(unitPrices)
+            fun updateNutrition() {
                 val macros =
                     FoodMetric.energySources.associateWith {
                         fields.getValue(it).text.toString().foodNumber() ?: 0.0
                     }
-                val estimate = energy.format(energy.valueIn(macros))
+                val kcal = energy.valueIn(macros)
+                val estimate = energy.format(kcal)
                 val scanned = draft.getString("scannedCalories")?.let { "$it kcal" }
                 val confirmed = draft.getBoolean("caloriesConfirmed")
                 calories.text = buildSpannedString {
@@ -345,6 +348,13 @@ internal class FoodEditorActivity : AppCompatActivity() {
                             if (confirmed) append(". Matches scanned calories within 1 kcal.")
                         }
                     } else null
+                val packScale =
+                    (weight.text.toString().foodNumber()?.takeIf { it > 0 } ?: 0.0) / 100
+                unitPrices.update(
+                    price.text.toString().foodNumber() ?: 0.0,
+                    macros.getValue(FoodMetric.PROTEIN) * packScale,
+                    kcal * packScale,
+                )
             }
             val warnings = draft.getBundle("nutritionWarnings")
             nutritionFields.forEach { metric ->
@@ -358,10 +368,11 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     draft.remove("labelCheck")
                     draft.remove("caloriesConfirmed")
                     labelCheck.visibility = View.GONE
-                    updateCalories()
+                    updateNutrition()
                 }
             }
-            updateCalories()
+            listOf(weight, price).forEach { it.doAfterTextChanged { updateNutrition() } }
+            updateNutrition()
             body.addView(
                 ui.actionButton("Save item") {
                         val title = name.text.toString().trim()
@@ -890,7 +901,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 }
             if (cooking) body.addView(mealDateButton(), ui.foodSpacing())
             if (!singleItem) body.addView(ui.sectionTitle("Items"))
-            val summary = FoodSummary(this, ui)
+            val summary = FoodSummary(this, ui, showUnitPrices = !cooking)
             fun updateTotals() {
                 val amounts =
                     rows
