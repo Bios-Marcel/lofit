@@ -9,6 +9,7 @@ internal enum class FoodSection {
     INGREDIENTS,
     RECIPES,
     MEALS,
+    FREE_MEAL,
 }
 
 internal enum class FoodSpan(override val label: String, override val description: String) :
@@ -47,10 +48,14 @@ internal enum class FoodMetric(
     companion object {
         val inputs = entries.filter { it != CALORIES }
         val energySources = inputs.filter { it.kcalPerGram > 0 }
+
+        fun caloriesFromMacros(amounts: FoodAmounts): Double = energySources.sumOf {
+            amounts.getValue(it) * it.kcalPerGram
+        }
     }
 
     fun valueIn(amounts: FoodAmounts): Double =
-        if (this == CALORIES) energySources.sumOf { amounts.getValue(it) * it.kcalPerGram }
+        if (this == CALORIES) amounts[this] ?: caloriesFromMacros(amounts)
         else amounts.getValue(this)
 
     fun validInput(number: Double) =
@@ -131,10 +136,18 @@ internal data class CookedMeal(
     val recipeId: String? = null,
     val itemId: String? = null,
     val singleItem: Boolean = itemId != null,
+    val freeEntry: Boolean = false,
 )
 
-internal fun Iterable<FoodAmounts>.foodTotals(): FoodAmounts =
-    FoodMetric.inputs.associateWith { metric -> sumOf { it.getValue(metric) } }
+internal fun Iterable<FoodAmounts>.foodTotals(): FoodAmounts {
+    val totals =
+        FoodMetric.inputs.associateWithTo(mutableMapOf()) { metric ->
+            sumOf { it.getValue(metric) }
+        }
+    val calories = FoodMetric.CALORIES
+    if (any { calories in it }) totals[calories] = sumOf { calories.valueIn(it) }
+    return totals
+}
 
 internal fun String.foodNumber(): Double? =
     trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

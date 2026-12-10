@@ -736,6 +736,61 @@ class FoodFlowTest {
     }
 
     @Test
+    fun freeMealLogsCaloriesAndCanBeEditedToCalculateThemFromMacros() {
+        val today = LocalDate.now()
+        val previousTotals = store.dailyTotals(today)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openFood(scenario)
+            onView(withText("Log")).perform(click())
+            onView(withText("Free meal")).inRoot(isDialog()).perform(click())
+            onView(withHint("Meal name (optional)")).perform(replaceText(porridge))
+            onView(withHint("Calories (kcal)")).perform(replaceText("320"))
+            onView(withText("Save meal")).perform(scrollTo(), click())
+
+            val meal = store.meals().single { it.name == porridge }
+            val calories = FoodMetric.CALORIES
+            val amounts = meal.items.single().amounts
+            assertTrue(meal.freeEntry)
+            assertEquals(320.0, amounts.getValue(calories), 0.0)
+            assertEquals(0.0, amounts.getValue(FoodMetric.PRICE), 0.0)
+            assertEquals(
+                (listOfNotNull(previousTotals) + amounts).foodTotals(),
+                store.dailyTotals(today),
+            )
+
+            onView(withText(porridge)).perform(scrollTo(), click())
+            onView(withText("Edit")).inRoot(isDialog()).perform(click())
+            onView(withHint("Calories (kcal)")).check(matches(withText("320")))
+            onView(withText("Macros")).perform(click())
+            listOf(
+                    "Fat (g)" to "10",
+                    "Carbs (g)" to "125",
+                    "Of which sugars (g)" to "12",
+                    "Fiber (g)" to "5",
+                    "Protein (g)" to "20",
+                    "Salt (g)" to "1",
+                    "Price (optional)" to "3.5",
+                )
+                .forEach { (label, value) ->
+                    onView(withHint(label)).perform(scrollTo(), replaceText(value))
+                }
+            onView(withText("680 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Save meal")).perform(scrollTo(), click())
+
+            val edited = store.meals(meal.id).single()
+            val profile = edited.items.single().amounts
+            assertTrue(edited.freeEntry)
+            assertFalse(calories in profile)
+            assertEquals(680.0, calories.valueIn(profile), 0.0)
+            assertEquals(3.5, profile.getValue(FoodMetric.PRICE), 0.0)
+            assertEquals(
+                (listOfNotNull(previousTotals) + profile).foodTotals(),
+                store.dailyTotals(today),
+            )
+        }
+    }
+
+    @Test
     fun dailyTotalsShowEveryMetricAndPersistGoalsAndLimits() {
         val originalGoals = store.goals()
         val today = LocalDate.now()
@@ -903,6 +958,9 @@ class FoodFlowTest {
             )
         store.save(template)
         val day = LocalDate.now().minusDays(1)
+        val calories = FoodMetric.CALORIES
+        val previousCalories = store.dailyTotals(day)?.let(calories::valueIn) ?: 0.0
+        val expectedDailyCalories = calories.format(previousCalories + 120.0)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openFood(scenario)
             onView(withText("Log")).perform(click())
@@ -933,7 +991,9 @@ class FoodFlowTest {
             onView(daily).check(matches(isSelected()))
             onView(withText("Today")).check(matches(isDisplayed()))
             onView(withContentDescription("Previous day")).perform(click())
-            onView(withText("120 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(expectedDailyCalories))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
             onView(withContentDescription("Trends, page 3 of 3")).perform(click())
             onView(withContentDescription("Daily food totals"))
                 .perform(waitForStableLayout())
@@ -965,7 +1025,7 @@ class FoodFlowTest {
                 )
             }
             onView(daily).perform(click())
-            onView(withText("120 kcal"))
+            onView(withText(expectedDailyCalories))
                 .perform(waitForStableLayout(), scrollTo())
                 .check(matches(isDisplayed()))
             onView(withContentDescription("Next day")).perform(click())

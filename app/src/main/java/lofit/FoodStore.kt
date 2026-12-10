@@ -12,7 +12,7 @@ import androidx.core.database.sqlite.transaction
 import java.time.LocalDate
 
 /** Food history is independent of the frequently saved workout state. */
-internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db", null, 6) {
+internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db", null, 7) {
     private val metrics = FoodMetric.inputs
     private val amountColumns = metrics.joinToString { "${it.name} REAL NOT NULL" }
     private val mealRecipeColumn = "recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL"
@@ -20,6 +20,8 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
     private val mealItemColumn = "item_id TEXT REFERENCES ingredients(id) ON DELETE SET NULL"
     private val mealItemIndex = "CREATE INDEX meal_item_day ON meals(item_id, day)"
     private val singleItemColumn = "single_item INTEGER NOT NULL DEFAULT 0"
+    private val freeEntryColumn = "free_entry INTEGER NOT NULL DEFAULT 0"
+    private val manualCaloriesColumn = "manual_calories REAL"
     private val goalPreferences by lazy {
         context.getSharedPreferences("food_goals", Context.MODE_PRIVATE)
     }
@@ -58,11 +60,11 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
         )
         db.execSQL("CREATE INDEX recipe_item_parent ON recipe_items(recipe)")
         db.execSQL(
-            "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, $mealRecipeColumn, $mealItemColumn, $singleItemColumn)"
+            "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, $mealRecipeColumn, $mealItemColumn, $singleItemColumn, $freeEntryColumn)"
         )
         // Store the actual quantities and cost at cooking time, including substitutions.
         db.execSQL(
-            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns)"
+            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns, $manualCaloriesColumn)"
         )
         db.execSQL("CREATE INDEX meal_item_parent ON meal_items(meal)")
         db.execSQL("CREATE INDEX meal_day ON meals(day)")
@@ -71,10 +73,15 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion == 5) { "Unsupported food database schema: $oldVersion" }
-        // LEGACY: Version 5 identified single-item meals by their source item alone.
-        db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
-        db.execSQL("UPDATE meals SET single_item = 1 WHERE item_id IS NOT NULL")
+        check(oldVersion in 5..6) { "Unsupported food database schema: $oldVersion" }
+        if (oldVersion == 5) {
+            // LEGACY: Version 5 identified single-item meals by their source item alone.
+            db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
+            db.execSQL("UPDATE meals SET single_item = 1 WHERE item_id IS NOT NULL")
+        }
+        // LEGACY: Earlier schemas calculate every meal's calories from its item macros.
+        db.execSQL("ALTER TABLE meals ADD COLUMN $freeEntryColumn")
+        db.execSQL("ALTER TABLE meal_items ADD COLUMN $manualCaloriesColumn")
     }
 
     private fun <T> rows(sql: String, vararg args: String, read: Cursor.() -> T): List<T> =
@@ -84,6 +91,12 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
 
     private fun Cursor.amounts(): FoodAmounts = metrics.associateWith {
         getDouble(getColumnIndexOrThrow(it.name))
+    }
+
+    private fun Cursor.mealAmounts(): FoodAmounts {
+        val amounts = amounts()
+        val calories = getDoubleOrNull(getColumnIndexOrThrow("manual_calories")) ?: return amounts
+        return amounts + (FoodMetric.CALORIES to calories)
     }
 
     fun ingredients(): List<Ingredient> =
@@ -200,6 +213,7 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
                     put("recipe_id", meal.recipeId)
                     put("item_id", meal.itemId)
                     put("single_item", meal.singleItem)
+                    put("free_entry", meal.freeEntry)
                 }
             // A restored editor can finish saving the same meal again.
             if (insertWithOnConflict("meals", null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L)
@@ -229,6 +243,7 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
                 item.amounts.values().apply {
                     put("meal", id)
                     put("name", item.name)
+                    put("manual_calories", item.amounts[FoodMetric.CALORIES])
                 },
             )
         }
@@ -251,11 +266,11 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
             if (mealFilter.isEmpty()) "" else "WHERE meal IN (SELECT id FROM meals $mealFilter)"
         val items =
             rows("SELECT * FROM meal_items $itemFilter ORDER BY rowid", *args) {
-                    getString(0) to CookedItem(getString(1), amounts())
+                    getString(0) to CookedItem(getString(1), mealAmounts())
                 }
                 .groupBy({ it.first }, { it.second })
         return rows(
-            "SELECT id, name, day, recipe_id, item_id, single_item FROM meals $mealFilter ORDER BY day DESC, rowid DESC",
+            "SELECT id, name, day, recipe_id, item_id, single_item, free_entry FROM meals $mealFilter ORDER BY day DESC, rowid DESC",
             *args,
         ) {
             CookedMeal(
@@ -266,6 +281,7 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
                 getString(3),
                 getString(4),
                 getInt(5) != 0,
+                getInt(6) != 0,
             )
         }
     }
@@ -283,12 +299,18 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
 
     private fun dailyTotalsBetween(start: LocalDate?, end: LocalDate): Map<LocalDate, FoodAmounts> {
         val sums = metrics.joinToString { "SUM(${it.name}) AS ${it.name}" }
+        val macroCalories =
+            FoodMetric.energySources.joinToString(" + ") {
+                "${it.name} * ${it.kcalPerGram}"
+            }
+        val calories =
+            "CASE WHEN COUNT(manual_calories) > 0 THEN SUM(COALESCE(manual_calories, $macroCalories)) END AS manual_calories"
         return rows(
-                "SELECT day, $sums FROM meals JOIN meal_items ON meal = id WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day",
+                "SELECT day, $sums, $calories FROM meals JOIN meal_items ON meal = id WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day",
                 start?.toString().orEmpty(),
                 end.toString(),
             ) {
-                LocalDate.parse(getString(0)) to amounts()
+                LocalDate.parse(getString(0)) to mealAmounts()
             }
             .toMap()
     }

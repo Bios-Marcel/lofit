@@ -37,6 +37,9 @@ import kotlin.math.roundToInt
 
 internal class FoodEditorActivity : AppCompatActivity() {
     private val section by lazy { FoodSection.valueOf(intent.getStringExtra("section")!!) }
+    private val isFreeMeal
+        get() = section == FoodSection.FREE_MEAL
+
     private val mealItemId by lazy { intent.getStringExtra("mealItemId") }
     private val loggedMealId by lazy { intent.getStringExtra("loggedMealId") }
     private val store by lazy { FoodStore(this) }
@@ -122,7 +125,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
             val sourceId = intent.getStringExtra("id")
             putString(
                 "id",
-                if (section == FoodSection.MEALS) UUID.randomUUID().toString()
+                if (section == FoodSection.MEALS || isFreeMeal) UUID.randomUUID().toString()
                 else sourceId ?: UUID.randomUUID().toString(),
             )
             if (section == FoodSection.INGREDIENTS) {
@@ -136,6 +139,8 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         putString(metric.name, formatWeight(value))
                     }
                 }
+            } else if (isFreeMeal) {
+                putString("day", LocalDate.now().toString())
             } else {
                 putString("day", LocalDate.now().toString())
                 val item = mealItemId?.let { ingredients.getValue(it) }
@@ -166,8 +171,20 @@ internal class FoodEditorActivity : AppCompatActivity() {
             putString("id", meal.id)
             putString("name", meal.name)
             putString("day", meal.day.toString())
-            putBoolean("singleItem", meal.singleItem)
-            putParcelableArrayList("rows", ArrayList(meal.items.map(::loggedRow)))
+            if (meal.freeEntry) {
+                val amounts = meal.items.single().amounts
+                val enterMacros = FoodMetric.CALORIES !in amounts
+                putBoolean("enterMacros", enterMacros)
+                val fields = if (enterMacros) nutritionFields else listOf(FoodMetric.CALORIES)
+                fields.forEach { metric ->
+                    putString(metric.name, formatWeight(amounts.getValue(metric)))
+                }
+                val price = amounts.getValue(FoodMetric.PRICE)
+                if (price > 0) putString(FoodMetric.PRICE.name, formatWeight(price))
+            } else {
+                putBoolean("singleItem", meal.singleItem)
+                putParcelableArrayList("rows", ArrayList(meal.items.map(::loggedRow)))
+            }
         }
 
     private fun loggedRow(item: CookedItem) =
@@ -207,6 +224,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
             when {
                 cropDraft != null -> cropForm(cropDraft)
                 section == FoodSection.INGREDIENTS -> ingredientForm()
+                isFreeMeal -> freeMealForm()
                 else -> compositionForm()
             }
         root.addView(view)
@@ -742,6 +760,120 @@ internal class FoodEditorActivity : AppCompatActivity() {
             ?.let(pictures::delete)
     }
 
+    private fun mealDateButton(): View {
+        val date = LocalDate.parse(draft.getString("day"))
+        val dateLabel = if (date == LocalDate.now()) "Today" else date.toString()
+        return ui.smallButton("Meal date · $dateLabel") {
+            ui.chooseDate(date) {
+                draft.putString("day", it.toString())
+                render()
+            }
+        }
+    }
+
+    private fun freeMealForm() =
+        ui.page(if (loggedMealId == null) "Free meal" else "Edit meal") { body ->
+            body.addView(mealDateButton(), ui.foodSpacing())
+            val name = field(body, "Meal name (optional)", "name")
+            val modes =
+                ui.choiceGroup(
+                    listOf("Calories only", "Macros"),
+                    if (draft.getBoolean("enterMacros")) 1 else 0,
+                )
+            body.addView(modes, ui.foodSpacing())
+            val macros = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val nutrients = nutritionFields.associateWith { metric ->
+                val label = if (metric == FoodMetric.SUGAR) "Of which sugars" else metric.label
+                field(macros, "$label (g)", metric.name, decimal = true)
+            }
+            val energy = FoodMetric.CALORIES
+            val direct = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val calories = field(direct, "Calories (kcal)", energy.name, decimal = true)
+            val estimate = ui.titleText("")
+            macros.addView(ui.fieldLabel("Estimated calories"))
+            macros.addView(estimate)
+            fun updateEstimate() {
+                val amounts =
+                    FoodMetric.energySources.associateWith { metric ->
+                        nutrients.getValue(metric).text.toString().foodNumber() ?: 0.0
+                    }
+                estimate.text = energy.format(energy.valueIn(amounts))
+            }
+            nutrients.values.forEach { it.doAfterTextChanged { updateEstimate() } }
+            updateEstimate()
+            body.addView(direct)
+            body.addView(macros)
+            fun showMode() {
+                val enterMacros = draft.getBoolean("enterMacros")
+                direct.visibility = if (enterMacros) View.GONE else View.VISIBLE
+                macros.visibility = if (enterMacros) View.VISIBLE else View.GONE
+            }
+            showMode()
+            modes.setOnCheckedChangeListener { _, _ ->
+                draft.putBoolean("enterMacros", ui.selectedChoice(modes) == 1)
+                showMode()
+            }
+            val price = field(body, "Price (optional)", FoodMetric.PRICE.name, decimal = true)
+            body.addView(
+                ui.actionButton("Save meal") {
+                    val enterMacros = draft.getBoolean("enterMacros")
+                    if (enterMacros && nutrients.values.all { it.text.isBlank() }) {
+                        fail(nutrients.getValue(FoodMetric.FAT), "Enter a nutrient amount")
+                        return@actionButton
+                    }
+                    val inputs = if (enterMacros) nutrients else mapOf(energy to calories)
+                    val amounts = FoodMetric.inputs.associateWithTo(mutableMapOf()) { 0.0 }
+                    for ((metric, input) in inputs + (FoodMetric.PRICE to price)) {
+                        val raw = input.text.toString()
+                        val amount =
+                            if (metric != energy && raw.isBlank()) 0.0 else raw.foodNumber()
+                        if (amount == null || amount < 0.0) {
+                            fail(input, "Enter a nonnegative amount")
+                            return@actionButton
+                        }
+                        amounts[metric] = amount
+                    }
+                    if (
+                        enterMacros &&
+                            amounts.getValue(FoodMetric.SUGAR) > amounts.getValue(FoodMetric.CARBS)
+                    ) {
+                        fail(
+                            nutrients.getValue(FoodMetric.SUGAR),
+                            "Sugars cannot exceed total carbs",
+                        )
+                        return@actionButton
+                    }
+                    if (enterMacros && !energy.valueIn(amounts).isFinite()) {
+                        toast("Estimated calories are too high")
+                        return@actionButton
+                    }
+                    val title = name.text.toString().trim().ifEmpty { "Free meal" }
+                    saveMeal(draft.getString("id")!!, title, listOf(CookedItem(title, amounts)))
+                    saved()
+                },
+                ui.foodSpacing(),
+            )
+        }
+
+    private fun saveMeal(id: String, name: String, items: List<CookedItem>) {
+        val day = LocalDate.parse(draft.getString("day"))
+        if (loggedMealId != null) {
+            if (!store.updateMeal(id, name, day, items)) toast("Meal no longer exists")
+        } else {
+            store.log(
+                CookedMeal(
+                    id,
+                    name,
+                    day,
+                    items,
+                    recipeId = intent.getStringExtra("id"),
+                    itemId = mealItemId,
+                    freeEntry = isFreeMeal,
+                )
+            )
+        }
+    }
+
     private fun compositionForm(): View {
         val cooking = section == FoodSection.MEALS
         val singleItem = mealItemId != null || draft.getBoolean("singleItem")
@@ -756,19 +888,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     cooking -> null
                     else -> field(body, "Recipe name", "name")
                 }
-            if (cooking) {
-                val date = LocalDate.parse(draft.getString("day"))
-                val dateLabel = if (date == LocalDate.now()) "Today" else date.toString()
-                body.addView(
-                    ui.smallButton("Meal date · $dateLabel") {
-                        ui.chooseDate(date) {
-                            draft.putString("day", it.toString())
-                            render()
-                        }
-                    },
-                    ui.foodSpacing(),
-                )
-            }
+            if (cooking) body.addView(mealDateButton(), ui.foodSpacing())
             if (!singleItem) body.addView(ui.sectionTitle("Items"))
             val summary = FoodSummary(this, ui)
             fun updateTotals() {
@@ -877,25 +997,10 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     }
                     val id = draft.getString("id")!!
                     if (cooking) {
-                        val day = LocalDate.parse(draft.getString("day"))
                         val items = rows.mapIndexed { index, item ->
                             CookedItem(item.itemName(), item.portion(weightsInGrams[index]))
                         }
-                        if (loggedMealId != null) {
-                            if (!store.updateMeal(id, foodName, day, items))
-                                toast("Meal no longer exists")
-                        } else {
-                            store.log(
-                                CookedMeal(
-                                    id,
-                                    foodName,
-                                    day,
-                                    items,
-                                    recipeId = intent.getStringExtra("id"),
-                                    itemId = mealItemId,
-                                )
-                            )
-                        }
+                        saveMeal(id, foodName, items)
                     } else {
                         val items = rows.mapIndexed { index, item ->
                             RecipeItem(item.getString("ingredient")!!, weightsInGrams[index])

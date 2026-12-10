@@ -207,10 +207,19 @@ internal class FoodScreens(
         filter()
     }
 
-    private fun foodDetails(amounts: FoodAmounts, per100g: Boolean = false): String {
+    private fun foodDetails(
+        amounts: FoodAmounts,
+        per100g: Boolean = false,
+        freeEntry: Boolean = false,
+    ): String {
         val energy = FoodMetric.CALORIES.format(FoodMetric.CALORIES.valueIn(amounts))
-        val calories = if (per100g) "$energy / 100 g" else energy
-        return "${FoodMetric.WEIGHT.format(amounts.getValue(FoodMetric.WEIGHT))}  ·  $calories  ·  Price ${FoodMetric.PRICE.format(amounts.getValue(FoodMetric.PRICE))}"
+        return buildList {
+                if (!freeEntry) add(FoodMetric.WEIGHT.format(amounts.getValue(FoodMetric.WEIGHT)))
+                add(if (per100g) "$energy / 100 g" else energy)
+                val price = amounts.getValue(FoodMetric.PRICE)
+                if (!freeEntry || price > 0) add("Price ${FoodMetric.PRICE.format(price)}")
+            }
+            .joinToString("  ·  ")
     }
 
     private fun recipes() = scrollPage { body ->
@@ -252,7 +261,11 @@ internal class FoodScreens(
                             rows.addView(
                                 ui.card {
                                         addView(ui.titleText(meal.name))
-                                        addView(ui.metaText(foodDetails(totals)))
+                                        addView(
+                                            ui.metaText(
+                                                foodDetails(totals, freeEntry = meal.freeEntry)
+                                            )
+                                        )
                                     }
                                     .apply { setOnClickListener { showMeal(meal, totals) } }
                             )
@@ -292,11 +305,13 @@ internal class FoodScreens(
             AlertDialog.Builder(context)
                 .setTitle("Choose recipe or item")
                 .setNegativeButton("Cancel", null)
+                .setNeutralButton("Free meal") { _, _ -> edit(FoodSection.FREE_MEAL) }
         if (choices.isEmpty()) {
             builder
-                .setMessage("No recipes or items yet.")
-                .setPositiveButton("Add item") { _, _ -> edit(FoodSection.INGREDIENTS) }
-                .setNeutralButton("Add recipe") { _, _ -> edit(FoodSection.RECIPES) }
+                .setTitle("No recipes or items yet.")
+                .setItems(arrayOf("Add item", "Add recipe")) { _, choice ->
+                    edit(if (choice == 0) FoodSection.INGREDIENTS else FoodSection.RECIPES)
+                }
                 .show()
             return
         }
@@ -331,20 +346,41 @@ internal class FoodScreens(
             column().apply {
                 setPadding(ui.dp(20), ui.dp(10), ui.dp(20), 0)
                 addView(ui.metaText(meal.day.toString()))
-                meal.items.forEach {
-                    addView(
-                        ui.metaText(
-                            "${it.name}  ·  ${FoodMetric.WEIGHT.format(it.amounts.getValue(FoodMetric.WEIGHT))}"
+                if (!meal.freeEntry) {
+                    meal.items.forEach {
+                        addView(
+                            ui.metaText(
+                                "${it.name}  ·  ${FoodMetric.WEIGHT.format(it.amounts.getValue(FoodMetric.WEIGHT))}"
+                            )
                         )
-                    )
+                    }
                 }
-                addView(FoodSummary(context, ui).apply { update(totals) }.card(), ui.foodSpacing())
+                val metrics =
+                    FoodMetric.entries.filter { metric ->
+                        if (!meal.freeEntry) true
+                        else
+                            when (metric) {
+                                FoodMetric.WEIGHT -> false
+                                FoodMetric.PRICE -> totals.getValue(metric) > 0
+                                FoodMetric.CALORIES -> true
+                                else -> FoodMetric.CALORIES !in totals
+                            }
+                    }
+                addView(
+                    FoodSummary(context, ui, metrics).apply { update(totals) }.card(),
+                    ui.foodSpacing(),
+                )
             }
         AlertDialog.Builder(context)
             .setTitle(meal.name)
             .setView(ScrollView(context).apply { addView(details) })
             .setPositiveButton("Done", null)
-            .setNegativeButton("Edit") { _, _ -> edit(FoodSection.MEALS, loggedMealId = meal.id) }
+            .setNegativeButton("Edit") { _, _ ->
+                edit(
+                    if (meal.freeEntry) FoodSection.FREE_MEAL else FoodSection.MEALS,
+                    loggedMealId = meal.id,
+                )
+            }
             .setNeutralButton("Delete") { _, _ ->
                 AlertDialog.Builder(context)
                     .setTitle("Delete this meal?")

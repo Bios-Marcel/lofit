@@ -92,6 +92,49 @@ class FoodStoreTest {
     }
 
     @Test
+    fun calorieOnlyMealTotalsIncludeMacrosFromVersionSixMeals() {
+        val day = LocalDate.of(2026, 3, 31)
+        val legacyAmounts = FoodMetric.inputs.associateWith { 10.0 }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val columns = FoodMetric.inputs.joinToString { "${it.name} REAL NOT NULL" }
+            db.execSQL(
+                "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, recipe_id TEXT, item_id TEXT, single_item INTEGER NOT NULL DEFAULT 0)"
+            )
+            db.execSQL(
+                "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id), name TEXT NOT NULL, $columns)"
+            )
+            db.execSQL("INSERT INTO meals (id, name, day) VALUES ('lunch', 'Lunch', '$day')")
+            val nutrients = legacyAmounts.values.joinToString()
+            db.execSQL("INSERT INTO meal_items VALUES ('lunch', 'Rice', $nutrients)")
+            db.version = 6
+        }
+        val calories = FoodMetric.CALORIES
+        val manualAmounts = FoodMetric.inputs.associateWith { 0.0 } + (calories to 300.0)
+        val manualMeal =
+            CookedMeal(
+                "dinner",
+                "Dinner",
+                day,
+                listOf(CookedItem("Dinner", manualAmounts)),
+                freeEntry = true,
+            )
+        FoodStore(isolated).use { store ->
+            assertEquals(
+                CookedMeal("lunch", "Lunch", day, listOf(CookedItem("Rice", legacyAmounts))),
+                store.meals().single(),
+            )
+            assertEquals(legacyAmounts, store.dailyTotals(day))
+            store.log(manualMeal)
+        }
+        FoodStore(isolated).use { store ->
+            assertEquals(manualMeal, store.meals("dinner").single())
+            val totals = store.dailyTotals(day)!!
+            assertEquals(490.0, calories.valueIn(totals), 0.0)
+            assertEquals(listOf(legacyAmounts, manualAmounts).foodTotals(), totals)
+        }
+    }
+
+    @Test
     fun mealRecencyFollowsRecipeIdAndLatestMealDate() {
         val today = LocalDate.of(2026, 3, 31)
         val soup = FoodRecipe("soup", "Soup", emptyList())

@@ -88,12 +88,16 @@ internal fun <T> AlertDialog.Builder.showFoodPicker(
     dialog.show()
 }
 
-internal class FoodSummary(context: Context, private val ui: LofitViews) {
+internal class FoodSummary(
+    context: Context,
+    private val ui: LofitViews,
+    metrics: List<FoodMetric> = FoodMetric.entries,
+) {
     private val values = mutableMapOf<FoodMetric, TextView>()
     val view =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            FoodMetric.entries.forEach { metric ->
+            metrics.forEach { metric ->
                 addView(
                     LinearLayout(context).apply {
                         gravity = Gravity.CENTER_VERTICAL

@@ -16,7 +16,13 @@ internal fun foodCalorieBalance(context: Context, ui: LofitViews, amounts: FoodA
     if (amounts == null || calories <= 0.0) return ui.emptyText("No calories logged for this day.")
 
     val nutrients = listOf(FoodMetric.PROTEIN, FoodMetric.CARBS, FoodMetric.FAT, FoodMetric.FIBER)
-    val shares = nutrients.associateWith { it.valueIn(amounts) * it.kcalPerGram / calories }
+    val shares = buildMap {
+        nutrients.forEach { put(it, it.valueIn(amounts) * it.kcalPerGram / calories) }
+        if (FoodMetric.CALORIES in amounts) {
+            val unspecified = calories - FoodMetric.caloriesFromMacros(amounts)
+            if (unspecified > 0) put(FoodMetric.CALORIES, unspecified / calories)
+        }
+    }
     val percent = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -39,7 +45,9 @@ internal fun foodCalorieBalance(context: Context, ui: LofitViews, amounts: FoodA
                         },
                     )
                     addView(
-                        ui.metaText(metric.label),
+                        ui.metaText(
+                            if (metric == FoodMetric.CALORIES) "Calories only" else metric.label
+                        ),
                         LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
                     )
                     addView(ui.metaText(percent.format(share)))
