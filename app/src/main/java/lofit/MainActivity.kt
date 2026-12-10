@@ -246,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             },
             onTagChange = { item, tag ->
                 item.tag = tag
+                item.note = ""
                 repository.data.lastKnownSets(item.exerciseId, tag)?.let { latest ->
                     item.plannedSets.clear()
                     item.plannedSets.addAll(latest)
@@ -1495,8 +1496,14 @@ class MainActivity : AppCompatActivity() {
                             exercise = exercise,
                             tag = item.tag,
                             onTagChange = { tag ->
+                                val previous =
+                                    repository.data.lastKnownExercise(item.exerciseId, tag)
                                 item.tag = tag
-                                repository.data.lastKnownSets(item.exerciseId, tag)?.let { latest ->
+                                item.note = ""
+                                item.noteCarriedForward = false
+                                item.previousNote =
+                                    if (editingHistory) "" else previous?.previousNote.orEmpty()
+                                previous?.plannedSets?.let { latest ->
                                     val runningHold = activeHoldPlannedSetId
                                     val liveSet = liveWorkoutMeasurement.active?.set?.id
                                     if (
@@ -1568,7 +1575,12 @@ class MainActivity : AppCompatActivity() {
                     item.note,
                     exercise,
                     previousNote = item.previousNote,
-                    onChange = { item.note = it },
+                    onChange = {
+                        if (item.note != it) {
+                            item.note = it
+                            item.noteCarriedForward = false
+                        }
+                    },
                     onCommit = saveChanges,
                 ),
                 ui.insetCardLayoutParams().apply {

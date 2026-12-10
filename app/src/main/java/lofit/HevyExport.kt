@@ -259,7 +259,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
             }
         }
 
-    private fun exerciseNote(
+    internal fun exerciseNote(
         exercise: Exercise,
         item: WorkoutExercise,
         sets: List<LoggedSet>,
@@ -288,9 +288,9 @@ class HevyExport(private val context: Context, private val settings: HevySetting
                         .joinToString(", ")
                 )
             }
-            if (item.effectiveNote.isNotBlank()) {
+            if (!item.noteCarriedForward && item.note.isNotBlank()) {
                 if (isNotEmpty()) append("\n")
-                append(item.effectiveNote)
+                append(item.note)
             }
         }
     }

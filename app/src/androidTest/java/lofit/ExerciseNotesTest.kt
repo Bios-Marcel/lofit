@@ -64,6 +64,15 @@ class ExerciseNotesTest {
         onView(allOf(withText(label), isClickable())).perform(click())
     }
 
+    private fun exportedBenchNote(item: WorkoutExercise): String =
+        HevyExport(context, HevySettings(context))
+            .exerciseNote(
+                DefaultData.exercises().first { it.id == item.exerciseId },
+                item,
+                item.sets,
+                HevyTemplate("79D0BB3A", "Bench Press (Barbell)", "weight_reps"),
+            )
+
     @Test
     fun routineAndWorkoutNotesPersistShowAboveSetsAndCarryForwardFromHistory() {
         launch().use { scenario ->
@@ -140,7 +149,7 @@ class ExerciseNotesTest {
     }
 
     @Test
-    fun openWorkoutLoadsPreviousNoteAsHintAndSavesItUntouched() {
+    fun untouchedNoteHintStaysInHistoryAndIsSkippedByHevy() {
         LofitRepository(context).apply {
             data.history.add(
                 WorkoutSession(
@@ -177,9 +186,32 @@ class ExerciseNotesTest {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
             onView(withText("Finish and save")).perform(scrollTo(), click())
-            val saved = LofitRepository(context).data.history.last().exercises.single()
+            val history = LofitRepository(context).data.history
+            val saved = history.last().exercises.single()
             assertEquals("Pause at bottom", saved.note)
             assertEquals("", saved.previousNote)
+            assertEquals("", exportedBenchNote(saved))
+            assertEquals("Pause at bottom", exportedBenchNote(history.first().exercises.single()))
+
+            navigate(scenario, R.string.nav_history)
+            onView(withContentDescription("Continue Open workout")).perform(scrollTo(), click())
+            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withText("Finish and save")).perform(scrollTo(), click())
+            assertEquals(
+                "",
+                exportedBenchNote(LofitRepository(context).data.history.last().exercises.single()),
+            )
+
+            navigate(scenario, R.string.nav_history)
+            onView(withContentDescription("Edit Open workout")).perform(scrollTo(), click())
+            onView(withContentDescription("Bench press note"))
+                .check(matches(withText("Pause at bottom")))
+                .perform(scrollTo(), replaceText("Keep a longer pause"))
+            onView(withText("Save changes")).perform(scrollTo(), click())
+            assertEquals(
+                "Keep a longer pause",
+                exportedBenchNote(LofitRepository(context).data.history.last().exercises.single()),
+            )
         }
     }
 
@@ -217,10 +249,9 @@ class ExerciseNotesTest {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
             onView(withText("Finish and save")).perform(scrollTo(), click())
-            assertEquals(
-                "Final cue",
-                LofitRepository(context).data.history.last().exercises.single().note,
-            )
+            val saved = LofitRepository(context).data.history.last().exercises.single()
+            assertEquals("Final cue", saved.note)
+            assertEquals("Final cue", exportedBenchNote(saved))
         }
     }
 

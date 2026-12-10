@@ -322,6 +322,7 @@ class LofitRepository(context: Context) {
                                     item.sourceRoutineExerciseId ?: JSONObject.NULL,
                                 )
                                 put("note", item.note)
+                                if (item.noteCarriedForward) put("noteCarriedForward", true)
                                 put("tag", item.tag)
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
@@ -597,6 +598,8 @@ class LofitRepository(context: Context) {
                         WorkoutExercise(
                             id = item.getString("id"),
                             note = item.optString("note", ""),
+                            // LEGACY: Older workouts saved carried notes as plain text.
+                            noteCarriedForward = item.optBoolean("noteCarriedForward", false),
                             // LEGACY: Exercises saved before tags are untagged.
                             tag = item.optString("tag", "").trim().ifEmpty { null },
                             previousNote = item.optString("previousNote", ""),

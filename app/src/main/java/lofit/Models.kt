@@ -110,6 +110,7 @@ data class WorkoutExercise(
     var manualMeasurement: Boolean = false,
     var pauseEverySecondSet: Boolean = false,
     var tag: String? = null,
+    var noteCarriedForward: Boolean = false,
 ) {
     fun restSeconds(defaultRestSeconds: Int): Int = restSecondsOverride ?: defaultRestSeconds
 
@@ -203,6 +204,9 @@ data class WorkoutSession(
     fun finish(completedAt: Long = System.currentTimeMillis()) {
         if (this.completedAt != null) return
         exercises.forEach { item ->
+            if (item.note.isBlank() && item.previousNote.isNotBlank()) {
+                item.noteCarriedForward = true
+            }
             item.note = item.effectiveNote
             item.previousNote = ""
         }

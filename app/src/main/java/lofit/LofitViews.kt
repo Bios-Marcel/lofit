@@ -903,7 +903,6 @@ internal class LofitViews(
         fun commitNote() {
             val currentValue = field.text.toString()
             if (currentValue == committedValue) return
-            onChange(currentValue)
             onCommit()
             committedValue = currentValue
         }

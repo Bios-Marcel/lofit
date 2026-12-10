@@ -562,26 +562,31 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun routineTagWithoutMatchingHistoryKeepsConfiguredSets() {
+    fun routineTagWithoutMatchingHistoryKeepsConfiguredSetsAndClearsNote() {
         launch().use { scenario ->
             editRoutine(scenario)
             onView(withText("Add Exercise")).perform(scrollTo(), click())
             onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
             onView(withContentDescription("Add Plank")).perform(scrollTo(), click())
             val goal = onView(allOf(withContentDescription("Set 1 Hold duration"), inCard("Plank")))
+            val note = onView(withContentDescription("Plank note"))
             goal.perform(scrollTo(), replaceText("55"))
+            note.perform(scrollTo(), replaceText("Short hold cue"))
             setExerciseTag("Plank", "", "  Long hold  ")
             goal.check(matches(withText("55")))
+            note.check(matches(withText("")))
             onView(withText("Save routine")).perform(scrollTo(), click())
             val plank = LofitRepository(context).data.routines.single().exercises.last()
             assertEquals("Long hold", plank.tag)
             assertEquals(55, plank.plannedSets.first().holdSeconds)
+            assertEquals("", plank.note)
         }
     }
 
     @Test
     fun workoutTagSwitchesBetweenMatchingAndUntaggedHistory() {
         LofitRepository(context).apply {
+            data.history.single().exercises.single().note = "Normal tempo"
             data.history.add(
                 WorkoutSession(
                     name = "Paused bench",
@@ -591,6 +596,7 @@ class RoutineWorkoutFlowTest {
                             WorkoutExercise(
                                 exerciseId = "bench-press",
                                 tag = "Paused",
+                                note = "Pause at bottom",
                                 sets =
                                     mutableListOf(
                                         LoggedSet(type = SetType.NORMAL, weightKg = 55.0)
@@ -607,16 +613,48 @@ class RoutineWorkoutFlowTest {
             onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
             val weight = onView(withContentDescription("Set 1 weight"))
+            val note = onView(withContentDescription("Bench press note"))
             weight.check(matches(withText("20")))
+            note.check(matches(withHint("Normal tempo")))
             setExerciseTag("Bench press", "", "Paused")
             weight.check(matches(withText("55")))
+            note.check(matches(withHint("Pause at bottom")))
             weight.perform(scrollTo(), replaceText("57"))
+            note.perform(scrollTo(), replaceText("Pause longer"))
             setExerciseTag("Bench press", "Paused", "New tag")
             weight.check(matches(withText("57")))
             scenario.recreate()
+            note.check(matches(allOf(withText(""), withHint("Type note here ..."))))
             setExerciseTag("Bench press", "New tag", " ")
             weight.check(matches(withText("20")))
+            note.check(matches(allOf(withText(""), withHint("Normal tempo"))))
             assertNull(LofitRepository(context).data.activeWorkout!!.exercises.single().tag)
+        }
+    }
+
+    @Test
+    fun retaggingHistoryClearsTheOldNote() {
+        LofitRepository(context).apply {
+            data.history.single().exercises.single().apply {
+                tag = "Paused"
+                note = "Pause at bottom"
+            }
+            saveHistory()
+        }
+        launch().use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+                (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
+            }
+            onView(allOf(withText(R.string.nav_history), isClickable())).perform(click())
+            onView(withContentDescription("Edit Previous")).perform(scrollTo(), click())
+            setExerciseTag("Bench press", "Paused", " ")
+            onView(withContentDescription("Bench press note"))
+                .check(matches(allOf(withText(""), withHint("Type note here ..."))))
+            onView(withText("Save changes")).perform(scrollTo(), click())
+            val saved = LofitRepository(context).data.history.single().exercises.single()
+            assertNull(saved.tag)
+            assertEquals("", saved.effectiveNote)
         }
     }
 
