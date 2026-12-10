@@ -18,4 +18,27 @@ class SearchTest {
         assertFalse(query.matches("Bench press", "Triceps"))
         assertFalse(matchesSearchQuery("dumb tri", "Dumbbell Bicep Curl", "Biceps"))
     }
+
+    @Test
+    fun exerciseSearchRanksByRecencyThenWholeNameSubstring() {
+        val hang = "dead-hang"
+        val romanianDeadlift = "dumbbell-romanian-deadlift"
+        val deadlift = "deadlift"
+        val exercises =
+            ExerciseCatalog.exercises().filter {
+                it.id in setOf(romanianDeadlift, deadlift, hang, "barbell-squat")
+            }
+        val searchTerms = exercises.associate { it.id to exerciseSearchTerms(it) }
+
+        assertEquals(
+            listOf(hang, deadlift, romanianDeadlift),
+            exercises.searchExercises("  DEAD Ha  ", searchTerms, emptyMap()).map { it.id },
+        )
+        assertEquals(
+            listOf(romanianDeadlift, hang, deadlift),
+            exercises.searchExercises("dead ha", searchTerms, mapOf(romanianDeadlift to 1L)).map {
+                it.id
+            },
+        )
+    }
 }

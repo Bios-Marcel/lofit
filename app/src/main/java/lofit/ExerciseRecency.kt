@@ -8,7 +8,7 @@ internal fun AppData.lastLoggedSetAt(exerciseIds: Set<String>): Long? =
         .flatMap { it.sets.asSequence() }
         .maxOfOrNull { it.completedAt }
 
-fun AppData.exercisesByRecency(includeUnused: Boolean = true): List<Exercise> {
+internal fun AppData.exerciseLastUsedAt(): Map<String, Long> {
     val lastUsedAt = exerciseLastSelectedAt.toMutableMap()
     history.forEach { workout ->
         workout.exercises.forEach { item ->
@@ -20,6 +20,13 @@ fun AppData.exercisesByRecency(includeUnused: Boolean = true): List<Exercise> {
                 }
         }
     }
+    return lastUsedAt
+}
+
+fun AppData.exercisesByRecency(
+    includeUnused: Boolean = true,
+    lastUsedAt: Map<String, Long> = exerciseLastUsedAt(),
+): List<Exercise> {
     // Stable sort keeps the catalog order for unused exercises and equal timestamps.
     return exercises
         .filter { !it.retired && (includeUnused || it.id in lastUsedAt) }

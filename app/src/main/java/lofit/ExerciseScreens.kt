@@ -69,22 +69,17 @@ internal class ExerciseScreens(
             val empty = ui.emptyText("No matching exercises.")
             val resultLabel = ui.metaText("")
             val searchTerms = data().exercises.associate { it.id to exerciseSearchTerms(it) }
+            val lastUsedAt = data().exerciseLastUsedAt()
             fun updateResults(query: String) {
-                val searchQuery = SearchQuery(query)
                 val exercises =
                     when (ui.selectedChoice(filters)) {
-                        0 -> data().exercisesByRecency(includeUnused = false)
+                        0 ->
+                            data()
+                                .exercisesByRecency(includeUnused = false, lastUsedAt = lastUsedAt)
                         1 -> data().exercises.filter { it.custom }
                         else -> data().exercises.filter { !it.retired }
                     }
-                val allMatches = exercises.filter { movement ->
-                    searchQuery.matches(
-                        movement.name,
-                        movement.primaryMuscle,
-                        movement.secondaryMuscles,
-                        searchTerms.getValue(movement.id),
-                    )
-                }
+                val allMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
                 val matches = allMatches.take(40)
                 empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
                 resultLabel.text = "Showing 40 of ${allMatches.size}. Search to narrow the list."

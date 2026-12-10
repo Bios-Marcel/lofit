@@ -14,6 +14,29 @@ internal class SearchQuery(query: String) {
     }
 }
 
+internal fun List<Exercise>.searchExercises(
+    query: String,
+    searchTerms: Map<String, String>,
+    lastUsedAt: Map<String, Long>,
+): List<Exercise> {
+    val phrase = query.trim()
+    if (phrase.isEmpty()) return this
+    val searchQuery = SearchQuery(phrase)
+    // LEGACY: Each word can match a different field, including muscles and tracking terms.
+    return filter { exercise ->
+            searchQuery.matches(
+                exercise.name,
+                exercise.primaryMuscle,
+                exercise.secondaryMuscles,
+                searchTerms.getValue(exercise.id),
+            )
+        }
+        .sortedWith(
+            compareByDescending<Exercise> { lastUsedAt[it.id] ?: Long.MIN_VALUE }
+                .thenByDescending { it.name.contains(phrase, ignoreCase = true) }
+        )
+}
+
 internal fun exerciseSearchTerms(exercise: Exercise): String =
     listOf(
             exercise.type.label,

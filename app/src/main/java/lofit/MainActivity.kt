@@ -1961,9 +1961,10 @@ class MainActivity : AppCompatActivity() {
             anchorItem?.plannedSets?.any { loggedSetFor(anchorItem, it) == null } == true
         fun keepsLoggedSets(movement: Exercise) =
             hasLoggedSets && anchorMovement?.let(movement::canKeepLoggedSetsFrom) == true
+        val lastUsedAt = repository.data.exerciseLastUsedAt()
         val exercises =
             repository.data
-                .exercisesByRecency()
+                .exercisesByRecency(lastUsedAt = lastUsedAt)
                 .filter { !replacing || it.id != anchorMovement?.id }
                 .filter { !hasLoggedSets || hasPendingSets || keepsLoggedSets(it) }
                 .let { movements ->
@@ -2260,15 +2261,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         fun updateResults(query: String) {
-            val searchQuery = SearchQuery(query)
-            val allMatches = exercises.filter { exercise ->
-                searchQuery.matches(
-                    exercise.name,
-                    exercise.primaryMuscle,
-                    exercise.secondaryMuscles,
-                    searchTerms.getValue(exercise.id),
-                )
-            }
+            val allMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
             val matches = allMatches.take(40)
             empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
             resultLabel.text = "Showing 40 of ${allMatches.size}. Search to narrow the list."
