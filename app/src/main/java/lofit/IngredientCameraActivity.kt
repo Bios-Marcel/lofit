@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.view.Gravity
@@ -21,6 +23,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.TorchState
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -30,6 +33,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
 import com.google.android.material.button.MaterialButton
 import java.io.File
+import kotlin.concurrent.thread
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal class IngredientCameraActivity : AppCompatActivity() {
     companion object {
@@ -43,6 +49,7 @@ internal class IngredientCameraActivity : AppCompatActivity() {
     private lateinit var preview: PreviewView
     private lateinit var shutter: MaterialButton
     private lateinit var switchCamera: MaterialButton
+    private var torch: MaterialButton? = null
     private var guide: NutritionLabelGuide? = null
     private var controller: LifecycleCameraController? = null
     private var useFront = false
@@ -80,6 +87,12 @@ internal class IngredientCameraActivity : AppCompatActivity() {
             ui.smallButton("Switch camera", ::switchLens).apply { visibility = View.GONE }
         val frame = FrameLayout(this).apply { addView(preview, FrameLayout.LayoutParams(-1, -1)) }
         if (scanLabel) {
+            torch =
+                ui.smallButton("Light on") {
+                        val camera = controller ?: return@smallButton
+                        camera.enableTorch(camera.torchState.value != TorchState.ON)
+                    }
+                    .apply { visibility = View.GONE }
             guide =
                 NutritionLabelGuide(this, wideScan).also {
                     frame.addView(it, FrameLayout.LayoutParams(-1, -1))
@@ -87,7 +100,7 @@ internal class IngredientCameraActivity : AppCompatActivity() {
         }
         val instruction =
             if (scanLabel) {
-                ui.metaText("Fit the nutrition label and column headings in the box.")
+                ui.metaText("Fit the table and headings in the box. Tap to focus.")
             } else null
         val layout =
             LinearLayout(this).apply {
@@ -102,6 +115,7 @@ internal class IngredientCameraActivity : AppCompatActivity() {
                             setPadding(ui.dp(12), 0, ui.dp(12), 0)
                             instruction?.let { addView(it, ui.foodSpacing()) }
                             addView(shutter, ui.foodSpacing())
+                            torch?.let { addView(it, ui.foodSpacing()) }
                             addView(switchCamera, ui.foodSpacing())
                         }
                     addView(controls, LinearLayout.LayoutParams(ui.dp(144), -1))
@@ -112,6 +126,7 @@ internal class IngredientCameraActivity : AppCompatActivity() {
                         it.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), 0)
                         addView(it)
                     }
+                    torch?.let { addView(it, ui.foodSpacing()) }
                     addView(ui.horizontalActions(switchCamera, shutter))
                 }
             }
@@ -149,6 +164,9 @@ internal class IngredientCameraActivity : AppCompatActivity() {
                 setImageCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             }
         controller = camera
+        camera.torchState.observe(this) { state ->
+            torch?.text = if (state == TorchState.ON) "Light off" else "Light on"
+        }
         val initialization = camera.initializationFuture
         initialization.addListener(
             {
@@ -163,6 +181,7 @@ internal class IngredientCameraActivity : AppCompatActivity() {
                         camera.cameraSelector = lens(useFront)
                         preview.controller = camera
                         camera.bindToLifecycle(this)
+                        updateLight(camera)
                         switchCamera.visibility = if (front && rear) View.VISIBLE else View.GONE
                     }
                         .onFailure { fail("Could not open camera") }
@@ -175,11 +194,19 @@ internal class IngredientCameraActivity : AppCompatActivity() {
     private fun lens(front: Boolean) =
         if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
 
+    private fun updateLight(camera: CameraController) {
+        torch?.visibility =
+            if (camera.cameraInfo?.hasFlashUnit() == true) View.VISIBLE else View.GONE
+    }
+
     private fun switchLens() {
         val camera = controller ?: return
         shutter.isEnabled = false
         runCatching { camera.cameraSelector = lens(!useFront) }
-            .onSuccess { useFront = !useFront }
+            .onSuccess {
+                useFront = !useFront
+                updateLight(camera)
+            }
             .onFailure {
                 Toast.makeText(this, "Could not switch camera", Toast.LENGTH_SHORT).show()
                 updateShutter()
@@ -194,53 +221,121 @@ internal class IngredientCameraActivity : AppCompatActivity() {
     private fun takePhoto() {
         val camera = controller ?: return
         val framing = guide?.framing()
-        val temporary = runCatching {
-            File.createTempFile("food-camera-", ".jpg", output.parentFile)
-        }
-            .getOrElse {
-                Toast.makeText(this, "Could not take photo", Toast.LENGTH_SHORT).show()
-                return
-            }
         takingPhoto = true
-        shutter.text = "Taking photo…"
+        shutter.text = if (framing == null) "Taking photo…" else "Hold still…"
         updateShutter()
         switchCamera.isEnabled = false
+        torch?.isEnabled = false
 
-        fun captureFailed() {
-            temporary.delete()
-            if (isFinishing || isDestroyed) return
+        fun complete(file: File?) {
+            if (isFinishing || isDestroyed) {
+                file?.delete()
+                return
+            }
+            if (file != null && file.renameTo(output)) {
+                setResult(RESULT_OK, Intent().putExtra(LABEL_FRAME, framing))
+                finish()
+                return
+            }
+            file?.delete()
             takingPhoto = false
             shutter.text = "Take photo"
             updateShutter()
             switchCamera.isEnabled = true
+            torch?.isEnabled = true
             Toast.makeText(this, "Could not take photo", Toast.LENGTH_SHORT).show()
         }
 
+        capture(camera) { first ->
+            if (first == null || framing == null || isFinishing || isDestroyed) {
+                complete(first)
+            } else {
+                capture(camera) { second ->
+                    if (second == null) complete(first)
+                    else
+                        thread(name = "label-focus") {
+                            val winner =
+                                if (sharpness(second, framing) > sharpness(first, framing)) {
+                                    first.delete()
+                                    second
+                                } else {
+                                    second.delete()
+                                    first
+                                }
+                            runOnUiThread { complete(winner) }
+                        }
+                }
+            }
+        }
+    }
+
+    private fun capture(camera: CameraController, done: (File?) -> Unit) {
+        val file = runCatching {
+            File.createTempFile("food-camera-", ".jpg", output.parentFile)
+        }
+            .getOrElse {
+                return done(null)
+            }
+        fun failed() {
+            file.delete()
+            done(null)
+        }
         runCatching {
             camera.takePicture(
-                ImageCapture.OutputFileOptions.Builder(temporary).build(),
+                ImageCapture.OutputFileOptions.Builder(file).build(),
                 mainExecutor,
                 object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                        if (isFinishing || isDestroyed || !temporary.renameTo(output)) {
-                            captureFailed()
-                            return
-                        }
-                        setResult(RESULT_OK, Intent().putExtra(LABEL_FRAME, framing))
-                        finish()
-                    }
+                    override fun onImageSaved(result: ImageCapture.OutputFileResults) = done(file)
 
-                    override fun onError(error: ImageCaptureException) = captureFailed()
+                    override fun onError(error: ImageCaptureException) = failed()
                 },
             )
         }
-            .onFailure { captureFailed() }
+            .onFailure { failed() }
     }
+
+    private fun sharpness(file: File, framing: Bundle): Long = runCatching {
+        val bitmap =
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val size = info.size
+                val scale = minOf(1f, 1600f / maxOf(size.width, size.height))
+                val width = (size.width * scale).roundToInt()
+                val height = (size.height * scale).roundToInt()
+                decoder.setTargetSize(width, height)
+                decoder.setCrop(framing.labelFrameRegion(width, height))
+            }
+        try {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            NutritionLabelImage.sharpness(pixels, bitmap.width)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+        .getOrDefault(-1L)
 
     private fun fail(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         finish()
     }
+}
+
+internal fun Bundle.labelFrameRegion(width: Int, height: Int): Rect? {
+    val frame = getParcelable("fraction", RectF::class.java) ?: return null
+    val previewAspect = getFloat("previewAspect")
+    val photoAspect = width.toFloat() / height
+    // A quarter turn in the JPEG metadata swaps the axes of the centered guide.
+    val crop =
+        if (abs(1f / photoAspect - previewAspect) < abs(photoAspect - previewAspect))
+            RectF(frame.top, frame.left, frame.bottom, frame.right)
+        else frame
+    return Rect(
+        (crop.left * width).roundToInt(),
+        (crop.top * height).roundToInt(),
+        (crop.right * width).roundToInt(),
+        (crop.bottom * height).roundToInt(),
+    )
 }
 
 private class NutritionLabelGuide(context: Context, private val landscape: Boolean) :

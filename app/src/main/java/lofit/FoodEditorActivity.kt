@@ -32,7 +32,6 @@ import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class FoodEditorActivity : AppCompatActivity() {
@@ -361,6 +360,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 val input = fields.getValue(metric)
                 warnings?.getString(metric.name)?.let { input.error = it }
                 input.doAfterTextChanged {
+                    draft.getBundle("scannedNutrition")?.remove(metric.name)
                     if (warnings?.containsKey(metric.name) == true) {
                         warnings.remove(metric.name)
                         input.error = null
@@ -570,31 +570,19 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     closeCrop()
                 } else {
                     val saved = state.getParcelable("region", Rect::class.java)
-                    preview.setImage(bitmap, saved ?: labelFrameRegion(state, bitmap))
+                    preview.setImage(
+                        bitmap,
+                        saved
+                            ?: state
+                                .getBundle("labelFrame")
+                                ?.labelFrameRegion(bitmap.width, bitmap.height),
+                    )
                     applyCrop.isEnabled = true
                     if (state.getBoolean("scanning")) applyCrop.performClick()
                 }
             }
         }
         return form
-    }
-
-    private fun labelFrameRegion(state: Bundle, bitmap: Bitmap): Rect? {
-        val framing = state.getBundle("labelFrame") ?: return null
-        val frame = framing.getParcelable("fraction", RectF::class.java) ?: return null
-        val previewAspect = framing.getFloat("previewAspect")
-        val photoAspect = bitmap.width.toFloat() / bitmap.height
-        // A quarter turn in the JPEG metadata swaps the axes of the centered guide.
-        val crop =
-            if (abs(1f / photoAspect - previewAspect) < abs(photoAspect - previewAspect))
-                RectF(frame.top, frame.left, frame.bottom, frame.right)
-            else frame
-        return Rect(
-            (crop.left * bitmap.width).roundToInt(),
-            (crop.top * bitmap.height).roundToInt(),
-            (crop.right * bitmap.width).roundToInt(),
-            (crop.bottom * bitmap.height).roundToInt(),
-        )
     }
 
     private fun scanNutritionLabel(
@@ -618,19 +606,31 @@ internal class FoodEditorActivity : AppCompatActivity() {
             val label = result.getOrNull()
             when {
                 label == null -> toast("Could not scan label")
-                label.amounts.keys.none { it != FoodMetric.CALORIES } ->
+                nutritionFields.none { it in label.amounts || it in label.limits } ->
                     toast("No nutrition values found. Crop to the table and try again.")
                 else -> {
-                    label.amounts.forEach { (metric, value) ->
-                        if (metric != FoodMetric.CALORIES)
+                    // A missing value or a printed limit replaces an earlier automatic entry.
+                    // Fields the user edited are no longer tracked as automatic.
+                    val previous = draft.getBundle("scannedNutrition")
+                    val scanned = Bundle()
+                    for (metric in nutritionFields) {
+                        val value = label.entryValue(metric)
+                        if (value != null) {
                             draft.putString(metric.name, formatWeight(value))
+                            scanned.putBoolean(metric.name, true)
+                        } else if (previous?.containsKey(metric.name) == true) {
+                            draft.remove(metric.name)
+                        }
                     }
+                    draft.putBundle("scannedNutrition", scanned)
                     draft.putBundle(
                         "nutritionWarnings",
                         Bundle().apply {
                             for (metric in nutritionFields) {
                                 val message =
                                     when {
+                                        metric in label.limits ->
+                                            "Label says ${label.limits.getValue(metric).format(metric)}"
                                         metric !in label.amounts -> "Value not found on label"
                                         metric in label.lowConfidenceReadings ->
                                             "Check scanned value"
@@ -661,13 +661,19 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         }
                     val matchesCalories = estimated?.let(label::caloriesMatch)
                     draft.putBoolean("caloriesConfirmed", matchesCalories == true)
-                    val message =
+                    val calorieMessage =
                         when (matchesCalories) {
                             true -> ""
                             false ->
                                 "Scanned calories differ by more than 1 kcal. Check the values."
                             null -> "Check the scanned values. Calorie check incomplete."
                         }
+                    val message =
+                        (label.limits.map { (metric, limit) ->
+                                "${metric.label} ${limit.format(metric)}"
+                            } + calorieMessage)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
                     draft.putString(
                         "labelCheck",
                         if (label.basisUnconfirmed)

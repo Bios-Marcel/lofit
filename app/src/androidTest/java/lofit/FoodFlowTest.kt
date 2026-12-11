@@ -370,6 +370,8 @@ class FoodFlowTest {
     @Test
     fun capturesAndScansOnlyTheLabelFrame() {
         lateinit var output: File
+        var printedSalt = "0,8"
+        var printedFiber = "4 g"
         val camera =
             object : Instrumentation.ActivityMonitor() {
                 override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
@@ -399,9 +401,9 @@ class FoodFlowTest {
                                 "Fett" to "6 g",
                                 "Kohlenhydrate" to "21 g",
                                 "davon Zucker" to "",
-                                "Ballaststoffe" to "4 g",
+                                "Ballaststoffe" to printedFiber,
                                 "Eiweiß" to "8 g",
-                                "Salz" to "0,8",
+                                "Salz" to printedSalt,
                             )
                         rows.forEachIndexed { index, (label, amount) ->
                             val y = 255f + index * 62f
@@ -473,6 +475,31 @@ class FoodFlowTest {
                 sugars.check(matches(allOf(withText("4"), not(missing))))
                 protein.check(matches(uncertain))
                 assertFalse(output.exists())
+
+                // A rescan must clear stale OCR values while retaining manual corrections.
+                printedSalt = ""
+                printedFiber = "<0,5 g"
+                onView(withText("Scan nutrition label")).perform(scrollTo(), click())
+                onView(isRoot())
+                    .perform(
+                        waitUntil("unreadable salt cleared", timeoutMillis = 15_000) { root ->
+                            TreeIterables.breadthFirstViewTraversal(root).any {
+                                withContentDescription(FoodMetric.SALT.ingredientLabel)
+                                    .matches(it) && withText("").matches(it)
+                            }
+                        }
+                    )
+                salt.check(matches(allOf(withText(""), missing)))
+                onView(withContentDescription(FoodMetric.FIBER.ingredientLabel))
+                    .check(
+                        matches(
+                            allOf(
+                                withText(formatWeight(0.5)),
+                                hasErrorText("Label says <${formatWeight(0.5)} g"),
+                            )
+                        )
+                    )
+                sugars.check(matches(withText("4")))
             }
         } finally {
             instrumentation.removeMonitor(camera)
