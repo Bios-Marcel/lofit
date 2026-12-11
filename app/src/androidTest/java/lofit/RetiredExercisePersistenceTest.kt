@@ -129,8 +129,7 @@ class RetiredExercisePersistenceTest {
 
         loaded.save()
         loaded.saveHistory()
-        val serialized =
-            JSONObject(context.repositoryStateFile.readText()).getJSONArray("exercises")
+        val serialized = JSONObject(context.readRepositoryStateText()).getJSONArray("exercises")
         for (index in 0 until serialized.length()) {
             assertFalse(serialized.getJSONObject(index).has("retired"))
         }

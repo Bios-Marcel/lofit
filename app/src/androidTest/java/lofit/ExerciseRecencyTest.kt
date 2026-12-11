@@ -357,10 +357,10 @@ class ExerciseRecencyTest {
     @Test
     fun oldDataUsesHistoryAndResetClearsSelectionRecency() {
         val oldState =
-            JSONObject(context.repositoryStateFile.readText()).apply {
+            JSONObject(context.readRepositoryStateText()).apply {
                 remove("exerciseLastSelectedAt")
             }
-        context.repositoryStateFile.writeText(oldState.toString())
+        context.writeRepositoryState(oldState)
         val loaded = LofitRepository(context)
         assertTrue(loaded.data.exerciseLastSelectedAt.isEmpty())
         assertEquals(

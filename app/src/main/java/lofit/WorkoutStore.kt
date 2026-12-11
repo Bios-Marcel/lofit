@@ -1,0 +1,188 @@
+package lofit
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal class WorkoutStore(context: Context) : LofitDatabase(context) {
+    data class Data(val state: JSONObject?, val history: JSONArray)
+
+    fun read(): Data {
+        val db = readableDatabase
+        db.beginTransactionReadOnly()
+        try {
+            return db.readData()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun save(
+        state: JSONObject? = null,
+        history: JSONArray? = null,
+        additionalWrites: SQLiteDatabase.() -> Unit = {},
+    ) {
+        writableDatabase.transaction {
+            state?.let { writeState(it) }
+            history?.let { writeList("workout_history", it) }
+            additionalWrites()
+        }
+    }
+
+    fun importLegacy(
+        state: JSONObject,
+        history: JSONArray,
+        verify: (Data) -> Unit,
+        importBody: SQLiteDatabase.() -> Unit,
+    ) {
+        save(state, history) {
+            importBody()
+            verify(readData())
+        }
+    }
+
+    private fun SQLiteDatabase.readData() = Data(readState(), readList("workout_history"))
+
+    private fun SQLiteDatabase.readState(): JSONObject? {
+        val state = JSONObject()
+        readValues("workout_settings", "name", "value") { name, value ->
+            state.put(name, JSONArray(value).get(0))
+        }
+        if (state.length() == 0) return null
+        state.put("exercises", readList("exercise_catalog"))
+        state.put("routines", readList("workout_routines"))
+        state.put("exerciseRecords", readMap("exercise_records", "payload") { JSONArray(it) })
+        state.put(
+            "exerciseLastSelectedAt",
+            readMap("exercise_recency", "selected_at") { it.toLong() },
+        )
+        state.put("activeWorkout", JSONObject.NULL)
+        readValues("active_workout", "id", "payload") { _, payload ->
+            state.put("activeWorkout", JSONObject(payload))
+        }
+        return state
+    }
+
+    private fun SQLiteDatabase.readList(table: String): JSONArray =
+        JSONArray().apply {
+            readValues(table, "position", "payload") { _, payload ->
+                put(JSONObject(payload))
+            }
+        }
+
+    private fun SQLiteDatabase.readMap(
+        table: String,
+        column: String,
+        decode: (String) -> Any,
+    ): JSONObject =
+        JSONObject().apply {
+            readValues(table, "exercise_id", column) { id, value ->
+                put(id, decode(value))
+            }
+        }
+
+    private fun SQLiteDatabase.readValues(
+        table: String,
+        key: String,
+        value: String,
+        read: (String, String) -> Unit,
+    ) {
+        // Read large payloads by key so they never have to fit in Android's CursorWindow.
+        rawQuery(
+                """
+                SELECT $key, CASE WHEN length(CAST($value AS BLOB)) <= 262144 THEN $value END
+                FROM $table ORDER BY $key
+                """
+                    .trimIndent(),
+                null,
+            )
+            .use { rows ->
+                compileStatement("SELECT $value FROM $table WHERE $key = ?").use { largeValue ->
+                    while (rows.moveToNext()) {
+                        val id = rows.getString(0)
+                        val payload =
+                            rows.getString(1)
+                                ?: largeValue.run {
+                                    bindString(1, id)
+                                    simpleQueryForString()
+                                }
+                        read(id, payload)
+                    }
+                }
+            }
+    }
+
+    private fun SQLiteDatabase.writeState(state: JSONObject) {
+        delete("workout_settings", null, null)
+        val sections =
+            setOf(
+                "exercises",
+                "routines",
+                "exerciseRecords",
+                "exerciseLastSelectedAt",
+                "activeWorkout",
+            )
+        for (key in state.keys()) {
+            if (key in sections) continue
+            execSQL(
+                "INSERT INTO workout_settings (name, value) VALUES (?, ?)",
+                arrayOf(key, JSONArray().put(state.get(key)).toString()),
+            )
+        }
+        writeList("exercise_catalog", state.optJSONArray("exercises") ?: JSONArray())
+        writeList("workout_routines", state.optJSONArray("routines") ?: JSONArray())
+
+        delete("exercise_records", null, null)
+        state.optJSONObject("exerciseRecords")?.let { records ->
+            for (id in records.keys()) {
+                execSQL(
+                    "INSERT INTO exercise_records (exercise_id, payload) VALUES (?, ?)",
+                    arrayOf(id, records.getJSONArray(id).toString()),
+                )
+            }
+        }
+        delete("exercise_recency", null, null)
+        state.optJSONObject("exerciseLastSelectedAt")?.let { recency ->
+            for (id in recency.keys()) {
+                execSQL(
+                    "INSERT INTO exercise_recency (exercise_id, selected_at) VALUES (?, ?)",
+                    arrayOf<Any>(id, recency.getLong(id)),
+                )
+            }
+        }
+        delete("active_workout", null, null)
+        state.optJSONObject("activeWorkout")?.let {
+            insertOrThrow(
+                "active_workout",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("payload", it.toString())
+                },
+            )
+        }
+    }
+
+    private fun SQLiteDatabase.writeList(table: String, records: JSONArray) {
+        delete(table, "position >= ?", arrayOf(records.length().toString()))
+        // Most entries are unchanged on a frequent state save.
+        compileStatement(
+                """
+                INSERT INTO $table (position, payload) VALUES (?, ?)
+                ON CONFLICT(position) DO UPDATE SET payload = excluded.payload
+                WHERE $table.payload != excluded.payload
+                """
+                    .trimIndent()
+            )
+            .use { statement ->
+                for (index in 0 until records.length()) {
+                    statement.bindLong(1, index.toLong())
+                    statement.bindString(2, records.getJSONObject(index).toString())
+                    statement.execute()
+                }
+            }
+    }
+}

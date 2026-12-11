@@ -18,8 +18,7 @@ import java.time.format.DateTimeFormatter
 internal class BodyMeasurementScreens(
     private val context: Context,
     private val ui: LofitViews,
-    private val data: () -> AppData,
-    private val save: () -> Unit,
+    private val repository: LofitRepository,
     private val refresh: () -> Unit,
     private val openPart: (BodyPart) -> Unit,
 ) {
@@ -51,6 +50,7 @@ internal class BodyMeasurementScreens(
         ui.page("Body measurements") { body ->
             draftPart = null
             draftValues.clear()
+            val measurements = repository.bodyMeasurements()
             body.addView(
                 measurementCard {
                     addView(
@@ -76,7 +76,7 @@ internal class BodyMeasurementScreens(
                                             BodyMeasurementMapView(
                                                 context,
                                                 side,
-                                                data().biologicalGender,
+                                                repository.data.biologicalGender,
                                             ) { part, _ ->
                                                 openPart(part)
                                             },
@@ -105,13 +105,9 @@ internal class BodyMeasurementScreens(
                             val latest =
                                 part.sides
                                     .mapNotNull { side ->
-                                        data()
-                                            .bodyMeasurements
-                                            .forBodyPart(part, side)
-                                            .lastOrNull()
-                                            ?.let {
-                                                "${if (part.paired) "${side.marker} " else ""}${formatWeight(it.centimeters)}"
-                                            }
+                                        measurements.forBodyPart(part, side).lastOrNull()?.let {
+                                            "${if (part.paired) "${side.marker} " else ""}${formatWeight(it.centimeters)}"
+                                        }
                                     }
                                     .joinToString("  ·  ")
                                     .let { if (it.isEmpty()) "—" else "$it cm" }
@@ -166,7 +162,7 @@ internal class BodyMeasurementScreens(
                     draftValues.clear()
                     draftDate = LocalDate.now()
                 }
-                val measurements = data().bodyMeasurements.forBodyPart(part)
+                val measurements = repository.bodyMeasurements().forBodyPart(part)
                 body.addView(
                     measurementCard {
                         addView(ui.titleText("Circumference · cm"))
@@ -203,21 +199,17 @@ internal class BodyMeasurementScreens(
                             ui.actionButton("Save measurement") {
                                 if (!validate(fields)) return@actionButton
                                 val time = measuredOn.atStartOfDay(zone).toInstant().toEpochMilli()
-                                fields.forEach { (side, field) ->
+                                val readings = fields.mapNotNull { (side, field) ->
                                     parseBodyMeasurement(field.text.toString())?.let { value ->
-                                        data()
-                                            .bodyMeasurements
-                                            .add(
-                                                BodyMeasurement(
-                                                    bodyPart = part,
-                                                    side = side,
-                                                    centimeters = value,
-                                                    measuredAt = time,
-                                                )
-                                            )
+                                        BodyMeasurement(
+                                            bodyPart = part,
+                                            side = side,
+                                            centimeters = value,
+                                            measuredAt = time,
+                                        )
                                     }
                                 }
-                                save()
+                                repository.saveBodyMeasurements(readings)
                                 draftValues.clear()
                                 draftDate = LocalDate.now()
                                 refresh()
@@ -316,18 +308,14 @@ internal class BodyMeasurementScreens(
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!validate(mapOf(measurement.side to field))) return@setOnClickListener
-                val index = data().bodyMeasurements.indexOfFirst { it.id == measurement.id }
-                if (index >= 0) {
-                    data().bodyMeasurements[index] =
-                        measurement.copy(
-                            centimeters = parseBodyMeasurement(field.text.toString())!!,
-                            measuredAt =
-                                if (measuredOn == date(measurement.measuredAt))
-                                    measurement.measuredAt
-                                else measuredOn.atStartOfDay(zone).toInstant().toEpochMilli(),
-                        )
-                    save()
-                }
+                repository.updateBodyMeasurement(
+                    measurement.copy(
+                        centimeters = parseBodyMeasurement(field.text.toString())!!,
+                        measuredAt =
+                            if (measuredOn == date(measurement.measuredAt)) measurement.measuredAt
+                            else measuredOn.atStartOfDay(zone).toInstant().toEpochMilli(),
+                    )
+                )
                 dialog.dismiss()
                 refresh()
             }
@@ -343,8 +331,7 @@ internal class BodyMeasurementScreens(
             )
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
-                data().bodyMeasurements.removeAll { it.id == measurement.id }
-                save()
+                repository.deleteBodyMeasurement(measurement.id)
                 refresh()
             }
             .show()

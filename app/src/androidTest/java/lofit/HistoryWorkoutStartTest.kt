@@ -93,7 +93,7 @@ class HistoryWorkoutStartTest {
         )
 
     private fun startFreshWorkout(fromDetails: Boolean) {
-        val historyBefore = context.repositoryHistoryFile.readText()
+        val historyBefore = context.readRepositoryHistory().toString()
         val source = LofitRepository(context).data.history.single()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openHistory(scenario)
@@ -135,7 +135,7 @@ class HistoryWorkoutStartTest {
             assertEquals(fresh.id, saved.activeWorkout!!.id)
             assertTrue(saved.routines.isEmpty())
             assertEquals(listOf(source.id), saved.history.map { it.id })
-            assertEquals(historyBefore, context.repositoryHistoryFile.readText())
+            assertEquals(historyBefore, context.readRepositoryHistory().toString())
         }
     }
 
@@ -346,7 +346,7 @@ class HistoryWorkoutStartTest {
             data.activeWorkout = active
             save()
         }
-        val historyBefore = context.repositoryHistoryFile.readText()
+        val historyBefore = context.readRepositoryHistory().toString()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openHistory(scenario)
             onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
@@ -356,7 +356,7 @@ class HistoryWorkoutStartTest {
             val saved = LofitRepository(context).data
             assertEquals(active, saved.activeWorkout)
             assertTrue(saved.routines.isEmpty())
-            assertEquals(historyBefore, context.repositoryHistoryFile.readText())
+            assertEquals(historyBefore, context.readRepositoryHistory().toString())
         }
     }
 }

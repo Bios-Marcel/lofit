@@ -4,84 +4,57 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import android.graphics.Rect
-import androidx.core.content.edit
 import androidx.core.database.getDoubleOrNull
+import androidx.core.database.getIntOrNull
 import androidx.core.database.sqlite.transaction
 import java.time.LocalDate
 
-/** Food history is independent of the frequently saved workout state. */
-internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db", null, 7) {
+internal class FoodStore(context: Context) : LofitDatabase(context) {
     private val metrics = FoodMetric.inputs
-    private val amountColumns = metrics.joinToString { "${it.name} REAL NOT NULL" }
-    private val mealRecipeColumn = "recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL"
-    private val mealRecipeIndex = "CREATE INDEX meal_recipe_day ON meals(recipe_id, day)"
-    private val mealItemColumn = "item_id TEXT REFERENCES ingredients(id) ON DELETE SET NULL"
-    private val mealItemIndex = "CREATE INDEX meal_item_day ON meals(item_id, day)"
-    private val singleItemColumn = "single_item INTEGER NOT NULL DEFAULT 0"
-    private val freeEntryColumn = "free_entry INTEGER NOT NULL DEFAULT 0"
-    private val manualCaloriesColumn = "manual_calories REAL"
     private val goalPreferences by lazy {
         context.getSharedPreferences("food_goals", Context.MODE_PRIVATE)
     }
 
-    fun goals() =
-        FoodGoals(
-            calories = goalPreferences.getInt("calories", 0).takeIf { it > 0 },
-            protein = goalPreferences.getInt("protein", 0).takeIf { it > 0 },
-            saltLimit = readLimit("salt_limit", FoodGoals.DEFAULT_SALT_LIMIT),
-            sugarLimit = readLimit("sugar_limit", FoodGoals.DEFAULT_SUGAR_LIMIT),
-        )
-
-    private fun readLimit(key: String, default: Double): Double =
-        goalPreferences.getString(key, null)?.foodNumber()?.takeIf { it > 0 } ?: default
-
-    fun saveGoals(goals: FoodGoals) {
-        goalPreferences.edit {
-            putInt("calories", goals.calories ?: 0)
-            putInt("protein", goals.protein ?: 0)
-            putString("salt_limit", goals.saltLimit.toString())
-            putString("sugar_limit", goals.sugarLimit.toString())
+    fun goals(): FoodGoals {
+        savedGoals()?.let {
+            return it
         }
+        // LEGACY: Include existing preferences in database backups when goals are first read.
+        initializeGoals(
+            foodGoalsFromLegacy(
+                goalPreferences.getInt("calories", 0),
+                goalPreferences.getInt("protein", 0),
+                goalPreferences.getString("salt_limit", null),
+                goalPreferences.getString("sugar_limit", null),
+            )
+        )
+        return checkNotNull(savedGoals())
     }
 
-    override fun onConfigure(db: SQLiteDatabase) {
-        db.setForeignKeyConstraintsEnabled(true)
-    }
+    private fun savedGoals(): FoodGoals? =
+        rows("SELECT calories, protein, salt_limit, sugar_limit FROM food_goals WHERE id = 1") {
+                FoodGoals(getIntOrNull(0), getIntOrNull(1), getDouble(2), getDouble(3))
+            }
+            .singleOrNull()
 
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            "CREATE TABLE ingredients (id TEXT PRIMARY KEY, name TEXT NOT NULL, image TEXT, $amountColumns, crop TEXT, default_portion_grams REAL)"
-        )
-        db.execSQL("CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
-        db.execSQL(
-            "CREATE TABLE recipe_items (recipe TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE, ingredient TEXT NOT NULL REFERENCES ingredients(id), grams REAL NOT NULL)"
-        )
-        db.execSQL("CREATE INDEX recipe_item_parent ON recipe_items(recipe)")
-        db.execSQL(
-            "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, $mealRecipeColumn, $mealItemColumn, $singleItemColumn, $freeEntryColumn)"
-        )
-        // Store the actual quantities and cost at cooking time, including substitutions.
-        db.execSQL(
-            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns, $manualCaloriesColumn)"
-        )
-        db.execSQL("CREATE INDEX meal_item_parent ON meal_items(meal)")
-        db.execSQL("CREATE INDEX meal_day ON meals(day)")
-        db.execSQL(mealRecipeIndex)
-        db.execSQL(mealItemIndex)
-    }
+    fun saveGoals(goals: FoodGoals) = writeGoals(goals, SQLiteDatabase.CONFLICT_REPLACE)
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..6) { "Unsupported food database schema: $oldVersion" }
-        if (oldVersion == 5) {
-            // LEGACY: Version 5 identified single-item meals by their source item alone.
-            db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
-            db.execSQL("UPDATE meals SET single_item = 1 WHERE item_id IS NOT NULL")
-        }
-        // LEGACY: Earlier schemas calculate every meal's calories from its item macros.
-        db.execSQL("ALTER TABLE meals ADD COLUMN $freeEntryColumn")
-        db.execSQL("ALTER TABLE meal_items ADD COLUMN $manualCaloriesColumn")
+    fun initializeGoals(goals: FoodGoals) = writeGoals(goals, SQLiteDatabase.CONFLICT_IGNORE)
+
+    private fun writeGoals(goals: FoodGoals, conflict: Int) {
+        writableDatabase.insertWithOnConflict(
+            "food_goals",
+            null,
+            ContentValues().apply {
+                put("id", 1)
+                put("calories", goals.calories?.takeIf { it > 0 })
+                put("protein", goals.protein?.takeIf { it > 0 })
+                put("salt_limit", goals.saltLimit)
+                put("sugar_limit", goals.sugarLimit)
+            },
+            conflict,
+        )
     }
 
     private fun <T> rows(sql: String, vararg args: String, read: Cursor.() -> T): List<T> =
@@ -315,3 +288,11 @@ internal class FoodStore(context: Context) : SQLiteOpenHelper(context, "food.db"
             .toMap()
     }
 }
+
+internal fun foodGoalsFromLegacy(calories: Int?, protein: Int?, salt: String?, sugar: String?) =
+    FoodGoals(
+        calories = calories?.takeIf { it > 0 },
+        protein = protein?.takeIf { it > 0 },
+        saltLimit = salt?.foodNumber()?.takeIf { it > 0 } ?: FoodGoals.DEFAULT_SALT_LIMIT,
+        sugarLimit = sugar?.foodNumber()?.takeIf { it > 0 } ?: FoodGoals.DEFAULT_SUGAR_LIMIT,
+    )

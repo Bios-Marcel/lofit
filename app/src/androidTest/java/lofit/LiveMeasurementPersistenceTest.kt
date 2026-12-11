@@ -57,7 +57,7 @@ class LiveMeasurementPersistenceTest {
         runtime.read(31_000, 0.0)
         assertEquals(5, runtime.seriesFor(item.id).samples.size)
         repository.save()
-        assertFalse(context.repositoryStateFile.readText().contains("lastPullAverage"))
+        assertFalse(context.readRepositoryStateText().contains("lastPullAverage"))
         val restarted = LofitRepository(context)
         assertTrue(restarted.data.exercises.first { it.id == exercise.id }.supportsLiveMeasurement)
         assertTrue(restarted.data.routines.single().exercises.single().manualMeasurement)
@@ -79,7 +79,7 @@ class LiveMeasurementPersistenceTest {
         repository.data.activeWorkout = null
         repository.saveHistory()
         repository.save()
-        val historyJson = context.repositoryHistoryFile.readText()
+        val historyJson = context.readRepositoryHistory().toString()
         assertFalse(historyJson.contains("samples"))
         assertFalse(historyJson.contains("kilograms"))
         assertFalse(historyJson.contains("lastPullAverage"))
@@ -102,7 +102,7 @@ class LiveMeasurementPersistenceTest {
         repository.data.activeWorkout =
             repository.data.workoutFromRoutine(repository.data.routines.single())
         repository.save()
-        val root = JSONObject(context.repositoryStateFile.readText())
+        val root = JSONObject(context.readRepositoryStateText())
         val exercises = root.getJSONArray("exercises")
         for (index in 0 until exercises.length()) exercises
             .getJSONObject(index)
@@ -118,7 +118,7 @@ class LiveMeasurementPersistenceTest {
             .getJSONArray("exercises")
             .getJSONObject(0)
             .remove("manualMeasurement")
-        context.repositoryStateFile.writeText(root.toString())
+        context.writeRepositoryState(root)
         val loaded = LofitRepository(context).data
         assertFalse(loaded.exercises.first { it.id == "live" }.supportsLiveMeasurement)
         assertFalse(loaded.activeWorkout!!.exercises.single().manualMeasurement)

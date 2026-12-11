@@ -268,8 +268,8 @@ class ExerciseNotesTest {
             saveHistory()
             save()
         }
-        val root = JSONObject(context.repositoryStateFile.readText())
-        val history = org.json.JSONArray(context.repositoryHistoryFile.readText())
+        val root = JSONObject(context.readRepositoryStateText())
+        val history = org.json.JSONArray(context.readRepositoryHistory().toString())
         root
             .getJSONArray("routines")
             .getJSONObject(0)
@@ -285,8 +285,8 @@ class ExerciseNotesTest {
                 .getJSONObject(0)
                 .remove("note")
         }
-        context.repositoryStateFile.writeText(root.toString())
-        context.repositoryHistoryFile.writeText(history.toString())
+        context.writeRepositoryState(root)
+        context.writeRepositoryHistory(history)
         val loaded = LofitRepository(context).data
         assertEquals("", loaded.routines.single().exercises.single().note)
         assertEquals("", loaded.activeWorkout!!.exercises.single().note)

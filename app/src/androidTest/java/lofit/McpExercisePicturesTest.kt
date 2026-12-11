@@ -157,7 +157,7 @@ class McpExercisePicturesTest {
     @Test
     fun invalidPicturesAndFieldsDoNotSaveOrLeakFiles() {
         val first = attach()
-        val before = context.repositoryStateFile.readText()
+        val before = context.readRepositoryStateText()
         val invalid =
             listOf(
                 args().put("imageBase64", ""),
@@ -182,7 +182,7 @@ class McpExercisePicturesTest {
         invalid.forEach { input ->
             val result = request(input).getJSONObject("result")
             assertTrue(result.toString(), result.getBoolean("isError"))
-            assertEquals(before, context.repositoryStateFile.readText())
+            assertEquals(before, context.readRepositoryStateText())
             assertEquals(first, repository.data.exercises.single { it.id == exerciseId }.imageFile)
             assertEquals(listOf(first), directory.list()!!.toList())
         }
@@ -192,14 +192,12 @@ class McpExercisePicturesTest {
     @Test
     fun failedSaveKeepsOldPictureAndRemovesNewUpload() {
         val first = attach()
-        val before = context.repositoryStateFile.readText()
-        val blockedWrite = File(context.repositoryStateFile.path + ".new")
-        assertTrue(blockedWrite.mkdir())
-        try {
+        val before = context.readRepositoryStateText()
+        context.blockRepositoryWrites().use {
             listOf<Any>(image(Color.BLUE), JSONObject.NULL).forEach { picture ->
                 val result = request(args().put("imageBase64", picture).put("name", "Changed"))
                 assertEquals(-32603, result.getJSONObject("error").getInt("code"))
-                assertEquals(before, context.repositoryStateFile.readText())
+                assertEquals(before, context.readRepositoryStateText())
                 assertEquals(
                     first,
                     repository.data.exercises.single { it.id == exerciseId }.imageFile,
@@ -207,8 +205,6 @@ class McpExercisePicturesTest {
                 assertEquals(listOf(first), directory.list()!!.toList())
                 assertEquals(1, changes)
             }
-        } finally {
-            assertTrue(blockedWrite.delete())
         }
     }
 }

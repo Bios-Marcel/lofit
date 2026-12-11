@@ -2,11 +2,11 @@ package lofit
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteConstraintException
 import android.util.AtomicFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
-import java.io.IOException
-import org.json.JSONArray
+import java.io.FileNotFoundException
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
@@ -18,7 +18,10 @@ class JsonStorageTest {
     private val context = RepositoryTestContext("json-storage")
     private val preferences = context.getSharedPreferences("lofit-data", 0)
     private val stateFile
-        get() = context.repositoryStateFile
+        get() = context.legacyRepositoryStateFile
+
+    private val historyFile
+        get() = context.legacyRepositoryHistoryFile
 
     private val jsonOnlyContext =
         object : ContextWrapper(context) {
@@ -32,28 +35,95 @@ class JsonStorageTest {
     }
 
     @Test
-    fun currentJson_loadsWithoutReadingPreferencesOrRewritingFiles() {
+    fun bothJsonFilesImportAndRetainSettingsRecordsAndWorkoutSnapshots() {
         val raw = sampleJson()
-        val history = context.repositoryHistoryFile.readText()
+        val history = context.readRepositoryHistory().toString()
+        val expected = LofitRepository(context).data
+        context.seedLegacyRepository(raw, history)
         val xml = seedXml("stale XML data")
+
         val loaded = LofitRepository(jsonOnlyContext)
 
-        assertEquals(raw, stateFile.readText())
-        assertEquals(history, context.repositoryHistoryFile.readText())
+        assertEquals(expected, loaded.data)
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-        assertEquals(loaded.data, LofitRepository(jsonOnlyContext).data)
         assertEquals("custom.webp", loaded.data.exercises.single { it.id == "custom" }.imageFile)
         assertEquals(123L, loaded.data.exerciseLastSelectedAt["custom"])
         assertFalse(loaded.data.exerciseRecords.isEmpty())
+        assertEquals(72.25, loaded.data.history.single().bodyWeightKg!!, 0.0)
 
-        loaded.data.routines.single().name = "Edited JSON"
+        // Simulate interruption after the commit and before removal of both source files.
+        stateFile.writeText(raw)
+        historyFile.writeText(history)
+        loaded.data.routines.single().name = "Edited SQLite"
         loaded.save()
-        assertEquals("Edited JSON", LofitRepository(jsonOnlyContext).data.routines.single().name)
+        val reopened = LofitRepository(jsonOnlyContext)
+        assertEquals("Edited SQLite", reopened.data.routines.single().name)
+        assertEquals(expected.history, reopened.data.history)
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
     }
 
     @Test
-    fun reset_writesFreshJsonWithoutDeletingXmlOrRestoringOldWorkouts() {
+    fun largeWorkoutNotesRemainReadableAfterImport() {
+        val state = JSONObject(sampleJson())
+        val history = context.readRepositoryHistory()
+        val note = "Workout note ☀️\n".repeat(250_000)
+        state.getJSONObject("activeWorkout").put("note", note)
+        history.getJSONObject(0).put("note", note)
+        context.seedLegacyRepository(state.toString(), history.toString())
+
+        LofitRepository(context)
+        val reopened = LofitRepository(context).data
+
+        assertTrue(
+            "Active workout retains its complete note",
+            reopened.activeWorkout!!.note == note,
+        )
+        assertTrue("History retains its complete note", reopened.history.single().note == note)
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
+    }
+
+    @Test
+    fun importMismatchRollsBackBeforeRemovingEitherLegacyFile() {
+        val state = sampleJson()
+        val history = context.readRepositoryHistory().toString()
+        context.seedLegacyRepository(state, history)
+        WorkoutStore(context).use {
+            it.writableDatabase.execSQL(
+                """
+                CREATE TRIGGER change_imported_workout AFTER INSERT ON active_workout
+                BEGIN
+                    UPDATE active_workout
+                    SET payload = replace(NEW.payload, '"name":"Past"', '"name":"Changed"')
+                    WHERE id = NEW.id;
+                END
+                """
+                    .trimIndent()
+            )
+        }
+        try {
+            assertThrows(IllegalStateException::class.java) { LofitRepository(context) }
+            assertEquals(state, stateFile.readText())
+            assertEquals(history, historyFile.readText())
+            assertNull(context.readRepositoryState())
+            assertEquals(0, context.readRepositoryHistory().length())
+        } finally {
+            WorkoutStore(context).use {
+                it.writableDatabase.execSQL("DROP TRIGGER change_imported_workout")
+            }
+        }
+
+        assertEquals("Past", LofitRepository(context).data.activeWorkout!!.name)
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
+    }
+
+    @Test
+    fun resetClearsWorkoutRowsWithoutDeletingXmlOrRestoringOldWorkouts() {
         val xml = seedXml(sampleJson())
         val repository = LofitRepository(context)
         assertFalse(repository.data.history.isEmpty())
@@ -66,7 +136,7 @@ class JsonStorageTest {
     }
 
     @Test
-    fun newInstall_savesAndRestartsWithoutReadingXml() {
+    fun newInstallSavesSQLiteWithoutCreatingJsonOrReadingXml() {
         val repository = LofitRepository(jsonOnlyContext)
         assertEquals(AppData(), repository.data)
         assertFalse(repository.data.recordCelebrationsEnabled)
@@ -76,10 +146,11 @@ class JsonStorageTest {
 
         repository.save()
 
-        assertFalse(JSONObject(stateFile.readText()).getBoolean("soundCuesEnabled"))
+        assertFalse(checkNotNull(context.readRepositoryState()).getBoolean("soundCuesEnabled"))
         assertFalse(LofitRepository(jsonOnlyContext).data.soundCuesEnabled)
-        assertTrue(JSONObject(stateFile.readText()).getBoolean("recordCelebrationsEnabled"))
         assertTrue(LofitRepository(jsonOnlyContext).data.recordCelebrationsEnabled)
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
         assertFalse(preferences.contains("state"))
     }
@@ -87,7 +158,7 @@ class JsonStorageTest {
     @Test
     fun legacyRecordCelebrations_defaultToOffAndPersistExplicitChoice() {
         val raw = JSONObject(sampleJson()).apply { remove("recordCelebrationsEnabled") }
-        stateFile.writeText(raw.toString())
+        context.seedLegacyRepository(raw.toString(), context.readRepositoryHistory().toString())
         val repository = LofitRepository(context)
         assertFalse(repository.data.recordCelebrationsEnabled)
         repository.data.recordCelebrationsEnabled = true
@@ -99,214 +170,135 @@ class JsonStorageTest {
     }
 
     @Test
-    fun unchangedHistory_isNeverRewrittenAndChangesSurviveRestart() {
+    fun regularSavesTouchOnlyTheirOwnRows() {
         val repository = LofitRepository(context)
         repository.data.history.add(WorkoutSession(name = "Past", completedAt = 200))
-        repository.saveHistory()
-        repository.save()
-        assertFalse(JSONObject(stateFile.readText()).has("history"))
-        val savedHistory = context.repositoryHistoryFile.readText()
-        val pending = File("${context.repositoryHistoryFile.path}.new")
-        assertTrue(pending.mkdir())
+        repository.saveWorkoutChange()
+        val history = context.readRepositoryHistory().toString()
+        context.blockRepositoryWrites("workout_history").use {
+            repository.data.activeWorkout = WorkoutSession(name = "Active")
+            repository.save()
+            assertEquals(history, context.readRepositoryHistory().toString())
+        }
 
-        repository.data.routines.add(Routine(name = "New routine"))
-        repository.data.activeWorkout = WorkoutSession(name = "Active")
-        repository.save()
-        assertEquals(savedHistory, context.repositoryHistoryFile.readText())
-
-        repository.data.history.add(WorkoutSession(name = "New past", completedAt = 300))
-        repository.save()
-        assertEquals(savedHistory, context.repositoryHistoryFile.readText())
-        assertThrows(IOException::class.java) { repository.saveHistory() }
-        assertTrue(pending.delete())
-        repository.saveHistory()
-        val loaded = LofitRepository(context).data
-        assertEquals("New routine", loaded.routines.single().name)
-        assertEquals(listOf("Past", "New past"), loaded.history.map { it.name })
+        val state = context.readRepositoryStateText()
+        context.blockRepositoryWrites().use {
+            repository.data.history.add(WorkoutSession(name = "New past", completedAt = 300))
+            repository.saveHistory()
+            assertEquals(state, context.readRepositoryStateText())
+        }
+        val loaded = LofitRepository(context)
+        assertEquals("Active", loaded.data.activeWorkout!!.name)
+        assertEquals(listOf("Past", "New past"), loaded.data.history.map { it.name })
     }
 
     @Test
-    fun saveHistory_doesNotWriteMainState() {
+    fun failureInHistoryRollsBackACombinedWorkoutSave() {
         val repository = LofitRepository(context)
+        val workout = WorkoutSession(name = "Strength")
+        repository.data.activeWorkout = workout
         repository.save()
-        val state = stateFile.readText()
-        val pending = File("${stateFile.path}.new")
-        assertTrue(pending.mkdir())
+        val state = context.readRepositoryStateText()
 
-        repository.data.history.add(WorkoutSession(name = "Past"))
-        repository.saveHistory()
-
-        assertEquals(state, stateFile.readText())
-        assertTrue(pending.delete())
-        assertEquals("Past", LofitRepository(context).data.history.single().name)
+        workout.finish()
+        repository.data.activeWorkout = null
+        repository.data.history.add(workout)
+        context.blockRepositoryWrites("workout_history").use {
+            assertThrows(SQLiteConstraintException::class.java) { repository.saveWorkoutChange() }
+            assertEquals(state, context.readRepositoryStateText())
+            assertEquals(0, context.readRepositoryHistory().length())
+        }
+        repository.saveWorkoutChange()
+        val loaded = LofitRepository(context)
+        assertNull(loaded.data.activeWorkout)
+        assertEquals("Strength", loaded.data.history.single().name)
     }
 
     @Test
-    fun missingHistory_rejectsCurrentState() {
-        val repository = LofitRepository(context)
-        repository.data.history.add(WorkoutSession(name = "Past"))
-        repository.saveHistory()
-        repository.save()
-        val state = stateFile.readText()
-        AtomicFile(context.repositoryHistoryFile).delete()
+    fun missingLegacyHistoryRejectsCurrentStateWithoutRemovingIt() {
+        val raw = sampleJson()
+        context.seedLegacyRepository(raw, "[]")
+        AtomicFile(historyFile).delete()
 
-        assertThrows(Exception::class.java) { LofitRepository(context) }
-        assertEquals(state, stateFile.readText())
+        assertThrows(FileNotFoundException::class.java) { LofitRepository(context) }
+        assertEquals(raw, stateFile.readText())
+        assertNull(context.readRepositoryState())
     }
 
     @Test
-    fun invalidOrFutureJson_doesNotFallBackToStaleXmlOrOverwriteEitherFile() {
+    fun invalidOrFutureJsonPreservesBothSourcesAndIgnoresXml() {
         val xml = seedXml(sampleJson())
-        listOf("broken JSON", """{"schemaVersion":6}""").forEach { raw ->
-            stateFile.writeText(raw)
+        val history = context.readRepositoryHistory().toString()
+        listOf("broken JSON", """{"schemaVersion":7}""").forEach { raw ->
+            context.seedLegacyRepository(raw, history)
 
             assertThrows(Exception::class.java) { LofitRepository(context) }
 
             assertEquals(raw, stateFile.readText())
+            assertEquals(history, historyFile.readText())
+            assertNull(context.readRepositoryState())
             assertArrayEquals(xml, context.legacyXmlFile.readBytes())
         }
     }
 
     @Test
-    fun unsupportedOldSchemas_leaveStateAndHistoryUntouched() {
+    fun unsupportedOldSchemasLeaveStateHistoryAndBackupsUntouched() {
         val current = sampleJson()
-        val history = context.repositoryHistoryFile.readText()
+        val history = context.readRepositoryHistory().toString()
+        val backup = File(context.filesDir, "state-before-migration-v4.json")
+        val historyBackup = File(context.filesDir, "history-before-migration-v4.json")
+        backup.writeText("original backup")
+        historyBackup.writeText("original history backup")
         listOf(null, 0, 1, 2, 3, 4).forEach { version ->
             val raw =
                 JSONObject(current)
                     .apply {
                         if (version == null) remove("schemaVersion")
                         else put("schemaVersion", version)
-                        put("history", JSONArray(history))
                     }
                     .toString()
+            context.seedLegacyRepository(raw, history)
             val xml = seedXml(current)
-            stateFile.writeText(raw)
 
             assertThrows(IllegalStateException::class.java) { LofitRepository(jsonOnlyContext) }
 
             assertEquals(raw, stateFile.readText())
-            assertEquals(history, context.repositoryHistoryFile.readText())
+            assertEquals(history, historyFile.readText())
+            assertEquals("original backup", backup.readText())
+            assertEquals("original history backup", historyBackup.readText())
             assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-            assertFalse(File(context.filesDir, "state-before-migration-v4.json").exists())
-            assertFalse(File(context.filesDir, "history-before-migration-v4.json").exists())
         }
     }
 
     @Test
-    fun xmlWithoutJson_isIgnoredRegardlessOfContents() {
-        val current = sampleJson()
-        listOf(
-                current,
-                JSONObject(current).put("schemaVersion", 3).toString(),
-                "broken JSON",
-                """{"schemaVersion":6}""",
-            )
-            .forEach { raw ->
-                val xml = seedXml(raw)
-                AtomicFile(stateFile).delete()
-
-                val repository = LofitRepository(jsonOnlyContext)
-
-                assertEquals(AppData(), repository.data)
-                assertFalse(stateFile.exists())
-                assertEquals("[]", context.repositoryHistoryFile.readText())
-                assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-                repository.save()
-                assertEquals(5, JSONObject(stateFile.readText()).getInt("schemaVersion"))
-                assertEquals(AppData(), LofitRepository(jsonOnlyContext).data)
-                assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-            }
-    }
-
-    @Test
-    fun failedFirstSave_preservesXmlAndCanRetry() {
-        val xml = seedXml(sampleJson())
-        AtomicFile(stateFile).delete()
-        val repository = LofitRepository(jsonOnlyContext)
-        repository.data.routines.add(Routine(name = "Fresh routine"))
-        val pending = File("${stateFile.path}.new")
-        assertTrue(pending.mkdir())
-
-        assertThrows(IOException::class.java) { repository.save() }
-
-        assertFalse(stateFile.exists())
-        assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-        assertTrue(pending.delete())
-        repository.save()
-        assertEquals("Fresh routine", LofitRepository(jsonOnlyContext).data.routines.single().name)
-        assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-    }
-
-    @Test
-    fun failedSave_keepsPreviousJsonAndXml() {
-        val raw = sampleJson()
-        val xml = seedXml(raw)
-        val repository = LofitRepository(context)
-        repository.data.soundCuesEnabled = !repository.data.soundCuesEnabled
-        val pending = File("${stateFile.path}.new")
-        assertTrue(pending.mkdir())
-
-        assertThrows(IOException::class.java) { repository.save() }
-
-        assertEquals(raw, stateFile.readText())
-        assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-        assertTrue(pending.delete())
-        assertEquals(
-            JSONObject(raw).getBoolean("soundCuesEnabled"),
-            LofitRepository(context).data.soundCuesEnabled,
-        )
-    }
-
-    @Test
-    fun interruptedFirstWrite_startsFreshWithoutImportingXml() {
-        val xml = seedXml(sampleJson())
-        AtomicFile(stateFile).delete()
+    fun interruptedFirstWriteStartsFreshWithoutImportingXml() {
+        val xml = seedXml("""{"schemaVersion":6}""")
         File("${stateFile.path}.new").writeText("partial JSON")
 
         val repository = LofitRepository(jsonOnlyContext)
 
         assertEquals(AppData(), repository.data)
-        assertFalse(stateFile.exists())
-        assertArrayEquals(xml, context.legacyXmlFile.readBytes())
+        assertNull(context.readRepositoryState())
         repository.save()
         assertEquals(AppData(), LofitRepository(jsonOnlyContext).data)
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
     }
 
     @Test
-    fun interruptedReplacement_recoversAtomicBackupInsteadOfStaleXml() {
+    fun interruptedReplacementImportsAtomicBackupInsteadOfPartialJson() {
         val raw = sampleJson()
         val xml = seedXml(raw)
-        val repository = LofitRepository(context)
-        repository.data.routines.single().name = "Newer JSON"
-        repository.save()
-        val saved = stateFile.readText()
+        val rawHistory = context.readRepositoryHistory().toString()
+        context.seedLegacyRepository(raw, rawHistory)
         assertTrue(stateFile.renameTo(File("${stateFile.path}.bak")))
         stateFile.writeText("partial replacement")
 
-        assertEquals("Newer JSON", LofitRepository(context).data.routines.single().name)
+        assertEquals("Strength", LofitRepository(jsonOnlyContext).data.routines.single().name)
 
-        assertEquals(saved, stateFile.readText())
+        assertFalse(stateFile.exists())
+        assertFalse(historyFile.exists())
+        assertFalse(File("${stateFile.path}.bak").exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-    }
-
-    @Test
-    fun unsupportedSchema_keepsExistingBackups() {
-        val raw = JSONObject(sampleJson()).put("schemaVersion", 3).toString()
-        stateFile.writeText(raw)
-        val history = context.repositoryHistoryFile.readText()
-        val backup = File(context.filesDir, "state-before-migration-v4.json")
-        backup.writeText("original backup")
-        val historyBackup = File(context.filesDir, "history-before-migration-v4.json")
-        historyBackup.writeText("original history backup")
-
-        assertThrows(IllegalStateException::class.java) { LofitRepository(jsonOnlyContext) }
-
-        assertEquals(raw, stateFile.readText())
-        assertEquals(history, context.repositoryHistoryFile.readText())
-        assertEquals("original backup", backup.readText())
-        assertEquals("original history backup", historyBackup.readText())
     }
 
     private fun seedXml(raw: String): ByteArray {
@@ -385,6 +377,6 @@ class JsonStorageTest {
         }
         repository.saveHistory()
         repository.save()
-        return stateFile.readText()
+        return context.readRepositoryStateText()
     }
 }

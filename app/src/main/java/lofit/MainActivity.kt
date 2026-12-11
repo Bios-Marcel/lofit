@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_SKIP_REST = "lofit.action.SKIP_REST"
         const val ACTION_COMPLETE_SET = "lofit.action.COMPLETE_SET"
         const val ACTION_OPEN_WORKOUT = "lofit.action.OPEN_WORKOUT"
+        const val EXTRA_BACKUP_RESTORED = "lofit.backup.restored"
         const val HISTORY_PAGE_SIZE = 10
     }
 
@@ -215,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             this,
             ui,
             foodStore.value,
-            { repository.data.latestBodyWeight?.kilograms },
+            { repository.latestBodyWeight()?.kilograms },
             editFood::launch,
             { render() },
         )
@@ -224,8 +225,7 @@ class MainActivity : AppCompatActivity() {
         RecordScreens(this, ui, { repository.data }, ::openExerciseTrend)
     }
     private val bodyMeasurements by lazy {
-        BodyMeasurementScreens(this, ui, { repository.data }, repository::save, { render() }) { part
-            ->
+        BodyMeasurementScreens(this, ui, repository, { render() }) { part ->
             route = Route.BodyMeasurementDetail(part)
             render()
         }
@@ -280,6 +280,8 @@ class MainActivity : AppCompatActivity() {
             onMcpChanged = ::updateMcpServer,
             onMcpPortChange = ::changeMcpPort,
             craneScaleSettings = { craneScaleScreens.settingsCard() },
+            onCreateBackup = backupActions::create,
+            onRestoreBackup = backupActions::select,
             onRefresh = { render() },
         )
     }
@@ -287,6 +289,15 @@ class MainActivity : AppCompatActivity() {
     private val hevySettings by lazy { HevySettings(this) }
     private val hevyWorker = Executors.newSingleThreadExecutor()
     private var mcpServer: McpHttpServer? = null
+    private var restoringBackup = false
+    private val backupActions =
+        BackupActions(
+            this,
+            flush = { repository.flushPendingSave() },
+            beforeRestore = ::pauseForBackupRestore,
+            restoreFailed = ::resumeAfterFailedRestore,
+            restored = ::restartAfterBackupRestore,
+        )
 
     private data class PreviousScreen(
         val screen: Screen,
@@ -509,6 +520,7 @@ class MainActivity : AppCompatActivity() {
     private val notificationActionReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
+                if (restoringBackup) return
                 when (intent?.action) {
                     ACTION_SUBTRACT_REST -> subtractRest()
                     ACTION_ADD_REST -> addRest()
@@ -522,7 +534,10 @@ class MainActivity : AppCompatActivity() {
         object : Runnable {
             override fun run() {
                 if (isDestroyed) return
-                if (voiceResumed || WorkoutVoiceService.currentRuntime !== workoutVoice) {
+                if (
+                    !restoringBackup &&
+                        (voiceResumed || WorkoutVoiceService.currentRuntime !== workoutVoice)
+                ) {
                     updateWorkoutTimer()
                     updateHoldTimer()
                     updateTimerVoice()
@@ -536,8 +551,9 @@ class MainActivity : AppCompatActivity() {
         voicePermissionAsked = savedInstanceState?.getBoolean("voicePermissionAsked") ?: false
         hevySettings
         workoutVoice =
-            WorkoutVoiceService.currentRuntime
-                ?: WorkoutVoiceRuntime(LofitRepository(applicationContext))
+            WorkoutVoiceService.currentRuntime?.takeUnless {
+                intent.getBooleanExtra(EXTRA_BACKUP_RESTORED, false)
+            } ?: WorkoutVoiceRuntime(LofitRepository(applicationContext))
         repository = workoutVoice.repository
         voiceRevision = workoutVoice.revision
         val cueAudioAttributes =
@@ -777,6 +793,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        backupActions.close()
         locationSignal?.cancel()
         workoutVoice.onCommand = null
         workoutVoice.onChanged = null
@@ -1132,7 +1149,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun pauseForBackupRestore() {
+        repository.flushPendingSave()
+        restoringBackup = true
+        bodyMetricsReadGeneration++
+        workoutFileGeneration++
+        locationSignal?.cancel()
+        locationWorkoutId = null
+        craneScaleScreens.clear()
+        mcpServer?.close()
+        mcpServer = null
+        WorkoutVoiceService.stop()
+        if (foodStore.isInitialized()) foodStore.value.close()
+    }
+
+    private fun resumeAfterFailedRestore() {
+        if (!restoringBackup) return
+        restoringBackup = false
+        updateMcpServer()
+        ensureWorkoutNotification()
+    }
+
+    private fun restartAfterBackupRestore() {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra(EXTRA_BACKUP_RESTORED, true)
+        )
+    }
+
     private fun updateMcpServer() {
+        if (restoringBackup) return
         if (!repository.data.mcpEnabled) {
             mcpServer?.close()
             mcpServer = null
@@ -2991,6 +3038,7 @@ class MainActivity : AppCompatActivity() {
                 else null
             body.addView(
                 ui.actionButton(buttonLabel) {
+                    var finishedWorkout: WorkoutSession? = null
                     when (confirm.action) {
                         ConfirmAction.FINISH_WORKOUT ->
                             repository.data.activeWorkout?.let { workout ->
@@ -3005,14 +3053,7 @@ class MainActivity : AppCompatActivity() {
                                     repository.data.recordExerciseRecency(workout)
                                     repository.data.recordWorkout(workout)
                                     repository.data.history.add(workout)
-                                    repository.saveHistory()
-                                    queryWorkoutHeartRate(workout)
-                                    if (exportToHevy?.isChecked == true) {
-                                        exportWorkoutToHevy(
-                                            workout,
-                                            repository.data.exercises.toList(),
-                                        )
-                                    }
+                                    finishedWorkout = workout
                                     discardActiveWorkout()
                                 }
                             }
@@ -3033,7 +3074,15 @@ class MainActivity : AppCompatActivity() {
                         ConfirmAction.DELETE_ROUTINE ->
                             repository.data.routines.removeAll { it.id == confirm.targetId }
                     }
-                    repository.save()
+                    val finished = finishedWorkout
+                    if (finished == null) repository.save()
+                    else {
+                        repository.saveWorkoutChange()
+                        queryWorkoutHeartRate(finished)
+                        if (exportToHevy?.isChecked == true) {
+                            exportWorkoutToHevy(finished, repository.data.exercises.toList())
+                        }
+                    }
                     route = Route.Root
                     render()
                 },
@@ -3955,6 +4004,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun recordWorkoutPlace(workoutId: String, debugHistory: Boolean = false) {
         fun target(): WorkoutSession? {
+            if (restoringBackup) return null
             if (debugHistory && !repository.data.debugMode) return null
             val active = repository.data.activeWorkout
             if (!debugHistory && active?.id == workoutId) return active
@@ -4132,7 +4182,7 @@ class MainActivity : AppCompatActivity() {
                 return@readAt
             }
             onFinished(
-                result.map { weight ->
+                result.mapCatching { weight ->
                     if (
                         weight == null ||
                             savedWorkout.bodyWeightKg == weight ||
@@ -4287,8 +4337,7 @@ class MainActivity : AppCompatActivity() {
                 render()
                 return
             }
-            repository.save()
-            repository.saveHistory()
+            repository.saveWorkoutChange()
             ensureWorkoutNotification()
         }
         openActiveWorkout()
@@ -4940,6 +4989,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun ensureWorkoutNotification() {
+        if (restoringBackup) return
         if (repository.data.activeWorkout == null) return
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==

@@ -27,9 +27,9 @@ class HeartRatePersistenceTest {
         val loaded = LofitRepository(context).data.history
         assertEquals(123.75, loaded[0].averageHeartRateBpm!!, 0.0)
         assertNull(loaded[1].averageHeartRateBpm)
-        val history = JSONArray(context.repositoryHistoryFile.readText())
+        val history = JSONArray(context.readRepositoryHistory().toString())
         history.getJSONObject(0).remove("averageHeartRateBpm")
-        context.repositoryHistoryFile.writeText(history.toString())
+        context.writeRepositoryHistory(history)
         val legacy = LofitRepository(context).data.history
         assertEquals(2, legacy.size)
         assertNull(legacy[0].averageHeartRateBpm)

@@ -1,0 +1,209 @@
+package lofit
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+internal open class LofitDatabase(private val context: Context) :
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 8) {
+    companion object {
+        const val DATABASE_NAME = "data.db"
+        const val LEGACY_FOOD_DATABASE = "food.db"
+        const val LEGACY_WEIGHT_DATABASE = "body-weight.db"
+        private val renameLock = Any()
+    }
+
+    init {
+        synchronized(renameLock) {
+            val current = context.getDatabasePath(DATABASE_NAME)
+            val previous = context.getDatabasePath(LEGACY_FOOD_DATABASE)
+            if (!current.exists() && previous.isFile) {
+                // LEGACY: Fold any WAL into the main file before moving the original food database.
+                SQLiteDatabase.openDatabase(previous.path, null, SQLiteDatabase.OPEN_READWRITE) {}
+                    .use { db ->
+                        db.rawQuery("PRAGMA journal_mode = DELETE", null).use {
+                            check(
+                                it.moveToFirst() &&
+                                    it.getString(0).equals("delete", ignoreCase = true)
+                            ) {
+                                "Could not checkpoint the food database"
+                            }
+                        }
+                    }
+                Files.move(previous.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            }
+        }
+    }
+
+    private val amountColumns = FoodMetric.inputs.joinToString { "${it.name} REAL NOT NULL" }
+    private val mealRecipeColumn = "recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL"
+    private val mealRecipeIndex = "CREATE INDEX meal_recipe_day ON meals(recipe_id, day)"
+    private val mealItemColumn = "item_id TEXT REFERENCES ingredients(id) ON DELETE SET NULL"
+    private val mealItemIndex = "CREATE INDEX meal_item_day ON meals(item_id, day)"
+    private val singleItemColumn = "single_item INTEGER NOT NULL DEFAULT 0"
+    private val freeEntryColumn = "free_entry INTEGER NOT NULL DEFAULT 0"
+    private val manualCaloriesColumn = "manual_calories REAL"
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE ingredients (id TEXT PRIMARY KEY, name TEXT NOT NULL, image TEXT, $amountColumns, crop TEXT, default_portion_grams REAL)"
+        )
+        db.execSQL("CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE recipe_items (recipe TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE, ingredient TEXT NOT NULL REFERENCES ingredients(id), grams REAL NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX recipe_item_parent ON recipe_items(recipe)")
+        db.execSQL(
+            "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, $mealRecipeColumn, $mealItemColumn, $singleItemColumn, $freeEntryColumn)"
+        )
+        // Store the actual quantities and cost at cooking time, including substitutions.
+        db.execSQL(
+            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns, $manualCaloriesColumn)"
+        )
+        db.execSQL("CREATE INDEX meal_item_parent ON meal_items(meal)")
+        db.execSQL("CREATE INDEX meal_day ON meals(day)")
+        db.execSQL(mealRecipeIndex)
+        db.execSQL(mealItemIndex)
+        createFoodGoals(db)
+        createBodyTables(db)
+        createWorkoutTables(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        check(oldVersion in 5..7) { "Unsupported food database schema: $oldVersion" }
+        if (oldVersion == 5) {
+            // LEGACY: Version 5 identified single-item meals by their source item alone.
+            db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
+            db.execSQL("UPDATE meals SET single_item = 1 WHERE item_id IS NOT NULL")
+        }
+        if (oldVersion < 7) {
+            // LEGACY: Earlier schemas calculate every meal's calories from its item macros.
+            db.execSQL("ALTER TABLE meals ADD COLUMN $freeEntryColumn")
+            db.execSQL("ALTER TABLE meal_items ADD COLUMN $manualCaloriesColumn")
+        }
+        createFoodGoals(db)
+        createBodyTables(db)
+        createWorkoutTables(db)
+    }
+
+    private fun createFoodGoals(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS food_goals (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                calories INTEGER,
+                protein INTEGER,
+                salt_limit REAL NOT NULL,
+                sugar_limit REAL NOT NULL
+            )
+            """
+                .trimIndent()
+        )
+    }
+
+    private fun createBodyTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE body_weights (
+                id INTEGER PRIMARY KEY,
+                workout_id TEXT UNIQUE,
+                time INTEGER NOT NULL,
+                kilograms REAL NOT NULL CHECK (kilograms > 0)
+            )
+            """
+                .trimIndent()
+        )
+        db.execSQL("CREATE INDEX body_weight_time ON body_weights(time, id)")
+        db.execSQL(
+            """
+            CREATE TABLE body_measurements (
+                id TEXT PRIMARY KEY NOT NULL,
+                body_part TEXT NOT NULL,
+                side TEXT NOT NULL,
+                centimeters REAL NOT NULL CHECK (centimeters > 0),
+                measured_at INTEGER NOT NULL
+            )
+            """
+                .trimIndent()
+        )
+    }
+
+    private fun createWorkoutTables(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS workout_settings (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
+        )
+        for (table in listOf("exercise_catalog", "workout_routines", "workout_history")) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS $table (position INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
+            )
+        }
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS exercise_records (exercise_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS exercise_recency (exercise_id TEXT PRIMARY KEY NOT NULL, selected_at INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS active_workout (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+        )
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        if (db.isReadOnly) return
+        // LEGACY: Earlier schema 8 builds created only the food and body tables.
+        val tables =
+            db.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('workout_settings', 'food_goals')",
+                    null,
+                )
+                .use { rows -> buildSet { while (rows.moveToNext()) add(rows.getString(0)) } }
+        if ("workout_settings" !in tables) db.transaction { createWorkoutTables(this) }
+        if ("food_goals" !in tables) createFoodGoals(db)
+
+        val previous = context.getDatabasePath(LEGACY_WEIGHT_DATABASE)
+        if (!previous.isFile) return
+        // LEGACY: Preserve weights saved by builds that used a dedicated SQLite file.
+        SQLiteDatabase.openDatabase(previous.path, null, SQLiteDatabase.OPEN_READONLY) {}
+            .use { old ->
+                db.transaction {
+                    old.rawQuery(
+                            "SELECT workout_id, time, kilograms FROM body_weights ORDER BY id",
+                            null,
+                        )
+                        .use { rows ->
+                            while (rows.moveToNext()) {
+                                val workoutId = rows.getString(0)
+                                val time = rows.getLong(1)
+                                val kilograms = rows.getDouble(2)
+                                execSQL(
+                                    """
+                                    INSERT OR IGNORE INTO body_weights (workout_id, time, kilograms)
+                                    SELECT ?, ?, ?
+                                    WHERE ? IS NOT NULL OR NOT EXISTS (
+                                        SELECT 1 FROM body_weights WHERE time = ? AND kilograms = ?
+                                    )
+                                    """
+                                        .trimIndent(),
+                                    arrayOf<Any?>(
+                                        workoutId,
+                                        time,
+                                        kilograms,
+                                        workoutId,
+                                        time,
+                                        kilograms,
+                                    ),
+                                )
+                            }
+                        }
+                }
+            }
+        SQLiteDatabase.deleteDatabase(previous)
+    }
+}

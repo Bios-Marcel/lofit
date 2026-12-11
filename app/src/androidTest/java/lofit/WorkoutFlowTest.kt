@@ -723,14 +723,14 @@ class WorkoutFlowTest {
             onView(withContentDescription("Open active workout")).perform(click())
             onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("12"))
             onView(withContentDescription("Set 1 done")).perform(click())
-            val storedState = context.repositoryStateFile.readText()
+            val storedState = context.readRepositoryStateText()
 
             pressBack()
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withContentDescription("Open active workout")).perform(click())
             onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
-            assertEquals(storedState, context.repositoryStateFile.readText())
+            assertEquals(storedState, context.readRepositoryStateText())
 
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_workout)).perform(click())
@@ -1101,7 +1101,7 @@ class WorkoutFlowTest {
         )
         repository.saveHistory()
         repository.save()
-        val storedState = context.repositoryStateFile.readText()
+        val storedState = context.readRepositoryStateText()
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1128,7 +1128,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         onView(withText(day.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))))
             .check(matches(isDisplayed()))
-        assertEquals(storedState, context.repositoryStateFile.readText())
+        assertEquals(storedState, context.readRepositoryStateText())
         instrumentation.runOnMainSync { activity.finish() }
     }
 
@@ -1151,7 +1151,7 @@ class WorkoutFlowTest {
         }
         repository.saveHistory()
         repository.save()
-        val storedState = context.repositoryStateFile.readText()
+        val storedState = context.readRepositoryStateText()
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1166,7 +1166,7 @@ class WorkoutFlowTest {
             pressBack()
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
         }
-        assertEquals(storedState, context.repositoryStateFile.readText())
+        assertEquals(storedState, context.readRepositoryStateText())
         instrumentation.runOnMainSync { activity.finish() }
     }
 
@@ -3138,7 +3138,7 @@ class WorkoutFlowTest {
         repository.data.recordWorkout(workout)
         repository.saveHistory()
         repository.save()
-        val storedState = context.repositoryStateFile.readText()
+        val storedState = context.readRepositoryStateText()
         val intent =
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent)
@@ -3208,7 +3208,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Delete set 1")).check(doesNotExist())
         pressBack()
         onView(withContentDescription("View Past workout")).check(matches(isDisplayed()))
-        assertEquals(storedState, context.repositoryStateFile.readText())
+        assertEquals(storedState, context.readRepositoryStateText())
         pressBack()
         onView(allOf(withText("Live workout"), isDisplayed())).check(matches(isDisplayed()))
         instrumentation.runOnMainSync { activity.finish() }
@@ -3313,7 +3313,7 @@ class WorkoutFlowTest {
         repository.data.history.add(olderWorkout)
         repository.saveHistory()
         repository.save()
-        val storedState = context.repositoryStateFile.readText()
+        val storedState = context.readRepositoryStateText()
         val intent =
             Intent(instrumentation.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3328,7 +3328,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Options for Older workout"))
             .perform(scrollTo())
             .check(matches(isDisplayed()))
-        assertEquals(storedState, context.repositoryStateFile.readText())
+        assertEquals(storedState, context.readRepositoryStateText())
         onView(withContentDescription("Continue Push day")).perform(scrollTo(), click())
 
         onView(withContentDescription("Workout timer")).check(matches(isDisplayed()))
@@ -3472,7 +3472,7 @@ class WorkoutFlowTest {
         repository.data.history.add(workout)
         repository.saveHistory()
         repository.save()
-        val originalHistory = context.repositoryHistoryFile.readText()
+        val originalHistory = context.readRepositoryHistory().toString()
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3484,7 +3484,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("70"))
         onView(withText("Discard changes")).perform(scrollTo(), click())
 
-        assertEquals(originalHistory, context.repositoryHistoryFile.readText())
+        assertEquals(originalHistory, context.readRepositoryHistory().toString())
         onView(withContentDescription("View Past workout")).perform(scrollTo(), click())
         onView(withContentDescription("Set 1 weight")).check(matches(withText("60")))
         instrumentation.runOnMainSync { activity.finish() }

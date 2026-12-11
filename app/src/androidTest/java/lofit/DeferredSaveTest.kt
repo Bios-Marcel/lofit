@@ -35,14 +35,14 @@ class DeferredSaveTest {
                     ),
             )
         repository.save()
-        val original = context.repositoryStateFile.readText()
+        val original = context.readRepositoryStateText()
         instrumentation.runOnMainSync {
             repository.data.activeWorkout!!.name = "First edit"
             repository.saveDeferred()
             repository.data.activeWorkout!!.name = "Latest edit"
             set.weightKg = 25.0
             repository.saveDeferred()
-            assertEquals(original, context.repositoryStateFile.readText())
+            assertEquals(original, context.readRepositoryStateText())
             repository.flushPendingSave()
         }
         val loaded = LofitRepository(context).data.activeWorkout!!
@@ -60,7 +60,7 @@ class DeferredSaveTest {
             repository.save()
             repository.flushPendingSave()
         }
-        assertTrue(JSONObject(context.repositoryStateFile.readText()).isNull("activeWorkout"))
+        assertTrue(JSONObject(context.readRepositoryStateText()).isNull("activeWorkout"))
         instrumentation.runOnMainSync {
             repository.data.activeWorkout = WorkoutSession(name = "Discarded")
             repository.saveDeferred()
@@ -79,7 +79,7 @@ class DeferredSaveTest {
             object : Runnable {
                 override fun run() {
                     val name = runCatching {
-                        JSONObject(context.repositoryStateFile.readText())
+                        JSONObject(context.readRepositoryStateText())
                             .getJSONObject("activeWorkout")
                             .getString("name")
                     }

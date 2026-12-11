@@ -1,6 +1,5 @@
 package lofit
 
-import android.util.AtomicFile
 import android.view.View
 import android.view.ViewGroup
 import android.widget.DatePicker
@@ -31,26 +30,30 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BodyMeasurementFlowTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var original: ByteArray? = null
+    private var original: org.json.JSONObject? = null
+    private var originalMeasurements = emptyList<BodyMeasurement>()
 
     @Before
     fun setup() {
-        original = runCatching { AtomicFile(context.repositoryStateFile).readFully() }.getOrNull()
+        original = context.readRepositoryState()
         LofitRepository(context).apply {
+            originalMeasurements = bodyMeasurements()
             data.onboardingComplete = true
             data.activeWorkout = null
             data.bodyMetricsEnabled = false
             data.mcpEnabled = false
-            data.bodyMeasurements.clear()
             save()
         }
+        BodyStore(context).use { it.writableDatabase.delete("body_measurements", null, null) }
     }
 
     @After
     fun restore() {
-        val file = AtomicFile(context.repositoryStateFile)
-        original?.let { bytes -> file.finishWrite(file.startWrite().apply { write(bytes) }) }
-            ?: file.delete()
+        BodyStore(context).use {
+            it.writableDatabase.delete("body_measurements", null, null)
+            it.saveMeasurements(originalMeasurements)
+        }
+        context.writeRepositoryState(original)
     }
 
     private fun descendants(view: View): List<View> =
@@ -85,7 +88,7 @@ class BodyMeasurementFlowTest {
                 }
             onView(withContentDescription("Track Upper arm")).perform(scrollTo(), click())
             onView(withText("Save measurement")).perform(scrollTo(), click())
-            assertTrue(LofitRepository(context).data.bodyMeasurements.isEmpty())
+            assertTrue(LofitRepository(context).bodyMeasurements().isEmpty())
             onView(withContentDescription("Left Upper arm in centimeters"))
                 .perform(scrollTo(), replaceText("32,5"))
             onView(withContentDescription("Right Upper arm in centimeters"))
@@ -115,7 +118,7 @@ class BodyMeasurementFlowTest {
                 )
             onView(withText("OK")).perform(click())
             onView(withText("Save measurement")).perform(scrollTo(), click())
-            val saved = LofitRepository(context).data.bodyMeasurements
+            val saved = LofitRepository(context).bodyMeasurements()
             assertEquals(listOf(32.5, 33.5), saved.map { it.centimeters })
             assertEquals(listOf(Side.LEFT, Side.RIGHT), saved.map { it.side })
             assertTrue(
@@ -144,7 +147,7 @@ class BodyMeasurementFlowTest {
             onView(withText(android.R.string.ok)).check(isCompletelyRightOf(cancelButton))
             onView(todayButton).perform(click())
             onView(withText("Save")).perform(click())
-            val edited = LofitRepository(context).data.bodyMeasurements.first()
+            val edited = LofitRepository(context).bodyMeasurements().first()
             assertEquals(31.0, edited.centimeters, 0.0)
             assertEquals(
                 today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
@@ -153,7 +156,7 @@ class BodyMeasurementFlowTest {
             onView(withContentDescription("Delete measurement ${saved.last().id}"))
                 .perform(scrollTo(), click())
             onView(allOf(withText("Delete"), isDisplayed())).perform(click())
-            assertEquals(Side.LEFT, LofitRepository(context).data.bodyMeasurements.single().side)
+            assertEquals(Side.LEFT, LofitRepository(context).bodyMeasurements().single().side)
             pressBack()
             onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
         }

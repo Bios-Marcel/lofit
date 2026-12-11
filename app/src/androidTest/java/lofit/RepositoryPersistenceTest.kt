@@ -1,5 +1,6 @@
 package lofit
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.json.JSONObject
@@ -37,9 +38,9 @@ class RepositoryPersistenceTest {
         val root = JSONObject(stored())
         root.getJSONObject("activeWorkout").remove("note")
         store(root.toString())
-        val history = org.json.JSONArray(context.repositoryHistoryFile.readText())
+        val history = context.readRepositoryHistory()
         history.getJSONObject(0).remove("note")
-        context.repositoryHistoryFile.writeText(history.toString())
+        context.writeRepositoryHistory(history)
         val legacy = LofitRepository(context).data
         assertEquals("", legacy.activeWorkout!!.note)
         assertEquals("", legacy.history.single().note)
@@ -188,7 +189,7 @@ class RepositoryPersistenceTest {
         repository.save()
         repository.saveHistory()
 
-        val history = org.json.JSONArray(context.repositoryHistoryFile.readText()).getJSONObject(0)
+        val history = context.readRepositoryHistory().getJSONObject(0)
         listOf(history, history.getJSONObject("sourceRoutine")).forEach { saved ->
             val exercise = saved.getJSONArray("exercises").getJSONObject(0)
             assertFalse(exercise.has("manualMeasurement"))
@@ -329,8 +330,11 @@ class RepositoryPersistenceTest {
         val restarted = LofitRepository(context)
         assertEquals(
             BodyWeightMeasurement(active.startedAt, 72.25),
-            restarted.data.latestBodyWeight,
+            restarted.latestBodyWeight(),
         )
+        val state = JSONObject(stored())
+        assertFalse(state.has("latestBodyWeight"))
+        assertEquals(72.25, state.getJSONObject("activeWorkout").getDouble("bodyWeightKg"), 0.0)
         val workout = restarted.data.activeWorkout!!
         assertEquals(72.25, workout.bodyWeightKg!!, 0.0)
         workout.finish()
@@ -345,7 +349,7 @@ class RepositoryPersistenceTest {
     }
 
     @Test
-    fun latestBodyWeight_backfillsOnceAndKeepsNewestReadingWhenHistoryIsRefreshed() {
+    fun bodyWeight_migratesOlderStateWithoutCacheAndUpsertsHistoryRefreshes() {
         val repository = LofitRepository(context)
         val newest = WorkoutSession(name = "Recent", startedAt = 300, bodyWeightKg = 60.0)
         val older = WorkoutSession(name = "Older", startedAt = 100, bodyWeightKg = 80.0)
@@ -353,21 +357,96 @@ class RepositoryPersistenceTest {
         repository.data.activeWorkout = WorkoutSession(name = "Active", startedAt = 400)
         repository.saveHistory()
         repository.save()
-        store(JSONObject(stored()).apply { remove("latestBodyWeight") }.toString())
+        val history = context.readRepositoryHistory().toString()
+        context.seedLegacyRepository(
+            JSONObject(stored()).put("schemaVersion", 5).toString(),
+            history,
+        )
 
         val migrated = LofitRepository(context)
-        assertEquals(BodyWeightMeasurement(300, 60.0), migrated.data.latestBodyWeight)
-        assertTrue(JSONObject(stored()).has("latestBodyWeight"))
+        assertEquals(BodyWeightMeasurement(300, 60.0), migrated.latestBodyWeight())
+        assertFalse(JSONObject(stored()).has("latestBodyWeight"))
+        assertEquals(history, context.readRepositoryHistory().toString())
+        assertEquals(
+            listOf(BodyWeightMeasurement(100, 80.0), BodyWeightMeasurement(300, 60.0)),
+            bodyWeightReadings(),
+        )
         migrated.saveBodyWeight(migrated.data.history.last(), 79.0)
-        assertEquals(BodyWeightMeasurement(300, 60.0), migrated.data.latestBodyWeight)
+        assertEquals(BodyWeightMeasurement(300, 60.0), migrated.latestBodyWeight())
         migrated.saveBodyWeight(migrated.data.history.first(), 60.25)
+        assertEquals(
+            listOf(BodyWeightMeasurement(100, 79.0), BodyWeightMeasurement(300, 60.25)),
+            bodyWeightReadings(),
+        )
+        assertEquals(60.25, LofitRepository(context).data.history.first().bodyWeightKg!!, 0.0)
         migrated.data.history.clear()
         migrated.saveHistory()
         assertEquals(
             BodyWeightMeasurement(300, 60.25),
-            LofitRepository(context).data.latestBodyWeight,
+            LofitRepository(context).latestBodyWeight(),
         )
     }
+
+    @Test
+    fun bodyWeight_migrationRetainsUnmatchedCacheAndCanRetryStateWrite() {
+        val repository = LofitRepository(context)
+        repository.data.activeWorkout =
+            WorkoutSession(name = "Active", startedAt = 200, bodyWeightKg = 71.5)
+        repository.save()
+        val legacy =
+            JSONObject(stored())
+                .put("schemaVersion", 5)
+                .put("latestBodyWeight", JSONObject().put("time", 300L).put("kilograms", 70.0))
+                .put(
+                    "bodyMeasurements",
+                    org.json.JSONArray(
+                        """[{"id":"waist","bodyPart":"WAIST","side":"BOTH","centimeters":81.25,"measuredAt":250}]"""
+                    ),
+                )
+                .toString()
+        context.seedLegacyRepository(legacy, "[]")
+        context.blockRepositoryWrites("body_measurements").use {
+            assertThrows(SQLiteConstraintException::class.java) { LofitRepository(context) }
+            assertEquals(legacy, context.legacyRepositoryStateFile.readText())
+            assertEquals("[]", context.legacyRepositoryHistoryFile.readText())
+            assertNull(context.readRepositoryState())
+            assertTrue(bodyWeightReadings().isEmpty())
+        }
+
+        val migrated = LofitRepository(context)
+        assertEquals(6, JSONObject(stored()).getInt("schemaVersion"))
+        assertFalse(context.legacyRepositoryStateFile.exists())
+        assertFalse(context.legacyRepositoryHistoryFile.exists())
+        assertFalse(JSONObject(stored()).has("latestBodyWeight"))
+        assertFalse(JSONObject(stored()).has("bodyMeasurements"))
+        assertEquals(
+            listOf(BodyMeasurement("waist", BodyPart.WAIST, centimeters = 81.25, measuredAt = 250)),
+            migrated.bodyMeasurements(),
+        )
+        assertEquals(71.5, migrated.data.activeWorkout!!.bodyWeightKg!!, 0.0)
+        assertEquals(BodyWeightMeasurement(300, 70.0), migrated.latestBodyWeight())
+        assertEquals(
+            listOf(BodyWeightMeasurement(200, 71.5), BodyWeightMeasurement(300, 70.0)),
+            bodyWeightReadings(),
+        )
+
+        migrated.reset()
+        assertNull(LofitRepository(context).latestBodyWeight())
+        assertTrue(LofitRepository(context).bodyMeasurements().isEmpty())
+    }
+
+    private fun bodyWeightReadings(): List<BodyWeightMeasurement> =
+        BodyStore(context).use { store ->
+            store.readableDatabase
+                .rawQuery("SELECT time, kilograms FROM body_weights ORDER BY time, id", null)
+                .use { rows ->
+                    buildList {
+                        while (rows.moveToNext()) add(
+                            BodyWeightMeasurement(rows.getLong(0), rows.getDouble(1))
+                        )
+                    }
+                }
+        }
 
     @Test
     fun bodyWeight_roundsStoredAndExistingWorkoutsToTwoDecimalPlaces() {
@@ -380,13 +459,13 @@ class RepositoryPersistenceTest {
 
         val root = JSONObject(stored())
         assertEquals(64.02, root.getJSONObject("activeWorkout").getDouble("bodyWeightKg"), 0.0)
-        val history = org.json.JSONArray(context.repositoryHistoryFile.readText())
+        val history = context.readRepositoryHistory()
         assertEquals(72.26, history.getJSONObject(0).getDouble("bodyWeightKg"), 0.0)
 
         root.getJSONObject("activeWorkout").put("bodyWeightKg", 64.020001002032)
         history.getJSONObject(0).put("bodyWeightKg", 72.255)
         store(root.toString())
-        context.repositoryHistoryFile.writeText(history.toString())
+        context.writeRepositoryHistory(history)
         val loaded = LofitRepository(context)
         assertEquals(64.02, loaded.data.activeWorkout!!.bodyWeightKg!!, 0.0)
         assertEquals(72.26, loaded.data.history.single().bodyWeightKg!!, 0.0)
@@ -406,11 +485,11 @@ class RepositoryPersistenceTest {
         repository.saveHistory()
         repository.save()
         val root = JSONObject(stored())
-        val history = org.json.JSONArray(context.repositoryHistoryFile.readText())
+        val history = context.readRepositoryHistory()
         history.getJSONObject(0).remove("bodyWeightKg")
         root.getJSONObject("activeWorkout").remove("bodyWeightKg")
         store(root.toString())
-        context.repositoryHistoryFile.writeText(history.toString())
+        context.writeRepositoryHistory(history)
 
         val loaded = LofitRepository(context).data
         assertNull(loaded.history.single().bodyWeightKg)
@@ -496,10 +575,10 @@ class RepositoryPersistenceTest {
 
     @Test
     fun startup_badJsonAndNewerSchemaNeverBecomeEmptyData() {
-        listOf("broken JSON", """{"schemaVersion":6,"exercises":[]}""").forEach { raw ->
-            store(raw)
+        listOf("broken JSON", """{"schemaVersion":7,"exercises":[]}""").forEach { raw ->
+            context.seedLegacyRepository(raw, "[]")
             assertThrows(Exception::class.java) { LofitRepository(context) }
-            assertEquals(raw, stored())
+            assertEquals(raw, context.legacyRepositoryStateFile.readText())
             assertFalse(File(context.filesDir, "$backupKey.json").exists())
         }
     }
@@ -531,8 +610,8 @@ class RepositoryPersistenceTest {
     }
 
     private fun store(raw: String) {
-        context.repositoryStateFile.writeText(raw)
+        context.writeRepositoryState(JSONObject(raw))
     }
 
-    private fun stored(): String = context.repositoryStateFile.readText()
+    private fun stored(): String = context.readRepositoryStateText()
 }

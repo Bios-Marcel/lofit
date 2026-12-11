@@ -1,7 +1,6 @@
 package lofit
 
 import android.Manifest
-import android.util.AtomicFile
 import android.view.ViewGroup
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -30,7 +29,7 @@ class CraneScaleScreensTest {
     private val context = instrumentation.targetContext
     private val selected = CraneScaleDevice("AA:BB:CC:DD:EE:01", "IF_B7")
     private val other = CraneScaleDevice("AA:BB:CC:DD:EE:02", "WH-C06")
-    private var savedState: ByteArray? = null
+    private var savedState: org.json.JSONObject? = null
     private lateinit var activityScanner: FakeScanner
     private val fakeActivityScanner = ActivityLifecycleCallback { activity, stage ->
         if (activity is MainActivity && stage == Stage.CREATED) {
@@ -69,7 +68,7 @@ class CraneScaleScreensTest {
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
             }
-        savedState = runCatching { AtomicFile(context.repositoryStateFile).readFully() }.getOrNull()
+        savedState = context.readRepositoryState()
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
@@ -91,10 +90,7 @@ class CraneScaleScreensTest {
             ActivityLifecycleMonitorRegistry.getInstance()
                 .removeLifecycleCallback(fakeActivityScanner)
         }
-        val file = AtomicFile(context.repositoryStateFile)
-        val bytes = savedState
-        if (bytes == null) file.delete()
-        else file.finishWrite(file.startWrite().apply { write(bytes) })
+        context.writeRepositoryState(savedState)
     }
 
     private class FakeScanner : CraneScaleScanner {
@@ -164,7 +160,7 @@ class CraneScaleScreensTest {
                 data.craneScale = selected
                 save()
             }
-        val before = context.repositoryStateFile.readBytes()
+        val before = context.readRepositoryStateText().toByteArray()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var screens: CraneScaleScreens
             scenario.onActivity { activity ->
@@ -223,7 +219,7 @@ class CraneScaleScreensTest {
             }
             onView(withContentDescription("Live scale weight"))
                 .check(matches(withText(formatBodyWeight(14.0))))
-            assertArrayEquals(before, context.repositoryStateFile.readBytes())
+            assertArrayEquals(before, context.readRepositoryStateText().toByteArray())
             scenario.onActivity { screens.clear() }
             assertFalse(scanner.running)
         }

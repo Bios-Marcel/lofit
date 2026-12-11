@@ -1,6 +1,7 @@
 package lofit
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
@@ -11,16 +12,16 @@ import java.util.concurrent.Future
 import org.json.JSONArray
 import org.json.JSONObject
 
-class LofitRepository(context: Context) {
+class LofitRepository(private val context: Context) {
     private companion object {
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
+        const val OLDEST_SUPPORTED_SCHEMA = 5
         private val writer = Executors.newSingleThreadExecutor()
-        // AtomicFile.openRead can remove the staging file of an in-progress write.
-        private val fileLock = Any()
+        private val importLock = Any()
     }
 
-    private val stateFile = AtomicFile(File(context.filesDir, "lofit-data.json"))
-    private val historyFile = AtomicFile(File(context.filesDir, "lofit-history.json"))
+    private val legacyState = AtomicFile(File(context.filesDir, "lofit-data.json"))
+    private val legacyHistory = AtomicFile(File(context.filesDir, "lofit-history.json"))
     var data: AppData = load()
         private set
 
@@ -29,12 +30,19 @@ class LofitRepository(context: Context) {
     private var stateWrite: Future<*>? = null
     private val deferredSave = Runnable { enqueueStateSave() }
 
-    // Save exercises, routines, body measurements, the active workout, and settings. Call
+    // Save exercises, routines, the active workout, and settings. Call
     // saveHistory()
     // separately whenever history changes so frequent saves do not encode or write it.
-    fun save() {
+    fun save() = saveState()
+
+    fun saveWorkoutChange() = saveState(encodeHistory(data.history))
+
+    private fun saveState(
+        history: JSONArray? = null,
+        additionalWrites: SQLiteDatabase.() -> Unit = {},
+    ) {
         cancelDeferredSave()
-        enqueueStateSave()
+        enqueueStateSave(history, additionalWrites)
         awaitStateWrite()
     }
 
@@ -58,10 +66,15 @@ class LofitRepository(context: Context) {
         savePending = false
     }
 
-    private fun enqueueStateSave() {
+    private fun enqueueStateSave(
+        history: JSONArray? = null,
+        additionalWrites: SQLiteDatabase.() -> Unit = {},
+    ) {
         savePending = false
         val snapshot = data.stateSnapshot()
-        stateWrite = writer.submit { write(encode(snapshot).toString()) }
+        stateWrite = writer.submit {
+            WorkoutStore(context).use { it.save(encode(snapshot), history, additionalWrites) }
+        }
     }
 
     private fun awaitStateWrite() {
@@ -74,64 +87,142 @@ class LofitRepository(context: Context) {
     }
 
     fun saveHistory() {
-        write(encodeHistory(data.history).toString(), historyFile)
+        WorkoutStore(context).use { it.save(history = encodeHistory(data.history)) }
     }
 
+    fun latestBodyWeight(): BodyWeightMeasurement? = BodyStore(context).use { it.latestWeight() }
+
     fun saveBodyWeight(workout: WorkoutSession, kilograms: Double) {
-        workout.bodyWeightKg = kilograms
-        val latestChanged = data.rememberBodyWeight(workout)
-        if (latestChanged || workout === data.activeWorkout) save()
-        if (workout !== data.activeWorkout) saveHistory()
+        val weight = roundBodyWeight(kilograms)
+        require(weight > 0) { "Enter a positive body weight" }
+        val reading = BodyWeightMeasurement(workout.startedAt, weight)
+        val writeWeight: SQLiteDatabase.() -> Unit = { saveBodyWeight(workout.id, reading) }
+        val previous = workout.bodyWeightKg
+        workout.bodyWeightKg = weight
+        try {
+            if (workout === data.activeWorkout) saveState(additionalWrites = writeWeight)
+            else
+                WorkoutStore(context).use {
+                    it.save(history = encodeHistory(data.history), additionalWrites = writeWeight)
+                }
+        } catch (failure: Exception) {
+            workout.bodyWeightKg = previous
+            throw failure
+        }
+    }
+
+    fun bodyMeasurements(): List<BodyMeasurement> = BodyStore(context).use { it.measurements() }
+
+    fun saveBodyMeasurements(measurements: List<BodyMeasurement>) {
+        BodyStore(context).use { it.saveMeasurements(measurements) }
+    }
+
+    fun updateBodyMeasurement(measurement: BodyMeasurement) {
+        BodyStore(context).use { it.updateMeasurement(measurement) }
+    }
+
+    fun deleteBodyMeasurement(id: String) {
+        BodyStore(context).use { it.deleteMeasurement(id) }
     }
 
     // LEGACY: Keep the internal reset API after removing the reset action from settings.
     fun reset() {
         flushPendingSave()
         val fresh = AppData()
-        val history = encodeHistory(fresh.history).toString()
-        write(encode(fresh).toString())
-        write(history, historyFile)
+        WorkoutStore(context).use { it.save(encode(fresh), JSONArray()) { clearBodyData() } }
         data = fresh
     }
 
     private fun load(): AppData =
-        synchronized(fileLock) {
-            if (!exists(stateFile)) return AppData().also { write("[]", historyFile) }
-            val root = JSONObject(stateFile.readFully().toString(Charsets.UTF_8))
-            val version = root.optInt("schemaVersion", 0)
-            check(version == SCHEMA_VERSION) { "Unsupported data schema: $version" }
-            val history = JSONArray(historyFile.readFully().toString(Charsets.UTF_8))
-            val loaded = decode(root, history.mapObjects(::decodeWorkout).toMutableList())
-            // LEGACY: Older saves kept body weight only on workouts. Backfill the cache once.
-            if (!root.has("latestBodyWeight")) {
-                loaded.history.forEach { loaded.rememberBodyWeight(it) }
-                loaded.activeWorkout?.let(loaded::rememberBodyWeight)
-                root.put("latestBodyWeight", encodeBodyWeight(loaded.latestBodyWeight))
-                write(root.toString())
+        synchronized(importLock) {
+            WorkoutStore(context).use { store ->
+                val saved = store.read()
+                if (saved.state != null) {
+                    val loaded = decodeSaved(saved.state, saved.history)
+                    // The database wins if the app stopped after committing the import.
+                    legacyState.delete()
+                    legacyHistory.delete()
+                    return loaded
+                }
+                val hasLegacyState = exists(legacyState)
+                val hasLegacyHistory = exists(legacyHistory)
+                if (!hasLegacyState && !hasLegacyHistory) {
+                    return AppData(
+                        history = saved.history.mapObjects(::decodeWorkout).toMutableList()
+                    )
+                }
+                val root =
+                    if (hasLegacyState) JSONObject(legacyState.readFully().toString(Charsets.UTF_8))
+                    else encode(AppData())
+                validateSchema(root)
+                val history = JSONArray(legacyHistory.readFully().toString(Charsets.UTF_8))
+                val loaded = decodeSaved(root, history)
+                importLegacy(store, root, history, loaded)
+                legacyState.delete()
+                legacyHistory.delete()
+                loaded
             }
-            loaded
         }
 
-    private fun encodeBodyWeight(weight: BodyWeightMeasurement?) =
-        weight?.let { JSONObject().put("time", it.time).put("kilograms", it.kilograms) }
-            ?: JSONObject.NULL
+    private fun validateSchema(root: JSONObject) {
+        val version = root.optInt("schemaVersion", 0)
+        check(version in OLDEST_SUPPORTED_SCHEMA..SCHEMA_VERSION) {
+            "Unsupported data schema: $version"
+        }
+    }
+
+    private fun decodeSaved(root: JSONObject, history: JSONArray): AppData {
+        validateSchema(root)
+        return decode(root, history.mapObjects(::decodeWorkout).toMutableList())
+    }
+
+    // LEGACY: Import both JSON files and their body readings in the same SQLite transaction.
+    private fun importLegacy(
+        store: WorkoutStore,
+        root: JSONObject,
+        history: JSONArray,
+        loaded: AppData,
+    ) {
+        val cached =
+            root.optJSONObject("latestBodyWeight")?.let {
+                val kg = it.optDouble("kilograms")
+                if (kg.isFinite() && kg > 0) BodyWeightMeasurement(it.getLong("time"), kg) else null
+            }
+        val measurements =
+            root
+                .optJSONArray("bodyMeasurements")
+                ?.mapObjects { value ->
+                    BodyMeasurement(
+                        id = value.getString("id"),
+                        bodyPart = BodyPart.valueOf(value.getString("bodyPart")),
+                        side = Side.valueOf(value.getString("side")),
+                        centimeters = value.getDouble("centimeters"),
+                        measuredAt = value.getLong("measuredAt"),
+                    )
+                }
+                .orEmpty()
+        root.remove("latestBodyWeight")
+        root.remove("bodyMeasurements")
+        root.put("schemaVersion", SCHEMA_VERSION)
+        store.importLegacy(
+            root,
+            history,
+            verify = { saved ->
+                check(saved.state != null && decodeSaved(saved.state, saved.history) == loaded) {
+                    "The imported workouts do not match the legacy data"
+                }
+            },
+        ) {
+            importBodyData(
+                listOfNotNull(loaded.activeWorkout) + loaded.history,
+                cached,
+                measurements,
+            )
+        }
+    }
 
     private fun exists(file: AtomicFile): Boolean =
         file.baseFile.exists() || File("${file.baseFile.path}.bak").exists()
-
-    private fun write(raw: String, file: AtomicFile = stateFile) {
-        val bytes = raw.toByteArray(Charsets.UTF_8)
-        synchronized(fileLock) {
-            val stream = file.startWrite()
-            try {
-                stream.write(bytes)
-                file.finishWrite(stream)
-            } catch (failure: Throwable) {
-                file.failWrite(stream)
-                throw failure
-            }
-        }
-    }
 
     private fun encode(data: AppData) =
         JSONObject().apply {
@@ -184,26 +275,9 @@ class LofitRepository(context: Context) {
                 } ?: JSONObject.NULL,
             )
             put("bodyMetricsEnabled", data.bodyMetricsEnabled ?: JSONObject.NULL)
-            put("latestBodyWeight", encodeBodyWeight(data.latestBodyWeight))
             put("biologicalGender", data.biologicalGender.name)
             put("onboardingComplete", data.onboardingComplete)
             put("exerciseLastSelectedAt", JSONObject(data.exerciseLastSelectedAt))
-            put(
-                "bodyMeasurements",
-                JSONArray().apply {
-                    data.bodyMeasurements.forEach { measurement ->
-                        put(
-                            JSONObject().apply {
-                                put("id", measurement.id)
-                                put("bodyPart", measurement.bodyPart.name)
-                                put("side", measurement.side.name)
-                                put("centimeters", measurement.centimeters)
-                                put("measuredAt", measurement.measuredAt)
-                            }
-                        )
-                    }
-                },
-            )
         }
 
     private fun encodeHistory(history: List<WorkoutSession>) =
@@ -373,23 +447,6 @@ class LofitRepository(context: Context) {
                 }
         val exercises = (defaults + savedExtras).toMutableList()
         return AppData(
-            latestBodyWeight =
-                root.optJSONObject("latestBodyWeight")?.let {
-                    BodyWeightMeasurement(it.getLong("time"), it.getDouble("kilograms"))
-                },
-            bodyMeasurements =
-                root
-                    .optJSONArray("bodyMeasurements")
-                    ?.mapObjects { value ->
-                        BodyMeasurement(
-                            id = value.getString("id"),
-                            bodyPart = BodyPart.valueOf(value.getString("bodyPart")),
-                            side = Side.valueOf(value.getString("side")),
-                            centimeters = value.getDouble("centimeters"),
-                            measuredAt = value.getLong("measuredAt"),
-                        )
-                    }
-                    ?.toMutableList() ?: mutableListOf(),
             exercises = exercises,
             routines = root.getJSONArray("routines").mapObjects(::decodeRoutine).toMutableList(),
             history = history,
@@ -714,7 +771,6 @@ private fun AppData.stateSnapshot(): AppData =
                 }
                 .toMutableMap(),
         exerciseLastSelectedAt = exerciseLastSelectedAt.toMutableMap(),
-        bodyMeasurements = bodyMeasurements.toMutableList(),
     )
 
 private fun Routine.storageCopy(): Routine =

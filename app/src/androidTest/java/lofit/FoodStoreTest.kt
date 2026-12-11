@@ -16,7 +16,9 @@ class FoodStoreTest {
     private val file = File(context.cacheDir, "food-test-${UUID.randomUUID()}.db")
     private val isolated =
         object : ContextWrapper(context) {
-            override fun getDatabasePath(name: String): File = file
+            override fun getDatabasePath(name: String): File =
+                if (name == LofitDatabase.DATABASE_NAME) file
+                else File(file.parentFile, "${file.name}-$name")
         }
 
     @After

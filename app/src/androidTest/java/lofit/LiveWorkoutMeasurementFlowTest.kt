@@ -4,7 +4,6 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
-import android.util.AtomicFile
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
@@ -34,8 +33,8 @@ class LiveWorkoutMeasurementFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val selected = CraneScaleDevice("AA:BB:CC:DD:EE:01", "Scale")
-    private var savedState: ByteArray? = null
-    private var savedHistory: ByteArray? = null
+    private var savedState: org.json.JSONObject? = null
+    private var savedHistory: org.json.JSONArray? = null
     private var scaleTimeMillis = 0L
     private val movement =
         Exercise(
@@ -64,9 +63,8 @@ class LiveWorkoutMeasurementFlowTest {
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
             }
-        savedState = runCatching { AtomicFile(context.repositoryStateFile).readFully() }.getOrNull()
-        savedHistory =
-            runCatching { AtomicFile(context.repositoryHistoryFile).readFully() }.getOrNull()
+        savedState = context.readRepositoryState()
+        savedHistory = context.readRepositoryHistory()
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
@@ -93,15 +91,8 @@ class LiveWorkoutMeasurementFlowTest {
     fun restore() {
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
         instrumentation.waitForIdleSync()
-        listOf(
-                context.repositoryStateFile to savedState,
-                context.repositoryHistoryFile to savedHistory,
-            )
-            .forEach { (path, bytes) ->
-                val file = AtomicFile(path)
-                if (bytes == null) file.delete()
-                else file.finishWrite(file.startWrite().apply { write(bytes) })
-            }
+        context.writeRepositoryState(savedState)
+        savedHistory?.let(context::writeRepositoryHistory)
     }
 
     private class FakeScanner : CraneScaleScanner {
@@ -147,7 +138,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     // AtomicFile reads through a new repository can delete an in-flight deferred write's .new file.
     private fun savedWorkoutExercise(): JSONObject =
-        JSONObject(context.repositoryStateFile.readText())
+        JSONObject(context.readRepositoryStateText())
             .getJSONObject("activeWorkout")
             .getJSONArray("exercises")
             .getJSONObject(0)

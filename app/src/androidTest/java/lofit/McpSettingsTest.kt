@@ -1,7 +1,6 @@
 package lofit
 
 import android.content.Intent
-import android.util.AtomicFile
 import android.view.ViewGroup
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -30,12 +29,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class McpSettingsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var savedState: ByteArray? = null
+    private var savedState: org.json.JSONObject? = null
 
     @Before
     fun setup() {
-        val file = AtomicFile(context.repositoryStateFile)
-        savedState = runCatching { file.readFully() }.getOrNull()
+        savedState = context.readRepositoryState()
         LofitRepository(context).apply {
             reset()
             data.onboardingComplete = true
@@ -46,10 +44,7 @@ class McpSettingsTest {
 
     @After
     fun restore() {
-        val file = AtomicFile(context.repositoryStateFile)
-        val bytes = savedState
-        if (bytes == null) file.delete()
-        else file.finishWrite(file.startWrite().apply { write(bytes) })
+        context.writeRepositoryState(savedState)
     }
 
     private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {

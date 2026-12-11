@@ -1,7 +1,6 @@
 package lofit
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -378,7 +377,7 @@ class McpProtocolTest {
             )
         repository.data.exercises.add(existing)
         repository.save()
-        val stored = context.repositoryStateFile.readText()
+        val stored = context.readRepositoryStateText()
         val before = repository.data.exercises.toList()
         val invalid =
             listOf(
@@ -412,7 +411,7 @@ class McpProtocolTest {
             assertTrue(create.toString(), call("create_exercise", create).getBoolean("isError"))
             assertTrue(edit.toString(), call("edit_exercise", edit).getBoolean("isError"))
             assertEquals(before, repository.data.exercises)
-            assertEquals(stored, context.repositoryStateFile.readText())
+            assertEquals(stored, context.readRepositoryStateText())
         }
         assertTrue(
             call("create_exercise", JSONObject().put("name", "Missing muscle"))
@@ -443,7 +442,7 @@ class McpProtocolTest {
                 .getBoolean("isError")
         )
         assertEquals(before, repository.data.exercises)
-        assertEquals(stored, context.repositoryStateFile.readText())
+        assertEquals(stored, context.readRepositoryStateText())
         assertEquals(0, changes)
     }
 
@@ -560,11 +559,9 @@ class McpProtocolTest {
             )
         repository.data.exercises.add(existing)
         repository.save()
-        val stored = context.repositoryStateFile.readText()
+        val stored = context.readRepositoryStateText()
         val before = repository.data.exercises.toList()
-        val blockedWrite = File(context.repositoryStateFile.path + ".new")
-        assertTrue(blockedWrite.mkdir())
-        try {
+        context.blockRepositoryWrites().use {
             listOf(
                     "create_exercise" to
                         JSONObject().put("name", "New").put("primaryMuscle", "Chest"),
@@ -576,11 +573,9 @@ class McpProtocolTest {
                         request("tools/call", JSONObject().put("name", name).put("arguments", args))
                     assertEquals(-32603, result.getJSONObject("error").getInt("code"))
                     assertEquals(before, repository.data.exercises)
-                    assertEquals(stored, context.repositoryStateFile.readText())
+                    assertEquals(stored, context.readRepositoryStateText())
                     assertEquals(0, changes)
                 }
-        } finally {
-            assertTrue(blockedWrite.delete())
         }
     }
 
@@ -635,8 +630,8 @@ class McpProtocolTest {
     @Test
     fun oldDataDefaultsOffAndEnabledStatePersistsAndResets() {
         repository.save()
-        val old = JSONObject(context.repositoryStateFile.readText()).apply { remove("mcpEnabled") }
-        context.repositoryStateFile.writeText(old.toString())
+        val old = JSONObject(context.readRepositoryStateText()).apply { remove("mcpEnabled") }
+        context.writeRepositoryState(old)
         assertFalse(LofitRepository(context).data.mcpEnabled)
         repository.data.mcpEnabled = true
         repository.save()

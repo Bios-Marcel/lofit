@@ -23,6 +23,8 @@ internal class SettingsScreen(
     private val onMcpChanged: () -> Unit,
     private val onMcpPortChange: (Int) -> Boolean,
     private val craneScaleSettings: () -> View,
+    private val onCreateBackup: () -> Unit,
+    private val onRestoreBackup: () -> Unit,
     private val onRefresh: () -> Unit,
 ) {
     fun genderChoice(
@@ -225,6 +227,31 @@ internal class SettingsScreen(
                 ui.actionButton("Health data privacy", secondary = true) {
                     activityContext.startActivity(
                         Intent(activityContext, HealthPrivacyActivity::class.java)
+                    )
+                }
+            )
+            body.addView(
+                ui.card {
+                    addView(ui.titleText("Backup and restore"))
+                    addView(
+                        ui.actionButton("Create backup", secondary = true, action = onCreateBackup),
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = ui.dp(8) },
+                    )
+                    addView(
+                        ui.actionButton(
+                            "Restore backup",
+                            secondary = true,
+                            action = onRestoreBackup,
+                        ),
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = ui.dp(8) },
                     )
                 }
             )

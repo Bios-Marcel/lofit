@@ -16,7 +16,6 @@ import android.os.Bundle
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
-import android.util.AtomicFile
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -60,8 +59,7 @@ import org.junit.runner.RunWith
 class FoodFlowTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = FoodStore(context)
-    private val state = AtomicFile(context.repositoryStateFile)
-    private var original: ByteArray? = null
+    private var original: org.json.JSONObject? = null
     private val suffix = UUID.randomUUID().toString().take(8)
     private val porridge = "Porridge $suffix"
     private val yogurt = "Yogurt $suffix"
@@ -88,7 +86,7 @@ class FoodFlowTest {
         // A service left by a workout test can keep using its own repository snapshot.
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
         instrumentation.waitForIdleSync()
-        original = runCatching { state.readFully() }.getOrNull()
+        original = context.readRepositoryState()
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.activeWorkout = null
@@ -102,8 +100,7 @@ class FoodFlowTest {
 
     @After
     fun restore() {
-        original?.let { state.finishWrite(state.startWrite().apply { write(it) }) }
-            ?: state.delete()
+        context.writeRepositoryState(original)
         store
             .ingredients()
             .filter { it.name == yogurt || it.id == oats.id }
@@ -838,6 +835,7 @@ class FoodFlowTest {
     @Test
     fun dailyTotalsShowEveryMetricAndPersistGoalsAndLimits() {
         val originalGoals = store.goals()
+        val weightWorkoutId = "food-goal-$suffix"
         val today = LocalDate.now()
         val loggedDays = store.meals().mapTo(mutableSetOf()) { it.day }
         val day =
@@ -847,9 +845,8 @@ class FoodFlowTest {
                 }
         try {
             store.saveGoals(FoodGoals(null, null))
-            LofitRepository(context).apply {
-                data.latestBodyWeight = BodyWeightMeasurement(100, 60.0)
-                save()
+            BodyStore(context).use {
+                it.saveWeight(weightWorkoutId, BodyWeightMeasurement(Long.MAX_VALUE, 60.0))
             }
             val amounts =
                 oats.portion(100.0) + mapOf(FoodMetric.PROTEIN to 50.0, FoodMetric.SALT to 4.0)
@@ -950,6 +947,13 @@ class FoodFlowTest {
                 assertNull(store.goals().protein)
             }
         } finally {
+            BodyStore(context).use {
+                it.writableDatabase.delete(
+                    "body_weights",
+                    "workout_id = ?",
+                    arrayOf(weightWorkoutId),
+                )
+            }
             store.saveGoals(originalGoals)
         }
     }

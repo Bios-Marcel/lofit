@@ -158,8 +158,8 @@ class ExerciseRecordsStorageTest {
         repository.saveHistory()
         repository.save()
         val oldState =
-            JSONObject(context.repositoryStateFile.readText()).apply { remove("exerciseRecords") }
-        context.repositoryStateFile.writeText(oldState.toString())
+            JSONObject(context.readRepositoryStateText()).apply { remove("exerciseRecords") }
+        context.writeRepositoryState(oldState)
 
         val loaded = LofitRepository(context)
         assertEquals(1, loaded.data.history.size)
