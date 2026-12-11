@@ -85,6 +85,10 @@
         </provider>
         <activity android:name=".FoodEditorActivity" android:exported="false" />
         <activity android:name=".IngredientCameraActivity" android:exported="false" />
+        <activity android:name=".ProgressPhotosActivity" android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity android:name=".ProgressCameraActivity" android:exported="false"
+            android:screenOrientation="portrait" />
         <activity android:name=".HealthPrivacyActivity" android:exported="false" />
         <activity-alias
             android:name=".HealthPermissionUsage"

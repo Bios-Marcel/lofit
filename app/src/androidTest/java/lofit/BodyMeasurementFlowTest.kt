@@ -72,6 +72,9 @@ class BodyMeasurementFlowTest {
                     .openDrawer(GravityCompat.START, false)
             }
             onView(allOf(withText(R.string.nav_body_measurements), isDisplayed())).perform(click())
+            onView(withText("Progress photos")).perform(click())
+            onView(withText("Add photo")).check(matches(isDisplayed()))
+            pressBack()
             onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
             listOf(
                     "Head",

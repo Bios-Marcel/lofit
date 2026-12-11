@@ -1,6 +1,7 @@
 package lofit
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -51,6 +52,15 @@ internal class BodyMeasurementScreens(
             draftPart = null
             draftValues.clear()
             val measurements = repository.bodyMeasurements()
+            body.addView(
+                ui.actionButton(context.getString(R.string.progress_photos), secondary = true) {
+                    context.startActivity(Intent(context, ProgressPhotosActivity::class.java))
+                },
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = ui.dp(8)
+                    bottomMargin = ui.dp(10)
+                },
+            )
             body.addView(
                 measurementCard {
                     addView(

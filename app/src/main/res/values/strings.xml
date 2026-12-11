@@ -1,5 +1,12 @@
 <resources>
     <string name="nav_body_measurements">Body measurements</string>
+    <string name="progress_photos">Progress photos</string>
+    <string name="play_timelapse">Play</string>
+    <string name="pause_timelapse">Pause</string>
+    <string name="timelapse_fps">%1$d fps</string>
+    <string name="timelapse_frame">%1$s  ·  %2$d / %3$d</string>
+    <string name="timelapse_empty">Take two %1$s photos to start a timelapse.</string>
+    <string name="unreadable_photo">Could not read photo</string>
     <string name="app_name">Lofit</string>
     <string name="lofit_brand" translatable="false">Lofit</string>
     <string name="start_workout">Start empty workout</string>
