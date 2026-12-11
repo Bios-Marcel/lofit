@@ -66,6 +66,7 @@ Unless asked otherwise, follow these rules:
 
 ## Code Guidelines
 
+- Support Android 14 (API 34) and newer. Newer APIs are allowed when guarded by the appropriate runtime SDK, SDK extension, or feature check. Provide a compatible fallback or disable only the unsupported feature.
 - When changing logic that leaves legacy logic, make a `// LEGACY:` marker with explanation
 
 ## Git Tags

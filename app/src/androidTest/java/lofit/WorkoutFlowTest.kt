@@ -5,7 +5,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.IntentFilter
-import android.health.connect.HealthPermissions
 import android.net.Uri
 import android.os.SystemClock
 import android.text.InputType
@@ -90,18 +89,9 @@ class WorkoutFlowTest {
             Manifest.permission.RECORD_AUDIO,
         )
         instrumentation.grantWorkoutStartPermissions()
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_WEIGHT,
-        )
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_HEART_RATE,
-        )
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_HEALTH_DATA_HISTORY,
-        )
+        healthReadPermissions().forEach {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
+        }
         context.getSystemService(NotificationManager::class.java).cancelAll()
         context.clearRepositoryTestData()
         LofitRepository(context).apply {

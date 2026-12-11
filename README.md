@@ -18,8 +18,7 @@ An Android-native local fitness app.
 
 ## Tech
 
-* Targets Android 16+
-  * Personal usecase, simplifies development for me
+* Supports Android 14+ (API 34 and newer)
 * Requires no internet
 
 ## MCP

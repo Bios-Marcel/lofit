@@ -4233,13 +4233,7 @@ class MainActivity : AppCompatActivity() {
         if (enabled && (!healthWeightReader.canReadWeight || needsHeartRatePermission)) {
             if (healthWeightReader.available) {
                 healthPermissionPending = true
-                healthPermission.launch(
-                    arrayOf(
-                        HealthPermissions.READ_WEIGHT,
-                        HealthPermissions.READ_HEART_RATE,
-                        HealthPermissions.READ_HEALTH_DATA_HISTORY,
-                    )
-                )
+                healthPermission.launch(healthReadPermissions())
                 return
             }
             repository.data.bodyMetricsEnabled = false
@@ -4377,13 +4371,7 @@ class MainActivity : AppCompatActivity() {
         val canReadWeight = healthWeightReader.canReadWeight
         val canReadHeartRate = healthHeartRateReader.canReadHeartRate
         if (!canReadWeight && !canReadHeartRate) {
-            historyHealthPermission.launch(
-                arrayOf(
-                    HealthPermissions.READ_WEIGHT,
-                    HealthPermissions.READ_HEART_RATE,
-                    HealthPermissions.READ_HEALTH_DATA_HISTORY,
-                )
-            )
+            historyHealthPermission.launch(healthReadPermissions())
             return
         }
         val batch = HistoryHealthUpdate(repository.data.history)

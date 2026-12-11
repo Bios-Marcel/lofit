@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "lofit.app"
-        minSdk = 36
+        minSdk = 34
         targetSdk = 37
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
         versionName = providers.gradleProperty("versionName").orElse("1.0").get()

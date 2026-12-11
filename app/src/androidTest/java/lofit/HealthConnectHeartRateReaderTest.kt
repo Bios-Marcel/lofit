@@ -56,9 +56,7 @@ class HealthConnectHeartRateReaderTest {
         }
         listOf(
                 Manifest.permission.POST_NOTIFICATIONS,
-                HealthPermissions.READ_WEIGHT,
-                HealthPermissions.READ_HEART_RATE,
-                HealthPermissions.READ_HEALTH_DATA_HISTORY,
+                *healthReadPermissions(),
                 HealthPermissions.WRITE_HEART_RATE,
                 HealthPermissions.WRITE_WEIGHT,
             )

@@ -3,6 +3,7 @@ package lofit
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.Build
 import androidx.core.database.sqlite.transaction
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,6 +13,10 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
 
     fun read(): Data {
         val db = readableDatabase
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            // LEGACY: Android 14 needs a regular transaction to read all tables in one snapshot.
+            return db.transaction(exclusive = false) { readData() }
+        }
         db.beginTransactionReadOnly()
         try {
             return db.readData()

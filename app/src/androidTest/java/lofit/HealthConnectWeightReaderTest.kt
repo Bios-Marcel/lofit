@@ -1,7 +1,9 @@
 package lofit
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.health.connect.HealthConnectException
 import android.health.connect.HealthConnectManager
 import android.health.connect.HealthPermissions
@@ -22,6 +24,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -44,18 +47,9 @@ class HealthConnectWeightReaderTest {
             save()
         }
         instrumentation.grantWorkoutStartPermissions()
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_WEIGHT,
-        )
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_HEART_RATE,
-        )
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            HealthPermissions.READ_HEALTH_DATA_HISTORY,
-        )
+        healthReadPermissions().forEach {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
+        }
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -91,6 +85,18 @@ class HealthConnectWeightReaderTest {
             assertEquals(77.0, read(reader, now.minusSeconds(90).toEpochMilli())!!, 0.0)
             assertEquals(74.0, read(reader, now.minusSeconds(120).toEpochMilli())!!, 0.0)
             assertEquals(80.0, read(reader, System.currentTimeMillis())!!, 0.0)
+
+            // An older workout must not inherit a recent weight when history is unavailable.
+            val recentOnly =
+                object : ContextWrapper(context) {
+                    override fun checkSelfPermission(permission: String): Int =
+                        if (permission == HealthPermissions.READ_WEIGHT)
+                            super.checkSelfPermission(permission)
+                        else PackageManager.PERMISSION_DENIED
+                }
+            val limitedReader = HealthConnectWeightReader(recentOnly)
+            assertNull(read(limitedReader, now.minus(Duration.ofDays(31)).toEpochMilli()))
+            assertEquals(80.0, read(limitedReader, now.toEpochMilli())!!, 0.0)
 
             onView(withText(R.string.start_workout)).perform(click())
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
