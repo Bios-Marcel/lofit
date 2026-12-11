@@ -192,13 +192,15 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun routineCardsShowTheEstimateOnHomeAndRoutines() {
-        launch().use { scenario ->
+    fun homeShortcutOpensRoutineCardsWithEstimates() {
+        launch().use {
             val duration = context.getString(R.string.estimated_workout_time, "0:30")
             val estimate = onView(allOf(withText(duration), inCard("Strength")))
+            onView(withText("Strength")).check(doesNotExist())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
             estimate.perform(scrollTo()).check(matches(isDisplayed()))
-            openRoutines(scenario)
-            estimate.perform(scrollTo()).check(matches(isDisplayed()))
+            pressBack()
+            onView(withText(R.string.home_show_routines)).check(matches(isDisplayed()))
         }
     }
 
@@ -363,7 +365,8 @@ class RoutineWorkoutFlowTest {
     fun workoutAddSetCopiesLeftAndRightHoldGoalsAndPersists() {
         preparePairedRoutine(ExerciseType.TIMED)
         launch().use { scenario ->
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withText("Add set")).perform(scrollTo(), click())
             onView(withText("Add set")).check(matches(isCompletelyDisplayed()))
             scenario.recreate()
@@ -803,7 +806,8 @@ class RoutineWorkoutFlowTest {
             save() // Exercise source preference must survive storage, not rely on object identity.
         }
         launch().use {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("120")))
             onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("2")))
             onView(withContentDescription("Set 4 row")).check(doesNotExist())
@@ -906,7 +910,8 @@ class RoutineWorkoutFlowTest {
             save()
         }
         launch().use {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
                 .check(matches(withText("200")))
             onView(allOf(withContentDescription("Set 2 weight"), inCard("Bench press")))
@@ -941,7 +946,8 @@ class RoutineWorkoutFlowTest {
     @Test
     fun unchangedRoutineDoesNotAskToUpdateJustBecauseHistoryPrefilledWeights() {
         launch().use {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("80")))
             onView(withContentDescription("Set 1 done")).perform(click())
             onView(withText("Finish workout")).perform(scrollTo(), click())
@@ -966,7 +972,8 @@ class RoutineWorkoutFlowTest {
 
     private fun changedWorkout(includeUpdates: Boolean, includeAdded: Boolean) {
         launch().use { scenario ->
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withContentDescription("Set 1 weight")).perform(replaceText("85"))
             onView(withText("Add set")).perform(scrollTo(), click())
             onView(withContentDescription("Set 1 done")).perform(click())
@@ -1016,7 +1023,8 @@ class RoutineWorkoutFlowTest {
     @Test
     fun changedRoutineWithNoDoneSetsCannotFinish() {
         launch().use {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withText("Add set")).perform(scrollTo(), click())
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(not(isEnabled())))
             val data = LofitRepository(context).data
@@ -1029,7 +1037,8 @@ class RoutineWorkoutFlowTest {
     @Test
     fun cancelThenDiscardNeverUpdatesSource() {
         launch().use {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withContentDescription("Set 1 weight")).perform(replaceText("85"))
             onView(withContentDescription("Set 1 done")).perform(click())
             onView(withText("Finish workout")).perform(scrollTo(), click())

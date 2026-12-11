@@ -119,7 +119,7 @@ class CalendarCardioTest {
                     "Cardio icon must fit inside the calendar cell",
                     isCompletelyDisplayed().matches(icon),
                 )
-                val inset = (2 * context.resources.displayMetrics.density).toInt()
+                val inset = (3 * context.resources.displayMetrics.density).toInt()
                 assertEquals("Cardio icon sits at the left edge", inset, icon.left)
                 assertEquals(
                     "Cardio icon sits at the bottom edge",

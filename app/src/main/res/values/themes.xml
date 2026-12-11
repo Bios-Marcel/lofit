@@ -1,20 +1,35 @@
 <resources>
-    <style name="Theme.Lofit" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="MealTrackingTabLabel" parent="TextAppearance.MaterialComponents.Button">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="Theme.Lofit" parent="Theme.MaterialComponents.NoActionBar">
         <item name="colorPrimary">@color/coral</item>
         <item name="colorPrimaryVariant">@color/coral_dark</item>
-        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/charcoal</item>
         <item name="colorSecondary">@color/sage</item>
         <item name="colorSecondaryVariant">@color/sage</item>
         <item name="colorOnSecondary">@color/charcoal</item>
-        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Lofit.Flat</item>
-        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Lofit.Flat</item>
-        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Lofit.Flat</item>
+        <item name="colorSurface">@color/charcoal_light</item>
+        <item name="colorOnSurface">@color/cream</item>
+        <item name="colorOnBackground">@color/cream</item>
+        <item name="android:colorBackground">@color/charcoal</item>
+        <item name="android:colorBackgroundFloating">@color/charcoal_light</item>
+        <item name="android:windowBackground">@color/charcoal</item>
+        <item name="colorAccent">@color/coral</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Lofit.Control</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Lofit.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Lofit.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Lofit.Dialog</item>
+        <item name="popupMenuBackground">@drawable/lofit_popup_surface</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:switchStyle">@style/Widget.Lofit.Switch</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:navigationBarColor">@color/charcoal</item>
         <item name="android:statusBarColor">@color/charcoal</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="Widget.Lofit.Switch" parent="@android:style/Widget.Material.CompoundButton.Switch">
@@ -25,8 +40,28 @@
         <item name="android:trackTint">@color/toggle_tint</item>
     </style>
 
-    <style name="ShapeAppearance.Lofit.Flat" parent="">
+    <style name="ShapeAppearance.Lofit.Control" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">3dp</item>
+        <item name="cornerSize">@dimen/lofit_corner_control</item>
+    </style>
+
+    <style name="ShapeAppearance.Lofit.Card" parent="ShapeAppearance.Lofit.Control">
+        <item name="cornerSize">@dimen/lofit_corner_card</item>
+    </style>
+
+    <style name="ShapeAppearance.Lofit.Dialog" parent="ShapeAppearance.Lofit.Control">
+        <item name="cornerSize">@dimen/lofit_corner_dialog</item>
+    </style>
+
+    <style name="ThemeOverlay.Lofit.Dialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/lofit_dialog_surface</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Lofit.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Lofit.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Lofit.DialogButton</item>
+    </style>
+
+    <style name="Widget.Lofit.DialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog.Flush">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 </resources>

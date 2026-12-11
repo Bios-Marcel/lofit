@@ -67,7 +67,8 @@ class McpSettingsTest {
             assertClosed()
             onView(withContentDescription("MCP server")).perform(scrollTo(), click())
             assertTrue(LofitRepository(context).data.mcpEnabled)
-            onView(withText(McpHttpServer.URL)).check(matches(isDisplayed()))
+            onView(withContentDescription("MCP server")).check(matches(isDisplayed()))
+            onView(withText(McpHttpServer.URL)).perform(scrollTo()).check(matches(isDisplayed()))
             val initialized =
                 post(
                     "initialize",
@@ -127,7 +128,7 @@ class McpSettingsTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             navigate(scenario, R.string.nav_settings)
-            onView(withText("Port")).check(matches(isDisplayed()))
+            onView(withText("Port")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withContentDescription("MCP server")).perform(scrollTo(), click())
             onView(withContentDescription("MCP port")).perform(scrollTo(), replaceText("0"))
             onView(withText("Apply")).perform(scrollTo(), click())
@@ -136,7 +137,10 @@ class McpSettingsTest {
                 .perform(scrollTo(), replaceText(port.toString()))
             onView(withText("Apply")).perform(scrollTo(), click())
             assertEquals(port, LofitRepository(context).data.mcpPort)
-            onView(withText("http://127.0.0.1:$port/mcp")).check(matches(isDisplayed()))
+            onView(withText("Apply")).check(matches(isDisplayed()))
+            onView(withText("http://127.0.0.1:$port/mcp"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
             assertClosed()
             assertTrue(post("ping", port = port).has("result"))
             scenario.recreate()

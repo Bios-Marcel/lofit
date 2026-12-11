@@ -59,11 +59,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
 import com.google.android.material.button.MaterialButton
@@ -98,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         BODY_MEASUREMENTS,
         FOOD,
         HISTORY,
+        INSIGHTS,
         LIVE_MEASUREMENT,
         SETTINGS,
     }
@@ -207,6 +210,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
     private val foodStore = lazy { FoodStore(this) }
+    private val insights by lazy {
+        InsightsScreen(this, ui, repository, foodStore.value) { render() }
+    }
     private val editFood =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK && currentScreen == Screen.FOOD) render()
@@ -282,7 +288,7 @@ class MainActivity : AppCompatActivity() {
             craneScaleSettings = { craneScaleScreens.settingsCard() },
             onCreateBackup = backupActions::create,
             onRestoreBackup = backupActions::select,
-            onRefresh = { render() },
+            onRefresh = ::renderKeepingScroll,
         )
     }
 
@@ -432,7 +438,7 @@ class MainActivity : AppCompatActivity() {
             data = { repository.data },
             save = repository::save,
             withBluetooth = ::withBluetooth,
-            onRefresh = { render() },
+            onRefresh = ::renderKeepingScroll,
         )
     }
     private val liveWorkoutMeasurement
@@ -502,7 +508,7 @@ class MainActivity : AppCompatActivity() {
             repository.data.activeWorkout
                 ?.takeIf { it.bodyWeightKg == null }
                 ?.let(::queryWorkoutWeight)
-            if (currentScreen == Screen.SETTINGS) render()
+            if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
             ensureWorkoutNotification()
         }
     private val historyHealthPermission =
@@ -614,6 +620,12 @@ class MainActivity : AppCompatActivity() {
             currentScreen = Screen.FOOD
             route = Route.Root
             savedInstanceState.getBundle("foodState")?.let { foodScreens.restoreState(it, screen) }
+        }
+        savedInstanceState?.getString("insightsRange")?.let { name ->
+            currentScreen = Screen.INSIGHTS
+            route = Route.Root
+            insights.range =
+                InsightsRange.entries.firstOrNull { it.name == name } ?: InsightsRange.FOUR_WEEKS
         }
         savedInstanceState?.getBundle("workoutSuggestion")?.let(::restoreWorkoutSuggestion)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -728,6 +740,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        if (currentScreen == Screen.INSIGHTS) {
+            outState.putString("insightsRange", insights.range.name)
+        }
         if (currentScreen == Screen.FOOD) {
             outState.putString("foodScreen", currentScreen.name)
             outState.putBundle("foodState", foodScreens.saveState())
@@ -847,24 +862,34 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
-                setBackgroundColor(ui.color(R.color.charcoal_light))
+                background = ui.roundedBackground(R.color.charcoal_light, R.dimen.lofit_corner_card)
                 contentDescription = "History pages"
                 visibility = View.GONE
             }
         root.addView(
             historyPager,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply {
+                    marginStart = ui.dp(14)
+                    marginEnd = ui.dp(14)
+                    bottomMargin = ui.dp(8)
+                },
         )
         restBar = createRestBar()
         root.addView(
             restBar,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply {
+                    marginStart = ui.dp(14)
+                    marginEnd = ui.dp(14)
+                    bottomMargin = ui.dp(8)
+                },
         )
         drawerLayout.addView(
             root,
@@ -907,7 +932,7 @@ class MainActivity : AppCompatActivity() {
                 }
             addView(menu)
             menu.addView(
-                ui.titleText("Lofit").apply {
+                ui.titleText(getString(R.string.lofit_brand)).apply {
                     textSize = 30f
                     setPadding(ui.dp(12), 0, 0, ui.dp(20))
                 }
@@ -927,7 +952,11 @@ class MainActivity : AppCompatActivity() {
                                 ColorStateList(
                                     states,
                                     intArrayOf(
-                                        ui.color(R.color.charcoal_surface_high),
+                                        ColorUtils.blendARGB(
+                                            ui.color(R.color.charcoal_light),
+                                            ui.color(R.color.coral),
+                                            0.18f,
+                                        ),
                                         Color.TRANSPARENT,
                                     ),
                                 )
@@ -952,11 +981,16 @@ class MainActivity : AppCompatActivity() {
             item(Screen.EXERCISES, getString(R.string.nav_exercises))
             item(Screen.RECORDS, getString(R.string.nav_records))
             item(Screen.HISTORY, getString(R.string.nav_history))
+            item(Screen.INSIGHTS, getString(R.string.nav_insights))
             item(Screen.BODY_MEASUREMENTS, getString(R.string.nav_body_measurements))
-            item(Screen.FOOD, "Food")
+            item(Screen.FOOD, getString(R.string.nav_meal_tracking))
             item(Screen.LIVE_MEASUREMENT, getString(R.string.nav_live_measurement))
             item(Screen.SETTINGS, getString(R.string.nav_settings))
         }
+
+    private fun renderKeepingScroll() {
+        render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
+    }
 
     private fun render(
         restoreScrollY: Int? = null,
@@ -1105,6 +1139,7 @@ class MainActivity : AppCompatActivity() {
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
             Screen.FOOD -> foodScreens.page()
             Screen.HISTORY -> historyScreen()
+            Screen.INSIGHTS -> insightsPage()
             Screen.LIVE_MEASUREMENT -> craneScaleScreens.liveScreen()
             Screen.SETTINGS -> settings.settingsScreen()
         }
@@ -1200,7 +1235,8 @@ class MainActivity : AppCompatActivity() {
             McpProtocol(repository, exercisePictures) {
                 if (
                     route == Route.Root &&
-                        currentScreen in listOf(Screen.HOME, Screen.ROUTINES, Screen.EXERCISES)
+                        currentScreen in
+                            listOf(Screen.HOME, Screen.INSIGHTS, Screen.ROUTINES, Screen.EXERCISES)
                 )
                     render()
             }
@@ -1221,93 +1257,174 @@ class MainActivity : AppCompatActivity() {
         return server
     }
 
-    private fun workoutHome(): View = ui.page { body ->
-        repository.data.activeWorkout?.let { workout ->
-            body.addView(
-                ui.card {
-                    addView(ui.titleText("Active workout"))
-                    addView(ui.metaText(workout.name))
-                    addView(
-                        ui.actionButton("Resume workout") { openActiveWorkout() }
-                            .apply {
-                                contentDescription = "Open active workout"
-                            },
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
+    private fun insightsPage(): View =
+        ui.page(getString(R.string.nav_insights)) { body ->
+            insights.addOverview(body)
+            body.addView(trainingStats.workoutTrends())
+        }
+
+    private fun workoutHome(): View =
+        ui.page(getString(R.string.lofit_brand), headerEnd = homeMenuButton()) { body ->
+            body.updatePadding(bottom = 0)
+            val activeWorkout = repository.data.activeWorkout
+            activeWorkout?.let { workout ->
+                body.addView(
+                    ui.card(horizontalPadding = 14, cornerRadius = 16) {
+                            addView(ui.titleText("Active workout"))
+                            addView(ui.metaText(workout.name))
+                            addView(
+                                homeButton(
+                                        "Resume workout",
+                                        emphasized = true,
+                                        icon = R.drawable.ic_workout_notification,
+                                    ) {
+                                        openActiveWorkout()
+                                    }
+                                    .apply {
+                                        contentDescription = "Open active workout"
+                                    },
+                                LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    )
+                                    .apply {
+                                        topMargin = ui.dp(12)
+                                    },
                             )
-                            .apply {
-                                topMargin = ui.dp(12)
-                            },
-                    )
+                        }
+                        .apply { (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(8) }
+                )
+            }
+            body.addView(
+                trainingStats.workoutCalendar().apply {
+                    (layoutParams as LinearLayout.LayoutParams).topMargin =
+                        ui.dp(if (activeWorkout == null) 10 else 4)
                 }
             )
-        }
-        body.addView(
-            trainingStats.workoutCalendar().apply {
-                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(12)
+            if (activeWorkout == null) {
+                val label = getString(R.string.start_workout)
+                val start = { startWorkout(WorkoutSession(name = "Open workout")) }
+                body.addView(
+                    if (repository.data.suggestedWorkoutsEnabled)
+                        splitMenuButton(
+                            label,
+                            label,
+                            start,
+                            "Suggest workout",
+                            emphasized = true,
+                            alternate = ::openWorkoutSuggestion,
+                        )
+                    else
+                        homeButton(
+                            label,
+                            emphasized = true,
+                            icon = R.drawable.ic_workout_notification,
+                            action = start,
+                        ),
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply {
+                            bottomMargin = ui.dp(10)
+                        },
+                )
             }
-        )
-        body.addView(ui.sectionTitle("Routines"))
-        if (repository.data.activeWorkout == null) {
-            val label = getString(R.string.start_workout)
-            val start = { startWorkout(WorkoutSession(name = "Open workout")) }
             body.addView(
-                if (repository.data.suggestedWorkoutsEnabled)
-                    splitMenuButton(
-                        label,
-                        label,
-                        start,
-                        "Suggest workout",
-                        ::openWorkoutSuggestion,
-                    )
-                else ui.actionButton(label, secondary = true, action = start),
+                splitMenuButton(
+                    "Workout Together",
+                    "Bluetooth",
+                    ::scanTogetherWorkouts,
+                    "Open .lofit file",
+                ) {
+                    openWorkoutFile.launch(arrayOf("*/*"))
+                },
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                     )
                     .apply {
-                        bottomMargin = ui.dp(16)
+                        bottomMargin = ui.dp(10)
                     },
             )
-        }
-        body.addView(
-            splitMenuButton(
-                "Workout Together",
-                "Bluetooth",
-                ::scanTogetherWorkouts,
-                "Open .lofit file",
-            ) {
-                openWorkoutFile.launch(arrayOf("*/*"))
-            },
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply {
-                    bottomMargin = ui.dp(16)
-                },
-        )
-        if (repository.data.routines.isEmpty()) {
             body.addView(
-                ui.emptyText(
-                    "No routines yet. Build one in the Routines tab, or start empty and add exercises as you go."
-                )
+                ui.horizontalActions(
+                        homeShortcut(
+                            R.string.home_show_routines,
+                            R.drawable.ic_routines,
+                            R.color.coral,
+                        ) {
+                            openScreen(Screen.ROUTINES)
+                        },
+                        homeShortcut(
+                            R.string.nav_meal_tracking,
+                            R.drawable.ic_meal_tracking,
+                            R.color.sage,
+                        ) {
+                            openScreen(Screen.FOOD)
+                        },
+                    )
+                    .apply { updatePadding(bottom = 0) }
             )
         }
-        val exercisesById = repository.data.exercises.associateBy(Exercise::id)
-        repository.data.routines.forEach { routine ->
-            body.addView(
-                ui.card {
-                    addView(ui.titleText(routine.name))
-                    addView(ui.metaText("${routine.exercises.size} exercises"))
-                    addView(ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById)))
-                    addView(exerciseMuscleMaps(routine))
-                    addView(ui.actionButton("Start routine") { startRoutine(routine) })
-                }
-            )
+
+    private fun homeMenuButton(): MaterialButton =
+        ui.smallButton("") { drawerLayout.openDrawer(GravityCompat.START) }
+            .apply {
+                contentDescription = getString(R.string.home_open_navigation)
+                minWidth = ui.dp(48)
+                minHeight = ui.dp(48)
+                cornerRadius = ui.dp(12)
+                setIconResource(R.drawable.ic_navigation_menu)
+                iconTint = ColorStateList.valueOf(ui.color(R.color.white))
+                iconSize = ui.dp(21)
+                iconPadding = 0
+                iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            }
+
+    private fun homeButton(
+        label: String,
+        emphasized: Boolean = false,
+        icon: Int? = null,
+        action: () -> Unit,
+    ): MaterialButton =
+        ui.actionButton(label, secondary = !emphasized, action = action).apply {
+            val foreground = ui.color(if (emphasized) R.color.charcoal else R.color.cream)
+            setTextColor(foreground)
+            setTypeface(typeface, Typeface.BOLD)
+            minHeight = ui.dp(if (emphasized) 56 else 52)
+            cornerRadius = ui.dp(14)
+            if (icon != null) {
+                setIconResource(icon)
+                iconTint = ColorStateList.valueOf(foreground)
+                iconSize = ui.dp(20)
+                iconPadding = ui.dp(8)
+                iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            }
         }
-    }
+
+    private fun homeShortcut(
+        label: Int,
+        icon: Int,
+        accent: Int,
+        action: () -> Unit,
+    ): MaterialButton =
+        homeButton(getString(label), action = action).apply {
+            val color = ui.color(accent)
+            val surface = ui.color(R.color.charcoal_light)
+            backgroundTintList = ColorStateList.valueOf(ColorUtils.blendARGB(surface, color, 0.13f))
+            strokeColor = ColorStateList.valueOf(ColorUtils.blendARGB(surface, color, 0.28f))
+            strokeWidth = ui.dp(1)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(ui.dp(8), ui.dp(14), ui.dp(8), ui.dp(14))
+            minHeight = ui.dp(92)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_TOP
+            iconSize = ui.dp(24)
+            iconPadding = ui.dp(8)
+            iconTint = ColorStateList.valueOf(color)
+            setIconResource(icon)
+        }
 
     private fun activeWorkoutScreen(workout: WorkoutSession): View {
         val workoutTotals =
@@ -1335,15 +1452,6 @@ class MainActivity : AppCompatActivity() {
             workoutTotals.text =
                 "$completedSets/$totalSets sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume · ${records.size} $recordLabel"
             finishButton.isEnabled = completedSets > 0
-            finishButton.backgroundTintList =
-                ColorStateList.valueOf(
-                    ui.color(
-                        if (finishButton.isEnabled) R.color.coral else R.color.charcoal_surface_high
-                    )
-                )
-            finishButton.setTextColor(
-                ui.color(if (finishButton.isEnabled) R.color.white else R.color.sage)
-            )
         }
         val workoutTimer =
             TextView(this).apply {
@@ -1910,9 +2018,8 @@ class MainActivity : AppCompatActivity() {
                             item.sets.remove(removedSet)
                         }
                     }
-                    setRow.setBackgroundColor(
-                        if (checked) ui.color(R.color.done_green) else Color.TRANSPARENT
-                    )
+                    setRow.background =
+                        if (checked) ui.roundedBackground(R.color.done_green) else null
                     saveChanges()
                     onSetsChanged()
                     if (!editingHistory) {
@@ -1990,7 +2097,7 @@ class MainActivity : AppCompatActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(20))
-                setBackgroundColor(ui.color(R.color.charcoal))
+                background = ui.roundedBackground(R.color.charcoal_light, R.dimen.lofit_corner_card)
             }
         val target = picker.target
         val replacing = picker.placement == ExercisePlacement.REPLACE
@@ -2243,24 +2350,7 @@ class MainActivity : AppCompatActivity() {
             ui.actionButton("Add selected") {
                     addExercises(picker.selectedIds.mapNotNull(::exercise))
                 }
-                .apply {
-                    contentDescription = "Add selected exercises"
-                    val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
-                    backgroundTintList =
-                        ColorStateList(
-                            states,
-                            intArrayOf(
-                                ui.color(R.color.charcoal_surface_high),
-                                ui.color(R.color.coral),
-                            ),
-                        )
-                    setTextColor(
-                        ColorStateList(
-                            states,
-                            intArrayOf(ui.color(R.color.sage), ui.color(R.color.white)),
-                        )
-                    )
-                }
+                .apply { contentDescription = "Add selected exercises" }
         fun updateSelection() {
             addSelected.isEnabled = picker.selectedIds.isNotEmpty()
             addSelected.text =
@@ -3377,6 +3467,7 @@ class MainActivity : AppCompatActivity() {
         primaryLabel: String,
         primary: () -> Unit,
         alternateLabel: String,
+        emphasized: Boolean = false,
         alternate: () -> Unit,
     ): View =
         LinearLayout(this).apply {
@@ -3384,37 +3475,46 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             background =
                 GradientDrawable().apply {
-                    setColor(ui.color(R.color.charcoal_surface_high))
-                    cornerRadius = ui.dp(3).toFloat()
+                    setColor(
+                        ui.color(if (emphasized) R.color.coral else R.color.charcoal_surface_high)
+                    )
+                    cornerRadius = ui.dp(14).toFloat()
                 }
             clipToOutline = true
             addView(
-                ui.actionButton(label, secondary = true, action = primary).apply {
-                    cornerRadius = 0
-                },
+                homeButton(
+                        label,
+                        emphasized,
+                        R.drawable.ic_workout_notification.takeIf { emphasized },
+                        primary,
+                    )
+                    .apply {
+                        cornerRadius = 0
+                    },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(
                 View(this@MainActivity).apply {
-                    setBackgroundColor(ui.color(R.color.cream))
+                    setBackgroundColor(
+                        ui.color(if (emphasized) R.color.charcoal else R.color.cream)
+                    )
                     alpha = 0.35f
                 },
                 LinearLayout.LayoutParams(ui.dp(1), ui.dp(30)),
             )
             addView(
-                ui.actionButton("", secondary = true) {}
+                homeButton("", emphasized) {}
                     .apply {
                         contentDescription = "$label options"
                         cornerRadius = 0
                         minWidth = 0
                         minimumWidth = 0
-                        minHeight = ui.dp(48)
                         setPadding(ui.dp(12), 0, ui.dp(12), 0)
                         setIconResource(R.drawable.ic_arrow_drop_down)
                         iconSize = ui.dp(24)
                         iconPadding = 0
                         iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
-                        iconTint = ColorStateList.valueOf(ui.color(R.color.cream))
+                        iconTint = textColors
                         setOnClickListener {
                             PopupMenu(this@MainActivity, this, Gravity.END).apply {
                                 menu.add(primaryLabel).setOnMenuItemClickListener {
@@ -4147,7 +4247,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Health Connect unavailable", Toast.LENGTH_SHORT).show()
         }
         repository.data.activeWorkout?.takeIf { it.bodyWeightKg == null }?.let(::queryWorkoutWeight)
-        if (currentScreen == Screen.SETTINGS) render()
+        if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
         ensureWorkoutNotification()
     }
 
@@ -4212,7 +4312,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshHealthHistory() {
         if (isDestroyed || (route as? Route.WorkoutHistory)?.editing == true) return
-        if (currentScreen == Screen.HISTORY || route is Route.WorkoutHistory) {
+        if (
+            currentScreen == Screen.HISTORY ||
+                route is Route.WorkoutHistory ||
+                (currentScreen == Screen.INSIGHTS && route == Route.Root)
+        ) {
             render((content.getChildAt(0) as? ScrollView)?.scrollY)
         }
     }
@@ -4475,15 +4579,15 @@ class MainActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(14), ui.dp(10), ui.dp(10), ui.dp(10))
-            setBackgroundColor(ui.color(R.color.coral_dark))
+            setPadding(ui.dp(14), ui.dp(8), ui.dp(10), ui.dp(8))
+            background = ui.roundedBackground(R.color.coral_dark, R.dimen.lofit_corner_card)
             contentDescription = "Rest timer overlay"
             setOnClickListener { openActiveWorkout() }
             visibility = View.GONE
             restTimeText =
                 TextView(this@MainActivity).apply {
                     textSize = 18f
-                    setTextColor(ui.color(R.color.white))
+                    setTextColor(ui.color(R.color.cream))
                     setTypeface(typeface, Typeface.BOLD)
                 }
             addView(
@@ -4492,15 +4596,15 @@ class MainActivity : AppCompatActivity() {
             )
             addView(
                 ui.smallButton("−15", ::subtractRest),
-                LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)),
+                LinearLayout.LayoutParams(ui.dp(56), ui.dp(48)),
             )
             addView(
                 ui.smallButton("+15", ::addRest),
-                LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)).apply { marginStart = ui.dp(6) },
+                LinearLayout.LayoutParams(ui.dp(56), ui.dp(48)).apply { marginStart = ui.dp(6) },
             )
             addView(
                 ui.smallButton("Skip", ::skipRest),
-                LinearLayout.LayoutParams(ui.dp(72), ui.dp(48)).apply { marginStart = ui.dp(6) },
+                LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)).apply { marginStart = ui.dp(6) },
             )
         }
 

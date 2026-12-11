@@ -21,6 +21,20 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
         writableDatabase.saveBodyWeight(workoutId, reading)
     }
 
+    fun weightsBetween(start: Long, endExclusive: Long): List<BodyWeightMeasurement> =
+        readableDatabase
+            .rawQuery(
+                "SELECT time, kilograms FROM body_weights WHERE time >= ? AND time < ? ORDER BY time, id",
+                arrayOf(start.toString(), endExclusive.toString()),
+            )
+            .use { rows ->
+                buildList {
+                    while (rows.moveToNext()) add(
+                        BodyWeightMeasurement(rows.getLong(0), rows.getDouble(1))
+                    )
+                }
+            }
+
     fun measurements(): List<BodyMeasurement> =
         readableDatabase
             .rawQuery(

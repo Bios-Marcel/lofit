@@ -118,11 +118,41 @@ class FoodFlowTest {
             val root = it.findViewById<ViewGroup>(android.R.id.content)
             (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
         }
-        onView(allOf(withText("Food"), isAssignableFrom(Button::class.java)))
+        onView(
+                allOf(
+                    withText(R.string.nav_meal_tracking),
+                    isAssignableFrom(Button::class.java),
+                    not(hasSibling(withText(R.string.home_show_routines))),
+                )
+            )
             .perform(scrollTo(), click())
     }
 
     private fun selectFoodTab(label: String) = onView(withText(label)).perform(click())
+
+    private fun openLoggedMeals() {
+        onView(withContentDescription("Logged meals, page 2 of 4")).perform(click())
+        onView(withText("Logged meals"))
+            .perform(waitForStableLayout())
+            .check(matches(isDisplayed()))
+    }
+
+    @Test
+    fun homeShortcutOpensMealTracking() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val shortcut =
+                onView(
+                    allOf(
+                        withText(R.string.nav_meal_tracking),
+                        hasSibling(withText(R.string.home_show_routines)),
+                    )
+                )
+            shortcut.perform(scrollTo(), click())
+            onView(withText("Logging")).check(matches(isDisplayed()))
+            pressBack()
+            shortcut.check(matches(isDisplayed()))
+        }
+    }
 
     @Test
     fun itemAndRecipeShowPricePerProteinAndCalories() {
@@ -516,13 +546,24 @@ class FoodFlowTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 openFood(scenario)
-                onView(withText("Log")).check(matches(isDisplayed()))
-                onView(withText("Today")).check(isCompletelyRightOf(withText("Log")))
+                val log = onView(withText("Log"))
+                log.check(isCompletelyBelow(withText("Today")))
+                    .check(isCompletelyBelow(withContentDescription("Nutrition statistics")))
                 onView(withContentDescription("Edit goals"))
-                    .check(isCompletelyRightOf(withText("Today")))
-                onView(withText("Daily totals")).check(doesNotExist())
+                    .check(isCompletelyRightOf(withText("Log")))
+                onView(withText("Logging")).check(isCompletelyBelow(withText("Log")))
+                val loggedMeals = withContentDescription("Logged meals, page 2 of 4")
+                onView(withText("Logged meals")).check(doesNotExist())
                 onView(withContentDescription("Previous day")).perform(click())
                 onView(withText("Today")).check(doesNotExist())
+                onView(withContentDescription("Nutrition statistics")).perform(swipeLeft())
+                onView(loggedMeals).check(matches(isSelected()))
+                onView(withText("Logged meals"))
+                    .perform(waitForStableLayout())
+                    .check(matches(isCompletelyDisplayed()))
+                onView(isAssignableFrom(FoodDailyTotalsView::class.java))
+                    .check(matches(not(isDisplayed())))
+                onView(withContentDescription("Previous day")).check(matches(not(isDisplayed())))
                 onView(withText(recent.name)).perform(scrollTo()).check(matches(isDisplayed()))
                 onView(withText(older.name)).check(doesNotExist())
                 val more = onView(withText("Show more"))
@@ -531,10 +572,21 @@ class FoodFlowTest {
                 onView(withText(oldest.name)).check(doesNotExist())
                 more.perform(scrollTo(), click())
                 onView(withText(oldest.name)).perform(scrollTo()).check(matches(isDisplayed()))
+                log.check(matches(isDisplayed()))
+                scenario.recreate()
+                onView(loggedMeals).check(matches(isSelected()))
+                onView(withText(oldest.name)).perform(scrollTo()).check(matches(isDisplayed()))
                 selectFoodTab("Recipes")
+                onView(withText("Add recipe")).check(isCompletelyAbove(withText("Recipes")))
+                selectFoodTab("Items")
+                onView(withText("Add item"))
+                    .check(isCompletelyBelow(withHint("Search items")))
+                    .check(isCompletelyAbove(withText("Items")))
                 selectFoodTab("Logging")
                 onView(withText("Today")).check(matches(isDisplayed()))
+                openLoggedMeals()
                 onView(withText(older.name)).check(doesNotExist())
+                onView(withContentDescription("Daily totals, page 1 of 4")).perform(click())
                 onView(withContentDescription("Previous day")).perform(click())
                 openFood(scenario)
                 onView(withText("Today")).check(matches(isDisplayed()))
@@ -604,6 +656,7 @@ class FoodFlowTest {
             weight.perform(scrollTo(), replaceText("250"))
             onView(withText("500 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Save meal")).perform(scrollTo(), click())
+            openLoggedMeals()
             onView(withText(pizza.name)).perform(scrollTo()).check(matches(isDisplayed()))
             store.save(
                 pizza.copy(name = "New pizza", product = pizza.product + (FoodMetric.PRICE to 8.0))
@@ -696,6 +749,7 @@ class FoodFlowTest {
                 assertEquals(dailyTotals, store.dailyTotals(day))
 
                 selectFoodTab("Logging")
+                openLoggedMeals()
                 onView(withText(recipeMeal.name)).perform(scrollTo()).check(matches(isDisplayed()))
                 onView(withText(itemMeal.name)).perform(scrollTo(), click())
                 onView(withText("Edit")).inRoot(isDialog()).perform(click())
@@ -731,6 +785,7 @@ class FoodFlowTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 openFood(scenario)
+                openLoggedMeals()
                 fun editMeal() {
                     onView(withText(original.name)).perform(scrollTo(), click())
                     onView(withText("Edit")).inRoot(isDialog()).perform(click())
@@ -800,6 +855,7 @@ class FoodFlowTest {
                 store.dailyTotals(today),
             )
 
+            openLoggedMeals()
             onView(withText(porridge)).perform(scrollTo(), click())
             onView(withText("Edit")).inRoot(isDialog()).perform(click())
             onView(withHint("Calories (kcal)")).check(matches(withText("320")))
@@ -982,8 +1038,8 @@ class FoodFlowTest {
                 openFood(scenario)
                 onView(withText("Today")).perform(click())
                 selectDate(day)
-                onView(withContentDescription("Nutrition statistics")).perform(swipeLeft())
-                onView(withContentDescription("Calorie balance, page 2 of 3"))
+                onView(withContentDescription("Calorie balance, page 3 of 4"))
+                    .perform(click())
                     .check(matches(isSelected()))
                 listOf("Protein" to "20%", "Carbs" to "40%", "Fat" to "36%", "Fiber" to "4%")
                     .forEach { (label, percent) ->
@@ -1029,6 +1085,9 @@ class FoodFlowTest {
             onView(withText(rice.name)).perform(click())
             onView(riceWeight).perform(replaceText("60"))
             onView(withText("Save meal")).perform(scrollTo(), click())
+            val daily = withContentDescription("Daily totals, page 1 of 4")
+            onView(daily).check(matches(isSelected()))
+            openLoggedMeals()
             onView(withText(porridge)).perform(scrollTo()).check(matches(isDisplayed()))
             val meal = store.meals().first { it.name == template.name }
             assertEquals(day, meal.day)
@@ -1036,14 +1095,13 @@ class FoodFlowTest {
             assertEquals(rice.name, meal.items.single().name)
             assertEquals(30.0, meal.items.single().amounts.getValue(FoodMetric.CARBS), 0.0)
             assertEquals(template, store.recipes().first { it.id == template.id })
-            val daily = withContentDescription("Daily totals, page 1 of 3")
-            onView(daily).check(matches(isSelected()))
+            onView(daily).perform(click())
             onView(withText("Today")).check(matches(isDisplayed()))
             onView(withContentDescription("Previous day")).perform(click())
             onView(withText(expectedDailyCalories))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withContentDescription("Trends, page 3 of 3")).perform(click())
+            onView(withContentDescription("Trends, page 4 of 4")).perform(click())
             onView(withContentDescription("Daily food totals"))
                 .perform(waitForStableLayout())
                 .check(matches(isDisplayed()))

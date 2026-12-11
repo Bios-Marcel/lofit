@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.graphics.ColorUtils
 import java.text.DateFormat
 import java.time.DayOfWeek
 import java.time.Instant
@@ -33,25 +34,39 @@ internal class TrainingStatsView(
     private val onOpenWorkout: (WorkoutSession) -> Unit,
 ) {
     private var calendarMonth = YearMonth.now()
-    private var calendarPage = 0
+    private var trainingPage = 0
     private var muscleSpanDays = 28L
 
     fun workoutCalendar(): View =
+        ui.card(horizontalPadding = 14, cornerRadius = 18) {
+            val surface = ui.color(R.color.charcoal_light)
+            background =
+                GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            ColorUtils.blendARGB(surface, ui.color(R.color.coral), 0.13f),
+                            surface,
+                        ),
+                    )
+                    .apply { cornerRadius = ui.dp(18).toFloat() }
+            addView(calendarGrid())
+        }
+
+    fun workoutTrends(): View =
         ui.pagedCard(
-            "Calendar and training stats",
+            "Training trends",
             listOf(
-                "Calendar" to ::calendarGrid,
                 rhythmPage("Cardio", cardio = true),
                 rhythmPage("Strength", cardio = false),
                 "Muscle balance" to ::muscleBalancePage,
             ),
-            calendarPage,
+            trainingPage,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ui.dp(304 + (16 * activityContext.resources.configuration.fontScale).toInt()),
             ),
         ) {
-            calendarPage = it
+            trainingPage = it
         }
 
     private fun rhythmPage(trainingType: String, cardio: Boolean): Pair<String, () -> View> =
@@ -187,7 +202,7 @@ internal class TrainingStatsView(
                         )
                     )
                 button.setTextColor(
-                    ui.color(if (button.isSelected) R.color.white else R.color.cream)
+                    ui.color(if (button.isSelected) R.color.charcoal else R.color.cream)
                 )
             }
             graph.removeAllViews()
@@ -292,194 +307,210 @@ internal class TrainingStatsView(
                 .filter { it.completedAt != null }
                 .sortedByDescending { it.startedAt }
                 .groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
-        val monthTitle = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+        val workoutsThisMonth =
+            trainingDays.entries.sumOf { (day, workouts) ->
+                if (YearMonth.from(day) == month) workouts.size else 0
+            }
 
-        return LinearLayout(activityContext)
-            .apply {
-                orientation = LinearLayout.VERTICAL
-                addView(
-                    LinearLayout(activityContext).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
+        return LinearLayout(activityContext).apply {
+            orientation = LinearLayout.VERTICAL
+            contentDescription = "Workout calendar"
+            addView(calendarHeader(month, workoutsThisMonth))
+            addView(
+                LinearLayout(activityContext).apply {
+                    DayOfWeek.entries.forEach { weekday ->
+                        val label = weekday.getDisplayName(TextStyle.SHORT, Locale.getDefault())
                         addView(
-                            ui.metaText(monthTitle).apply {
-                                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                                textSize = 18f
-                                setTextColor(ui.color(R.color.white))
+                            ui.metaText(label).apply {
+                                textSize = 11f
                                 setTypeface(typeface, Typeface.BOLD)
+                                gravity = Gravity.CENTER
+                                maxLines = 1
                             },
-                            LinearLayout.LayoutParams(0, ui.dp(42), 1f),
-                        )
-                        addView(
-                            ui.smallButton("‹") {
-                                    calendarMonth = calendarMonth.minusMonths(1)
-                                    onMonthChanged()
-                                }
-                                .apply {
-                                    contentDescription = "Previous month"
-                                    textSize = 20f
-                                    setPadding(ui.dp(2), 0, ui.dp(2), 0)
-                                },
-                            LinearLayout.LayoutParams(ui.dp(44), ui.dp(42)).apply {
-                                marginEnd = ui.dp(6)
-                            },
-                        )
-                        addView(
-                            ui.smallButton("›") {
-                                    calendarMonth = calendarMonth.plusMonths(1)
-                                    onMonthChanged()
-                                }
-                                .apply {
-                                    contentDescription = "Next month"
-                                    textSize = 20f
-                                    setPadding(ui.dp(2), 0, ui.dp(2), 0)
-                                },
-                            LinearLayout.LayoutParams(ui.dp(44), ui.dp(42)),
+                            LinearLayout.LayoutParams(0, ui.dp(32), 1f),
                         )
                     }
-                )
+                }
+            )
+
+            val first = month.atDay(1)
+            var day = first.minusDays((first.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())
+            repeat(6) {
                 addView(
                     LinearLayout(activityContext).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        DayOfWeek.entries.forEach { weekday ->
+                        repeat(7) {
+                            val workouts = trainingDays[day].orEmpty()
+                            val cardioWorkoutIds =
+                                workouts
+                                    .filter { it.hasCardio(exercisesById) }
+                                    .mapTo(mutableSetOf()) { it.id }
                             addView(
-                                ui.metaText(
-                                        weekday.getDisplayName(
-                                            TextStyle.NARROW,
-                                            Locale.getDefault(),
-                                        )
-                                    )
-                                    .apply {
-                                        gravity = Gravity.CENTER
-                                        setTypeface(typeface, Typeface.BOLD)
-                                    },
-                                LinearLayout.LayoutParams(0, ui.dp(30), 1f),
+                                calendarDay(
+                                    day,
+                                    YearMonth.from(day) == month,
+                                    today,
+                                    workouts,
+                                    cardioWorkoutIds,
+                                ),
+                                LinearLayout.LayoutParams(0, ui.dp(40), 1f).apply {
+                                    val gap = ui.dp(2)
+                                    setMargins(gap, gap, gap, gap)
+                                },
                             )
+                            day = day.plusDays(1)
                         }
                     }
                 )
+            }
+        }
+    }
 
-                val firstOffset = month.atDay(1).dayOfWeek.value - DayOfWeek.MONDAY.value
-                var date = month.atDay(1).minusDays(firstOffset.toLong())
-                repeat(6) {
+    private fun calendarHeader(month: YearMonth, workouts: Int): View =
+        LinearLayout(activityContext).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val monthTitle =
+                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+            addView(
+                LinearLayout(activityContext).apply {
+                    orientation = LinearLayout.VERTICAL
                     addView(
-                        LinearLayout(activityContext).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            repeat(7) {
-                                val cellDate = date
-                                val isInMonth = YearMonth.from(cellDate) == month
-                                addView(
-                                    FrameLayout(activityContext).apply {
-                                        val dayLabel =
-                                            TextView(activityContext).apply {
-                                                text = cellDate.dayOfMonth.toString()
-                                                textSize = 14f
-                                                gravity = Gravity.CENTER
-                                                importantForAccessibility =
-                                                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                            }
-                                        dayLabel.setTextColor(
-                                            ui.color(if (isInMonth) R.color.cream else R.color.sage)
-                                        )
-                                        val workouts = trainingDays[cellDate].orEmpty()
-                                        val cardioWorkoutIds =
-                                            workouts
-                                                .filter { it.hasCardio(exercisesById) }
-                                                .mapTo(mutableSetOf()) { it.id }
-                                        val workoutCount = workouts.size
-                                        val trained = workoutCount > 0
-                                        contentDescription =
-                                            "$cellDate, ${when (workoutCount) {
-                                0 -> "no workout"
-                                1 -> "workout completed"
-                                else -> "$workoutCount workouts completed"
-                            }}" +
-                                                if (cardioWorkoutIds.isEmpty()) ""
-                                                else
-                                                    ", ${cardioWorkoutIds.size} workout${if (cardioWorkoutIds.size == 1) "" else "s"} with cardio"
-                                        if (trained || cellDate == today) {
-                                            dayLabel.textSize = 16f
-                                            dayLabel.setTypeface(dayLabel.typeface, Typeface.BOLD)
-                                        }
-                                        addView(
-                                            dayLabel,
-                                            FrameLayout.LayoutParams(
-                                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                            ),
-                                        )
-                                        if (cardioWorkoutIds.isNotEmpty()) {
-                                            addView(
-                                                ImageView(activityContext).apply {
-                                                    setImageResource(R.drawable.ic_cardio)
-                                                    importantForAccessibility =
-                                                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                                },
-                                                FrameLayout.LayoutParams(ui.dp(12), ui.dp(12))
-                                                    .apply {
-                                                        gravity = Gravity.BOTTOM or Gravity.START
-                                                        marginStart = ui.dp(2)
-                                                        bottomMargin = ui.dp(2)
-                                                    },
-                                            )
-                                        }
-                                        if (trained) {
-                                            dayLabel.setTextColor(ui.color(R.color.charcoal))
-                                            elevation = 0f
-                                            isFocusable = true
-                                            setOnClickListener {
-                                                if (workouts.size == 1) {
-                                                    onOpenWorkout(workouts.single())
-                                                } else {
-                                                    AlertDialog.Builder(activityContext)
-                                                        .setTitle(
-                                                            DateFormat.getDateInstance(
-                                                                    DateFormat.MEDIUM
-                                                                )
-                                                                .format(
-                                                                    Date(workouts.first().startedAt)
-                                                                )
-                                                        )
-                                                        .setAdapter(
-                                                            calendarWorkoutAdapter(
-                                                                workouts,
-                                                                cardioWorkoutIds,
-                                                            )
-                                                        ) { _, index ->
-                                                            onOpenWorkout(workouts[index])
-                                                        }
-                                                        .show()
-                                                }
-                                            }
-                                        }
-                                        background =
-                                            GradientDrawable().apply {
-                                                shape = GradientDrawable.RECTANGLE
-                                                cornerRadius = ui.dp(2).toFloat()
-                                                setColor(
-                                                    if (trained) ui.color(R.color.coral)
-                                                    else Color.TRANSPARENT
-                                                )
-                                                if (cellDate == today) {
-                                                    setStroke(ui.dp(1), ui.color(R.color.sage))
-                                                }
-                                            }
-                                    },
-                                    LinearLayout.LayoutParams(0, ui.dp(36), 1f).apply {
-                                        marginStart = ui.dp(2)
-                                        marginEnd = ui.dp(2)
-                                        topMargin = ui.dp(2)
-                                        bottomMargin = ui.dp(2)
-                                    },
-                                )
-                                date = date.plusDays(1)
-                            }
+                        ui.titleText(monthTitle).apply {
+                            textSize = 25f
+                            isAccessibilityHeading = true
                         }
                     )
+                    addView(
+                        ui.metaText(
+                            activityContext.resources.getQuantityString(
+                                R.plurals.calendar_workouts_logged,
+                                workouts,
+                                workouts,
+                            )
+                        )
+                    )
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(
+                monthButton("‹", "Previous month", -1),
+                LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginStart = ui.dp(6) },
+            )
+            addView(
+                monthButton("›", "Next month", 1),
+                LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginStart = ui.dp(6) },
+            )
+        }
+
+    private fun monthButton(label: String, description: String, offset: Long): View =
+        ui.smallButton(label) {
+                calendarMonth = calendarMonth.plusMonths(offset)
+                onMonthChanged()
+            }
+            .apply {
+                contentDescription = description
+                cornerRadius = ui.dp(12)
+                textSize = 24f
+                setPadding(0, 0, 0, 0)
+            }
+
+    private fun calendarDay(
+        day: LocalDate,
+        isInMonth: Boolean,
+        today: LocalDate,
+        workouts: List<WorkoutSession>,
+        cardioWorkoutIds: Set<String>,
+    ): View =
+        FrameLayout(activityContext).apply {
+            val trained = workouts.isNotEmpty()
+            val isToday = day == today
+            val accent = ui.color(R.color.coral)
+            val cream = ui.color(R.color.cream)
+            val surface = ui.color(R.color.charcoal_light)
+            val workoutCount =
+                when (workouts.size) {
+                    0 -> "no workout"
+                    1 -> "workout completed"
+                    else -> "${workouts.size} workouts completed"
+                }
+            val cardioCount = cardioWorkoutIds.size
+            val cardio =
+                when (cardioCount) {
+                    0 -> ""
+                    1 -> ", 1 workout with cardio"
+                    else -> ", $cardioCount workouts with cardio"
+                }
+            contentDescription = "$day, $workoutCount$cardio"
+            if (isToday) stateDescription = activityContext.getString(R.string.today)
+
+            background =
+                GradientDrawable().apply {
+                    cornerRadius = ui.dp(9).toFloat()
+                    setColor(
+                        when {
+                            trained -> accent
+                            isToday -> ColorUtils.blendARGB(surface, accent, 0.19f)
+                            isInMonth -> ColorUtils.setAlphaComponent(cream, 16)
+                            else -> Color.TRANSPARENT
+                        }
+                    )
+                    if (isToday) setStroke(ui.dp(1), if (trained) cream else accent)
+                }
+            addView(
+                TextView(activityContext).apply {
+                    text = day.dayOfMonth.toString()
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    setTextColor(
+                        when {
+                            trained -> ui.color(R.color.charcoal)
+                            isToday -> accent
+                            isInMonth && day <= today -> cream
+                            isInMonth -> ui.color(R.color.sage)
+                            else -> ColorUtils.blendARGB(surface, ui.color(R.color.sage), 0.73f)
+                        }
+                    )
+                    if (trained || isToday) setTypeface(typeface, Typeface.BOLD)
+                },
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            if (cardioCount > 0) {
+                addView(
+                    ImageView(activityContext).apply {
+                        setImageResource(R.drawable.ic_cardio)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    FrameLayout.LayoutParams(ui.dp(11), ui.dp(11), Gravity.BOTTOM or Gravity.START)
+                        .apply {
+                            marginStart = ui.dp(3)
+                            bottomMargin = ui.dp(3)
+                        },
+                )
+            }
+            if (trained) {
+                isFocusable = true
+                setOnClickListener {
+                    if (workouts.size == 1) {
+                        onOpenWorkout(workouts.single())
+                    } else {
+                        AlertDialog.Builder(activityContext)
+                            .setTitle(
+                                DateFormat.getDateInstance(DateFormat.MEDIUM)
+                                    .format(Date(workouts.first().startedAt))
+                            )
+                            .setAdapter(calendarWorkoutAdapter(workouts, cardioWorkoutIds)) {
+                                _,
+                                index ->
+                                onOpenWorkout(workouts[index])
+                            }
+                            .show()
+                    }
                 }
             }
-            .apply { contentDescription = "Workout calendar" }
-    }
+        }
 
     private fun calendarWorkoutAdapter(
         workouts: List<WorkoutSession>,

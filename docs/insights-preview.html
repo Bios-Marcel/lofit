@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Insights · LoFit</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 100%/1.5 Inter, system-ui, sans-serif;
+      color: #f5f0e6;
+      background: #171a1a;
+      --surface: #242828;
+      --inset: #1d2020;
+      --line: #3c4241;
+      --muted: #b8bdb7;
+      --coral: #e8755e;
+      --sage: #8ea89b;
+      font-variant-numeric: tabular-nums;
+    }
+
+    * { box-sizing: border-box; }
+    body, h1, h2, p, figure, dl, dd { margin: 0; }
+    [hidden] { display: none !important; }
+
+    .wrap {
+      width: min(100% - 2 * clamp(1rem, 4vw, 2.5rem), 68rem);
+      margin-inline: auto;
+    }
+
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar .wrap {
+      display: flex;
+      min-height: 4.5rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-size: 1.25rem;
+      font-weight: 750;
+      letter-spacing: -.05em;
+    }
+    .brand-mark {
+      display: flex;
+      width: 2rem;
+      height: 2rem;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+      background: var(--surface);
+    }
+    .brand-mark span {
+      width: 3px;
+      height: 7px;
+      border-radius: 2px;
+      background: var(--coral);
+      transform: rotate(-37deg) translateY(var(--offset, 0));
+    }
+    .brand-mark span:nth-child(2) { height: 12px; --offset: 1px; }
+    .brand-mark span:nth-child(3) { height: 4px; background: var(--sage); }
+    .brand-mark span:nth-child(4) { height: 12px; --offset: -1px; }
+
+    .sample-picker { display: flex; align-items: center; gap: .75rem; }
+    .sample-picker > span { color: var(--muted); font-size: .75rem; }
+    .segments {
+      display: inline-grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: .25rem;
+      padding: .25rem;
+      border: 1px solid var(--line);
+      border-radius: .8rem;
+      background: var(--inset);
+    }
+    .segments label { position: relative; }
+    .segments span {
+      display: grid;
+      min-height: 2.75rem;
+      padding-inline: .95rem;
+      place-items: center;
+      border-radius: .55rem;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: .86rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .samples span { min-height: 2.25rem; padding-inline: .55rem; font-size: .75rem; }
+    .segments label:hover span { background: var(--surface); color: #f5f0e6; }
+    .segments input:checked + span { background: var(--coral); color: #171a1a; }
+    .samples input:checked + span { background: #3c4241; color: #f5f0e6; }
+    .segments input:focus-visible + span { outline: 2px solid #f5f0e6; outline-offset: -3px; }
+    .segments input:checked:focus-visible + span { outline-color: #171a1a; }
+    .samples input:checked:focus-visible + span { outline-color: #f5f0e6; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    main { padding-block: clamp(1.75rem, 4vw, 3.25rem) 2.5rem; }
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.125rem;
+      margin-bottom: 1.5rem;
+    }
+    h1 {
+      font-size: clamp(2.5rem, 6vw, 3.75rem);
+      font-weight: 750;
+      letter-spacing: -.065em;
+      line-height: 1.05;
+    }
+    #period { margin-top: .55rem; color: var(--muted); font-size: .9rem; }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      min-width: 0;
+      padding: clamp(1rem, 2.5vw, 1.625rem);
+      border: 1px solid var(--line);
+      border-radius: 1.25rem;
+      background: var(--surface);
+    }
+    h2 { font-size: 1.35rem; letter-spacing: -.035em; line-height: 1.25; }
+    .training {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(13rem, 2fr) minmax(0, 3fr);
+      gap: 1.5rem 2rem;
+    }
+    .training-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .65rem;
+      margin-top: 1.25rem;
+    }
+    .training-stats > div {
+      padding: .85rem clamp(.8rem, 1.5vw, 1rem);
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      background: var(--inset);
+    }
+    dt, .meta { color: var(--muted); font-size: .8125rem; }
+    .training-stats dd {
+      margin-top: .3rem;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 720;
+      letter-spacing: -.065em;
+      line-height: 1.15;
+    }
+    #workout-count { color: var(--coral); }
+
+    figcaption, .coverage-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .5rem;
+      font-size: .85rem;
+      font-weight: 650;
+    }
+    figcaption .meta { font-weight: 450; }
+    .chart {
+      display: grid;
+      grid-template-columns: 1.125rem minmax(0, 1fr);
+      column-gap: .5rem;
+      margin-top: 1.125rem;
+      font-size: .7rem;
+      color: var(--muted);
+    }
+    .chart-axis {
+      display: flex;
+      height: 6rem;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: end;
+      line-height: 0;
+    }
+    .chart-plot { position: relative; min-width: 0; }
+    .chart-grid {
+      position: absolute;
+      inset: 0 0 auto;
+      display: flex;
+      height: 6rem;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .chart-grid span { border-top: 1px dashed var(--line); }
+    .chart-grid span:last-child { border-top-style: solid; }
+    .chart-buckets {
+      position: relative;
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: clamp(.24rem, .9vw, .65rem);
+    }
+    .bar-slot { position: relative; display: grid; height: 6rem; align-items: end; }
+    .bar {
+      display: block;
+      width: min(68%, 3.5rem);
+      height: var(--bar-height);
+      min-height: 2px;
+      justify-self: center;
+      border-radius: .28rem .28rem 0 0;
+      background: var(--coral);
+    }
+    .bar-slot:hover .bar { background: #f29a88; }
+    .bar-slot[data-count="0"] .bar { background: var(--line); }
+    .bucket-label {
+      position: relative;
+      left: 50%;
+      display: block;
+      width: max-content;
+      margin-top: .5rem;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    .chart-buckets[data-buckets="12"] > :first-child .bucket-label { left: 0; transform: none; }
+    .chart-buckets[data-buckets="12"] > :last-child .bucket-label { left: 100%; transform: translateX(-100%); }
+    .chart-empty {
+      position: absolute;
+      inset: 0 0 auto;
+      display: grid;
+      height: 6rem;
+      place-items: center;
+      pointer-events: none;
+    }
+    .chart-empty span {
+      padding: .3rem .6rem;
+      border-radius: .4rem;
+      background: var(--surface);
+      font-size: .8125rem;
+    }
+
+    .nutrition h2, .weight-trend h2 { margin-bottom: 1rem; }
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .25rem;
+      padding-block: .8rem 1rem;
+    }
+    .macro-grid dd {
+      margin-top: .25rem;
+      font-size: clamp(1.25rem, 2.65vw, 1.8rem);
+      font-weight: 680;
+      letter-spacing: -.06em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .unit {
+      color: var(--muted);
+      font-size: .72rem;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    .coverage { margin-top: .4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    .coverage-track {
+      height: .4rem;
+      margin-top: .6rem;
+      overflow: hidden;
+      border-radius: 1rem;
+      background: var(--line);
+    }
+    .coverage-track > span { display: block; height: 100%; border-radius: inherit; background: var(--sage); }
+
+    .weight-summary, .weight-dates {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    #latest-weight {
+      font-size: 1.8rem;
+      font-weight: 680;
+      letter-spacing: -.06em;
+      line-height: 1.2;
+    }
+    #weight-chart { grid-template-columns: 2rem minmax(0, 1fr); }
+    #weight-line { position: relative; display: block; width: 100%; height: 6rem; }
+    .weight-dates { margin-top: .5rem; }
+
+    @media (max-width: 58rem) {
+      .dashboard { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 39rem) {
+      .topbar .wrap { min-height: 3.75rem; }
+      .page-header { flex-direction: column; align-items: stretch; }
+      .training { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+      .training-stats { margin-top: .85rem; }
+      .card { border-radius: 1rem; }
+      .macro-grid dd .unit { display: block; margin-top: .15rem; }
+    }
+    @media (max-width: 23rem) {
+      .sample-picker { gap: .4rem; }
+      .brand { gap: .4rem; }
+      .bucket-label { font-size: .65rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        LoFit
+      </div>
+      <div class="sample-picker">
+        <span id="sample-label">Sample data</span>
+        <div class="segments samples" role="group" aria-labelledby="sample-label">
+          <label><input class="visually-hidden" type="radio" name="sample" value="populated" checked><span>Populated</span></label>
+          <label><input class="visually-hidden" type="radio" name="sample" value="sparse"><span>Sparse</span></label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-header">
+      <div>
+        <h1>Insights</h1>
+        <p id="period"></p>
+      </div>
+      <div class="segments" role="group" aria-label="Date range">
+        <label><input class="visually-hidden" type="radio" name="range" value="7"><span>7 days</span></label>
+        <label><input class="visually-hidden" type="radio" name="range" value="28" checked><span>4 weeks</span></label>
+        <label><input class="visually-hidden" type="radio" name="range" value="84"><span>12 weeks</span></label>
+      </div>
+    </div>
+
+    <noscript><p>Enable JavaScript to view the sample insights.</p></noscript>
+    <div class="dashboard" hidden>
+      <section class="card training" aria-labelledby="training-heading">
+        <div>
+          <h2 id="training-heading">Training</h2>
+          <dl class="training-stats">
+            <div><dt>Workouts</dt><dd id="workout-count"></dd></div>
+            <div><dt>Active days</dt><dd id="active-days"></dd></div>
+          </dl>
+        </div>
+        <figure>
+          <figcaption><span>Workout activity</span><span class="meta" id="chart-unit"></span></figcaption>
+          <div class="chart" id="training-chart" role="img">
+            <div class="chart-axis" aria-hidden="true"></div>
+            <div class="chart-plot" aria-hidden="true">
+              <div class="chart-grid"><span></span><span></span><span></span></div>
+              <div class="chart-buckets"></div>
+              <div class="chart-empty" hidden><span>No workouts in this range</span></div>
+            </div>
+          </div>
+        </figure>
+      </section>
+
+      <section class="card nutrition" aria-labelledby="nutrition-heading">
+        <h2 id="nutrition-heading">Nutrition</h2>
+        <p class="meta">Daily averages on logged days</p>
+        <dl class="macro-grid">
+          <div><dt>Calories</dt><dd><span id="calories"></span> <span class="unit">kcal</span></dd></div>
+          <div><dt>Protein</dt><dd><span id="protein"></span> <span class="unit">g</span></dd></div>
+          <div><dt>Carbs</dt><dd><span id="carbs"></span> <span class="unit">g</span></dd></div>
+          <div><dt>Fat</dt><dd><span id="fat"></span> <span class="unit">g</span></dd></div>
+        </dl>
+        <div class="coverage">
+          <div class="coverage-heading"><span>Logging coverage</span><span class="meta" id="coverage-text"></span></div>
+          <div class="coverage-track" aria-hidden="true"><span></span></div>
+        </div>
+      </section>
+
+      <section class="card weight-trend" aria-labelledby="weight-heading">
+        <h2 id="weight-heading">Weight trend</h2>
+        <div id="weight-content">
+          <div class="weight-summary">
+            <p><span class="visually-hidden">Latest weight </span><span id="latest-weight"></span> <span class="unit">kg</span></p>
+            <p class="meta" id="weight-change"></p>
+          </div>
+          <div id="weight-chart" class="chart" role="img">
+            <div class="chart-axis" aria-hidden="true"></div>
+            <div class="chart-plot" aria-hidden="true">
+              <div class="chart-grid"><span></span><span></span><span></span></div>
+              <canvas id="weight-line"></canvas>
+              <div class="weight-dates"><span id="weight-start"></span><span id="weight-end"></span></div>
+            </div>
+          </div>
+        </div>
+        <p id="weight-empty" class="meta" hidden>No weight readings in this range</p>
+      </section>
+    </div>
+  </main>
+
+  <template id="bucket-template">
+    <div><div class="bar-slot"><span class="bar"></span></div><span class="bucket-label"></span></div>
+  </template>
+  <script>
+    const firstDay = Date.UTC(2026, 2, 2);
+    const dayInMilliseconds = 86_400_000;
+    const totalDays = 84;
+    const fullDate = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
+    const shortDate = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+    const weekday = new Intl.DateTimeFormat("en-US", {weekday: "short", timeZone: "UTC"});
+    const wholeNumber = new Intl.NumberFormat("en-US", {maximumFractionDigits: 0});
+    const weightNumber = new Intl.NumberFormat("en-US", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+    const changeNumber = new Intl.NumberFormat("en-US", {signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+    // Sample daily nutrition totals in grams of protein, carbs and fat.
+    const meals = [
+      [134, 224, 67], [151, 261, 70], [141, 212, 65], [135, 243, 73],
+      [156, 268, 69], [146, 235, 74], [160, 253, 76], [144, 217, 72],
+    ];
+    const sparseMeals = {34: [131, 215, 72], 62: [144, 239, 68], 78: [138, 220, 71]};
+    const samples = {
+      populated: {
+        workouts: [
+          1, 0, 1, 0, 1, 0, 0,
+          1, 1, 0, 1, 0, 1, 0,
+          0, 1, 0, 1, 0, 0, 0,
+          1, 0, 1, 1, 0, 1, 0,
+          1, 0, 1, 0, 1, 1, 0,
+          0, 1, 0, 1, 0, 1, 0,
+          1, 0, 1, 0, 1, 1, 0,
+          1, 0, 2, 0, 1, 0, 1,
+          1, 0, 1, 0, 0, 1, 0,
+          1, 0, 1, 0, 1, 1, 0,
+          1, 0, 1, 0, 1, 0, 0,
+          1, 0, 2, 0, 1, 1, 0,
+        ],
+        nutrition: Array.from({length: totalDays}, (_, day) => {
+          if (day % 5 === 1 || day % 11 === 3) return null;
+          return meals[(day + Math.floor(day / 7)) % meals.length];
+        }),
+        // Each entry is [day index, kilograms], ordered oldest to newest.
+        weight: [[4, 81.4], [28, 80.8], [56, 79.7], [77, 78.9], [83, 78.6]],
+      },
+      sparse: {
+        workouts: Array.from({length: totalDays}, (_, day) => Number(day === 50 || day === 67)),
+        nutrition: Array.from({length: totalDays}, (_, day) => sparseMeals[day] ?? null),
+        weight: [[37, 81.7], [78, 81.1]],
+      },
+    };
+
+    const find = (selector) => document.querySelector(selector);
+    const dateFor = (day) => new Date(firstDay + day * dayInMilliseconds);
+    const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+    function renderChartAxis(chart, values) {
+      const ticks = values.map((value) => {
+        const tick = document.createElement("span");
+        tick.textContent = value;
+        return tick;
+      });
+      chart.querySelector(".chart-axis").replaceChildren(...ticks);
+    }
+
+    function renderTraining(start, workouts) {
+      const count = sum(workouts);
+      find("#workout-count").textContent = count;
+      find("#active-days").textContent = workouts.filter(Boolean).length;
+      const daily = workouts.length === 7;
+      const step = daily ? 1 : 7;
+      const buckets = Array.from({length: workouts.length / step}, (_, index) => {
+        const offset = index * step;
+        const date = dateFor(start + offset);
+        const count = sum(workouts.slice(offset, offset + step));
+        return {
+          count,
+          label: (daily ? weekday : shortDate).format(date),
+          detail: `${daily ? "" : "Week of "}${shortDate.format(date)}, ${count} ${count === 1 ? "workout" : "workouts"}`,
+        };
+      });
+      const topTick = Math.max(daily ? 2 : 4, Math.ceil(Math.max(...buckets.map(({count}) => count)) / 2) * 2);
+      find("#chart-unit").textContent = daily ? "Workouts per day" : "Workouts per week";
+      const chart = find("#training-chart");
+      chart.setAttribute("aria-label", count ? buckets.map(({detail}) => detail).join(". ") : "No workouts in this range");
+      chart.querySelector(".chart-empty").hidden = count !== 0;
+      renderChartAxis(chart, [topTick, topTick / 2, 0]);
+
+      const chartBuckets = chart.querySelector(".chart-buckets");
+      const template = find("#bucket-template");
+      const columns = buckets.map(({count, label, detail}, index) => {
+        const column = template.content.cloneNode(true);
+        const slot = column.querySelector(".bar-slot");
+        slot.dataset.count = count;
+        slot.title = detail;
+        slot.style.setProperty("--bar-height", `${100 * count / topTick}%`);
+        const caption = column.querySelector(".bucket-label");
+        if (buckets.length < 12 || index % 3 === 0 || index === buckets.length - 1) {
+          caption.textContent = label;
+        }
+        return column;
+      });
+      chartBuckets.dataset.buckets = buckets.length;
+      chartBuckets.replaceChildren(...columns);
+    }
+
+    function renderNutrition(days, entries) {
+      const logged = entries.filter(Boolean);
+      const totals = [0, 0, 0, 0];
+      for (const [protein, carbs, fat] of logged) {
+        totals[0] += 4 * protein + 4 * carbs + 9 * fat;
+        totals[1] += protein;
+        totals[2] += carbs;
+        totals[3] += fat;
+      }
+      ["calories", "protein", "carbs", "fat"].forEach((metric, index) => {
+        const value = find(`#${metric}`);
+        value.textContent = logged.length ? wholeNumber.format(totals[index] / logged.length) : "—";
+        value.nextElementSibling.hidden = !logged.length;
+      });
+      find("#coverage-text").textContent = `${logged.length} of ${days} days`;
+      find(".coverage-track span").style.width = `${100 * logged.length / days}%`;
+    }
+
+    const weightCanvas = find("#weight-line");
+    let weightPoints = [];
+
+    function drawWeightTrend() {
+      const {width, height} = weightCanvas.getBoundingClientRect();
+      if (!width || !height || !weightPoints.length) return;
+      const pixelRatio = window.devicePixelRatio;
+      weightCanvas.width = Math.round(width * pixelRatio);
+      weightCanvas.height = Math.round(height * pixelRatio);
+      const context = weightCanvas.getContext("2d");
+      context.scale(pixelRatio, pixelRatio);
+      const pointRadius = 3.5;
+      const points = weightPoints.map(([x, y]) => [
+        pointRadius + x * (width - 2 * pointRadius),
+        y * height,
+      ]);
+
+      context.strokeStyle = getComputedStyle(weightCanvas).getPropertyValue("--coral").trim();
+      context.lineWidth = 2;
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(...points[0]);
+      for (const point of points.slice(1)) context.lineTo(...point);
+      context.stroke();
+
+      context.fillStyle = context.strokeStyle;
+      for (const [x, y] of points) {
+        context.beginPath();
+        context.arc(x, y, pointRadius, 0, 2 * Math.PI);
+        context.fill();
+      }
+    }
+
+    function renderWeightTrend(start, entries) {
+      const readings = entries.filter(([day]) => day >= start);
+      find("#weight-content").hidden = !readings.length;
+      find("#weight-empty").hidden = Boolean(readings.length);
+      if (!readings.length) {
+        weightPoints = [];
+        return;
+      }
+
+      const latest = readings.at(-1)[1];
+      find("#latest-weight").textContent = weightNumber.format(latest);
+      const difference = latest - readings[0][1];
+      find("#weight-change").textContent = readings.length === 1
+        ? "One reading"
+        : `${changeNumber.format(difference).replace("-", "−")} kg in this range`;
+      const end = totalDays - 1;
+      find("#weight-start").textContent = shortDate.format(dateFor(start));
+      find("#weight-end").textContent = shortDate.format(dateFor(end));
+
+      const values = readings.map(([, value]) => value);
+      const lower = Math.floor(Math.min(...values) - .15);
+      const upper = Math.ceil(Math.max(...values) + .15);
+      const chart = find("#weight-chart");
+      const details = readings.map(([day, value]) => `${shortDate.format(dateFor(day))}, ${weightNumber.format(value)} kg`);
+      chart.setAttribute("aria-label", `Weight readings. ${details.join(". ")}`);
+      renderChartAxis(chart, [upper, (upper + lower) / 2, lower]);
+      weightPoints = readings.map(([day, value]) => [(day - start) / (end - start), (upper - value) / (upper - lower)]);
+      drawWeightTrend();
+    }
+
+    function render() {
+      const days = Number(find('input[name="range"]:checked').value);
+      const {workouts, nutrition, weight} = samples[find('input[name="sample"]:checked').value];
+      const start = totalDays - days;
+      find("#period").textContent = fullDate.formatRange(dateFor(start), dateFor(totalDays - 1));
+      renderTraining(start, workouts.slice(start));
+      renderNutrition(days, nutrition.slice(start));
+      renderWeightTrend(start, weight);
+    }
+
+    document.querySelectorAll(".segments input").forEach((input) => input.addEventListener("change", render));
+    render();
+    find(".dashboard").hidden = false;
+    new ResizeObserver(drawWeightTrend).observe(weightCanvas);
+  </script>
+</body>
+</html>

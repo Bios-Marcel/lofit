@@ -1,5 +1,6 @@
 package lofit
 
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -15,7 +16,11 @@ internal class StickyExerciseGraph(private val graph: View, private val exercise
     private val scrollLocation = IntArray(2)
 
     init {
-        graph.setBackgroundColor(ContextCompat.getColor(graph.context, R.color.charcoal_light))
+        graph.background =
+            GradientDrawable().apply {
+                cornerRadius = graph.resources.getDimension(R.dimen.lofit_corner_control)
+                setColor(ContextCompat.getColor(graph.context, R.color.charcoal_light))
+            }
         graph.elevation = graph.resources.displayMetrics.density
         // Consume taps over covered set controls; the parent still handles scrolling.
         graph.isClickable = true

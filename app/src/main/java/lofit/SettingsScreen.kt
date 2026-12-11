@@ -43,6 +43,10 @@ internal class SettingsScreen(
     }
 
     fun healthIntegrationChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
+        addHealthConnectToggle(enabled, onChange)
+    }
+
+    private fun LinearLayout.addHealthConnectToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
         addView(
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -91,200 +95,198 @@ internal class SettingsScreen(
     }
 
     fun settingsScreen(): View =
-        ui.page("Settings", "Control how Lofit behaves.") { body ->
+        ui.page("Settings") { body ->
             body.addView(
-                genderChoice(data().biologicalGender) {
-                    data().biologicalGender = it
-                    save()
+                settingsSection("Profile") {
+                    addView(
+                        genderChoice(data().biologicalGender) {
+                            data().biologicalGender = it
+                            save()
+                        }
+                    )
                 }
             )
             body.addView(
-                ui.card {
+                settingsSection("Workouts") {
                     addView(
-                        LinearLayout(activityContext).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            addView(
-                                LinearLayout(activityContext).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    addView(ui.titleText("Sound cues"))
-                                    addView(
-                                        ui.metaText(
-                                            "Play rest and hold sounds. Cues always vibrate."
-                                        )
-                                    )
-                                },
-                                LinearLayout.LayoutParams(
-                                        0,
-                                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        1f,
-                                    )
-                                    .apply {
-                                        marginEnd = ui.dp(12)
-                                    },
-                            )
+                        recordCelebrationsChoice(data().recordCelebrationsEnabled) {
+                            data().recordCelebrationsEnabled = it
+                            save()
+                        }
+                    )
+                    addView(soundCuesCard())
+                    val suggestionOptions = suggestedWorkoutOptions()
+                    addView(
+                        ui.card {
                             addView(
                                 Switch(activityContext).apply {
-                                    isChecked = data().soundCuesEnabled
-                                    textOn = "On"
-                                    textOff = "Off"
-                                    isClickable = true
-                                    isFocusable = true
-                                    minWidth = ui.dp(72)
-                                    textSize = 14f
-                                    contentDescription = "Sound cues"
+                                    text = "Suggested workouts"
+                                    minHeight = ui.dp(48)
+                                    isChecked = data().suggestedWorkoutsEnabled
                                     setOnCheckedChangeListener { _, enabled ->
-                                        data().soundCuesEnabled = enabled
+                                        onSuggestedWorkoutsChanged(enabled)
+                                        suggestionOptions.visibility =
+                                            if (enabled) View.VISIBLE else View.GONE
+                                    }
+                                }
+                            )
+                            addView(ui.metaText("Save workout locations for nearby suggestions."))
+                        }
+                    )
+                    addView(suggestionOptions)
+                }
+            )
+            body.addView(
+                settingsSection("Integrations") {
+                    addView(craneScaleSettings())
+                    addView(healthConnectSettingsCard())
+                    addView(hevySettingsCard())
+                }
+            )
+            body.addView(
+                settingsSection("Data") {
+                    addView(backupSettingsCard())
+                }
+            )
+            body.addView(
+                settingsSection("Advanced") {
+                    addView(
+                        ui.card {
+                            addView(
+                                Switch(activityContext).apply {
+                                    text = "Debug mode"
+                                    minHeight = ui.dp(48)
+                                    isChecked = data().debugMode
+                                    setOnCheckedChangeListener { _, enabled ->
+                                        data().debugMode = enabled
                                         save()
                                     }
                                 }
                             )
                         }
                     )
-                }
-            )
-            body.addView(
-                recordCelebrationsChoice(data().recordCelebrationsEnabled) {
-                    data().recordCelebrationsEnabled = it
-                    save()
-                }
-            )
-            body.addView(craneScaleSettings())
-            body.addView(mcpSettings())
-            val suggestionOptions = suggestedWorkoutOptions()
-            body.addView(
-                ui.card {
-                    addView(
-                        Switch(activityContext).apply {
-                            text = "Suggested workouts"
-                            minHeight = ui.dp(48)
-                            isChecked = data().suggestedWorkoutsEnabled
-                            setOnCheckedChangeListener { _, enabled ->
-                                onSuggestedWorkoutsChanged(enabled)
-                                suggestionOptions.visibility =
-                                    if (enabled) View.VISIBLE else View.GONE
-                            }
-                        }
-                    )
-                    addView(ui.metaText("Save workout locations for nearby suggestions."))
-                }
-            )
-            body.addView(suggestionOptions)
-            body.addView(
-                ui.card {
-                    addView(
-                        Switch(activityContext).apply {
-                            text = "Debug mode"
-                            minHeight = ui.dp(48)
-                            isChecked = data().debugMode
-                            setOnCheckedChangeListener { _, enabled ->
-                                data().debugMode = enabled
-                                save()
-                            }
-                        }
-                    )
-                }
-            )
-            body.addView(hevySettingsCard())
-            body.addView(ui.sectionTitle("Android health integration"))
-            body.addView(
-                healthIntegrationChoice(
-                    data().bodyMetricsEnabled == true,
-                    onHealthChanged,
-                )
-            )
-            body.addView(
-                ui.actionButton("Manage health access", secondary = true) {
-                    try {
-                        activityContext.startActivity(
-                            Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")
-                        )
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(
-                                activityContext,
-                                "Health Connect unavailable",
-                                Toast.LENGTH_SHORT,
-                            )
-                            .show()
-                    } catch (_: SecurityException) {
-                        Toast.makeText(
-                                activityContext,
-                                "Health Connect unavailable",
-                                Toast.LENGTH_SHORT,
-                            )
-                            .show()
-                    }
-                },
-                LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    )
-                    .apply {
-                        bottomMargin = ui.dp(8)
-                    },
-            )
-            body.addView(
-                ui.actionButton("Health data privacy", secondary = true) {
-                    activityContext.startActivity(
-                        Intent(activityContext, HealthPrivacyActivity::class.java)
-                    )
-                }
-            )
-            body.addView(
-                ui.card {
-                    addView(ui.titleText("Backup and restore"))
-                    addView(
-                        ui.actionButton("Create backup", secondary = true, action = onCreateBackup),
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { topMargin = ui.dp(8) },
-                    )
-                    addView(
-                        ui.actionButton(
-                            "Restore backup",
-                            secondary = true,
-                            action = onRestoreBackup,
-                        ),
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { topMargin = ui.dp(8) },
-                    )
+                    addView(mcpSettings())
                 }
             )
         }
+
+    private fun settingsSection(title: String, build: LinearLayout.() -> Unit): View =
+        LinearLayout(activityContext).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                ui.accentText(title).apply {
+                    isAccessibilityHeading = true
+                    setPadding(ui.dp(2), ui.dp(16), 0, ui.dp(8))
+                }
+            )
+            build()
+        }
+
+    private fun soundCuesCard(): View = ui.card {
+        addView(
+            LinearLayout(activityContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    LinearLayout(activityContext).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(ui.titleText("Sound cues"))
+                        addView(ui.metaText("Play rest and hold sounds. Cues always vibrate."))
+                    },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = ui.dp(12)
+                    },
+                )
+                addView(
+                    Switch(activityContext).apply {
+                        isChecked = data().soundCuesEnabled
+                        textOn = "On"
+                        textOff = "Off"
+                        isClickable = true
+                        isFocusable = true
+                        minWidth = ui.dp(72)
+                        textSize = 14f
+                        contentDescription = "Sound cues"
+                        setOnCheckedChangeListener { _, enabled ->
+                            data().soundCuesEnabled = enabled
+                            save()
+                        }
+                    }
+                )
+            }
+        )
+    }
+
+    private fun healthConnectSettingsCard(): View = ui.card {
+        addHealthConnectToggle(data().bodyMetricsEnabled == true, onHealthChanged)
+        addView(
+            ui.actionButton("Manage health access", secondary = true) {
+                try {
+                    activityContext.startActivity(
+                        Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")
+                    )
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                            activityContext,
+                            "Health Connect unavailable",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                } catch (_: SecurityException) {
+                    Toast.makeText(
+                            activityContext,
+                            "Health Connect unavailable",
+                            Toast.LENGTH_SHORT,
+                        )
+                        .show()
+                }
+            },
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(10) },
+        )
+        addView(
+            ui.actionButton("Health data privacy", secondary = true) {
+                activityContext.startActivity(
+                    Intent(activityContext, HealthPrivacyActivity::class.java)
+                )
+            },
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(8) },
+        )
+    }
+
+    private fun backupSettingsCard(): View = ui.card {
+        val padding = ui.dp(16)
+        setPadding(padding, padding, padding, padding)
+        addView(ui.titleText("Backup and restore").apply { isAccessibilityHeading = true })
+        addView(
+            ui.actionButton("Create backup", secondary = true, action = onCreateBackup),
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(14) },
+        )
+        addView(
+            ui.actionButton("Restore backup", secondary = true, action = onRestoreBackup),
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(10) },
+        )
+    }
 
     private fun suggestedWorkoutOptions(): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (data().suggestedWorkoutsEnabled) View.VISIBLE else View.GONE
-            addView(
-                ui.card {
-                    val label = "Suggested workout sets"
-                    addView(ui.titleText(label))
-                    addView(
-                        ui.numberField(DEFAULT_SUGGESTED_WORKOUT_SETS.toString()).apply {
-                            contentDescription = label
-                            setText(data().suggestedWorkoutSets.toString())
-                            doAfterTextChanged {
-                                val sets = it.toString().toIntOrNull()
-                                if (sets == null || sets < 1) {
-                                    error = "Enter a positive whole number"
-                                } else {
-                                    error = null
-                                    if (sets != data().suggestedWorkoutSets) {
-                                        data().suggestedWorkoutSets = sets
-                                        save()
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-            )
             addView(
                 ui.card {
                     val label = "Suggested workout lookback"
@@ -305,6 +307,30 @@ internal class SettingsScreen(
                                     }
                                 } else {
                                     error = "Use a duration like 3d, 4w, or 1m"
+                                }
+                            }
+                        }
+                    )
+                }
+            )
+            addView(
+                ui.card {
+                    val label = "Suggested workout sets"
+                    addView(ui.titleText(label))
+                    addView(
+                        ui.numberField(DEFAULT_SUGGESTED_WORKOUT_SETS.toString()).apply {
+                            contentDescription = label
+                            setText(data().suggestedWorkoutSets.toString())
+                            doAfterTextChanged {
+                                val sets = it.toString().toIntOrNull()
+                                if (sets == null || sets < 1) {
+                                    error = "Enter a positive whole number"
+                                } else {
+                                    error = null
+                                    if (sets != data().suggestedWorkoutSets) {
+                                        data().suggestedWorkoutSets = sets
+                                        save()
+                                    }
                                 }
                             }
                         }

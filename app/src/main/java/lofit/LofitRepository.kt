@@ -92,6 +92,9 @@ class LofitRepository(private val context: Context) {
 
     fun latestBodyWeight(): BodyWeightMeasurement? = BodyStore(context).use { it.latestWeight() }
 
+    internal fun bodyWeightsBetween(start: Long, endExclusive: Long): List<BodyWeightMeasurement> =
+        BodyStore(context).use { it.weightsBetween(start, endExclusive) }
+
     fun saveBodyWeight(workout: WorkoutSession, kilograms: Double) {
         val weight = roundBodyWeight(kilograms)
         require(weight > 0) { "Enter a positive body weight" }

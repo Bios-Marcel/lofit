@@ -270,7 +270,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
 
     fun dailyTotals(day: LocalDate): FoodAmounts? = dailyTotalsBetween(day, day)[day]
 
-    private fun dailyTotalsBetween(start: LocalDate?, end: LocalDate): Map<LocalDate, FoodAmounts> {
+    fun dailyTotalsBetween(start: LocalDate?, end: LocalDate): Map<LocalDate, FoodAmounts> {
         val sums = metrics.joinToString { "SUM(${it.name}) AS ${it.name}" }
         val macroCalories =
             FoodMetric.energySources.joinToString(" + ") {

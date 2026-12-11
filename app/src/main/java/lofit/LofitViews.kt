@@ -31,6 +31,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import androidx.viewpager.widget.PagerAdapter
@@ -202,9 +203,15 @@ internal class LofitViews(
                 )
             }
 
-    fun card(horizontalPadding: Int = 10, build: LinearLayout.() -> Unit): View =
+    fun card(
+        horizontalPadding: Int = 10,
+        cornerRadius: Int? = null,
+        build: LinearLayout.() -> Unit,
+    ): View =
         MaterialCardView(activityContext).apply {
-            radius = dp(3).toFloat()
+            radius =
+                cornerRadius?.let { dp(it).toFloat() }
+                    ?: resources.getDimension(R.dimen.lofit_corner_card)
             cardElevation = 0f
             strokeWidth = 0
             setCardBackgroundColor(color(R.color.charcoal_light))
@@ -230,6 +237,34 @@ internal class LofitViews(
         pagerLayout: LinearLayout.LayoutParams,
         onPageChanged: (Int) -> Unit,
     ): View = card {
+        addPages(description, items, selectedPage, pagerLayout, onPageChanged)
+        setPadding(paddingLeft, paddingTop, paddingRight, dp(6))
+    }
+
+    fun pagedContent(
+        description: String,
+        items: List<Pair<String, () -> View>>,
+        selectedPage: Int,
+        onPageChanged: (Int) -> Unit,
+    ): View =
+        LinearLayout(activityContext).apply {
+            orientation = LinearLayout.VERTICAL
+            addPages(
+                description,
+                items,
+                selectedPage,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+                onPageChanged,
+            )
+        }
+
+    private fun LinearLayout.addPages(
+        description: String,
+        items: List<Pair<String, () -> View>>,
+        selectedPage: Int,
+        pagerLayout: LinearLayout.LayoutParams,
+        onPageChanged: (Int) -> Unit,
+    ) {
         val pages = items.map { FrameLayout(activityContext) }
         fun loadPage(position: Int) {
             val page = pages[position]
@@ -255,7 +290,11 @@ internal class LofitViews(
                         override fun instantiateItem(container: ViewGroup, position: Int): Any =
                             pages[position].also { container.addView(it) }
 
-                        override fun destroyItem(container: ViewGroup, position: Int, item: Any) {
+                        override fun destroyItem(
+                            container: ViewGroup,
+                            position: Int,
+                            item: Any,
+                        ) {
                             container.removeView(item as View)
                         }
 
@@ -318,7 +357,6 @@ internal class LofitViews(
             }
         )
         selectPage(selectedPage)
-        setPadding(paddingLeft, paddingTop, paddingRight, dp(6))
     }
 
     fun insetCardLayoutParams() =
@@ -499,7 +537,7 @@ internal class LofitViews(
                 textSize = 30f
                 gravity = Gravity.CENTER
                 setTextColor(color(R.color.cream))
-                setBackgroundColor(color(R.color.coral_dark))
+                background = roundedBackground(R.color.coral_dark)
                 contentDescription = "${exercise.name} placeholder image"
             }
     }
@@ -638,7 +676,8 @@ internal class LofitViews(
                             contentDescription = choice.description
                             if (isSelected) {
                                 backgroundTintList = ColorStateList.valueOf(color(R.color.coral))
-                                setTextColor(color(R.color.white))
+                                setTextColor(color(R.color.charcoal))
+                                setTypeface(typeface, Typeface.BOLD)
                             }
                         },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -721,21 +760,21 @@ internal class LofitViews(
             isAllCaps = false
             textSize = 14f
             letterSpacing = 0f
-            setTypeface(typeface, Typeface.NORMAL)
-            cornerRadius = dp(3)
+            setTypeface(typeface, if (secondary) Typeface.NORMAL else Typeface.BOLD)
+            cornerRadius = resources.getDimensionPixelSize(R.dimen.lofit_corner_control)
             elevation = 0f
             stateListAnimator = null
             insetTop = 0
             insetBottom = 0
             strokeWidth = 0
             minHeight = dp(46)
-            if (secondary) {
-                backgroundTintList = ColorStateList.valueOf(color(R.color.charcoal_surface_high))
-                setTextColor(color(R.color.cream))
-            } else {
-                backgroundTintList = ColorStateList.valueOf(color(R.color.coral))
-                setTextColor(color(R.color.white))
-            }
+            val enabledText = color(if (secondary) R.color.cream else R.color.charcoal)
+            val enabledFill = color(if (secondary) R.color.charcoal_surface_high else R.color.coral)
+            val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
+            backgroundTintList =
+                ColorStateList(states, intArrayOf(color(R.color.charcoal_input), enabledFill))
+            setTextColor(ColorStateList(states, intArrayOf(color(R.color.sage), enabledText)))
+            rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(enabledText, 32))
             setOnClickListener {
                 action()
                 if (keepVisibleAfterClick) {
@@ -1073,11 +1112,14 @@ internal class LofitViews(
         }
 
     private fun fieldBackground(focused: Boolean) =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(3).toFloat()
-            setColor(color(R.color.charcoal_input))
+        roundedBackground(R.color.charcoal_input).apply {
             if (focused) setStroke(dp(1), color(R.color.coral))
+        }
+
+    fun roundedBackground(colorRes: Int, radiusRes: Int = R.dimen.lofit_corner_control) =
+        GradientDrawable().apply {
+            cornerRadius = activityContext.resources.getDimension(radiusRes)
+            setColor(color(colorRes))
         }
 
     fun toggleTint() = activityContext.getColorStateList(R.color.toggle_tint)

@@ -60,7 +60,7 @@ internal class PlannedSetViews(
             else ui.formatInteger(plannedSet.reps)
         return LinearLayout(activityContext).apply {
             orientation = LinearLayout.VERTICAL
-            if (completed) setBackgroundColor(ui.color(R.color.done_green))
+            if (completed) background = ui.roundedBackground(R.color.done_green)
             val setNumber =
                 if (readOnly)
                     readOnlySetField(

@@ -1,14 +1,11 @@
 package lofit
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -37,8 +34,8 @@ internal class FoodDailyTotalsView(
         val amounts = totals ?: emptyList<FoodAmounts>().foodTotals()
         addTileRow(
             listOf(
-                gauge(calories, calories.valueIn(amounts), goals.calories?.toDouble()),
-                gauge(
+                goalTile(calories, calories.valueIn(amounts), goals.calories?.toDouble()),
+                goalTile(
                     protein,
                     protein.valueIn(amounts),
                     goals.protein?.toDouble() ?: defaultProteinGoal,
@@ -51,16 +48,25 @@ internal class FoodDailyTotalsView(
                 limitGauge(sugar, sugar.valueIn(amounts), goals.sugarLimit),
             )
         )
-        addView(ui.sectionTitle("Other totals"))
+        addView(
+            ui.titleText("Other totals").apply {
+                textSize = 14f
+                isAccessibilityHeading = true
+                setPadding(0, ui.dp(3), 0, ui.dp(5))
+            }
+        )
+        val configuration = resources.configuration
+        val columns =
+            if (configuration.screenWidthDp >= 320 && configuration.fontScale <= 1.2f) 3 else 2
         FoodMetric.entries
             .filter { it != calories && it != protein && it != salt && it != sugar }
-            .chunked(2)
+            .chunked(columns)
             .forEach { row ->
                 addTileRow(
                     row.map { metric ->
                         tile(metric).apply {
                             addView(metricLabel(metric))
-                            addView(ui.titleText(metric.format(metric.valueIn(amounts))))
+                            addView(amountText(metric, metric.valueIn(amounts), 17f))
                         }
                     }
                 )
@@ -80,7 +86,7 @@ internal class FoodDailyTotalsView(
                     )
                 }
             },
-            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(8) },
+            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(6) },
         )
     }
 
@@ -89,61 +95,73 @@ internal class FoodDailyTotalsView(
             orientation = VERTICAL
             background =
                 GradientDrawable().apply {
-                    cornerRadius = ui.dp(12).toFloat()
+                    cornerRadius = ui.dp(16).toFloat()
                     setColor(ColorUtils.blendARGB(surface, metric.graphColor, 0.10f))
                 }
-            setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+            setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7))
+        }
+
+    private fun caption(text: String) =
+        ui.metaText(text).apply {
+            includeFontPadding = false
+            setPadding(0, 0, 0, 0)
         }
 
     private fun metricLabel(metric: FoodMetric) =
-        ui.metaText(metric.label).apply { setTextColor(metric.graphColor) }
+        caption(metric.label).apply { setTextColor(metric.graphColor) }
+
+    private fun amountText(metric: FoodMetric, amount: Double, size: Float) =
+        ui.titleText(metric.format(amount)).apply {
+            textSize = size
+            includeFontPadding = false
+        }
 
     private fun trackColor(metric: FoodMetric) =
         ColorUtils.blendARGB(surface, metric.graphColor, 0.28f)
 
-    private fun gauge(metric: FoodMetric, amount: Double, goal: Double?) =
+    private fun goalTile(metric: FoodMetric, amount: Double, goal: Double?) =
         tile(metric).apply {
-            val progress = goal?.let { amount / it }
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(metricLabel(metric).apply { gravity = Gravity.CENTER })
-            addView(
-                FrameLayout(context).apply {
-                    addView(
-                        FoodGoalArcView(
-                            context,
-                            metric.graphColor,
-                            trackColor(metric),
-                            ui.dp(8).toFloat(),
-                            (progress ?: 0.0).coerceIn(0.0, 1.0).toFloat(),
-                        ),
-                        MATCH_PARENT,
-                        MATCH_PARENT,
-                    )
-                    if (progress != null) {
+            addView(metricLabel(metric))
+            addView(amountText(metric, amount, 22f))
+            if (goal != null) {
+                val fraction = amount / goal
+                addView(progressBar(metric, fraction, metric.graphColor))
+                addView(
+                    LinearLayout(context).apply {
+                        isBaselineAligned = false
                         addView(
-                            ui.metaText(percent.format(progress)).apply {
-                                gravity = Gravity.CENTER
+                            caption("Goal ${metric.format(goal)}"),
+                            LayoutParams(0, WRAP_CONTENT, 1f),
+                        )
+                        addView(
+                            caption(percent.format(fraction)).apply {
                                 setTextColor(metric.graphColor)
-                            },
-                            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM),
+                                setPadding(ui.dp(4), paddingTop, paddingRight, paddingBottom)
+                            }
                         )
                     }
-                },
-                LayoutParams(MATCH_PARENT, ui.dp(66)).apply { topMargin = ui.dp(4) },
-            )
-            addView(ui.titleText(metric.format(amount)).apply { gravity = Gravity.CENTER })
-            addView(
-                ui.metaText(goal?.let { "Goal ${metric.format(it)}" } ?: "No goal").apply {
-                    gravity = Gravity.CENTER
-                }
-            )
-            if (goal != null) {
-                addView(
-                    ui.metaText(metric.balanceText(goal - amount, "Goal met")).apply {
-                        gravity = Gravity.CENTER
-                    }
                 )
+                addView(caption(metric.balanceText(goal - amount, "Goal met")))
+            } else {
+                addView(caption("No goal"))
             }
+        }
+
+    private fun progressBar(metric: FoodMetric, fraction: Double, accent: Int) =
+        LinearProgressIndicator(context).apply {
+            isIndeterminate = false
+            trackThickness = ui.dp(4)
+            trackCornerRadius = ui.dp(2)
+            trackColor = trackColor(metric)
+            setIndicatorColor(accent)
+            max = 1000
+            progress = (fraction.coerceIn(0.0, 1.0) * max).roundToInt()
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams =
+                LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = ui.dp(4)
+                    bottomMargin = ui.dp(4)
+                }
         }
 
     private fun FoodMetric.balanceText(remaining: Double, atTarget: String): String {
@@ -169,71 +187,15 @@ internal class FoodDailyTotalsView(
                         metricLabel(metric),
                         LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = ui.dp(8) },
                     )
-                    addView(ui.titleText(metric.format(amount)))
+                    addView(amountText(metric, amount, 17f))
                 }
             )
+            addView(progressBar(metric, fraction, accent))
+            addView(caption("Limit ${formatWeight(limit)} g"))
             addView(
-                LinearProgressIndicator(context).apply {
-                    isIndeterminate = false
-                    trackThickness = ui.dp(8)
-                    trackCornerRadius = ui.dp(4)
-                    trackColor = trackColor(metric)
-                    setIndicatorColor(accent)
-                    max = 1000
-                    progress = (fraction.coerceIn(0.0, 1.0) * max).roundToInt()
-                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                    topMargin = ui.dp(6)
-                    bottomMargin = ui.dp(4)
-                },
-            )
-            addView(ui.metaText("Limit ${formatWeight(limit)} g"))
-            addView(
-                ui.metaText(if (over) balance else "$balance · ${percent.format(fraction)}").apply {
+                caption(if (over) balance else "$balance · ${percent.format(fraction)}").apply {
                     setTextColor(accent)
                 }
-            )
-        }
-    }
-}
-
-private class FoodGoalArcView(
-    context: Context,
-    private val accent: Int,
-    private val track: Int,
-    stroke: Float,
-    private val progress: Float,
-) : View(context) {
-    private val paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-        }
-
-    init {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val x = width / 2f
-        val y = height - paint.strokeWidth / 2f
-        val radius = minOf(x - paint.strokeWidth / 2f, height - paint.strokeWidth)
-        if (radius <= 0) return
-        paint.color = track
-        canvas.drawArc(x - radius, y - radius, x + radius, y + radius, 180f, 180f, false, paint)
-        if (progress > 0) {
-            paint.color = accent
-            canvas.drawArc(
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-                180f,
-                180f * progress,
-                false,
-                paint,
             )
         }
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="lofit_corner_control">12dp</dimen>
+    <dimen name="lofit_corner_card">16dp</dimen>
+    <dimen name="lofit_corner_dialog">20dp</dimen>
+</resources>

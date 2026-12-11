@@ -2,11 +2,14 @@ package lofit
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.ContextCompat
@@ -44,6 +47,14 @@ internal class ExerciseThumbnailView(
     init {
         contentDescription = "$exerciseName illustration"
         scaleType = ImageView.ScaleType.CENTER_CROP
+        val radius = resources.getDimension(R.dimen.lofit_corner_control)
+        outlineProvider =
+            object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
+        clipToOutline = true
         setBackgroundColor(ContextCompat.getColor(context, R.color.coral_dark))
         pictures.cachedThumbnail(imageFile, resource, targetWidth, targetHeight, crop)?.let {
             setImageBitmap(it)

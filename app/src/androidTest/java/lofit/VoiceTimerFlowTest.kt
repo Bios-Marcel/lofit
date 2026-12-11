@@ -294,7 +294,8 @@ class VoiceTimerFlowTest {
             onView(withText("Discard workout")).perform(scrollTo(), click())
             awaitMicrophone(false)
             assertNull(LofitRepository(context).data.activeWorkout)
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             onView(withContentDescription("Start set 1 hold"))
                 .perform(scrollTo(), waitForStableLayout())
             val next = LofitRepository(context).data.activeWorkout!!

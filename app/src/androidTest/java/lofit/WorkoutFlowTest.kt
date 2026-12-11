@@ -18,6 +18,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -50,6 +51,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isSelected
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withHint
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.espresso.util.TreeIterables
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.button.MaterialButton
@@ -396,9 +398,7 @@ class WorkoutFlowTest {
                 onView(withContentDescription("Muscle maps, page 1 of 2"))
                     .perform(scrollTo(), click())
             }
-            checkMaps(chest = 100, triceps = 25)
-            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
             checkMaps(chest = 100, triceps = 25)
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_history)).perform(click())
@@ -447,6 +447,38 @@ class WorkoutFlowTest {
             field.perform(replaceText(""))
             field.perform(replaceText("0"))
             assertEquals(18, LofitRepository(context).data.suggestedWorkoutSets)
+        }
+    }
+
+    @Test
+    fun settings_groupsControlsUnderOrderedHeadings() {
+        val sections =
+            linkedMapOf(
+                "Profile" to listOf("Biological gender"),
+                "Workouts" to listOf("Record celebrations", "Sound cues", "Suggested workouts"),
+                "Integrations" to listOf("Crane scale", "Health Connect", "Hevy export"),
+                "Data" to listOf("Backup and restore"),
+                "Advanced" to listOf("Debug mode", "MCP server"),
+            )
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+            onView(withText(R.string.nav_settings)).perform(click())
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<View>(android.R.id.content)
+                val headings =
+                    TreeIterables.depthFirstViewTraversal(root)
+                        .filterIsInstance<TextView>()
+                        .filter { it.isAccessibilityHeading && it.text.toString() in sections }
+                assertEquals(sections.keys.toList(), headings.map { it.text.toString() })
+                for (heading in headings) {
+                    val options = sections.getValue(heading.text.toString())
+                    val labels =
+                        TreeIterables.depthFirstViewTraversal(heading.parent as View)
+                            .filterIsInstance<TextView>()
+                            .map { it.text.toString() }
+                    assertEquals(options, labels.filter { it in options })
+                }
+            }
         }
     }
 
@@ -583,7 +615,15 @@ class WorkoutFlowTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+            onView(withContentDescription(R.string.home_open_navigation)).perform(click())
+            onView(isAssignableFrom(DrawerLayout::class.java))
+                .perform(
+                    waitUntilMatches(
+                        hasDescendant(
+                            allOf(withText(R.string.nav_workout), isCompletelyDisplayed())
+                        )
+                    )
+                )
             onView(withText(R.string.nav_workout)).check(matches(withText("Home"))).perform(click())
             onView(withText("Ready to move?")).check(doesNotExist())
             listOf(
@@ -591,6 +631,7 @@ class WorkoutFlowTest {
                     R.string.nav_exercises,
                     R.string.nav_records,
                     R.string.nav_history,
+                    R.string.nav_insights,
                     R.string.nav_settings,
                 )
                 .forEach { tab ->
@@ -1108,6 +1149,12 @@ class WorkoutFlowTest {
             )
 
         onView(withContentDescription("Previous month")).perform(click())
+        onView(
+                withText(
+                    context.resources.getQuantityString(R.plurals.calendar_workouts_logged, 1, 1)
+                )
+            )
+            .check(matches(isDisplayed()))
         onView(withContentDescription("${day.minusDays(1)}, no workout"))
             .check(matches(not(isClickable())))
         onView(withContentDescription("$day, workout completed"))
@@ -2380,7 +2427,8 @@ class WorkoutFlowTest {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         try {
-            onView(withText("Start routine")).perform(scrollTo(), click())
+            onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
+            onView(withText("Start")).perform(scrollTo(), click())
             val workout = LofitRepository(context).data.activeWorkout!!
             assertEquals(listOf(3, 1), workout.exercises.map { it.plannedSets.size })
             assertEquals(listOf(45, 20), workout.exercises.map { it.restSecondsOverride })

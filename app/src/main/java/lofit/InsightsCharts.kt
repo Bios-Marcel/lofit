@@ -1,0 +1,199 @@
+package lofit
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.util.TypedValue
+import android.view.View
+import androidx.core.content.ContextCompat
+import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.min
+
+internal abstract class InsightsPlot(
+    context: Context,
+    private val values: List<Double>,
+    private val labels: List<Pair<Float, String>>,
+) : View(context) {
+    protected val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    protected val coral = ContextCompat.getColor(context, R.color.coral)
+    protected val grid = ContextCompat.getColor(context, R.color.charcoal_surface_high)
+    private val muted = ContextCompat.getColor(context, R.color.sage)
+    private val plot = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        paint.textSize =
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP,
+                11f,
+                resources.displayMetrics,
+            )
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = dp(1f)
+        val tickLabels = values.map(::formatWeight)
+        val tickWidth = tickLabels.maxOf { paint.measureText(it) }
+        val textHeight = paint.descent() - paint.ascent()
+        plot.set(
+            tickWidth + dp(10f),
+            textHeight / 2 + dp(4f),
+            width - dp(6f),
+            height - textHeight - dp(10f),
+        )
+        if (plot.width() <= 0f || plot.height() <= 0f) return
+
+        paint.textAlign = Paint.Align.RIGHT
+        values.forEachIndexed { index, value ->
+            val y = yFor(value, plot)
+            paint.color = grid
+            canvas.drawLine(plot.left, y, plot.right, y, paint)
+            paint.color = muted
+            canvas.drawText(
+                tickLabels[index],
+                plot.left - dp(5f),
+                y - (paint.ascent() + paint.descent()) / 2,
+                paint,
+            )
+        }
+
+        paint.textAlign = Paint.Align.LEFT
+        fun labelLeft(fraction: Float, labelWidth: Float): Float =
+            (plot.left + fraction * plot.width() - labelWidth / 2).coerceIn(
+                0f,
+                (width - labelWidth).coerceAtLeast(0f),
+            )
+        val (lastFraction, lastLabel) = labels.last()
+        val lastLabelLeft = labelLeft(lastFraction, paint.measureText(lastLabel))
+        var previousRight = 0f
+        labels.forEachIndexed { index, (fraction, label) ->
+            val labelWidth = paint.measureText(label)
+            val left = labelLeft(fraction, labelWidth)
+            val right = left + labelWidth
+            if (
+                left >= previousRight &&
+                    (index == labels.lastIndex || right + dp(3f) < lastLabelLeft)
+            ) {
+                canvas.drawText(label, left, height - paint.descent() - dp(4f), paint)
+                previousRight = right + dp(3f)
+            }
+        }
+        drawSeries(canvas, plot)
+    }
+
+    protected fun yFor(value: Double, plot: RectF): Float =
+        plot.bottom -
+            ((value - values.first()) / (values.last() - values.first())).toFloat() * plot.height()
+
+    protected fun dp(value: Float): Float = value * resources.displayMetrics.density
+
+    protected abstract fun drawSeries(canvas: Canvas, plot: RectF)
+}
+
+internal class InsightsActivityChart(
+    context: Context,
+    private val period: InsightsPeriod,
+    private val buckets: List<TrainingBucket>,
+) : InsightsPlot(context, activityScale(period, buckets), activityLabels(period, buckets)) {
+    init {
+        contentDescription = "Workout activity"
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        val dates = DateTimeFormatter.ofPattern("d MMM")
+        stateDescription =
+            buckets.joinToString(". ") { bucket ->
+                val start = bucket.start.format(dates)
+                val label = if (period.daysPerBucket == 1) start else "Week of $start"
+                "$label, ${bucket.workouts} ${if (bucket.workouts == 1) "workout" else "workouts"}"
+            }
+    }
+
+    override fun drawSeries(canvas: Canvas, plot: RectF) {
+        val step = plot.width() / buckets.size
+        val halfWidth = min(dp(15f), step * .32f)
+        buckets.forEachIndexed { index, bucket ->
+            paint.color = if (bucket.workouts == 0) grid else coral
+            val center = plot.left + step * (index + .5f)
+            val top = min(yFor(bucket.workouts.toDouble(), plot), plot.bottom - dp(2f))
+            canvas.drawRoundRect(
+                center - halfWidth,
+                top,
+                center + halfWidth,
+                plot.bottom,
+                dp(3f),
+                dp(3f),
+                paint,
+            )
+        }
+    }
+}
+
+internal class InsightsWeightChart(
+    context: Context,
+    private val period: InsightsPeriod,
+    private val readings: List<BodyWeightMeasurement>,
+) : InsightsPlot(context, weightScale(readings), weightLabels(period)) {
+    private val path = Path()
+
+    init {
+        contentDescription = "Body weight trend"
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        val date = DateTimeFormatter.ofPattern("d MMM")
+        stateDescription =
+            readings.joinToString(". ") {
+                "${period.day(it.time).format(date)}, ${formatBodyWeight(it.kilograms)} kg"
+            }
+    }
+
+    override fun drawSeries(canvas: Canvas, plot: RectF) {
+        val radius = dp(3f)
+        val duration = (period.endExclusive - period.startTime).toDouble()
+        fun x(time: Long) =
+            plot.left +
+                radius +
+                ((time - period.startTime) / duration).toFloat() * (plot.width() - 2 * radius)
+
+        path.reset()
+        readings.forEachIndexed { index, reading ->
+            val x = x(reading.time)
+            val y = yFor(reading.kilograms, plot)
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        paint.color = coral
+        paint.strokeWidth = dp(2f)
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.style = Paint.Style.STROKE
+        canvas.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        readings.forEach { canvas.drawCircle(x(it.time), yFor(it.kilograms, plot), radius, paint) }
+    }
+}
+
+private fun activityScale(period: InsightsPeriod, buckets: List<TrainingBucket>): List<Double> {
+    val largest = buckets.maxOf { it.workouts }
+    val upper = (ceil(largest / 2.0) * 2).coerceAtLeast(if (period.daysPerBucket == 1) 2.0 else 4.0)
+    return listOf(0.0, upper / 2, upper)
+}
+
+private fun activityLabels(
+    period: InsightsPeriod,
+    buckets: List<TrainingBucket>,
+): List<Pair<Float, String>> {
+    val date = DateTimeFormatter.ofPattern(if (period.daysPerBucket == 1) "EEE" else "d MMM")
+    return buckets.mapIndexedNotNull { index, bucket ->
+        if (buckets.size == 12 && index % 3 != 0 && index != buckets.lastIndex) null
+        else (index + .5f) / buckets.size to bucket.start.format(date)
+    }
+}
+
+private fun weightScale(readings: List<BodyWeightMeasurement>): List<Double> {
+    val minimum = floor(readings.minOf { it.kilograms } - .15).coerceAtLeast(0.0)
+    val maximum = ceil(readings.maxOf { it.kilograms } + .15)
+    return listOf(minimum, (minimum + maximum) / 2, maximum)
+}
+
+private fun weightLabels(period: InsightsPeriod): List<Pair<Float, String>> {
+    val date = DateTimeFormatter.ofPattern("d MMM")
+    return listOf(0f to period.start.format(date), 1f to period.end.format(date))
+}

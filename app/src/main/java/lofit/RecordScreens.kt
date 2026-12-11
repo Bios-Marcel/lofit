@@ -73,7 +73,7 @@ internal class RecordScreens(
             data().exercises.firstOrNull { it.id == exerciseId } ?: return recordsScreen()
         val trend = data().exerciseTrend(movement.id, span)
         return ui.page(movement.name) { body ->
-            body.addView(ui.trendSpanSelector(TrendSpan.entries, span, onSpanChange))
+            body.addView(ui.trendSpanSelector(TrendSpan.entries, span, onSpanChange = onSpanChange))
             if (trend.series.all { it.points.isEmpty() }) {
                 body.addView(ui.emptyText("No records in this span."))
             } else
