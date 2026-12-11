@@ -831,8 +831,8 @@ internal class LofitViews(
         dialog.show()
     }
 
-    fun titleText(value: String): TextView =
-        TextView(activityContext).apply {
+    fun titleText(value: String, view: TextView = TextView(activityContext)): TextView =
+        view.apply {
             text = value
             textSize = 18f
             setTextColor(color(R.color.cream))

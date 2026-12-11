@@ -182,11 +182,13 @@ internal abstract class CameraActivity : AppCompatActivity() {
     }
 }
 
-internal fun AppCompatActivity.setInsetContent(layout: View) {
+internal fun AppCompatActivity.setInsetContent(layout: View, includeIme: Boolean = false) {
     ViewCompat.setOnApplyWindowInsetsListener(layout) { view, insets ->
         val bars =
             insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    (if (includeIme) WindowInsetsCompat.Type.ime() else 0)
             )
         view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
         insets

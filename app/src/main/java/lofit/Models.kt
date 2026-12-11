@@ -405,6 +405,7 @@ data class AppData(
     var suggestedWorkoutLookback: String = DEFAULT_SUGGESTED_WORKOUT_LOOKBACK,
     var suggestedWorkoutSets: Int = DEFAULT_SUGGESTED_WORKOUT_SETS,
     var suggestedWorkoutsEnabled: Boolean = false,
+    var lockScreenControlsEnabled: Boolean = true,
 ) {
     fun resumeWorkout(
         workoutId: String,

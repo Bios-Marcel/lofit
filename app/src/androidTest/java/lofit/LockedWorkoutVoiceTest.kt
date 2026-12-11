@@ -1,19 +1,27 @@
 package lofit
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.media.AudioManager
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.WindowInsets
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.action.ViewActions.swipeUp
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.After
@@ -72,11 +80,13 @@ class LockedWorkoutVoiceTest {
         await { !microphoneRunning() }
     }
 
-    private fun shell(command: String) {
+    private fun shell(command: String) =
         instrumentation.uiAutomation.executeShellCommand(command).use {
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(it)
+                .bufferedReader()
+                .readText()
+                .trim()
         }
-    }
 
     private fun wake() {
         shell("input keyevent KEYCODE_WAKEUP")
@@ -152,6 +162,177 @@ class LockedWorkoutVoiceTest {
             }
         }
         assertEquals(listOfNotNull(expected), commands)
+    }
+
+    private fun withSwipeLock(test: () -> Unit) {
+        // The isolated test AVDs normally boot without even a swipe keyguard.
+        val enableSwipe = Build.HARDWARE == "ranchu" && shell("locksettings get-disabled") == "true"
+        try {
+            if (enableSwipe) shell("locksettings set-disabled false")
+            test()
+        } finally {
+            if (enableSwipe) shell("locksettings set-disabled true")
+            wake()
+        }
+    }
+
+    private fun sleepAndWakeLocked() {
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        val power = context.getSystemService(PowerManager::class.java)
+        shell("input keyevent KEYCODE_SLEEP")
+        await { !power.isInteractive && background() && keyguard.isKeyguardLocked }
+        shell("input keyevent KEYCODE_WAKEUP")
+        await { power.isInteractive && keyguard.isKeyguardLocked }
+    }
+
+    @Test
+    fun lockedNotificationOpensControlsAfterWorkoutActivityCloses() = withSwipeLock {
+        ActivityScenario.launch(MainActivity::class.java).use { ready() }
+        sleepAndWakeLocked()
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val notification = manager.activeNotifications.single { it.id == 1 }.notification
+        notification.contentIntent.send()
+        onView(withText("Complete Set")).perform(click())
+        onView(withText("Skip")).check(matches(isDisplayed()))
+        assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+        assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
+        onView(withText("Skip")).perform(click())
+        onView(withText("Complete Set")).perform(click())
+        onView(withText("Skip")).perform(click())
+        onView(withText("All sets done")).check(matches(isDisplayed()))
+        onView(withText("Complete Set")).check(matches(withEffectiveVisibility(Visibility.GONE)))
+        onView(withText("Skip")).check(matches(withEffectiveVisibility(Visibility.GONE)))
+        onView(withText("Open workout")).perform(click())
+        await { !background() }
+        onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
+    }
+
+    @Test
+    fun wakingLockedWorkoutOffersSetAndRestControlsWithoutVoice() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.activeWorkout!!.voiceCommandsEnabled = false
+            save()
+        }
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
+            sleepAndWakeLocked()
+            onView(withText("Set 1 of 2")).check(matches(isDisplayed()))
+            onView(withContentDescription("Set 1 weight"))
+                .perform(
+                    click(),
+                    waitUntil("locked keyboard visible") {
+                        it.rootWindowInsets.isVisible(WindowInsets.Type.ime())
+                    },
+                    replaceText("52.5"),
+                )
+            onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("10"))
+            onView(withText("Complete Set")).perform(scrollTo(), click())
+            val stored = LofitRepository(context).data.activeWorkout!!.exercises.single()
+            assertEquals(52.5, stored.sets.single().weightKg, 0.0)
+            assertEquals(10, stored.sets.single().reps)
+            assertEquals(8, stored.plannedSets[1].reps)
+            onView(withText("Rest")).check(matches(isDisplayed()))
+            fun deadline(): Long {
+                var value = 0L
+                instrumentation.runOnMainSync {
+                    value = WorkoutVoiceService.current!!.runtime.session.restEndsAt
+                }
+                return value
+            }
+            val original = deadline()
+            assertTrue(original > SystemClock.elapsedRealtime())
+            onView(withText("+15s")).perform(click())
+            assertEquals(original + 15000, deadline())
+            onView(withText("−15s")).perform(click())
+            assertEquals(original, deadline())
+            onView(withText("Skip")).perform(click())
+            assertEquals(0L, deadline())
+            assertTrue(keyguard.isKeyguardLocked)
+            onView(withText("Complete Set")).check(matches(isDisplayed()))
+            onView(withText("Open workout")).perform(click())
+            await { !keyguard.isKeyguardLocked && !background() }
+            onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
+            onView(withContentDescription("Set 2 done")).check(matches(isNotChecked()))
+        }
+    }
+
+    private fun lockControlsResumed(): Boolean {
+        var visible = false
+        instrumentation.runOnMainSync {
+            visible =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.RESUMED)
+                    .any { it is WorkoutLockActivity }
+        }
+        return visible
+    }
+
+    @Test
+    fun swipeUpDismissesControlsWithoutUnlockingOrLogging() = withSwipeLock {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ready()
+            sleepAndWakeLocked()
+            onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("12"))
+            onView(displayedScrollView()).perform(swipeUp())
+            await { !lockControlsResumed() }
+            assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+            assertTrue(context.getSystemService(PowerManager::class.java).isInteractive)
+            assertTrue(background())
+            wake()
+            await { !background() }
+            onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
+            assertEquals(0, LofitRepository(context).data.activeWorkout!!.setCount())
+        }
+    }
+
+    @Test
+    fun disabledLockControlsLeavePhoneLockedAndNotificationActionsAvailable() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.lockScreenControlsEnabled = false
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ready()
+            sleepAndWakeLocked()
+            assertFalse(lockControlsResumed())
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val notification = manager.activeNotifications.single { it.id == 1 }.notification
+            notification.actions.single { it.title == "Complete Set" }.actionIntent.send()
+            await { LofitRepository(context).data.activeWorkout!!.setCount() == 1 }
+            assertFalse(lockControlsResumed())
+            assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+            wake()
+            await { !background() }
+        }
+    }
+
+    @Test
+    fun lockedTimedSetUsesEditedActiveTimeAndGoal() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.activeWorkout!!.exercises.apply {
+                clear()
+                add(
+                    WorkoutExercise(
+                        exerciseId = "plank",
+                        plannedSets = mutableListOf(PlannedSet(holdSeconds = 30)),
+                    )
+                )
+            }
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ready()
+            sleepAndWakeLocked()
+            onView(withContentDescription("Set 1 Goal time")).perform(replaceText("45"))
+            onView(withContentDescription("Set 1 Active time")).perform(replaceText("42"))
+            onView(withText("Complete Set")).perform(click())
+            val item = LofitRepository(context).data.activeWorkout!!.exercises.single()
+            assertEquals(45, item.plannedSets.single().holdSeconds)
+            assertEquals(42, item.sets.single().holdSeconds)
+            onView(withText("Open workout")).perform(click())
+            await { !background() }
+        }
     }
 
     @Test

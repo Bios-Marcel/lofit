@@ -32,6 +32,40 @@ class WorkoutVoiceSessionTest {
     private val session = WorkoutVoiceSession({ data }, { saves++ }, { now })
 
     @Test
+    fun onlyCurrentUnloggedSetCanBeEditedEvenWithoutVoice() {
+        val workout = data.activeWorkout!!
+        workout.voiceCommandsEnabled = false
+        val draft = first.plannedSets.first().copy(weightKg = 57.5, reps = 9)
+        val later = first.plannedSets.last().copy(reps = 12)
+        assertFalse(session.editCurrentSet("other", draft))
+        assertFalse(session.editCurrentSet(workout.id, later))
+        assertTrue(session.editCurrentSet(workout.id, draft))
+        assertTrue(first.sets.isEmpty())
+        session.apply(
+            VoiceCommand.DONE,
+            session.backgroundTarget(includeManual = true)!!,
+            includeManual = true,
+        )
+        assertEquals(9, first.sets.single().reps)
+        assertEquals(57.5, first.sets.single().weightKg, 0.0)
+        assertFalse(session.editCurrentSet(workout.id, draft.copy(reps = 11)))
+        assertFalse(session.editCurrentSet(workout.id, later))
+        assertEquals(8, first.plannedSets.last().reps)
+    }
+
+    @Test
+    fun staleDraftCannotOverwriteRunningHold() {
+        session.preferredExerciseId = hold.id
+        val draft = hold.plannedSets.single().copy(holdSeconds = 3, actualHoldSeconds = 2)
+        session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
+        now += 5000
+        session.tick()
+        session.editCurrentSet(data.activeWorkout!!.id, draft)
+        assertEquals(10, hold.plannedSets.single().holdSeconds)
+        assertEquals(5, hold.plannedSets.single().actualHoldSeconds)
+    }
+
+    @Test
     fun completesAndAdvancesSetsWithoutViewsAndRejectsStaleTargets() {
         first.plannedSets[0].apply {
             weightKg = 52.5

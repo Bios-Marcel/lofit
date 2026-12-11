@@ -83,6 +83,8 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/workout_file_paths" />
         </provider>
+        <activity android:name=".WorkoutLockActivity" android:exported="false"
+            android:showWhenLocked="true" />
         <activity android:name=".FoodEditorActivity" android:exported="false" />
         <activity android:name=".IngredientCameraActivity" android:exported="false" />
         <activity android:name=".ProgressPhotosActivity" android:exported="false"

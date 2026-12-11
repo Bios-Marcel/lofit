@@ -28,6 +28,7 @@ import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -86,7 +87,6 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_ADD_REST = "lofit.action.ADD_REST"
         const val ACTION_SKIP_REST = "lofit.action.SKIP_REST"
         const val ACTION_COMPLETE_SET = "lofit.action.COMPLETE_SET"
-        const val ACTION_OPEN_WORKOUT = "lofit.action.OPEN_WORKOUT"
         const val EXTRA_BACKUP_RESTORED = "lofit.backup.restored"
         const val HISTORY_PAGE_SIZE = 10
     }
@@ -719,6 +719,21 @@ class MainActivity : AppCompatActivity() {
         workoutVoice.onCommand = null
         workoutVoice.onChanged = null
         WorkoutVoiceService.current?.refresh()
+        val workout = repository.data.activeWorkout
+        // Only put controls above the keyguard when the user turned off an open workout.
+        if (
+            repository.data.lockScreenControlsEnabled &&
+                !isFinishing &&
+                !restoringBackup &&
+                currentScreen == Screen.WORKOUT &&
+                route == Route.Root &&
+                workout != null &&
+                workout.completedAt == null &&
+                WorkoutVoiceService.currentRuntime === workoutVoice &&
+                !getSystemService(PowerManager::class.java).isInteractive
+        ) {
+            startActivity(WorkoutLockActivity.intent(this, workout.id))
+        }
         super.onPause()
     }
 

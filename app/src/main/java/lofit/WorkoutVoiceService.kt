@@ -25,6 +25,8 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 
 internal class WorkoutVoiceRuntime(val repository: LofitRepository) {
     val session =
@@ -43,10 +45,6 @@ class WorkoutVoiceService : Service() {
     companion object {
         private const val CHANNEL = "active-workout"
         private const val NOTIFICATION_ID = 1
-        private const val COMPLETE = "lofit.voice.COMPLETE"
-        private const val SKIP = "lofit.voice.SKIP"
-        private const val ADD = "lofit.voice.ADD"
-        private const val SUBTRACT = "lofit.voice.SUBTRACT"
         private var pending: WorkoutVoiceRuntime? = null
         private var stopRequested = false
         internal var current: WorkoutVoiceService? = null
@@ -107,6 +105,10 @@ class WorkoutVoiceService : Service() {
     private var wakeRenewedAt = 0L
     private var notificationAt = 0L
     private var lastNotification: WorkoutVoiceNotificationState? = null
+    private val controls = MutableLiveData<WorkoutVoiceNotificationState?>()
+    internal val lockScreenState: LiveData<WorkoutVoiceNotificationState?>
+        get() = controls
+
     private val releaseFocus = Runnable { audioManager.abandonAudioFocusRequest(audioFocus) }
     private val tick =
         object : Runnable {
@@ -197,6 +199,7 @@ class WorkoutVoiceService : Service() {
                 foregroundType = serviceType()
                 foregroundStarted = true
                 lastNotification = state
+                controls.value = state
                 notificationAt = SystemClock.elapsedRealtime()
             } catch (error: RuntimeException) {
                 runtime.serviceFailed = true
@@ -212,38 +215,54 @@ class WorkoutVoiceService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val target = runtime.session.backgroundTarget(includeManual = true)
-        when (intent?.action) {
-            COMPLETE ->
-                if (
-                    target != null &&
-                        target.done != null &&
-                        target.done.setId == intent.getStringExtra("setId") &&
-                        runtime.repository.data.activeWorkout?.id ==
-                            intent.getStringExtra("workoutId")
-                ) {
-                    applyBackground(VoiceCommand.DONE, target)
-                }
-            SKIP,
-            ADD,
-            SUBTRACT ->
-                if (target?.restEndsAt == intent.getLongExtra("restEndsAt", -1)) {
-                    when (intent.action) {
-                        SKIP -> applyBackground(VoiceCommand.SKIP, target!!)
-                        ADD -> runtime.session.restEndsAt += 15_000
-                        SUBTRACT ->
-                            runtime.session.restEndsAt =
-                                maxOf(
-                                    SystemClock.elapsedRealtime(),
-                                    runtime.session.restEndsAt - 15_000,
-                                )
-                    }
-                    runtime.revision++
-                    runtime.onChanged?.invoke()
+        if (intent != null) {
+            WorkoutControl.entries
+                .firstOrNull { it.action == intent.action }
+                ?.let {
+                    handleControl(
+                        it,
+                        intent.getStringExtra("workoutId"),
+                        intent.getStringExtra("setId"),
+                        intent.getLongExtra("restEndsAt", -1L).takeIf { end -> end > 0L },
+                    )
                 }
         }
         refresh()
         return START_NOT_STICKY
+    }
+
+    internal fun editCurrentSet(workoutId: String, draft: PlannedSet) {
+        if (closed || !runtime.session.editCurrentSet(workoutId, draft)) return
+        runtime.repository.saveDeferred()
+        runtime.revision++
+        controls.value = notificationState()
+    }
+
+    internal fun handleControl(
+        control: WorkoutControl,
+        workoutId: String?,
+        setId: String?,
+        restEndsAt: Long?,
+    ) {
+        if (closed || runtime.repository.data.activeWorkout?.id != workoutId) return
+        val session = runtime.session
+        val target = session.backgroundTarget(includeManual = true) ?: return
+        if (target.restEndsAt != restEndsAt) return
+        if (control == WorkoutControl.COMPLETE) {
+            if (restEndsAt != null || setId == null || target.done?.setId != setId) return
+            applyBackground(VoiceCommand.DONE, target)
+        } else {
+            if (restEndsAt == null) return
+            if (control == WorkoutControl.SKIP) {
+                applyBackground(VoiceCommand.SKIP, target)
+            } else {
+                val adjustment = if (control == WorkoutControl.ADD) 15_000L else -15_000L
+                session.restEndsAt = maxOf(SystemClock.elapsedRealtime(), restEndsAt + adjustment)
+                runtime.revision++
+                runtime.onChanged?.invoke()
+            }
+        }
+        controls.value = notificationState()
     }
 
     internal fun onVoiceCommand(command: VoiceCommand, target: WorkoutVoiceTarget) {
@@ -293,6 +312,7 @@ class WorkoutVoiceService : Service() {
         if (now - notificationAt >= 500) {
             notificationAt = now
             val state = notificationState()
+            if (controls.value != state) controls.value = state
             if (state != lastNotification) {
                 getSystemService(NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, notification(state))
@@ -318,9 +338,9 @@ class WorkoutVoiceService : Service() {
             PendingIntent.getActivity(
                 this,
                 0,
-                Intent(this, MainActivity::class.java)
-                    .setAction("lofit.action.OPEN_WORKOUT")
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                if (state.lockScreenControlsEnabled)
+                    WorkoutLockActivity.intent(this, state.workoutId, fromNotification = true)
+                else openWorkoutIntent(this),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val builder =
@@ -339,7 +359,8 @@ class WorkoutVoiceService : Service() {
                         (runtime.repository.data.activeWorkout?.durationMillis() ?: 0)
                 )
                 .setUsesChronometer(!state.voiceEnabled && state.restEndsAt == null)
-        fun action(name: String, label: String, code: Int) {
+        for (control in state.controls) {
+            val name = control.action
             val intent =
                 Intent(this, WorkoutVoiceService::class.java)
                     .setAction(name)
@@ -350,21 +371,14 @@ class WorkoutVoiceService : Service() {
                     .putExtra("restEndsAt", state.restEndsAt ?: -1)
             builder.addAction(
                 0,
-                label,
+                control.label,
                 PendingIntent.getService(
                     this,
-                    code,
+                    control.requestCode,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
-        }
-        if (state.restEndsAt != null) {
-            action(SUBTRACT, "−15s", 11)
-            action(ADD, "+15s", 12)
-            action(SKIP, "Skip", 13)
-        } else if (state.canComplete) {
-            action(COMPLETE, "Complete Set", 14)
         }
         return builder.build()
     }
@@ -391,6 +405,7 @@ class WorkoutVoiceService : Service() {
     private fun shutdown() {
         if (closed) return
         closed = true
+        controls.value = null
         handler.removeCallbacksAndMessages(null)
         voice.close()
         if (wakeLock.isHeld) wakeLock.release()

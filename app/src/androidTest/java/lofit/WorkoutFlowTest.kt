@@ -445,7 +445,13 @@ class WorkoutFlowTest {
         val sections =
             linkedMapOf(
                 "Profile" to listOf("Biological gender"),
-                "Workouts" to listOf("Record celebrations", "Sound cues", "Suggested workouts"),
+                "Workouts" to
+                    listOf(
+                        "Record celebrations",
+                        "Sound cues",
+                        "Lock screen controls",
+                        "Suggested workouts",
+                    ),
                 "Integrations" to listOf("Crane scale", "Health Connect", "Hevy export"),
                 "Data" to listOf("Backup and restore"),
                 "Advanced" to listOf("Debug mode", "MCP server"),
@@ -465,8 +471,14 @@ class WorkoutFlowTest {
                     val labels =
                         TreeIterables.depthFirstViewTraversal(heading.parent as View)
                             .filterIsInstance<TextView>()
-                            .map { it.text.toString() }
-                    assertEquals(options, labels.filter { it in options })
+                            .filter { it.text.toString() in options }
+                    assertEquals(options, labels.map { it.text.toString() })
+                    if (heading.text.toString() == "Workouts") {
+                        assertEquals(
+                            1,
+                            labels.map { it.textSize to it.typeface.style }.distinct().size,
+                        )
+                    }
                 }
             }
         }
@@ -523,6 +535,11 @@ class WorkoutFlowTest {
             .perform(scrollTo(), click())
             .check(matches(not(isChecked())))
         assertFalse(LofitRepository(context).data.soundCuesEnabled)
+        onView(withText("Lock screen controls"))
+            .perform(scrollTo())
+            .check(matches(isChecked()))
+            .perform(click())
+        assertFalse(LofitRepository(context).data.lockScreenControlsEnabled)
         onView(withContentDescription("Record celebrations"))
             .perform(scrollTo())
             .check(matches(not(isChecked())))
@@ -549,6 +566,9 @@ class WorkoutFlowTest {
             .perform(click())
             .check(matches(not(isChecked())))
         assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+        onView(withText("Lock screen controls"))
+            .perform(scrollTo())
+            .check(matches(not(isChecked())))
         onView(withText("Female")).perform(scrollTo()).check(matches(isChecked()))
         onView(withText("Male")).perform(scrollTo(), click())
         checkMaps(BiologicalGender.MALE)

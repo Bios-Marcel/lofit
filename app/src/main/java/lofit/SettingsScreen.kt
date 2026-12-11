@@ -115,12 +115,29 @@ internal class SettingsScreen(
                         }
                     )
                     addView(soundCuesCard())
+                    addView(
+                        ui.card {
+                            addView(
+                                Switch(activityContext).apply {
+                                    ui.titleText("Lock screen controls", this)
+                                    switchPadding = ui.dp(12)
+                                    minHeight = ui.dp(48)
+                                    isChecked = data().lockScreenControlsEnabled
+                                    setOnCheckedChangeListener { _, enabled ->
+                                        data().lockScreenControlsEnabled = enabled
+                                        save()
+                                    }
+                                }
+                            )
+                        }
+                    )
                     val suggestionOptions = suggestedWorkoutOptions()
                     addView(
                         ui.card {
                             addView(
                                 Switch(activityContext).apply {
-                                    text = "Suggested workouts"
+                                    ui.titleText("Suggested workouts", this)
+                                    switchPadding = ui.dp(12)
                                     minHeight = ui.dp(48)
                                     isChecked = data().suggestedWorkoutsEnabled
                                     setOnCheckedChangeListener { _, enabled ->

@@ -69,6 +69,33 @@ internal class WorkoutVoiceSession(
         return WorkoutVoiceTarget(timer, next, rest).takeIf { next != null || rest != null }
     }
 
+    /** Recheck the target on every edit. A timer or voice command can advance it mid-entry. */
+    fun currentSetForEdit(workoutId: String, setId: String): Pair<WorkoutExercise, PlannedSet>? {
+        if (data().activeWorkout?.id != workoutId) return null
+        val target = backgroundTarget(includeManual = true) ?: return null
+        if (target.restEndsAt != null || target.done?.setId != setId) return null
+        val (item, set) = resolve(target.done) ?: return null
+        if (item.sets.any { it.plannedSetId == set.id }) return null
+        return item to set
+    }
+
+    fun isRunning(setId: String): Boolean =
+        activeHoldPlannedSetId == setId || liveMeasurement.active?.set?.id == setId
+
+    fun editCurrentSet(workoutId: String, draft: PlannedSet): Boolean {
+        val (item, set) = currentSetForEdit(workoutId, draft.id) ?: return false
+        val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return false
+        set.type = draft.type
+        if (exercise.asymmetric) set.side = draft.side
+        if (exercise.weighted) set.weightKg = draft.weightKg
+        if (!exercise.type.tracksDuration) set.reps = draft.reps
+        else if (!isRunning(set.id)) {
+            set.holdSeconds = draft.holdSeconds
+            set.actualHoldSeconds = draft.actualHoldSeconds
+        }
+        return true
+    }
+
     fun apply(
         command: VoiceCommand,
         expected: WorkoutVoiceTarget,

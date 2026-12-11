@@ -45,6 +45,7 @@ internal class PlannedSetViews(
         activeHoldAction: View? = null,
         activeHoldRunning: Boolean = false,
         readOnly: Boolean = false,
+        onWeightReady: (EditText) -> Unit = {},
         onAmountReady: (EditText) -> Unit = {},
         onActiveAmountReady: (EditText) -> Unit = {},
         onIndexUpdaterReady: ((Int) -> Unit) -> Unit = {},
@@ -116,6 +117,7 @@ internal class PlannedSetViews(
                     else
                         ui.decimalField("Weight in kg", signed = true).apply {
                             setText(formatWeight(plannedSet.weightKg))
+                            onWeightReady(this)
                             contentDescription = "Set ${currentSetIndex + 1} weight"
                             setPadding(ui.dp(6), 0, ui.dp(6), 0)
                             doAfterTextChanged { value ->

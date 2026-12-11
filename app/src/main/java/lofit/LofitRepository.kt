@@ -264,6 +264,7 @@ class LofitRepository(private val context: Context) {
             )
             put("activeWorkout", data.activeWorkout?.let(::encodeWorkout) ?: JSONObject.NULL)
             put("soundCuesEnabled", data.soundCuesEnabled)
+            put("lockScreenControlsEnabled", data.lockScreenControlsEnabled)
             put("recordCelebrationsEnabled", data.recordCelebrationsEnabled)
             put("suggestedWorkoutsEnabled", data.suggestedWorkoutsEnabled)
             put("suggestedWorkoutLookback", data.suggestedWorkoutLookback)
@@ -467,6 +468,7 @@ class LofitRepository(private val context: Context) {
                         }
                     },
             soundCuesEnabled = root.getBoolean("soundCuesEnabled"),
+            lockScreenControlsEnabled = root.optBoolean("lockScreenControlsEnabled", true),
             // LEGACY: Saved installs without a record celebration choice remain opted out.
             recordCelebrationsEnabled = root.optBoolean("recordCelebrationsEnabled", false),
             // LEGACY: Older saves have no opt-in for GPS-based workout suggestions.

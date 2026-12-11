@@ -1,15 +1,50 @@
 package lofit
 
+internal enum class WorkoutControl(val label: String, val requestCode: Int) {
+    SUBTRACT("−15s", 11),
+    ADD("+15s", 12),
+    SKIP("Skip", 13),
+    COMPLETE("Complete Set", 14);
+
+    val action: String
+        get() = "lofit.voice.$name"
+}
+
 /** Include action identity as well as visible text when deciding whether to publish again. */
 internal data class WorkoutVoiceNotificationState(
     val title: String,
-    val detail: String,
+    val setLabel: String,
+    val values: String?,
+    val rest: String?,
+    val hold: String?,
     val workoutId: String?,
     val setId: String?,
     val restEndsAt: Long?,
     val canComplete: Boolean,
     val voiceEnabled: Boolean,
-)
+    val lockScreenControlsEnabled: Boolean,
+) {
+    val setText: String
+        get() = if (values == null) setLabel else "$setLabel · $values"
+
+    val detail: String
+        get() = buildList {
+            if (voiceEnabled) add("Voice on")
+            add(setText)
+            if (rest != null) add("Rest $rest")
+            if (hold != null && (voiceEnabled || rest == null)) add("Hold $hold")
+        }
+            .joinToString(" · ")
+
+    val controls: List<WorkoutControl>
+        get() =
+            when {
+                restEndsAt != null ->
+                    listOf(WorkoutControl.SUBTRACT, WorkoutControl.ADD, WorkoutControl.SKIP)
+                canComplete -> listOf(WorkoutControl.COMPLETE)
+                else -> emptyList()
+            }
+}
 
 internal fun WorkoutVoiceSession.notificationState(
     data: AppData,
@@ -33,42 +68,33 @@ internal fun WorkoutVoiceSession.notificationState(
         val elapsed = ((now - holdStartedAt) / 1000).toInt().coerceAtLeast(0)
         formatExerciseTime(elapsed, showSecondsUnit = true)
     }
-    val detail =
-        if (!voiceEnabled) {
-            val setText =
-                when {
-                    item == null -> "Add an exercise to continue"
-                    item.plannedSets.isEmpty() -> "Add a set to continue"
-                    set == null || exercise == null -> "All ${workout?.setCount() ?: 0} sets done"
-                    else -> {
-                        val values = set.notificationValues(exercise).joinToString(" × ")
-                        "Set ${item.plannedSets.indexOf(set) + 1} of ${item.plannedSets.size} · $values"
-                    }
-                }
-            when {
-                rest != null -> "$setText · Rest $rest"
-                hold != null -> "$setText · Hold $hold"
-                else -> setText
+    val setLabel =
+        when {
+            voiceEnabled && (set == null || exercise == null) -> "All sets done"
+            item == null -> "Add an exercise to continue"
+            item.plannedSets.isEmpty() -> "Add a set to continue"
+            set == null || exercise == null -> "All ${workout?.setCount() ?: 0} sets done"
+            else -> {
+                val number = item.plannedSets.indexOf(set) + 1
+                if (voiceEnabled) "Set $number" else "Set $number of ${item.plannedSets.size}"
             }
-        } else
-            buildList {
-                    add("Voice on")
-                    if (set != null && exercise != null) {
-                        add("Set ${item!!.plannedSets.indexOf(set) + 1}")
-                        addAll(set.notificationValues(exercise))
-                    } else add("All sets done")
-                    if (rest != null) add("Rest $rest")
-                    if (hold != null) add("Hold $hold")
-                }
-                .joinToString(" · ")
+        }
+    val values =
+        if (set != null && exercise != null)
+            set.notificationValues(exercise).joinToString(if (voiceEnabled) " · " else " × ")
+        else null
     return WorkoutVoiceNotificationState(
         title = exercise?.name ?: workout?.name ?: "Workout",
-        detail = detail,
+        setLabel = setLabel,
+        values = values,
+        rest = rest,
+        hold = hold,
         workoutId = workout?.id,
         setId = set?.id,
         restEndsAt = target?.restEndsAt,
         canComplete = set != null && item.sets.none { it.plannedSetId == set.id },
         voiceEnabled = voiceEnabled,
+        lockScreenControlsEnabled = data.lockScreenControlsEnabled,
     )
 }
 
