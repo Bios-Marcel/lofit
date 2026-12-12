@@ -2,13 +2,16 @@ package lofit
 
 import android.Manifest
 import android.view.ViewGroup
+import android.widget.Spinner
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +19,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
@@ -124,6 +128,12 @@ class CraneScaleScreensTest {
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
             onView(allOf(withText(R.string.nav_settings), isClickable())).perform(click())
             onView(withText("Select scale")).perform(scrollTo(), click())
+            onView(withText("Scale model")).check(matches(isDisplayed()))
+            val model = onView(isAssignableFrom(Spinner::class.java))
+            model.check { view, _ -> assertEquals(1, (view as Spinner).count) }
+            model.perform(click())
+            onData(equalTo("WH-C06")).inRoot(isPlatformPopup()).perform(click())
+            model.check(matches(withSpinnerText("WH-C06")))
             scenario.onActivity {
                 assertNull(activityScanner.address)
                 activityScanner.reading(selected, 5.0)

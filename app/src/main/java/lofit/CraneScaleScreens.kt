@@ -6,7 +6,9 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 
@@ -189,7 +191,19 @@ internal class CraneScaleScreens(
                 orientation = LinearLayout.VERTICAL
                 setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8))
             }
-        val scanStatus = ui.metaText("Looking for WH-C06 scales…")
+        val modelPicker =
+            Spinner(context, Spinner.MODE_DROPDOWN).apply {
+                id = View.generateViewId()
+                minimumHeight = ui.dp(48)
+                adapter =
+                    ArrayAdapter(context, android.R.layout.simple_spinner_item, listOf("WH-C06"))
+                        .apply {
+                            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                        }
+            }
+        body.addView(ui.fieldLabel("Scale model").apply { labelFor = modelPicker.id })
+        body.addView(modelPicker)
+        val scanStatus = ui.metaText("")
         body.addView(scanStatus)
         val devices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(devices)
@@ -211,7 +225,8 @@ internal class CraneScaleScreens(
             fun scan() {
                 stopScan()
                 val token = generation
-                scanStatus.text = "Looking for WH-C06 scales…"
+                val model = modelPicker.selectedItem
+                scanStatus.text = "Looking for $model scales…"
                 devices.removeAllViews()
                 val seen = mutableSetOf<String>()
                 scanner.start(
@@ -248,7 +263,7 @@ internal class CraneScaleScreens(
                                 stopScan()
                                 scanStatus.text =
                                     if (seen.isEmpty())
-                                        "No scales found. Turn on your WH-C06 and scan again."
+                                        "No scales found. Turn on your $model and scan again."
                                     else "Scan ended · select your scale"
                             }
                         }

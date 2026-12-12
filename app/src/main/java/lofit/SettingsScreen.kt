@@ -46,51 +46,33 @@ internal class SettingsScreen(
         addHealthConnectToggle(enabled, onChange)
     }
 
-    private fun LinearLayout.addHealthConnectToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    private fun LinearLayout.addToggle(
+        title: String,
+        checked: Boolean,
+        description: String = title,
+        onChange: (Boolean) -> Unit,
+    ) {
         addView(
-            LinearLayout(activityContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    ui.titleText("Health Connect"),
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
-                addView(
-                    Switch(activityContext).apply {
-                        isChecked = enabled
-                        minWidth = ui.dp(72)
-                        minHeight = ui.dp(48)
-                        contentDescription = "Android health integration"
-                        setOnCheckedChangeListener { _, checked -> onChange(checked) }
-                    }
-                )
-            }
+            Switch(activityContext).apply {
+                ui.titleText(title, this)
+                contentDescription = description
+                switchPadding = ui.dp(12)
+                minHeight = ui.dp(48)
+                isChecked = checked
+                setOnCheckedChangeListener { _, enabled -> onChange(enabled) }
+            },
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
+    }
+
+    private fun LinearLayout.addHealthConnectToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
+        addToggle("Health Connect", enabled, "Android health integration", onChange)
         addView(ui.metaText("Save weight and average heart rate with workouts."))
     }
 
     fun recordCelebrationsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
-        addView(
-            LinearLayout(activityContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    ui.titleText("Record celebrations"),
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = ui.dp(12)
-                    },
-                )
-                addView(
-                    Switch(activityContext).apply {
-                        isChecked = enabled
-                        minWidth = ui.dp(72)
-                        minHeight = ui.dp(48)
-                        contentDescription = "Record celebrations"
-                        setOnCheckedChangeListener { _, checked -> onChange(checked) }
-                    }
-                )
-            }
-        )
+        addToggle("Record celebrations", enabled, onChange = onChange)
         addView(ui.metaText("Show record popups and play a victory sound."))
     }
 
@@ -117,47 +99,43 @@ internal class SettingsScreen(
                     addView(soundCuesCard())
                     addView(
                         ui.card {
+                            addToggle("Lock screen controls", data().lockScreenControlsEnabled) {
+                                enabled ->
+                                data().lockScreenControlsEnabled = enabled
+                                save()
+                            }
                             addView(
-                                Switch(activityContext).apply {
-                                    ui.titleText("Lock screen controls", this)
-                                    switchPadding = ui.dp(12)
-                                    minHeight = ui.dp(48)
-                                    isChecked = data().lockScreenControlsEnabled
-                                    setOnCheckedChangeListener { _, enabled ->
-                                        data().lockScreenControlsEnabled = enabled
-                                        save()
-                                    }
-                                }
+                                ui.metaText(
+                                    "Complete sets and adjust rest timers without unlocking your phone."
+                                )
                             )
                         }
                     )
                     val suggestionOptions = suggestedWorkoutOptions()
                     addView(
                         ui.card {
-                            addView(
-                                Switch(activityContext).apply {
-                                    ui.titleText("Suggested workouts", this)
-                                    switchPadding = ui.dp(12)
-                                    minHeight = ui.dp(48)
-                                    isChecked = data().suggestedWorkoutsEnabled
-                                    setOnCheckedChangeListener { _, enabled ->
-                                        onSuggestedWorkoutsChanged(enabled)
-                                        suggestionOptions.visibility =
-                                            if (enabled) View.VISIBLE else View.GONE
-                                    }
-                                }
-                            )
+                            addToggle("Suggested workouts", data().suggestedWorkoutsEnabled) {
+                                enabled ->
+                                onSuggestedWorkoutsChanged(enabled)
+                                suggestionOptions.visibility =
+                                    if (enabled) View.VISIBLE else View.GONE
+                            }
                             addView(ui.metaText("Save workout locations for nearby suggestions."))
                         }
                     )
                     addView(suggestionOptions)
                 }
             )
+            val hevySessionFields =
+                LinearLayout(activityContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = if (data().debugMode) View.VISIBLE else View.GONE
+                }
             body.addView(
                 settingsSection("Integrations") {
                     addView(craneScaleSettings())
                     addView(healthConnectSettingsCard())
-                    addView(hevySettingsCard())
+                    addView(hevySettingsCard(hevySessionFields))
                 }
             )
             body.addView(
@@ -169,17 +147,12 @@ internal class SettingsScreen(
                 settingsSection("Advanced") {
                     addView(
                         ui.card {
-                            addView(
-                                Switch(activityContext).apply {
-                                    text = "Debug mode"
-                                    minHeight = ui.dp(48)
-                                    isChecked = data().debugMode
-                                    setOnCheckedChangeListener { _, enabled ->
-                                        data().debugMode = enabled
-                                        save()
-                                    }
-                                }
-                            )
+                            addToggle("Debug mode", data().debugMode) { enabled ->
+                                data().debugMode = enabled
+                                hevySessionFields.visibility =
+                                    if (enabled) View.VISIBLE else View.GONE
+                                save()
+                            }
                         }
                     )
                     addView(mcpSettings())
@@ -206,38 +179,11 @@ internal class SettingsScreen(
         }
 
     private fun soundCuesCard(): View = ui.card {
-        addView(
-            LinearLayout(activityContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    LinearLayout(activityContext).apply {
-                        orientation = LinearLayout.VERTICAL
-                        addView(ui.titleText("Sound cues"))
-                        addView(ui.metaText("Play rest and hold sounds. Cues always vibrate."))
-                    },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = ui.dp(12)
-                    },
-                )
-                addView(
-                    Switch(activityContext).apply {
-                        isChecked = data().soundCuesEnabled
-                        textOn = "On"
-                        textOff = "Off"
-                        isClickable = true
-                        isFocusable = true
-                        minWidth = ui.dp(72)
-                        textSize = 14f
-                        contentDescription = "Sound cues"
-                        setOnCheckedChangeListener { _, enabled ->
-                            data().soundCuesEnabled = enabled
-                            save()
-                        }
-                    }
-                )
-            }
-        )
+        addToggle("Sound cues", data().soundCuesEnabled) { enabled ->
+            data().soundCuesEnabled = enabled
+            save()
+        }
+        addView(ui.metaText("Play rest and hold sounds. Cues always vibrate."))
     }
 
     private fun healthConnectSettingsCard(): View = ui.card {
@@ -362,9 +308,9 @@ internal class SettingsScreen(
             )
         }
 
-    private fun hevySettingsCard(): View = ui.card {
+    private fun hevySettingsCard(sessionFields: LinearLayout): View = ui.card {
         addView(ui.titleText("Hevy export"))
-        addView(
+        sessionFields.addView(
             ui.metaText(
                 "Use access and refresh tokens from one Hevy session, or a Hevy Pro API key. Refreshing a browser session may sign it out."
             )
@@ -390,14 +336,19 @@ internal class SettingsScreen(
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 contentDescription = "Hevy refresh token"
             }
+        addView(sessionFields)
         listOf(tokenField, refreshField, keyField).forEach { field ->
-            addView(
+            val parent = if (field === keyField) this else sessionFields
+            parent.addView(
                 field,
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                     )
-                    .apply { bottomMargin = ui.dp(10) },
+                    .apply {
+                        topMargin = ui.dp(10)
+                        if (field === keyField) bottomMargin = ui.dp(10)
+                    },
             )
         }
         addView(
@@ -405,9 +356,10 @@ internal class SettingsScreen(
                 val access = tokenField.text.toString().trim()
                 val refresh = refreshField.text.toString().trim()
                 val accessChanged =
-                    access.replace(Regex("^Bearer\\s+", RegexOption.IGNORE_CASE), "") !=
-                        initialToken
-                val refreshChanged = refresh != initialRefresh
+                    data().debugMode &&
+                        access.replace(Regex("^Bearer\\s+", RegexOption.IGNORE_CASE), "") !=
+                            initialToken
+                val refreshChanged = data().debugMode && refresh != initialRefresh
                 if (accessChanged || refreshChanged) {
                     hevySettings.saveTokenPair(
                         access,
@@ -425,31 +377,12 @@ internal class SettingsScreen(
     }
 
     private fun mcpSettings(): View = ui.card {
-        addView(
-            LinearLayout(activityContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    ui.titleText("MCP server"),
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = ui.dp(12)
-                    },
-                )
-                addView(
-                    Switch(activityContext).apply {
-                        isChecked = data().mcpEnabled
-                        minWidth = ui.dp(72)
-                        contentDescription = "MCP server"
-                        setOnCheckedChangeListener { _, enabled ->
-                            data().mcpEnabled = enabled
-                            save()
-                            onMcpChanged()
-                            onRefresh()
-                        }
-                    }
-                )
-            }
-        )
+        addToggle("MCP server", data().mcpEnabled) { enabled ->
+            data().mcpEnabled = enabled
+            save()
+            onMcpChanged()
+            onRefresh()
+        }
         addView(
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.HORIZONTAL

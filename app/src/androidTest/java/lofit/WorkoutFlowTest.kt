@@ -38,6 +38,7 @@ import androidx.test.espresso.action.ViewActions.swipeRight
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.Visibility
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isChecked
@@ -48,6 +49,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.isSelected
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withHint
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.util.TreeIterables
@@ -437,6 +439,27 @@ class WorkoutFlowTest {
             field.perform(replaceText(""))
             field.perform(replaceText("0"))
             assertEquals(18, LofitRepository(context).data.suggestedWorkoutSets)
+        }
+    }
+
+    @Test
+    fun settings_hevySessionFieldsFollowDebugMode() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+            onView(withText(R.string.nav_settings)).perform(click())
+            fun checkFields(sessionVisibility: Visibility) {
+                onView(withContentDescription("Hevy API key"))
+                    .check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
+                for (label in listOf("Hevy bearer token", "Hevy refresh token")) {
+                    onView(withContentDescription(label))
+                        .check(matches(withEffectiveVisibility(sessionVisibility)))
+                }
+            }
+            checkFields(Visibility.GONE)
+            onView(withText("Debug mode")).perform(scrollTo(), click())
+            checkFields(Visibility.VISIBLE)
+            onView(withText("Debug mode")).perform(scrollTo(), click())
+            checkFields(Visibility.GONE)
         }
     }
 
