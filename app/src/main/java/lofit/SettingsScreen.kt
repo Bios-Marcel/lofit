@@ -8,8 +8,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.Toast
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 
 internal class SettingsScreen(
@@ -143,25 +145,40 @@ internal class SettingsScreen(
                     addView(backupSettingsCard())
                 }
             )
+            fun anchorToBottom() {
+                val scroll = body.parent as ScrollView
+                scroll.doOnPreDraw { scroll.scrollTo(0, body.height) }
+            }
+            var tapsRemaining = 7
+            lateinit var debugCard: View
+            debugCard = ui.card {
+                addToggle("Debug mode", data().debugMode) { enabled ->
+                    if (!(body.parent as ScrollView).canScrollVertically(1)) anchorToBottom()
+                    data().debugMode = enabled
+                    hevySessionFields.visibility = if (enabled) View.VISIBLE else View.GONE
+                    if (!enabled && tapsRemaining > 0) debugCard.visibility = View.GONE
+                    save()
+                }
+            }
+            if (!data().debugMode) debugCard.visibility = View.GONE
             body.addView(
                 settingsSection("Advanced") {
-                    addView(
-                        ui.card {
-                            addToggle("Debug mode", data().debugMode) { enabled ->
-                                data().debugMode = enabled
-                                hevySessionFields.visibility =
-                                    if (enabled) View.VISIBLE else View.GONE
-                                save()
-                            }
-                        }
-                    )
                     addView(mcpSettings())
+                    addView(debugCard)
                 }
             )
             body.addView(
                 ui.metaText("v${BuildConfig.VERSION_NAME}").apply {
                     gravity = Gravity.CENTER
-                    setPadding(0, ui.dp(16), 0, 0)
+                    minHeight = ui.dp(48)
+                    setOnClickListener {
+                        if (debugCard.visibility == View.VISIBLE) return@setOnClickListener
+                        if (--tapsRemaining == 0) {
+                            debugCard.visibility = View.VISIBLE
+                            anchorToBottom()
+                            isClickable = false
+                        }
+                    }
                 }
             )
         }

@@ -398,14 +398,15 @@ class WorkoutFlowTest {
         }
     }
 
+    private fun openSettings() {
+        onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+        onView(withText(R.string.nav_settings)).perform(click())
+    }
+
     @Test
     fun settings_suggestedWorkoutLookbackKeepsLastValidDuration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            fun openSettings() {
-                onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-                onView(withText(R.string.nav_settings)).perform(click())
-            }
             openSettings()
             val field = onView(withContentDescription("Suggested workout lookback"))
             field.check(matches(not(isDisplayed())))
@@ -443,10 +444,37 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun settings_hevySessionFieldsFollowDebugMode() {
+    fun settings_sevenTapsRevealDebugOnlyInCurrentView() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            fun checkAtBottom() {
+                onView(displayedScrollView()).check { view, _ ->
+                    assertFalse(view.canScrollVertically(1))
+                }
+            }
+            openSettings()
+            val toggle = onView(withText("Debug mode"))
+            val version = onView(withText("v${BuildConfig.VERSION_NAME}"))
+            toggle.check(matches(withEffectiveVisibility(Visibility.GONE)))
+            version.perform(scrollTo())
+            repeat(6) { version.perform(click()) }
+            toggle.check(matches(withEffectiveVisibility(Visibility.GONE)))
+            version.perform(click())
+            toggle.check(matches(allOf(isDisplayed(), not(isChecked()))))
+            checkAtBottom()
+            toggle.perform(click()).check(matches(isChecked()))
+            checkAtBottom()
+            toggle.perform(click()).check(matches(allOf(isDisplayed(), not(isChecked()))))
+            checkAtBottom()
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(withText(R.string.nav_settings)).perform(click())
+            onView(withText(R.string.nav_workout)).perform(click())
+            openSettings()
+            toggle.check(matches(withEffectiveVisibility(Visibility.GONE)))
+        }
+    }
+
+    @Test
+    fun settings_hevySessionFieldsFollowDebugMode() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun checkFields(sessionVisibility: Visibility) {
                 onView(withContentDescription("Hevy API key"))
                     .check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
@@ -455,10 +483,20 @@ class WorkoutFlowTest {
                         .check(matches(withEffectiveVisibility(sessionVisibility)))
                 }
             }
+            openSettings()
+            val toggle = onView(withText("Debug mode"))
+            val version = onView(withText("v${BuildConfig.VERSION_NAME}"))
+            version.perform(scrollTo())
+            repeat(7) { version.perform(click()) }
             checkFields(Visibility.GONE)
-            onView(withText("Debug mode")).perform(scrollTo(), click())
+            toggle.perform(click())
             checkFields(Visibility.VISIBLE)
-            onView(withText("Debug mode")).perform(scrollTo(), click())
+            scenario.recreate()
+            openSettings()
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+            checkFields(Visibility.VISIBLE)
+            toggle.perform(click())
+            toggle.check(matches(withEffectiveVisibility(Visibility.GONE)))
             checkFields(Visibility.GONE)
         }
     }
@@ -477,7 +515,7 @@ class WorkoutFlowTest {
                     ),
                 "Integrations" to listOf("Crane scale", "Health Connect", "Hevy export"),
                 "Data" to listOf("Backup and restore"),
-                "Advanced" to listOf("Debug mode", "MCP server"),
+                "Advanced" to listOf("MCP server", "Debug mode"),
             )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
