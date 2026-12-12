@@ -2052,7 +2052,7 @@ class MainActivity : AppCompatActivity() {
             }
             addView(setRows)
             addView(
-                ui.actionButton("Add set", secondary = true, keepVisibleAfterClick = true) {
+                setViews.addSetButton {
                     val nextSets = nextPlannedSets(item.plannedSets, exercise)
                     val firstIndex = item.plannedSets.size
                     item.plannedSets.addAll(nextSets)

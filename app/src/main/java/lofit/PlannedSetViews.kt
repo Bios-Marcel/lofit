@@ -26,10 +26,26 @@ internal class PlannedSetViews(
     companion object {
         const val CHECKBOX_WIDTH_DP = 40
         private const val SET_ROW_PADDING_DP = 4
+        private const val SET_CONTROL_MARGIN_DP = 3
         private const val SET_HOLD_BUTTON_WIDTH_DP = 36
         private const val SET_ACTIVE_FIELD_EXTRA_WIDTH_DP = 24
         private const val JOINED_SET_BUTTON_WIDTH_DP = 44
     }
+
+    fun addSetButton(action: () -> Unit) =
+        ui.actionButton("Add set", secondary = true, keepVisibleAfterClick = true, action = action)
+            .apply {
+                val inset = ui.dp(SET_ROW_PADDING_DP) + ui.dp(SET_CONTROL_MARGIN_DP)
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply {
+                            marginStart = inset
+                            marginEnd = inset
+                        }
+            }
 
     fun plannedSetEditor(
         exercise: Exercise,
@@ -649,7 +665,10 @@ internal class PlannedSetViews(
             setMargins(0, 0, 0, 0)
         }
 
-    private fun setGridControl(control: View, horizontalMarginDp: Int = 3): View =
+    private fun setGridControl(
+        control: View,
+        horizontalMarginDp: Int = SET_CONTROL_MARGIN_DP,
+    ): View =
         FrameLayout(activityContext).apply {
             addView(
                 control,
