@@ -31,6 +31,8 @@ The workflow uses the built-in `GITHUB_TOKEN`; no personal access token is neede
 The tag without `v` becomes Android's `versionName`. The workflow run number plus
 one becomes `versionCode`, so each new run increases it from the local default of
 one. Reruns retain their original code; push newer versions in order.
-Local builds retain their defaults unless `-PversionName` / `-PversionCode` or
+Local builds use the nearest reachable version tag without `v` as `versionName`,
+falling back to `1.0` when no tag is available. Override local defaults with
+`-PversionName` / `-PversionCode` or
 the `RELEASE_KEYSTORE_PATH`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and
-`RELEASE_KEY_PASSWORD` environment variables are supplied.
+`RELEASE_KEY_PASSWORD` environment variables.

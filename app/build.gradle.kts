@@ -2,6 +2,25 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+val localVersion =
+    providers
+        .exec {
+            commandLine(
+                "git",
+                "describe",
+                "--tags",
+                "--abbrev=0",
+                "--match",
+                "v[0-9]*.[0-9]*.[0-9]*",
+                "--match",
+                "[0-9]*.[0-9]*.[0-9]*",
+            )
+            isIgnoreExitValue = true
+        }
+        .standardOutput
+        .asText
+        .map { it.trim().removePrefix("v").ifEmpty { "1.0" } }
+
 android {
     namespace = "lofit"
     buildFeatures {
@@ -16,7 +35,7 @@ android {
         minSdk = 34
         targetSdk = 37
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
-        versionName = providers.gradleProperty("versionName").orElse("1.0").get()
+        versionName = providers.gradleProperty("versionName").orElse(localVersion).get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

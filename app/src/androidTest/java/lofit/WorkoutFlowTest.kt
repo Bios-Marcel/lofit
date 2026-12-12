@@ -466,6 +466,9 @@ class WorkoutFlowTest {
                         .filterIsInstance<TextView>()
                         .filter { it.isAccessibilityHeading && it.text.toString() in sections }
                 assertEquals(sections.keys.toList(), headings.map { it.text.toString() })
+                val body = headings.last().parent.parent as ViewGroup
+                val footer = body.getChildAt(body.childCount - 1) as TextView
+                assertEquals("v${BuildConfig.VERSION_NAME}", footer.text.toString())
                 for (heading in headings) {
                     val options = sections.getValue(heading.text.toString())
                     val labels =

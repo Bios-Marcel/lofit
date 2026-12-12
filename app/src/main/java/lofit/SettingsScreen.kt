@@ -185,6 +185,12 @@ internal class SettingsScreen(
                     addView(mcpSettings())
                 }
             )
+            body.addView(
+                ui.metaText("v${BuildConfig.VERSION_NAME}").apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, ui.dp(16), 0, 0)
+                }
+            )
         }
 
     private fun settingsSection(title: String, build: LinearLayout.() -> Unit): View =
