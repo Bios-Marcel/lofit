@@ -17,3 +17,4 @@ __pycache__/
 .cxx
 /hevy-cache/
 local.properties
+.ignored/
