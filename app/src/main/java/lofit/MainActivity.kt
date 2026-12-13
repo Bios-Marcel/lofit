@@ -279,7 +279,10 @@ class MainActivity : AppCompatActivity() {
             hevySettings = hevySettings,
             onSuggestedWorkoutsChanged = { enabled ->
                 repository.data.suggestedWorkoutsEnabled = enabled
-                if (!enabled) locationSignal?.cancel()
+                if (!enabled) {
+                    locationRequest = null
+                    locationSignal?.cancel()
+                }
                 repository.save()
             },
             onHealthChanged = ::setBodyMetricsEnabled,
@@ -4234,7 +4237,8 @@ class MainActivity : AppCompatActivity() {
         repository.save()
         openActiveWorkout()
         queryWorkoutWeight(workout)
-        if (workout.startLocation == null) recordWorkoutPlace(workout.id)
+        if (repository.data.suggestedWorkoutsEnabled && workout.startLocation == null)
+            recordWorkoutPlace(workout.id)
         if (locationRequest == null) ensureWorkoutNotification()
     }
 

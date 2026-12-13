@@ -240,15 +240,27 @@ class HistoryWorkoutStartTest {
     }
 
     @Test
-    fun defaultWorkoutSavesOnlyWifi() {
-        val wifiName = connectedWifiName()
+    fun defaultWorkoutSkipsWifiAndLocationWithPermissionGranted() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .check(doesNotExist())
             onView(withText(R.string.start_workout)).perform(scrollTo(), click())
             val active = LofitRepository(context).data.activeWorkout!!
-            assertEquals(wifiName, active.startWifiName)
+            assertNull(active.startWifiName)
             assertNull(active.startLocation)
+        }
+    }
+
+    @Test
+    fun startingWorkoutSavesWifiWhenSuggestionsEnabled() {
+        val wifiName = connectedWifiName()
+        LofitRepository(context).apply {
+            data.suggestedWorkoutsEnabled = true
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
+            assertEquals(wifiName, LofitRepository(context).data.activeWorkout!!.startWifiName)
         }
     }
 
