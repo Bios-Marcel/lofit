@@ -220,6 +220,8 @@ class LockedWorkoutVoiceTest {
             onView(withText("Set 1 of 2")).check(matches(isDisplayed()))
             onView(withContentDescription("Set 1 weight"))
                 .perform(
+                    // The notification shade can still intercept taps as the screen wakes.
+                    waitForStableLayout(),
                     click(),
                     waitUntil("locked keyboard visible") {
                         it.rootWindowInsets.isVisible(WindowInsets.Type.ime())

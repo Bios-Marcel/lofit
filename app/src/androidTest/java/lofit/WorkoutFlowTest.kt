@@ -1315,6 +1315,7 @@ class WorkoutFlowTest {
             it.extras.getCharSequence(Notification.EXTRA_TEXT).toString() ==
                 "Add a set to continue" && it.actions.isNullOrEmpty()
         }
+        var addSetLeft = 0
         onView(withText("Add set")).check { view, _ ->
             var ancestor = view.parent
             while (ancestor !is MaterialCardView) ancestor = ancestor.parent
@@ -1322,8 +1323,11 @@ class WorkoutFlowTest {
             val cardLocation = IntArray(2)
             view.getLocationOnScreen(buttonLocation)
             ancestor.getLocationOnScreen(cardLocation)
-            assertEquals(cardLocation[0], buttonLocation[0])
-            assertEquals(cardLocation[0] + ancestor.width, buttonLocation[0] + view.width)
+            addSetLeft = buttonLocation[0]
+            val leftInset = addSetLeft - cardLocation[0]
+            val rightInset = cardLocation[0] + ancestor.width - (addSetLeft + view.width)
+            assertTrue(leftInset > 0)
+            assertEquals(leftInset, rightInset)
         }
         onView(withText("Add set")).perform(scrollTo(), click())
         assertWorkoutTotals("0/1 sets · 0 kg volume")
@@ -1347,6 +1351,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Set 1 type: Normal")).check { view, _ ->
             val location = IntArray(2)
             view.getLocationOnScreen(location)
+            assertEquals(addSetLeft, location[0])
             setTypeRight = location[0] + view.width
         }
         onView(withContentDescription("Set 1 weight")).check { view, _ ->
