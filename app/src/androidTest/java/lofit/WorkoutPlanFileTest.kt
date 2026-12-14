@@ -49,10 +49,10 @@ class WorkoutPlanFileTest {
         )
 
     @Test
-    fun shareIntentGrantsReadAccessToNamedLofitAttachment() {
+    fun shareIntentGrantsReadAccessToNamedWorkoutAttachment() {
         val share = WorkoutPlanFile.shareIntent(context, workout(), listOf(movement))
         assertEquals(Intent.ACTION_SEND, share.action)
-        assertEquals(WorkoutPlanFile.MIME_TYPE, share.type)
+        assertEquals("application/vnd.lofit.workout", share.type)
         assertTrue(share.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         assertEquals(0, share.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         val uri = share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
@@ -63,7 +63,7 @@ class WorkoutPlanFileTest {
             .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)!!
             .use {
                 assertTrue(it.moveToFirst())
-                assertEquals("Partner _ workout.lofit", it.getString(0))
+                assertEquals("Partner _ workout.workout", it.getString(0))
             }
         val plan = context.contentResolver.openInputStream(uri)!!.use(WorkoutPlanFile::decode)
         assertEquals(workout().name, plan.routine.name)
@@ -85,7 +85,7 @@ class WorkoutPlanFileTest {
     }
 
     @Test
-    fun manifestHandlesCustomMimeAndLofitExtensionWithOrWithoutMime() {
+    fun manifestHandlesCustomMimeAndWorkoutExtensionWithOrWithoutMime() {
         fun handles(uri: String, mime: String?): Boolean {
             val intent =
                 Intent(Intent.ACTION_VIEW)
@@ -98,17 +98,20 @@ class WorkoutPlanFileTest {
         assertTrue(handles("content://test/document/opaque-id", WorkoutPlanFile.MIME_TYPE))
         assertTrue(
             handles(
-                "content://test/document/Download/a.b.workout.lofit",
+                "content://test/document/Download/a.b.workout",
                 "application/octet-stream",
             )
         )
-        assertTrue(handles("content://test/document/workout.lofit", "application/gzip"))
-        assertTrue(handles("file:///sdcard/Download/workout.lofit", null))
-        assertTrue(handles("file:///sdcard/Download/workout.lofit", "application/octet-stream"))
+        assertTrue(handles("content://test/document/workout.workout", "application/gzip"))
+        assertTrue(handles("file:///sdcard/Download/workout.workout", null))
+        assertTrue(handles("file:///sdcard/Download/workout.workout", "application/octet-stream"))
+        assertFalse(handles("content://test/document/opaque-id", "application/vnd.other.workout"))
+        assertFalse(handles("file:///sdcard/Download/old.lofit", null))
+        assertFalse(handles("content://test/old.lofit", "application/gzip"))
         assertFalse(handles("content://test/document/workout.json", "application/json"))
         assertFalse(handles("content://test/document/workout.zip", "application/octet-stream"))
         assertFalse(
-            handles("content://test/document/workout.lofit.exe", "application/octet-stream")
+            handles("content://test/document/workout.workout.exe", "application/octet-stream")
         )
     }
 }

@@ -64,7 +64,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
-                <data android:host="*" android:pathSuffix=".lofit" android:mimeType="*/*" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathSuffix=".workout" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -72,7 +74,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" />
                 <data android:scheme="file" />
-                <data android:host="*" android:pathSuffix=".lofit" />
+                <data android:host="*" />
+                <data android:pathSuffix=".workout" />
             </intent-filter>
         </activity>
         <provider

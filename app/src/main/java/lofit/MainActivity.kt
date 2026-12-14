@@ -1353,7 +1353,7 @@ class MainActivity : AppCompatActivity() {
                     "Workout Together",
                     "Bluetooth",
                     ::scanTogetherWorkouts,
-                    "Open .lofit file",
+                    "Open ${WorkoutPlanFile.EXTENSION} file",
                 ) {
                     openWorkoutFile.launch(arrayOf("*/*"))
                 },
@@ -3438,10 +3438,12 @@ class MainActivity : AppCompatActivity() {
                             shareTogetherWorkout(workout)
                             true
                         }
-                        menu.add("Share .lofit file").setOnMenuItemClickListener {
-                            shareWorkoutFile(workout)
-                            true
-                        }
+                        menu
+                            .add("Share ${WorkoutPlanFile.EXTENSION} file")
+                            .setOnMenuItemClickListener {
+                                shareWorkoutFile(workout)
+                                true
+                            }
                         show()
                     }
                 }
@@ -3585,7 +3587,12 @@ class MainActivity : AppCompatActivity() {
                     setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
                 }
                 if (plan == null) {
-                    Toast.makeText(this, "Invalid or damaged .lofit file", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                            this,
+                            "Invalid or damaged ${WorkoutPlanFile.EXTENSION} file",
+                            Toast.LENGTH_LONG,
+                        )
+                        .show()
                 } else {
                     pendingImportedPlan = plan
                     showPendingImportedPlan()

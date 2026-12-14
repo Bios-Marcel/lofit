@@ -12,7 +12,7 @@ An Android-native local fitness app.
 * Calendar
 * Records
 * Rudimentary Android Health integration
-* Share active workout
+* Share an active workout over Bluetooth or as a `.workout` file
 * Optional local MCP server (off by default)
 * Optional offline [voice timer](docs/VOICE_TIMER.md): say “time” while an unfinished timed exercise is visible
 

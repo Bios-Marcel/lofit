@@ -13,8 +13,9 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** .lofit files contain the same versioned plan JSON as Bluetooth, compressed with gzip. */
+/** .workout files contain the same versioned plan JSON as Bluetooth, compressed with gzip. */
 object WorkoutPlanFile {
+    const val EXTENSION = ".workout"
     const val MIME_TYPE = "application/vnd.lofit.workout"
     private const val MAX_FILE_BYTES = SharedWorkoutPlan.MAX_BYTES + 1024
 
@@ -45,7 +46,7 @@ object WorkoutPlanFile {
                 .trim(' ', '_')
                 .take(64)
                 .ifBlank { "workout" }
-        val file = File(directory, "$name.lofit").apply { writeBytes(bytes) }
+        val file = File(directory, "$name$EXTENSION").apply { writeBytes(bytes) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.workout-files", file)
         return Intent(Intent.ACTION_SEND).apply {
             type = MIME_TYPE
@@ -59,6 +60,7 @@ object WorkoutPlanFile {
 
 class WorkoutFileProvider : FileProvider() {
     override fun getType(uri: Uri): String? =
-        if (uri.lastPathSegment?.endsWith(".lofit") == true) WorkoutPlanFile.MIME_TYPE
+        if (uri.lastPathSegment?.endsWith(WorkoutPlanFile.EXTENSION) == true)
+            WorkoutPlanFile.MIME_TYPE
         else super.getType(uri)
 }

@@ -1007,7 +1007,7 @@ class WorkoutFlowTest {
         try {
             onView(withContentDescription("Workout Together options")).perform(scrollTo(), click())
             onView(withText("Bluetooth")).check(matches(isDisplayed()))
-            onView(withText("Open .lofit file")).perform(click())
+            onView(withText("Open .workout file")).perform(click())
             awaitWindowText("Shared file plan")
             assertEquals(1, monitor.hits)
             onView(withText("Shared file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
@@ -1131,7 +1131,7 @@ class WorkoutFlowTest {
                     onView(withText("Share workout")).check(doesNotExist())
                     onView(withContentDescription("Workout options")).perform(click())
                     onView(withText("Share via Bluetooth")).check(matches(isDisplayed()))
-                    onView(withText("Share .lofit file")).perform(click())
+                    onView(withText("Share .workout file")).perform(click())
                     assertEquals(1, monitor.hits)
                     scenario.recreate()
                     onView(withContentDescription("Workout options")).check(matches(isDisplayed()))
