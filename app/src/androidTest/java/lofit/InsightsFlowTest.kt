@@ -32,9 +32,30 @@ class InsightsFlowTest {
         val repository = LofitRepository(context)
         repository.data.onboardingComplete = true
         repository.data.bodyMetricsEnabled = false
-        seedWorkout(repository, daysAgo = 39, hour = 12, weight = 75.0)
-        seedWorkout(repository, daysAgo = 11, hour = 10, weight = 73.4)
-        seedWorkout(repository, daysAgo = 11, hour = 14, weight = 73.2)
+        val curl =
+            Exercise(
+                "insights-curl",
+                "Curl",
+                ExerciseType.REPETITIONS,
+                false,
+                "Biceps",
+                "",
+                custom = true,
+            )
+        val press =
+            Exercise(
+                "insights-press",
+                "Press",
+                ExerciseType.REPETITIONS,
+                false,
+                "Chest",
+                "",
+                custom = true,
+            )
+        repository.data.exercises.addAll(listOf(curl, press))
+        seedWorkout(repository, daysAgo = 39, hour = 12, weight = 75.0, exercise = curl)
+        seedWorkout(repository, daysAgo = 11, hour = 10, weight = 73.4, exercise = press)
+        seedWorkout(repository, daysAgo = 11, hour = 14, weight = 73.2, exercise = press)
         repository.save()
 
         FoodStore(context).use { store ->
@@ -75,6 +96,9 @@ class InsightsFlowTest {
             onView(withContentDescription("Workout activity"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
+            onView(withContentDescription("Chest, 100% of credited sets"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(2000))
             onView(withText("1 of 28 days")).perform(scrollTo()).check(matches(isDisplayed()))
             checkMetric("Latest weight", formatBodyWeight(73.2))
@@ -87,6 +111,7 @@ class InsightsFlowTest {
             for (message in
                 listOf(
                     "No workouts in this range",
+                    "No sets in this range",
                     "No nutrition logged in this range",
                     "0 of 7 days",
                     "No weight readings in this range",
@@ -96,6 +121,9 @@ class InsightsFlowTest {
 
             onView(withContentDescription("12 weeks")).perform(scrollTo(), click())
             checkTraining("3", "2")
+            onView(withContentDescription("Chest, 67% of credited sets"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(1500))
             onView(withText("2 of 84 days")).perform(scrollTo()).check(matches(isDisplayed()))
             checkMetric("Latest weight", formatBodyWeight(73.2))
@@ -120,10 +148,30 @@ class InsightsFlowTest {
             .check(matches(isDisplayed()))
     }
 
-    private fun seedWorkout(repository: LofitRepository, daysAgo: Long, hour: Int, weight: Double) {
+    private fun seedWorkout(
+        repository: LofitRepository,
+        daysAgo: Long,
+        hour: Int,
+        weight: Double,
+        exercise: Exercise,
+    ) {
         val start = today.minusDays(daysAgo).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
         val workout =
             WorkoutSession(name = "Strength", startedAt = start, completedAt = start + 60_000)
+        workout.exercises.add(
+            WorkoutExercise(
+                exerciseId = exercise.id,
+                sets =
+                    mutableListOf(
+                        LoggedSet(
+                            type = SetType.NORMAL,
+                            weightKg = 10.0,
+                            reps = 8,
+                            completedAt = start,
+                        )
+                    ),
+            )
+        )
         repository.data.history.add(workout)
         repository.saveBodyWeight(workout, weight)
     }

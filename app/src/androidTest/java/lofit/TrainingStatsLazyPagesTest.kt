@@ -66,7 +66,7 @@ class TrainingStatsLazyPagesTest {
     }
 
     @Test
-    fun hiddenStatsAppearOnlyWhenSelectedAndRetainTheirControls() {
+    fun onlySelectedRhythmLoadsAndMuscleBalanceStaysVisible() {
         val week =
             LocalDate.now()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -75,25 +75,17 @@ class TrainingStatsLazyPagesTest {
             openInsights()
             onView(withText("Cardio rhythm")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Strength rhythm")).check(doesNotExist())
-            onView(withText("Muscle balance")).check(doesNotExist())
+            onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withContentDescription("Week of $week, 1 cardio day"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withContentDescription("Strength rhythm, page 2 of 3"))
+            onView(withContentDescription("Strength rhythm, page 2 of 2"))
                 .perform(scrollTo(), click())
             onView(withText("Strength rhythm")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withContentDescription("Week of $week, 0 strength days"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withText("Muscle balance")).check(doesNotExist())
-            onView(withContentDescription("Muscle balance, page 3 of 3"))
-                .perform(scrollTo(), click())
             onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("7d")).perform(scrollTo(), click()).check(matches(isSelected()))
-            onView(withContentDescription("Strength rhythm, page 2 of 3"))
-                .perform(scrollTo(), click())
-            onView(withContentDescription("Muscle balance, page 3 of 3")).perform(click())
-            onView(withText("7d")).check(matches(isSelected()))
         }
     }
 
@@ -103,7 +95,7 @@ class TrainingStatsLazyPagesTest {
             openInsights()
             onView(withContentDescription("Training trends")).perform(scrollTo(), swipeLeft())
             onView(withText("Strength rhythm")).check(matches(isDisplayed()))
-            onView(withText("Muscle balance")).check(doesNotExist())
+            onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
         }
     }
 }

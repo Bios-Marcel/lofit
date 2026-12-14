@@ -1,7 +1,6 @@
 package lofit
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -35,7 +34,6 @@ internal class TrainingStatsView(
 ) {
     private var calendarMonth = YearMonth.now()
     private var trainingPage = 0
-    private var muscleSpanDays = 28L
 
     fun workoutCalendar(): View =
         ui.card(horizontalPadding = 14, cornerRadius = 18) {
@@ -58,7 +56,6 @@ internal class TrainingStatsView(
             listOf(
                 rhythmPage("Cardio", cardio = true),
                 rhythmPage("Strength", cardio = false),
-                "Muscle balance" to ::muscleBalancePage,
             ),
             trainingPage,
             LinearLayout.LayoutParams(
@@ -179,120 +176,6 @@ internal class TrainingStatsView(
                     )
                     .apply { topMargin = ui.dp(14) },
             )
-        }
-    }
-
-    private fun muscleBalancePage(): View {
-        val graph = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var refresh: () -> Unit
-        val buttons =
-            listOf(7L, 28L).associateWith { span ->
-                ui.smallButton("${span}d") {
-                    muscleSpanDays = span
-                    refresh()
-                }
-            }
-        refresh = {
-            buttons.forEach { (span, button) ->
-                button.isSelected = muscleSpanDays == span
-                button.backgroundTintList =
-                    ColorStateList.valueOf(
-                        ui.color(
-                            if (button.isSelected) R.color.coral else R.color.charcoal_surface_high
-                        )
-                    )
-                button.setTextColor(
-                    ui.color(if (button.isSelected) R.color.charcoal else R.color.cream)
-                )
-            }
-            graph.removeAllViews()
-            val percentages = data().recentMuscleWorkload(muscleSpanDays).regionPercentages()
-            if (percentages.values.all { it == 0 }) {
-                graph.addView(ui.emptyText("No sets in this period."))
-            }
-            if (percentages.values.any { it > 0 })
-                percentages.forEach { (name, percentage) ->
-                    graph.addView(
-                        LinearLayout(activityContext).apply {
-                            orientation = LinearLayout.VERTICAL
-                            contentDescription = "$name, $percentage% of credited sets"
-                            addView(
-                                LinearLayout(activityContext).apply {
-                                    addView(
-                                        ui.metaText(name).apply {
-                                            setTextColor(ui.color(R.color.cream))
-                                        },
-                                        LinearLayout.LayoutParams(
-                                            0,
-                                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                                            1f,
-                                        ),
-                                    )
-                                    addView(ui.metaText("$percentage%"))
-                                }
-                            )
-                            addView(
-                                android.widget
-                                    .ProgressBar(
-                                        activityContext,
-                                        null,
-                                        android.R.attr.progressBarStyleHorizontal,
-                                    )
-                                    .apply {
-                                        max = 100
-                                        progress = percentage
-                                        progressTintList =
-                                            ColorStateList.valueOf(ui.color(R.color.coral))
-                                        progressBackgroundTintList =
-                                            ColorStateList.valueOf(
-                                                ui.color(R.color.charcoal_surface_high)
-                                            )
-                                        importantForAccessibility =
-                                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                    },
-                                LinearLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ui.dp(7),
-                                    )
-                                    .apply { topMargin = ui.dp(2) },
-                            )
-                        },
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { bottomMargin = ui.dp(7) },
-                    )
-                }
-        }
-        return LinearLayout(activityContext).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(
-                LinearLayout(activityContext).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(
-                        ui.titleText("Muscle balance"),
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                    )
-                    buttons.values.forEach { button ->
-                        addView(
-                            button,
-                            LinearLayout.LayoutParams(ui.dp(48), ui.dp(42)).apply {
-                                marginStart = ui.dp(6)
-                            },
-                        )
-                    }
-                }
-            )
-            addView(
-                graph,
-                LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    )
-                    .apply { topMargin = ui.dp(8) },
-            )
-            refresh()
         }
     }
 

@@ -45,6 +45,7 @@ internal class InsightsScreen(
         )
         body.addView(ui.metaText(dateRange(period)), withBottomMargin(10))
         body.addView(trainingCard(period, training))
+        body.addView(muscleBalanceCard(period))
         body.addView(nutritionCard(period, nutrition))
         body.addView(weightCard(period, readings))
     }
@@ -67,6 +68,31 @@ internal class InsightsScreen(
                     if (period.daysPerBucket == 1) "Workouts per day" else "Workouts per week"
                 addView(ui.metaText(unit))
                 addView(InsightsActivityChart(context, period, training.buckets), chartSize())
+            }
+        }
+
+    private fun muscleBalanceCard(period: InsightsPeriod): View =
+        insightCard("Muscle balance") {
+            val percentages =
+                repository.data
+                    .recentMuscleWorkload(period.range.days.toLong(), period.end, period.zone)
+                    .regionPercentages()
+            if (percentages.values.all { it == 0 }) {
+                addView(emptyMessage("No sets in this range"))
+                return@insightCard
+            }
+            percentages.forEach { (name, percentage) ->
+                addView(
+                    LinearLayout(context).apply {
+                        contentDescription = "$name, $percentage% of credited sets"
+                        addView(
+                            ui.metaText(name).apply { setTextColor(ui.color(R.color.cream)) },
+                            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                        )
+                        addView(ui.metaText("$percentage%"))
+                    }
+                )
+                addView(progressBar(percentage, 100, R.color.coral), withBottomMargin(7))
             }
         }
 
@@ -103,19 +129,22 @@ internal class InsightsScreen(
                 },
             )
             addView(
-                LinearProgressIndicator(context).apply {
-                    max = period.range.days
-                    progress = nutrition.loggedDays
-                    setIndicatorColor(ui.color(R.color.sage))
-                    trackColor = ui.color(R.color.charcoal_surface_high)
-                    trackThickness = ui.dp(5)
-                    trackCornerRadius = ui.dp(3)
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
+                progressBar(nutrition.loggedDays, period.range.days, R.color.sage),
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     topMargin = ui.dp(4)
                 },
             )
+        }
+
+    private fun progressBar(value: Int, total: Int, color: Int) =
+        LinearProgressIndicator(context).apply {
+            max = total
+            progress = value
+            setIndicatorColor(ui.color(color))
+            trackColor = ui.color(R.color.charcoal_surface_high)
+            trackThickness = ui.dp(5)
+            trackCornerRadius = ui.dp(3)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
     private fun weightCard(period: InsightsPeriod, readings: List<BodyWeightMeasurement>): View =
