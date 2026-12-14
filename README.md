@@ -1,29 +1,128 @@
 # Lofit
 
-An Android-native local fitness app.
+Lofit is a native fitness tracker for **Android 14+ (API 34)**. Plan workouts,
+log sets and meals, and track your progress over time. Your data stays on your
+device unless you choose to share or export it. All features work offline and
+without an account.
+
+<p align="center">
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="32%" alt="Home calendar with training days and a heart marking cardio"></a>
+  <a href="docs/screenshots/workout.png"><img src="docs/screenshots/workout.png" width="32%" alt="Upper body workout with completed bench press sets and a running rest timer"></a>
+  <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="32%" alt="Four weeks of training frequency, muscle balance and nutrition averages"></a>
+</p>
 
 ## Features
 
-* Custom workout routines
-* Open workout routines (decided exercises on the fly)
-* Predefined execises
-* Custom exercises
-* History
-* Calendar
-* Records
-* Rudimentary Android Health integration
-* Share an active workout over Bluetooth or as a `.workout` file
-* Optional local MCP server (off by default)
-* Optional offline [voice timer](docs/VOICE_TIMER.md): say “time” while an unfinished timed exercise is visible
+### Exercises and routines
 
-## Tech
+* **Exercise library** — Search over 400 built-in exercises by name or muscle.
+  Filter by recent or custom exercises, see personal bests, and choose male or
+  female illustrations.
+* **Custom exercises** — Add a picture, choose primary and secondary muscles
+  and track reps or time. Mark movements as weighted, one-sided or cardio.
+* **Routines** — Plan exercise order, sets, weights, reps, holds and rest
+  periods. Preview the estimated duration and see which muscles you'll train.
+  Swipe the muscle maps to see each muscle's share of the work.
+* **Previous results** — Start with the latest weights, reps, hold times and
+  notes while keeping the routine's set count. Use tags to keep variants of
+  the same exercise separate.
+* **Suggested workouts** — Opt in to get suggestions based on exercises
+  you've done nearby or on the same Wi-Fi. Pick muscles on the map, adjust
+  how far back to look and set a limit on the number of sets.
 
-* Supports Android 14+ (API 34 and newer)
-* Requires no internet
+<p align="center">
+  <a href="docs/screenshots/exercises.png"><img src="docs/screenshots/exercises.png" width="32%" alt="Recent exercises with illustrations, target muscles and best sets"></a>
+  <a href="docs/screenshots/routines.png"><img src="docs/screenshots/routines.png" width="32%" alt="Upper body routine with a time estimate and front and back muscle maps"></a>
+  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="32%" alt="Workout history with logged muscle use, heart rate, volume and duration"></a>
+</p>
 
-## MCP
+### During a workout
 
-See [MCP documentation](docs/MCP.md) for setup, tools, and picture uploads.
+* **Flexible sessions** — Start empty, follow a routine or repeat a past
+  workout. Add several exercises at once, drag to reorder them or replace
+  the remaining sets of an exercise. Resume an unfinished workout after
+  reopening Lofit.
+* **Set logging** — Track warm-up, normal and failure sets. Log reps, time
+  and weight in kilograms, including added weight or assistance on supported
+  bodyweight exercises. Record each side separately. Swipe a set to copy its
+  targets to the rows below or delete sets in bulk.
+* **Live totals** — See elapsed time, completed sets, volume and new records.
+  Add exercise notes and check when you last trained a movement or its
+  primary muscle. Add a note for the whole workout when you finish.
+* **Rest and hold timers** — Set a default rest, override it per exercise or
+  rest after both sides. Adjust or skip rest and get vibration cues with
+  optional sound. Compare actual hold time with the goal. Failure sets keep
+  timing past the goal.
+* **Cardio** — Set a total duration for a cardio-only workout. Let consecutive
+  timed intervals start automatically after rest.
+* **Lock screen and notifications** — Complete sets and adjust rest without
+  opening the app. Edit the current set on the lock screen.
+* **[Offline voice commands](docs/VOICE_TIMER.md)** — Turn on voice control
+  for the current workout. Say “time” to start or stop a manual timer,
+  “done” to finish a set or “skip” to end rest. Commands also work with
+  the screen locked.
+* **Routine updates** — When you finish, choose whether to save changed sets,
+  notes and tags to the routine and whether to include new exercises.
+
+### History, records and insights
+
+* **Calendar and history** — Tap a training day to see its workouts. Review
+  or edit logged sets and notes, turn a session into a routine or continue
+  a workout finished today. Breaks between sessions don't count toward
+  training time.
+* **Personal records** — Track heaviest weight, highest set volume, most
+  reps or longest hold by exercise. See record crowns as you train, enable
+  optional celebrations and chart your best sets from one month to all time.
+* **Insights** — Compare workouts, active days, muscle balance, nutrition
+  averages and body weight over 7 days, 4 weeks or 12 weeks. See separate
+  weekly training patterns for strength and cardio.
+
+<p align="center">
+  <a href="docs/screenshots/trend.png"><img src="docs/screenshots/trend.png" width="32%" alt="Three months of bench press records for weight and set volume"></a>
+  <a href="docs/screenshots/body.png"><img src="docs/screenshots/body.png" width="32%" alt="Body measurement map and latest circumferences in centimeters"></a>
+  <a href="docs/screenshots/meals.png"><img src="docs/screenshots/meals.png" width="32%" alt="Daily meal totals with calorie and protein goals and salt and sugar limits"></a>
+</p>
+
+### Body measurements and progress photos
+
+* **Measurements** — Select a body part on the map, log dated measurements
+  in centimeters and graph changes over time. Compare left and right upper arms,
+  forearms, thighs and calves.
+* **Progress photos** — Capture front, side and back views with a self-timer,
+  angle guide and first-photo overlay. Play each sequence at different
+  speeds or export it as an MP4 timelapse.
+
+### Meal tracking
+
+* **Food library** — Photograph items, scan nutrition labels or enter values
+  by hand. Save package weights, prices and default portions.
+* **Recipes and meals** — Combine ingredients into recipes and scale nutrition
+  and cost by portion. Log a recipe, a single item or a free meal using
+  calories or macros. Edit past meals without changing the saved recipe.
+* **Daily goals** — Set calorie and protein goals and salt and sugar limits.
+  Check daily totals for carbs, fat, fiber, food weight and cost.
+* **Nutrition trends** — See how each nutrient contributes to calories,
+  graph several metrics together and compare prices per 100 g of protein
+  or 100 kcal.
+
+### Sharing, backups and integrations
+
+* **Workout Together** — Share an active workout plan over Bluetooth or as
+  a `.workout` file. Preview the plan and start with the shared sets or
+  your own last sets.
+* **Backup and restore** — Save workouts, routines, records, measurements,
+  meals, settings and exercise and food pictures to a file of your choice.
+  Progress photos stay on the device and are excluded from backups.
+* **Health Connect** — Save body weight at the start of a workout and average
+  heart rate across training intervals. Refresh health data from History.
+  Access is optional and read-only.
+* **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
+  and graphs, time weighted holds automatically and view average pull weight.
+* **Hevy** — Export completed workouts and update previously exported
+  sessions with a Hevy Pro API key. This requires internet access.
+* **[MCP server](docs/MCP.md)** — Let a client read routines, exercises and
+  history, create routines and manage custom exercises and pictures.
+  The server is off by default and supports local and Tailscale connections.
 
 ## Development
 
