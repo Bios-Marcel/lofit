@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val foodStore = lazy { FoodStore(this) }
     private val insights by lazy {
-        InsightsScreen(this, ui, repository, foodStore.value) { render() }
+        InsightsScreen(this, ui, repository, foodStore.value, ::renderKeepingScroll)
     }
     private val editFood =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {

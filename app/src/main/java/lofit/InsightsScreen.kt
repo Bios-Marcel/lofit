@@ -61,14 +61,9 @@ internal class InsightsScreen(
                 ),
                 withBottomMargin(8),
             )
-            if (training.workouts == 0) {
-                addView(emptyMessage("No workouts in this range"))
-            } else {
-                val unit =
-                    if (period.daysPerBucket == 1) "Workouts per day" else "Workouts per week"
-                addView(ui.metaText(unit))
-                addView(InsightsActivityChart(context, period, training.buckets), chartSize())
-            }
+            val unit = if (period.daysPerBucket == 1) "Workouts per day" else "Workouts per week"
+            addView(ui.metaText(unit))
+            addView(InsightsActivityChart(context, period, training.buckets), chartSize())
         }
 
     private fun muscleBalanceCard(period: InsightsPeriod): View =
@@ -77,10 +72,6 @@ internal class InsightsScreen(
                 repository.data
                     .recentMuscleWorkload(period.range.days.toLong(), period.end, period.zone)
                     .regionPercentages()
-            if (percentages.values.all { it == 0 }) {
-                addView(emptyMessage("No sets in this range"))
-                return@insightCard
-            }
             percentages.forEach { (name, percentage) ->
                 addView(
                     LinearLayout(context).apply {
@@ -98,22 +89,17 @@ internal class InsightsScreen(
 
     private fun nutritionCard(period: InsightsPeriod, nutrition: NutritionInsights): View =
         insightCard("Nutrition") {
-            if (nutrition.loggedDays == 0) {
-                addView(emptyMessage("No nutrition logged in this range"))
-            } else {
-                addView(ui.metaText("Daily averages on logged days"))
-                val configuration = context.resources.configuration
-                val columns =
-                    if (configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.2f) 4
-                    else 2
-                NutritionInsights.metrics.chunked(columns).forEach { metrics ->
-                    val tiles = metrics.map { nutrient ->
-                        val average = nutrition.averages.getValue(nutrient)
-                        val unit = if (nutrient == FoodMetric.CALORIES) "kcal" else "g"
-                        metric(nutrient.label, wholeNumber.format(average), unit)
-                    }
-                    addView(row(tiles), withBottomMargin(6))
+            addView(ui.metaText("Daily averages on logged days"))
+            val configuration = context.resources.configuration
+            val columns =
+                if (configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.2f) 4 else 2
+            NutritionInsights.metrics.chunked(columns).forEach { metrics ->
+                val tiles = metrics.map { nutrient ->
+                    val average = nutrition.averages[nutrient]?.let { wholeNumber.format(it) }
+                    val unit = if (nutrient == FoodMetric.CALORIES) "kcal" else "g"
+                    metric(nutrient.label, average ?: "—", unit)
                 }
+                addView(row(tiles), withBottomMargin(6))
             }
             val coverage = "${nutrition.loggedDays} of ${period.range.days} days"
             addView(
@@ -149,29 +135,30 @@ internal class InsightsScreen(
 
     private fun weightCard(period: InsightsPeriod, readings: List<BodyWeightMeasurement>): View =
         insightCard("Weight trend") {
-            if (readings.isEmpty()) {
-                addView(emptyMessage("No weight readings in this range"))
-            } else {
-                val latest = readings.last().kilograms
-                val change = roundBodyWeight(latest - readings.first().kilograms)
-                val difference =
-                    when {
-                        readings.size == 1 -> "One reading"
-                        change == 0.0 -> "No change"
-                        else ->
-                            "${if (change < 0) "−" else "+"}${formatBodyWeight(abs(change))} kg in this range"
-                    }
-                addView(
-                    row(
-                        listOf(
-                            metric("Latest weight", formatBodyWeight(latest), "kg", accent = true),
-                            ui.metaText(difference),
-                        )
+            val latest = readings.lastOrNull()?.kilograms
+            addView(
+                row(
+                    listOf(
+                        metric(
+                            "Latest weight",
+                            latest?.let { formatBodyWeight(it) } ?: "—",
+                            "kg",
+                            accent = true,
+                        ),
+                        ui.metaText(weightChange(readings)),
                     )
                 )
-                addView(InsightsWeightChart(context, period, readings), chartSize())
-            }
+            )
+            addView(InsightsWeightChart(context, period, readings), chartSize())
         }
+
+    private fun weightChange(readings: List<BodyWeightMeasurement>): String {
+        if (readings.isEmpty()) return "No readings"
+        if (readings.size == 1) return "One reading"
+        val change = roundBodyWeight(readings.last().kilograms - readings.first().kilograms)
+        if (change == 0.0) return "No change"
+        return "${if (change < 0) "−" else "+"}${formatBodyWeight(abs(change))} kg in this range"
+    }
 
     private fun insightCard(title: String, build: LinearLayout.() -> Unit): View =
         (ui.card(horizontalPadding = 14) {
@@ -214,9 +201,6 @@ internal class InsightsScreen(
                 )
             }
         }
-
-    private fun emptyMessage(message: String): View =
-        ui.metaText(message).apply { setPadding(0, ui.dp(5), 0, ui.dp(6)) }
 
     private fun dateRange(period: InsightsPeriod): String =
         DateUtils.formatDateRange(

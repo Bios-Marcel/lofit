@@ -35,7 +35,7 @@ internal abstract class InsightsPlot(
         paint.style = Paint.Style.FILL
         paint.strokeWidth = dp(1f)
         val tickLabels = values.map(::formatWeight)
-        val tickWidth = tickLabels.maxOf { paint.measureText(it) }
+        val tickWidth = tickLabels.maxOfOrNull { paint.measureText(it) } ?: 0f
         val textHeight = paint.descent() - paint.ascent()
         plot.set(
             tickWidth + dp(10f),
@@ -45,6 +45,12 @@ internal abstract class InsightsPlot(
         )
         if (plot.width() <= 0f || plot.height() <= 0f) return
 
+        if (values.isEmpty()) {
+            paint.color = grid
+            for (y in floatArrayOf(plot.top, plot.centerY(), plot.bottom)) {
+                canvas.drawLine(plot.left, y, plot.right, y, paint)
+            }
+        }
         paint.textAlign = Paint.Align.RIGHT
         values.forEachIndexed { index, value ->
             val y = yFor(value, plot)
@@ -59,6 +65,7 @@ internal abstract class InsightsPlot(
             )
         }
 
+        paint.color = muted
         paint.textAlign = Paint.Align.LEFT
         fun labelLeft(fraction: Float, labelWidth: Float): Float =
             (plot.left + fraction * plot.width() - labelWidth / 2).coerceIn(
@@ -80,7 +87,7 @@ internal abstract class InsightsPlot(
                 previousRight = right + dp(3f)
             }
         }
-        drawSeries(canvas, plot)
+        if (values.isNotEmpty()) drawSeries(canvas, plot)
     }
 
     protected fun yFor(value: Double, plot: RectF): Float =
@@ -141,9 +148,11 @@ internal class InsightsWeightChart(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         val date = DateTimeFormatter.ofPattern("d MMM")
         stateDescription =
-            readings.joinToString(". ") {
-                "${period.day(it.time).format(date)}, ${formatBodyWeight(it.kilograms)} kg"
-            }
+            readings
+                .joinToString(". ") {
+                    "${period.day(it.time).format(date)}, ${formatBodyWeight(it.kilograms)} kg"
+                }
+                .ifEmpty { "No readings" }
     }
 
     override fun drawSeries(canvas: Canvas, plot: RectF) {
@@ -188,6 +197,7 @@ private fun activityLabels(
 }
 
 private fun weightScale(readings: List<BodyWeightMeasurement>): List<Double> {
+    if (readings.isEmpty()) return emptyList()
     val minimum = floor(readings.minOf { it.kilograms } - .15).coerceAtLeast(0.0)
     val maximum = ceil(readings.maxOf { it.kilograms } + .15)
     return listOf(minimum, (minimum + maximum) / 2, maximum)

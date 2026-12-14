@@ -9,11 +9,13 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.card.MaterialCardView
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import org.hamcrest.Matchers.allOf
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +94,7 @@ class InsightsFlowTest {
             onView(withText(R.string.home_show_routines)).check(doesNotExist())
 
             onView(withContentDescription("4 weeks")).check(matches(isSelected()))
+            val populatedHeights = cardHeights()
             checkTraining("2", "1")
             onView(withContentDescription("Workout activity"))
                 .perform(scrollTo())
@@ -106,20 +109,33 @@ class InsightsFlowTest {
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
 
-            onView(withContentDescription("7 days")).perform(scrollTo(), click())
-            checkTraining("0", "0")
-            for (message in
-                listOf(
-                    "No workouts in this range",
-                    "No sets in this range",
-                    "No nutrition logged in this range",
-                    "0 of 7 days",
-                    "No weight readings in this range",
-                )) {
-                onView(withText(message)).perform(scrollTo()).check(matches(isDisplayed()))
+            val week = onView(withContentDescription("7 days")).perform(scrollTo())
+            var selectorY = 0
+            week.check { view, _ -> selectorY = IntArray(2).also(view::getLocationOnScreen)[1] }
+            week.perform(click())
+            week.check { view, _ ->
+                assertEquals(selectorY, IntArray(2).also(view::getLocationOnScreen)[1])
             }
+            assertEquals(populatedHeights, cardHeights())
+            checkTraining("0", "0")
+            onView(withContentDescription("Workout activity"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            for (region in listOf("Legs", "Arms", "Shoulders", "Back", "Chest", "Core")) {
+                onView(withContentDescription("$region, 0% of credited sets"))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()))
+            }
+            for (label in listOf("Calories", "Protein", "Carbs", "Fat", "Latest weight")) {
+                checkMetric(label, "—")
+            }
+            onView(withText("0 of 7 days")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withContentDescription("Body weight trend"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
 
             onView(withContentDescription("12 weeks")).perform(scrollTo(), click())
+            assertEquals(populatedHeights, cardHeights())
             checkTraining("3", "2")
             onView(withContentDescription("Chest, 67% of credited sets"))
                 .perform(scrollTo())
@@ -136,6 +152,19 @@ class InsightsFlowTest {
             checkTraining("3", "2")
         }
     }
+
+    private fun cardHeights(): Map<String, Int> =
+        listOf("Training", "Muscle balance", "Nutrition", "Weight trend").associateWith { title ->
+            var height = 0
+            onView(
+                    allOf(
+                        isAssignableFrom(MaterialCardView::class.java),
+                        hasDescendant(withText(title)),
+                    )
+                )
+                .check { card, _ -> height = card.height }
+            height
+        }
 
     private fun checkTraining(workouts: String, activeDays: String) {
         checkMetric("Workouts", workouts)
