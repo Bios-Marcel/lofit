@@ -21,6 +21,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.DatePicker
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.GravityCompat
@@ -665,6 +666,57 @@ class FoodFlowTest {
     }
 
     @Test
+    fun singleItemCountSetsTotalWeightFromDefaultPortionAndAllowsManualOverrides() {
+        store.save(oats.copy(defaultPortionGrams = 25.0))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openFood(scenario)
+            onView(withText("Log")).perform(click())
+            onView(withHint("Search recipes and items")).perform(replaceText(oats.name))
+            onView(allOf(withId(android.R.id.text1), withText(oats.name)))
+                .inRoot(isDialog())
+                .perform(waitForStableLayout(), click())
+            val minus = withContentDescription("Decrease count")
+            val plus = withContentDescription("Increase count")
+            val count = allOf(hasSibling(minus), hasSibling(plus))
+            val weight = onView(withContentDescription("${oats.name} weight (g)"))
+            onView(withText("Weight (g)")).check(matches(isDisplayed()))
+            weight.check(matches(withText("25")))
+            onView(minus).check(matches(not(isEnabled())))
+            onView(count)
+                .check(matches(allOf(withText("1"), not(isAssignableFrom(EditText::class.java)))))
+                .check(isCompletelyRightOf(minus))
+            onView(plus).check(isCompletelyRightOf(count)).perform(click(), click())
+            onView(count).check(matches(withText("3")))
+            onView(withText("75 g")).check(matches(isDisplayed()))
+            weight.check(matches(withText("75"))).perform(replaceText("120"))
+            onView(withText("120 g")).check(matches(isDisplayed()))
+            onView(withText("240 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Save meal")).perform(scrollTo(), click())
+            val meal = store.meals().single { it.itemId == oats.id }
+            assertEquals(CookedItem(oats.name, oats.portion(120.0), count = 3), meal.items.single())
+            openLoggedMeals()
+            onView(withText(oats.name)).perform(scrollTo(), click())
+            onView(withText("3 × ${oats.name}  ·  120 g"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
+            onView(withText("Edit")).inRoot(isDialog()).perform(click())
+            onView(count).check(matches(withText("3")))
+            weight.check(matches(withText("120")))
+            onView(minus).perform(click())
+            weight.check(matches(withText("50")))
+            onView(minus).perform(click()).check(matches(not(isEnabled())))
+            weight.check(matches(withText("25")))
+            onView(count).check(matches(withText("1")))
+            onView(withText("Save meal")).perform(scrollTo(), click())
+            val edited = store.meals(meal.id).single().items.single()
+            assertEquals(1, edited.count)
+            oats.portion(25.0).forEach { (metric, amount) ->
+                assertEquals(amount, edited.amounts.getValue(metric), 1e-9)
+            }
+        }
+    }
+
+    @Test
     fun logSingleItemScalesNutritionAndCostAndKeepsSnapshot() {
         val pizza = oats.copy(name = "Pizza $suffix", defaultPortionGrams = 125.0)
         store.save(pizza)
@@ -713,6 +765,9 @@ class FoodFlowTest {
                 .perform(waitForStableLayout(), click())
             onView(withContentDescription("${rice.name} weight (g)"))
                 .check(matches(withText("500")))
+            onView(withContentDescription("Increase count")).perform(click())
+            onView(withContentDescription("${rice.name} weight (g)"))
+                .check(matches(withText("1000")))
             pressBack()
         }
     }
@@ -782,6 +837,9 @@ class FoodFlowTest {
                 onView(withText("Edit")).inRoot(isDialog()).perform(click())
                 onView(withContentDescription("${oats.name} weight (g)"))
                     .check(matches(withText("50")))
+                onView(withContentDescription("Increase count")).perform(click())
+                onView(withContentDescription("${oats.name} weight (g)"))
+                    .check(matches(withText("100")))
                 onView(withText("Add item")).check(doesNotExist())
                 pressBack()
             }

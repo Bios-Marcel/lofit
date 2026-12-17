@@ -66,6 +66,7 @@ class BodyMeasurementPersistenceTest {
             store.writableDatabase.apply {
                 execSQL("DROP TABLE body_weights")
                 execSQL("DROP TABLE body_measurements")
+                execSQL("ALTER TABLE meal_items DROP COLUMN item_count")
                 version = 7
             }
         }
@@ -106,7 +107,7 @@ class BodyMeasurementPersistenceTest {
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(8, store.readableDatabase.version)
+            assertEquals(9, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

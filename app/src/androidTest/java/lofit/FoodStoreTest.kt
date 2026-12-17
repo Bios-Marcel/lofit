@@ -137,6 +137,32 @@ class FoodStoreTest {
     }
 
     @Test
+    fun versionEightMealsKeepTheirWeightAsOnePortion() {
+        val day = LocalDate.of(2026, 3, 31)
+        val rice = Ingredient("rice", "Rice", null, FoodMetric.inputs.associateWith { 10.0 })
+        val meal =
+            CookedMeal(
+                "lunch",
+                rice.name,
+                day,
+                listOf(CookedItem(rice.name, rice.portion(50.0))),
+                itemId = rice.id,
+            )
+        FoodStore(isolated).use { store ->
+            store.save(rice)
+            store.log(meal)
+            store.writableDatabase.apply {
+                execSQL("ALTER TABLE meal_items DROP COLUMN item_count")
+                version = 8
+            }
+        }
+        FoodStore(isolated).use { store ->
+            assertEquals(meal, store.meals().single())
+            assertEquals(rice.portion(50.0), store.dailyTotals(day))
+        }
+    }
+
+    @Test
     fun mealRecencyFollowsRecipeIdAndLatestMealDate() {
         val today = LocalDate.of(2026, 3, 31)
         val soup = FoodRecipe("soup", "Soup", emptyList())

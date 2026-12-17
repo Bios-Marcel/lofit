@@ -147,9 +147,8 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 putString("name", item?.name ?: recipe?.name.orEmpty())
                 val items =
                     if (item != null) {
-                        val grams =
-                            item.defaultPortionGrams ?: item.product.getValue(FoodMetric.WEIGHT)
-                        listOf(RecipeItem(item.id, grams))
+                        putDouble("portionGrams", item.portionGrams)
+                        listOf(RecipeItem(item.id, item.portionGrams))
                     } else recipe?.items.orEmpty()
                 putParcelableArrayList(
                     "rows",
@@ -182,6 +181,10 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 if (price > 0) putString(FoodMetric.PRICE.name, formatWeight(price))
             } else {
                 putBoolean("singleItem", meal.singleItem)
+                if (meal.singleItem) {
+                    val source = meal.itemId?.let { ingredients[it] }
+                    putDouble("portionGrams", source?.portionGrams ?: meal.items.single().gramsEach)
+                }
                 putParcelableArrayList("rows", ArrayList(meal.items.map(::loggedRow)))
             }
         }
@@ -189,9 +192,15 @@ internal class FoodEditorActivity : AppCompatActivity() {
     private fun loggedRow(item: CookedItem) =
         Bundle().apply {
             putString("grams", formatWeight(item.amounts.getValue(FoodMetric.WEIGHT)))
+            putInt("count", item.count)
             putString("loggedName", item.name)
             item.amounts.forEach { (metric, value) -> putDouble(metric.name, value) }
         }
+
+    private val Bundle.itemCount: Int
+        get() = getInt("count", 1)
+
+    private fun Bundle.totalGrams(): Double? = getString("grams")?.foodNumber()?.takeIf { it > 0 }
 
     private fun Bundle.itemName() =
         getString("loggedName") ?: ingredients.getValue(getString("ingredient")!!).name
@@ -891,6 +900,43 @@ internal class FoodEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun countRow(item: Bundle, weight: EditText): View {
+        val portion = draft.getDouble("portionGrams").toBigDecimal()
+        val value =
+            ui.titleText("").apply {
+                gravity = Gravity.CENTER
+                minHeight = ui.dp(48)
+                background = ui.roundedBackground(R.color.charcoal_input)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+        val minus =
+            ui.smallButton("−") {}
+                .apply {
+                    contentDescription = "Decrease count"
+                }
+        val plus =
+            ui.smallButton("+") {}
+                .apply {
+                    contentDescription = "Increase count"
+                }
+        fun display(count: Int) {
+            value.text = count.toString()
+            minus.isEnabled = count > 1
+            plus.isEnabled = count < Int.MAX_VALUE
+        }
+        fun change(count: Int) {
+            val grams = (portion * count.toBigDecimal()).toDouble()
+            if (!grams.isFinite()) return
+            item.putInt("count", count)
+            display(count)
+            weight.setText(formatWeight(grams))
+        }
+        display(item.itemCount)
+        minus.setOnClickListener { change(item.itemCount - 1) }
+        plus.setOnClickListener { change(item.itemCount + 1) }
+        return ui.horizontalActions(minus, value, plus)
+    }
+
     private fun compositionForm(): View {
         val cooking = section == FoodSection.MEALS
         val singleItem = mealItemId != null || draft.getBoolean("singleItem")
@@ -910,13 +956,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
             val summary = FoodSummary(this, ui, showUnitPrices = !cooking)
             fun updateTotals() {
                 val amounts =
-                    rows
-                        .map { item ->
-                            item.portion(
-                                item.getString("grams")?.foodNumber()?.takeIf { it > 0 } ?: 0.0
-                            )
-                        }
-                        .foodTotals()
+                    rows.map { item -> item.portion(item.totalGrams() ?: 0.0) }.foodTotals()
                 summary.update(amounts)
             }
             val weights = rows.mapIndexed { index, item ->
@@ -931,11 +971,9 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         }
                     }
                 if (singleItem) {
-                    body.addView(
-                        ui.fieldLabel(
-                            if (loggedMealId != null) "$itemName weight (g)" else "Weight (g)"
-                        )
-                    )
+                    body.addView(ui.fieldLabel("Count"))
+                    body.addView(countRow(item, input))
+                    body.addView(ui.fieldLabel("Weight (g)"))
                     body.addView(input, ui.foodSpacing())
                 } else
                     body.addView(
@@ -1005,8 +1043,8 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         return@actionButton
                     }
                     val weightsInGrams = rows.mapIndexed { index, item ->
-                        val grams = item.getString("grams").orEmpty().foodNumber()
-                        if (grams == null || grams <= 0) {
+                        val grams = item.totalGrams()
+                        if (grams == null) {
                             fail(weights[index], "Enter a weight above zero")
                             return@actionButton
                         }
@@ -1015,7 +1053,11 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     val id = draft.getString("id")!!
                     if (cooking) {
                         val items = rows.mapIndexed { index, item ->
-                            CookedItem(item.itemName(), item.portion(weightsInGrams[index]))
+                            CookedItem(
+                                item.itemName(),
+                                item.portion(weightsInGrams[index]),
+                                item.itemCount,
+                            )
                         }
                         saveMeal(id, foodName, items)
                     } else {

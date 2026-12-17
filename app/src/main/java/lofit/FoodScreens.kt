@@ -469,9 +469,10 @@ internal class FoodScreens(
                 addView(ui.metaText(meal.day.toString()))
                 if (!meal.freeEntry) {
                     meal.items.forEach {
+                        val count = if (it.count > 1) "${it.count} × " else ""
                         addView(
                             ui.metaText(
-                                "${it.name}  ·  ${FoodMetric.WEIGHT.format(it.amounts.getValue(FoodMetric.WEIGHT))}"
+                                "$count${it.name}  ·  ${FoodMetric.WEIGHT.format(it.amounts.getValue(FoodMetric.WEIGHT))}"
                             )
                         )
                     }

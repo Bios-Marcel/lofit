@@ -8,7 +8,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 8) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 9) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -46,6 +46,7 @@ internal open class LofitDatabase(private val context: Context) :
     private val singleItemColumn = "single_item INTEGER NOT NULL DEFAULT 0"
     private val freeEntryColumn = "free_entry INTEGER NOT NULL DEFAULT 0"
     private val manualCaloriesColumn = "manual_calories REAL"
+    private val itemCountColumn = "item_count INTEGER NOT NULL DEFAULT 1 CHECK (item_count >= 1)"
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -65,7 +66,7 @@ internal open class LofitDatabase(private val context: Context) :
         )
         // Store the actual quantities and cost at cooking time, including substitutions.
         db.execSQL(
-            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns, $manualCaloriesColumn)"
+            "CREATE TABLE meal_items (meal TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE, name TEXT NOT NULL, $amountColumns, $manualCaloriesColumn, $itemCountColumn)"
         )
         db.execSQL("CREATE INDEX meal_item_parent ON meal_items(meal)")
         db.execSQL("CREATE INDEX meal_day ON meals(day)")
@@ -77,7 +78,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..7) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..8) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -88,9 +89,13 @@ internal open class LofitDatabase(private val context: Context) :
             db.execSQL("ALTER TABLE meals ADD COLUMN $freeEntryColumn")
             db.execSQL("ALTER TABLE meal_items ADD COLUMN $manualCaloriesColumn")
         }
-        createFoodGoals(db)
-        createBodyTables(db)
-        createWorkoutTables(db)
+        if (oldVersion < 8) {
+            createFoodGoals(db)
+            createBodyTables(db)
+            createWorkoutTables(db)
+        }
+        // LEGACY: Earlier meals stored only the total weight, treated as one portion.
+        db.execSQL("ALTER TABLE meal_items ADD COLUMN $itemCountColumn")
     }
 
     private fun createFoodGoals(db: SQLiteDatabase) {

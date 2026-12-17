@@ -59,6 +59,7 @@ class AppBackupTest {
         assertEquals(listOf(waist), restored.bodyMeasurements())
         FoodStore(target).use {
             assertEquals("backup-meal", it.meals().single().id)
+            assertEquals(2, it.meals().single().items.single().count)
             assertEquals(savedGoal, it.goals())
             assertEquals("ingredient.webp", it.ingredients().single().image)
         }
@@ -93,6 +94,7 @@ class AppBackupTest {
                 execSQL("DROP TABLE body_weights")
                 execSQL("DROP TABLE body_measurements")
                 execSQL("DROP TABLE food_goals")
+                execSQL("ALTER TABLE meal_items DROP COLUMN item_count")
                 delete("workout_settings", null, null)
                 version = 7
             }
@@ -192,7 +194,7 @@ class AppBackupTest {
                     "backup-meal",
                     "Rice",
                     day,
-                    listOf(CookedItem("Rice", amounts)),
+                    listOf(CookedItem("Rice", amounts, count = 2)),
                     itemId = "rice",
                 )
             )

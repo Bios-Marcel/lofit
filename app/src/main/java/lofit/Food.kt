@@ -1,6 +1,7 @@
 package lofit
 
 import android.graphics.Rect
+import java.math.MathContext
 import java.text.NumberFormat
 import java.time.LocalDate
 
@@ -104,6 +105,9 @@ internal data class Ingredient(
     val crop: Rect? = null,
     val defaultPortionGrams: Double? = null,
 ) {
+    val portionGrams: Double
+        get() = defaultPortionGrams ?: product.getValue(FoodMetric.WEIGHT)
+
     fun portion(grams: Double): FoodAmounts =
         FoodMetric.inputs.associateWith { metric ->
             when (metric) {
@@ -126,7 +130,16 @@ internal data class MealChoice(
     val isItem: Boolean,
 )
 
-internal data class CookedItem(val name: String, val amounts: FoodAmounts)
+// Amounts include all portions so daily totals can sum the saved snapshots directly.
+internal data class CookedItem(val name: String, val amounts: FoodAmounts, val count: Int = 1) {
+    val gramsEach: Double
+        get() =
+            amounts
+                .getValue(FoodMetric.WEIGHT)
+                .toBigDecimal()
+                .divide(count.toBigDecimal(), MathContext.DECIMAL128)
+                .toDouble()
+}
 
 internal data class CookedMeal(
     val id: String,

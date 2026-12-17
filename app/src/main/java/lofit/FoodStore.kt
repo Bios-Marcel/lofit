@@ -217,6 +217,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
                     put("meal", id)
                     put("name", item.name)
                     put("manual_calories", item.amounts[FoodMetric.CALORIES])
+                    put("item_count", item.count)
                 },
             )
         }
@@ -239,7 +240,12 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
             if (mealFilter.isEmpty()) "" else "WHERE meal IN (SELECT id FROM meals $mealFilter)"
         val items =
             rows("SELECT * FROM meal_items $itemFilter ORDER BY rowid", *args) {
-                    getString(0) to CookedItem(getString(1), mealAmounts())
+                    getString(0) to
+                        CookedItem(
+                            getString(1),
+                            mealAmounts(),
+                            getInt(getColumnIndexOrThrow("item_count")),
+                        )
                 }
                 .groupBy({ it.first }, { it.second })
         return rows(
