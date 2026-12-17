@@ -40,6 +40,8 @@ internal fun List<Exercise>.searchExercises(
 internal fun exerciseSearchTerms(exercise: Exercise): String =
     listOf(
             exercise.type.label,
+            "Pushups".takeIf { exercise.name.contains("push-up", ignoreCase = true) },
+            "Scapular".takeIf { exercise.id == "serratus-push-up" },
             "Cardio".takeIf { exercise.cardio },
             "Weighted".takeIf { exercise.weighted },
             "Live measurement".takeIf { exercise.supportsLiveMeasurement },

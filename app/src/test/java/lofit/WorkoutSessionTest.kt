@@ -489,6 +489,12 @@ class WorkoutSessionTest {
         assertTrue(exercises.single { it.id == "bench-press" }.weighted)
         assertTrue(exercises.single { it.id == "incline-dumbbell-bench-press" }.weighted)
         assertTrue(exercises.single { it.id == "cable-tricep-extension" }.weighted)
+        listOf("dumbbell-y-raise", "incline-dumbbell-y-raise").forEach { id ->
+            val yRaise = exercises.single { it.id == id }
+            assertEquals(ExerciseType.REPETITIONS, yRaise.type)
+            assertTrue(yRaise.weighted)
+            assertFalse(yRaise.asymmetric)
+        }
         assertTrue(exercises.single { it.id == "plank" }.weighted)
         assertTrue(exercises.single { it.id == "farmer-carry" }.weighted)
         assertFalse(exercises.single { it.id == "bodyweight-flyes" }.weighted)

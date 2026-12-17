@@ -20,6 +20,21 @@ class SearchTest {
     }
 
     @Test
+    fun serratusPushUpIsSearchableByEitherName() {
+        val exercises = ExerciseCatalog.exercises()
+        val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
+        val exercise = exercises.single { it.id == "serratus-push-up" }
+        assertEquals(ExerciseType.REPETITIONS, exercise.type)
+        assertFalse(exercise.weighted)
+        for (query in listOf("serratus pushups", "scapular push-up")) {
+            assertEquals(listOf(exercise), exercises.searchExercises(query, terms, emptyMap()))
+        }
+        assertTrue(
+            exercises.searchExercises("pushups", terms, emptyMap()).any { it.id == "push-up" }
+        )
+    }
+
+    @Test
     fun exerciseSearchRanksByRecencyThenWholeNameSubstring() {
         val hang = "dead-hang"
         val romanianDeadlift = "dumbbell-romanian-deadlift"

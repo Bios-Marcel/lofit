@@ -41,6 +41,7 @@ internal object HevyExerciseMapping {
             "mountain-climber" to "F49E31D6", // Mountain Climber
             "nordic-hamstring-curl" to "108D7A14", // Nordic Hamstrings Curls
             "scapular-pull-up" to "C7AE420A", // Scapular Pull Ups
+            "serratus-push-up" to "392887AA", // Push Up
             "single-leg-glute-bridge" to "CBC0D834", // Single Leg Glute Bridge
             "3-4-sit-up" to "022DF610", // Sit Up
             "90-90-hamstring" to "527DA061", // Stretching
@@ -344,6 +345,7 @@ internal object HevyExerciseMapping {
             "reverse-machine-flyes" to "D8281C62", // Rear Delt Reverse Fly (Machine)
             "side-bridge" to "E3EDA509", // Side Plank
             "incline-dumbbell-bench-press" to "07B38369", // Incline Bench Press (Dumbbell)
+            "incline-dumbbell-y-raise" to "F21D5693", // Chest Supported Y Raise (Dumbbell)
             "knee-push-up" to "B74A95BB", // Kneeling Push Up
             "l-sit-hold" to "6D54A050", // L-Sit Hold
             "leg-raise" to "09C9F635", // Lying Leg Raise
