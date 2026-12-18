@@ -192,6 +192,30 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
+    fun routineProgression_usesUntaggedDefaultsAndLeavesDraftIntact() {
+        LofitRepository(context).apply {
+            data.progression = ProgressionSettings(enabled = true)
+            save()
+        }
+        launch().use { scenario ->
+            editRoutine(scenario)
+            val reps = onView(withContentDescription("Set 1 Repetitions"))
+            reps.perform(scrollTo(), replaceText("15"))
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withText("Progression")).perform(click())
+            onView(withText("Use global defaults")).perform(click())
+            onView(withContentDescription("Weight increase (kg)"))
+                .perform(scrollTo(), replaceText("0.5"))
+            onView(withText("Save")).inRoot(isDialog()).perform(click())
+            reps.check(matches(withText("15")))
+            val saved = LofitRepository(context).data
+            val key = ProgressionKey("bench-press", null)
+            assertEquals(0.5, saved.progression.overrides.getValue(key).rule.weightStep, 0.0)
+            assertEquals(5, saved.routines.single().exercises.single().plannedSets.single().reps)
+        }
+    }
+
+    @Test
     fun homeShortcutOpensRoutineCardsWithEstimates() {
         launch().use {
             val duration = context.getString(R.string.estimated_workout_time, "0:30")

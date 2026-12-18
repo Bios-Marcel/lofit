@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 
@@ -126,6 +127,7 @@ internal class SettingsScreen(
                         }
                     )
                     addView(suggestionOptions)
+                    addView(progressionCard())
                 }
             )
             val hevySessionFields =
@@ -267,6 +269,193 @@ internal class SettingsScreen(
                 )
                 .apply { topMargin = ui.dp(10) },
         )
+    }
+
+    private fun progressionCard() = ui.card {
+        val options =
+            LinearLayout(activityContext).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = if (data().progression.enabled) View.VISIBLE else View.GONE
+                addView(ui.fieldLabel("Sessions before increasing"))
+                addView(
+                    ui.numberField("Sessions").apply {
+                        contentDescription = "Sessions before increasing"
+                        setText(data().progression.sessions.toString())
+                        doAfterTextChanged {
+                            val count = it.toString().toIntOrNull()
+                            if (count == null || count <= 0) {
+                                error = "Enter a positive whole number"
+                            } else {
+                                error = null
+                                if (count != data().progression.sessions) {
+                                    data().progression = data().progression.copy(sessions = count)
+                                    save()
+                                }
+                            }
+                        }
+                    }
+                )
+                addView(
+                    ui.metaText(
+                        "Repeat the same result with at most 14 days between sessions. Each tag counts separately."
+                    )
+                )
+                for (kind in ProgressionKind.entries) {
+                    fun summary() =
+                        "${kind.label}\n${progressionSummary(kind, data().progression.rule(kind))}"
+                    val button = ui.actionButton(summary(), secondary = true) {}
+                    button.setOnClickListener {
+                        editProgressionRule(kind) { button.text = summary() }
+                    }
+                    addView(
+                        button,
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = ui.dp(8) },
+                    )
+                }
+            }
+        addToggle("Progression", data().progression.enabled) { enabled ->
+            data().progression = data().progression.copy(enabled = enabled)
+            options.visibility = if (enabled) View.VISIBLE else View.GONE
+            save()
+        }
+        addView(ui.metaText("Suggest harder sets or a deload based on recent workouts."))
+        addView(options)
+    }
+
+    private fun progressionSummary(kind: ProgressionKind, rule: ProgressionRule): String {
+        val range = if (kind.weighted) "${rule.minimum}–${rule.maximum} ${kind.unit} · " else ""
+        val weight = if (kind.weighted) " · +${formatWeight(rule.weightStep)} kg" else ""
+        val unit = if (kind.unit == "seconds") "s" else if (rule.step == 1) " rep" else " reps"
+        val mode = if (rule.gradual) "\nOne set at a time" else ""
+        return "$range+${rule.step}$unit$weight$mode"
+    }
+
+    fun editExerciseProgression(exercise: Exercise, tag: String?, onSaved: () -> Unit = {}) {
+        editProgressionRule(
+            ProgressionKind.forExercise(exercise),
+            ProgressionKey(exercise.id, tag),
+            listOfNotNull(exercise.name, tag).joinToString(" · "),
+            onSaved,
+        )
+    }
+
+    private fun editProgressionRule(
+        kind: ProgressionKind,
+        key: ProgressionKey? = null,
+        title: String = kind.label,
+        onSaved: () -> Unit,
+    ) {
+        val settings = data().progression
+        val custom = key?.let { settings.overrideFor(it, kind) }
+        val global = settings.rule(kind)
+        val rule = custom?.rule ?: global
+        val body =
+            LinearLayout(activityContext).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(8))
+            }
+        val fields =
+            LinearLayout(activityContext).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+        var useGlobal = key != null && custom == null
+        if (key != null) {
+            val summary =
+                ui.metaText(
+                    progressionSummary(kind, global) +
+                        "\nSessions before increasing · ${settings.sessions}"
+                )
+            fun showDefaults(enabled: Boolean) {
+                useGlobal = enabled
+                summary.visibility = if (enabled) View.VISIBLE else View.GONE
+                fields.visibility = if (enabled) View.GONE else View.VISIBLE
+            }
+            body.addToggle("Use global defaults", useGlobal, onChange = ::showDefaults)
+            body.addView(summary)
+            showDefaults(useGlobal)
+        }
+        body.addView(fields)
+        fun field(label: String, value: String, decimal: Boolean = false) =
+            (if (decimal) ui.decimalField(label) else ui.numberField(label)).apply {
+                contentDescription = label
+                setText(value)
+                fields.addView(ui.fieldLabel(label))
+                fields.addView(this)
+            }
+        val step = field("Increase (${kind.unit})", rule.step.toString())
+        val min =
+            if (kind.weighted) field("Reset to (${kind.unit})", rule.minimum.toString()) else null
+        val max =
+            if (kind.weighted)
+                field("Increase weight when all sets reach (${kind.unit})", rule.maximum.toString())
+            else null
+        val kg =
+            if (kind.weighted) field("Weight increase (kg)", formatWeight(rule.weightStep), true)
+            else null
+        val sessions =
+            if (key != null)
+                field(
+                    "Sessions before increasing",
+                    (custom?.sessions ?: settings.sessions).toString(),
+                )
+            else null
+        var gradual = rule.gradual
+        if (kind.weighted) {
+            fields.addToggle("Increase one set at a time", gradual) { gradual = it }
+        }
+        val dialog =
+            AlertDialog.Builder(activityContext)
+                .setTitle(title)
+                .setView(ScrollView(activityContext).apply { addView(body) })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            fun commit(value: ProgressionSettings) {
+                data().progression = value
+                save()
+                dialog.dismiss()
+                onSaved()
+            }
+            if (key != null && useGlobal) {
+                commit(settings.copy(overrides = settings.overrides - key))
+                return@setOnClickListener
+            }
+            val count = sessions?.text?.toString()?.toIntOrNull() ?: 0
+            if (sessions != null && count <= 0) {
+                sessions.error = "Enter a positive whole number"
+                sessions.requestFocus()
+                return@setOnClickListener
+            }
+            val updated =
+                ProgressionRule(
+                    step.text.toString().toIntOrNull() ?: 0,
+                    min?.text?.toString()?.toIntOrNull() ?: 0,
+                    max?.text?.toString()?.toIntOrNull() ?: 0,
+                    kg?.let { parseWeight(it.text.toString()) } ?: 0.0,
+                    gradual,
+                )
+            if (!kind.valid(updated)) {
+                when {
+                    updated.step <= 0 -> step.error = "Enter a positive whole number"
+                    updated.minimum <= 0 -> min?.error = "Enter a positive whole number"
+                    updated.maximum < updated.minimum ->
+                        max?.error = "Must be at least ${updated.minimum}"
+                    else -> kg?.error = "Enter a positive weight"
+                }
+                return@setOnClickListener
+            }
+            if (key == null) {
+                commit(settings.copy(rules = settings.rules + (kind to updated)))
+            } else {
+                val value = ProgressionOverride(kind, updated, count)
+                commit(settings.copy(overrides = settings.overrides + (key to value)))
+            }
+        }
     }
 
     private fun suggestedWorkoutOptions(): View =

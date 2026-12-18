@@ -266,6 +266,7 @@ class LofitRepository(private val context: Context) {
             put("soundCuesEnabled", data.soundCuesEnabled)
             put("lockScreenControlsEnabled", data.lockScreenControlsEnabled)
             put("recordCelebrationsEnabled", data.recordCelebrationsEnabled)
+            put("progression", data.progression.encode())
             put("suggestedWorkoutsEnabled", data.suggestedWorkoutsEnabled)
             put("suggestedWorkoutLookback", data.suggestedWorkoutLookback)
             put("suggestedWorkoutSets", data.suggestedWorkoutSets)
@@ -471,6 +472,10 @@ class LofitRepository(private val context: Context) {
             lockScreenControlsEnabled = root.optBoolean("lockScreenControlsEnabled", true),
             // LEGACY: Saved installs without a record celebration choice remain opted out.
             recordCelebrationsEnabled = root.optBoolean("recordCelebrationsEnabled", false),
+            // LEGACY: Saves without progression keep the original last-set defaults.
+            progression =
+                root.optJSONObject("progression")?.let(::decodeProgression)
+                    ?: ProgressionSettings(),
             // LEGACY: Older saves have no opt-in for GPS-based workout suggestions.
             suggestedWorkoutsEnabled = root.optBoolean("suggestedWorkoutsEnabled", false),
             // LEGACY: Older saves have no suggested workout lookback.
@@ -790,3 +795,74 @@ private fun Routine.storageCopy(): Routine =
 
 internal fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T): List<T> =
     (0 until length()).map { transform(getJSONObject(it)) }
+
+private fun ProgressionRule.encode(kind: ProgressionKind) =
+    JSONObject().apply {
+        put("step", step)
+        if (kind.weighted) {
+            put("minimum", minimum)
+            put("maximum", maximum)
+            put("weightStep", weightStep)
+            put("gradual", gradual)
+        }
+    }
+
+private fun ProgressionSettings.encode() =
+    JSONObject().apply {
+        put("enabled", enabled)
+        put("sessions", sessions)
+        rules.forEach { (kind, rule) -> put(kind.name, rule.encode(kind)) }
+        put(
+            "overrides",
+            JSONArray().apply {
+                overrides.forEach { (key, custom) ->
+                    put(
+                        custom.rule.encode(custom.kind).apply {
+                            put("exerciseId", key.exerciseId)
+                            put("tag", key.tag)
+                            put("kind", custom.kind.name)
+                            put("sessions", custom.sessions)
+                        }
+                    )
+                }
+            },
+        )
+    }
+
+private fun JSONObject.progressionRule(kind: ProgressionKind) =
+    ProgressionRule(
+            optInt("step"),
+            optInt("minimum"),
+            optInt("maximum"),
+            optDouble("weightStep", 0.0),
+            optBoolean("gradual"),
+        )
+        .takeIf(kind::valid)
+
+private fun decodeProgression(json: JSONObject) =
+    ProgressionSettings(
+        enabled = json.optBoolean("enabled"),
+        sessions = json.optInt("sessions").takeIf { it > 0 } ?: ProgressionSettings().sessions,
+        rules =
+            buildMap {
+                for (kind in ProgressionKind.entries) {
+                    val rule = json.optJSONObject(kind.name)?.progressionRule(kind) ?: continue
+                    put(kind, rule)
+                }
+            },
+        overrides =
+            buildMap {
+                val entries = json.optJSONArray("overrides") ?: return@buildMap
+                for (index in 0 until entries.length()) {
+                    val item = entries.optJSONObject(index) ?: continue
+                    val id = item.optString("exerciseId").takeIf { it.isNotBlank() } ?: continue
+                    val tag = item.optString("tag", "").trim().ifEmpty { null }
+                    val kind =
+                        ProgressionKind.entries.firstOrNull { it.name == item.optString("kind") }
+                            ?: continue
+                    val rule = item.progressionRule(kind) ?: continue
+                    val sessions = item.optInt("sessions").takeIf { it > 0 } ?: continue
+                    put(ProgressionKey(id, tag), ProgressionOverride(kind, rule, sessions))
+                }
+            },
+    )

@@ -417,6 +417,7 @@ internal class LofitViews(
         pauseEverySecondSet: () -> Boolean = { false },
         onPauseEverySecondSetChange: (Boolean) -> Unit = {},
         onInfo: (() -> Unit)? = null,
+        onProgression: (() -> Unit)? = null,
     ): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -458,6 +459,12 @@ internal class LofitViews(
                                 menu.add("Set tag").setOnMenuItemClickListener {
                                     showExerciseTagDialog(tag, onTagChange)
                                     true
+                                }
+                                onProgression?.let { edit ->
+                                    menu.add("Progression").setOnMenuItemClickListener {
+                                        edit()
+                                        true
+                                    }
                                 }
                                 useScale?.let { checked ->
                                     menu.add("Use crane scale").apply {

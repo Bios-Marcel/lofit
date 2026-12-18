@@ -255,6 +255,7 @@ class MainActivity : AppCompatActivity() {
             onSelectExercise = { id, placement ->
                 openExercisePicker(PickerTarget.ROUTINE, id, placement)
             },
+            onProgression = { exercise, tag -> settings.editExerciseProgression(exercise, tag) },
             onTagChange = { item, tag ->
                 item.tag = tag
                 item.note = ""
@@ -360,6 +361,7 @@ class MainActivity : AppCompatActivity() {
     private var holdTimerText: TextView? = null
     private var holdTimerButton: ImageButton? = null
     private var holdDoneCheckBox: CheckBox? = null
+    private val progressionViews = mutableMapOf<String, ProgressionView>()
     private val voiceTimerCards = mutableMapOf<String, View>()
     private val voiceDoneButtons = mutableMapOf<String, CheckBox>()
     private val workoutSetRows = mutableMapOf<String, View>()
@@ -1032,6 +1034,7 @@ class MainActivity : AppCompatActivity() {
                 ?.id
         workoutVoice.foregroundTarget = null
         WorkoutVoiceService.current?.refresh()
+        progressionViews.clear()
         voiceTimerCards.clear()
         voiceTimerButtons.clear()
         voiceDoneButtons.clear()
@@ -1549,6 +1552,7 @@ class MainActivity : AppCompatActivity() {
                     if (activeHoldWorkoutExerciseId == item.id) clearActiveHold()
                     workout.exercises.remove(item)
                     cardViews.remove(item.id)?.let(reorder::remove)
+                    progressionViews.remove(item.id)
                     voiceTimerCards.remove(item.id)
                     item.plannedSets.forEach {
                         voiceTimerButtons.remove(it.id)
@@ -1735,6 +1739,16 @@ class MainActivity : AppCompatActivity() {
                                 )
                             },
                             onRemove = onRemove,
+                            onProgression =
+                                if (!editingHistory && repository.data.progression.enabled)
+                                    ({
+                                        settings.editExerciseProgression(
+                                            exercise,
+                                            item.tag,
+                                            ::renderKeepingScroll,
+                                        )
+                                    })
+                                else null,
                             onInfo =
                                 if (editingHistory) null
                                 else ({ showWorkoutExerciseInfo(exercise) }),
@@ -1795,6 +1809,29 @@ class MainActivity : AppCompatActivity() {
                     bottomMargin = ui.dp(8)
                 },
             )
+            val updateRowValues = mutableMapOf<String, () -> Unit>()
+            val progression =
+                if (!editingHistory && repository.data.progression.enabled) {
+                    ProgressionView(this@MainActivity, ui, repository.data, item, exercise) {
+                            changed ->
+                            changed.forEach { updateRowValues[it.id]?.invoke() }
+                            saveChanges()
+                            updateWorkoutNotification(force = true)
+                            updateTimerVoice()
+                        }
+                        .also {
+                            progressionViews[item.id] = it
+                            addView(
+                                it,
+                                ui.insetCardLayoutParams().apply { bottomMargin = ui.dp(8) },
+                            )
+                            it.refresh()
+                        }
+                } else null
+            fun refreshSets() {
+                progression?.refresh()
+                onSetsChanged()
+            }
             val liveMeasurement = !editingHistory && liveWorkoutMeasurement.isLive(item)
             if (liveMeasurement) {
                 addView(
@@ -1845,7 +1882,6 @@ class MainActivity : AppCompatActivity() {
                 }
             val rowViews = mutableMapOf<String, View>()
             val updateRowIndices = mutableMapOf<String, (Int) -> Unit>()
-            val updateRowValues = mutableMapOf<String, () -> Unit>()
             fun removeWorkoutSets(fromIndex: Int, allBelow: Boolean) {
                 val endIndex = if (allBelow) item.plannedSets.size else fromIndex + 1
                 val indices = fromIndex until endIndex
@@ -1878,7 +1914,7 @@ class MainActivity : AppCompatActivity() {
                     updateRowIndices[set.id]?.invoke(setIndex)
                 }
                 saveChanges()
-                onSetsChanged()
+                refreshSets()
                 if (!editingHistory) updateWorkoutNotification(force = true)
             }
             fun addWorkoutSetRow(plannedSet: PlannedSet, setIndex: Int) {
@@ -1936,6 +1972,7 @@ class MainActivity : AppCompatActivity() {
                                         this,
                                         done,
                                     )
+                                    progression?.refresh()
                                 }
                             }
                         }
@@ -1982,7 +2019,7 @@ class MainActivity : AppCompatActivity() {
                                 updateRowValues[set.id]?.invoke()
                             }
                             saveChanges()
-                            onSetsChanged()
+                            refreshSets()
                             if (!editingHistory) updateWorkoutNotification(force = true)
                         },
                         onValuesUpdaterReady = { updateRowValues[plannedSet.id] = it },
@@ -2019,7 +2056,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             exerciseEditUndo?.dismiss()
                             if (!editingHistory) repository.saveDeferred()
-                            onSetsChanged()
+                            refreshSets()
                             if (!editingHistory) updateWorkoutNotification(force = true)
                         },
                     )
@@ -2039,7 +2076,7 @@ class MainActivity : AppCompatActivity() {
                     setRow.background =
                         if (checked) ui.roundedBackground(R.color.done_green) else null
                     saveChanges()
-                    onSetsChanged()
+                    refreshSets()
                     if (!editingHistory) {
                         updateWorkoutNotification(force = true)
                         updateTimerVoice()
@@ -2063,7 +2100,7 @@ class MainActivity : AppCompatActivity() {
                     nextSets.forEachIndexed { index, next ->
                         addWorkoutSetRow(next, firstIndex + index)
                     }
-                    onSetsChanged()
+                    refreshSets()
                     if (!editingHistory) updateWorkoutNotification(force = true)
                 }
             )
@@ -3174,6 +3211,12 @@ class MainActivity : AppCompatActivity() {
                                 repository.data.exercises.removeAll { it.id == id && it.custom }
                                 repository.data.exerciseRecords.remove(id)
                                 repository.data.exerciseLastSelectedAt.remove(id)
+                                val progression = repository.data.progression
+                                repository.data.progression =
+                                    progression.copy(
+                                        overrides =
+                                            progression.overrides.filterKeys { it.exerciseId != id }
+                                    )
                                 picture?.let(::deleteUnsavedPicture)
                                 repository.data.routines.forEach { routine ->
                                     routine.exercises.removeAll { it.exerciseId == id }
@@ -4829,6 +4872,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyLiveMeasurementChange(change: LiveWorkoutMeasurement.Change) {
         refreshLiveSetTime(change.pull.set)
         if (change.started) {
+            progressionViews[change.pull.item.id]?.refresh()
             restEndsAt = 0L
             updateRestBar()
         } else {
@@ -4925,6 +4969,7 @@ class MainActivity : AppCompatActivity() {
         clearActiveHold()
         if (loggedSet != null && movement != null) {
             startRest(item)
+            progressionViews[item.id]?.refresh()
             refreshWorkoutSetStates?.invoke()
         }
         updateWorkoutNotification(force = true)

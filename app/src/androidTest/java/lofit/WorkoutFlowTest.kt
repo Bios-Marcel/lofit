@@ -404,6 +404,192 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun progression_settingsPersistAndRejectInvalidRange() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openSettings()
+            val toggle = onView(withText("Progression"))
+            toggle.perform(scrollTo()).check(matches(not(isChecked())))
+            toggle.perform(click())
+            val count = onView(withContentDescription("Sessions before increasing"))
+            count.perform(scrollTo(), replaceText("3"))
+            count.perform(replaceText("0"))
+            onView(withText(startsWith("Weighted timed"))).perform(scrollTo(), click())
+            onView(withContentDescription("Increase (seconds)")).perform(replaceText("4"))
+            val reset = onView(withContentDescription("Reset to (seconds)"))
+            reset.perform(replaceText("50"))
+            onView(withText("Save")).inRoot(isDialog()).perform(click())
+            reset.perform(replaceText("15"))
+            onView(withContentDescription("Weight increase (kg)")).perform(replaceText("1.25"))
+            onView(withText("Increase one set at a time")).perform(scrollTo(), click())
+            onView(withText("Save")).inRoot(isDialog()).perform(click())
+            scenario.recreate()
+            openSettings()
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+            count.perform(scrollTo()).check(matches(withText("3")))
+            val settings = LofitRepository(context).data.progression
+            assertEquals(
+                ProgressionRule(4, 15, 40, 1.25, gradual = true),
+                settings.rule(ProgressionKind.WEIGHTED_TIMED),
+            )
+            assertEquals(
+                ProgressionRule(1, 8, 12, 2.5),
+                settings.rule(ProgressionKind.WEIGHTED_REPS),
+            )
+            toggle.perform(scrollTo(), click())
+            assertFalse(LofitRepository(context).data.progression.enabled)
+        }
+    }
+
+    private fun seedProgression(id: String, vararg amounts: Int, workingSets: Int = 1) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.progression = ProgressionSettings(enabled = true)
+            val exercise = data.exercises.single { it.id == id }
+            amounts.forEachIndexed { index, amount ->
+                val end = System.currentTimeMillis() - (amounts.size - index) * 86_400_000L
+                val plans =
+                    mutableListOf(PlannedSet(type = SetType.WARMUP, weightKg = 5.0)).apply {
+                        repeat(workingSets) {
+                            add(PlannedSet(weightKg = 20.0, reps = amount, holdSeconds = amount))
+                        }
+                    }
+                val item = WorkoutExercise(exerciseId = id, plannedSets = plans, tag = "A")
+                plans.forEach {
+                    it.actualHoldSeconds = it.holdSeconds
+                    item.sets += loggedSetFrom(it, exercise, end)
+                }
+                data.history +=
+                    WorkoutSession(
+                        name = "Previous",
+                        startedAt = end - 60000,
+                        completedAt = end,
+                        exercises = mutableListOf(item),
+                    )
+            }
+            data.activeWorkout =
+                WorkoutSession(
+                    name = "Today",
+                    exercises = mutableListOf(checkNotNull(data.lastKnownExercise(id, "A"))),
+                )
+            saveWorkoutChange()
+        }
+    }
+
+    @Test
+    fun progression_appliesAndUndoesWorkingSetsAndSurvivesRestart() {
+        seedProgression("bench-press", 12, 12)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val weight = onView(withContentDescription("Set 2 weight"))
+            val reps = onView(withContentDescription("Set 2 Repetitions"))
+            val apply = onView(withText("Apply"))
+            apply.perform(scrollTo(), click())
+            weight.check(matches(withText(formatWeight(22.5))))
+            reps.check(matches(withText("8")))
+            onView(withContentDescription("Set 1 weight")).check(matches(withText("5")))
+            onView(withText("Undo")).perform(click())
+            weight.check(matches(withText("20")))
+            reps.check(matches(withText("12")))
+            apply.perform(click())
+            scenario.recreate()
+            weight.check(matches(withText(formatWeight(22.5))))
+            reps.check(matches(withText("8")))
+            apply.check(matches(not(isDisplayed())))
+        }
+    }
+
+    @Test
+    fun progression_customStepsApplyToOneWorkingSetAndCanBeReset() {
+        seedProgression("bench-press", 20, workingSets = 3)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun openProgression() {
+                onView(withContentDescription("Options for Bench press"))
+                    .perform(scrollTo(), click())
+                onView(withText("Progression")).perform(click())
+            }
+            val defaults = onView(withText("Use global defaults"))
+            val gradual = onView(withText("Increase one set at a time"))
+            val sessions = onView(withContentDescription("Sessions before increasing"))
+            val save = onView(withText("Save")).inRoot(isDialog())
+            openProgression()
+            defaults.check(matches(isChecked())).perform(click())
+            onView(withContentDescription("Reset to (reps)")).perform(scrollTo(), replaceText("12"))
+            onView(withContentDescription("Increase weight when all sets reach (reps)"))
+                .perform(scrollTo(), replaceText("20"))
+            onView(withContentDescription("Weight increase (kg)"))
+                .perform(scrollTo(), replaceText("2"))
+            sessions.perform(scrollTo(), replaceText("1"))
+            gradual.perform(scrollTo(), click())
+            save.perform(click())
+
+            onView(withText("Try 22 kg × 12 · 20 kg × 20/20"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            onView(withText("Apply")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 weight")).check(matches(withText("5")))
+            onView(withContentDescription("Set 2 weight")).check(matches(withText("22")))
+            onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("12")))
+            onView(withContentDescription("Set 3 weight")).check(matches(withText("20")))
+            onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("20")))
+            onView(withText("Undo")).perform(scrollTo(), click())
+            scenario.recreate()
+            val settings = LofitRepository(context).data.progression
+            assertEquals(2, settings.sessions)
+            assertEquals(setOf(ProgressionKey("bench-press", "A")), settings.overrides.keys)
+            openProgression()
+            defaults.check(matches(not(isChecked())))
+            gradual.perform(scrollTo()).check(matches(isChecked()))
+            sessions.check(matches(withText("1")))
+            defaults.perform(scrollTo(), click())
+            save.perform(click())
+            assertTrue(LofitRepository(context).data.progression.overrides.isEmpty())
+            onView(withText("Apply")).check(matches(not(isDisplayed())))
+        }
+    }
+
+    @Test
+    fun progression_timedChangesGoalWithoutChangingDoneTime() {
+        seedProgression("plank", 30, 30)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Apply")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 2 Goal time")).check(matches(withText("35")))
+            onView(withContentDescription("Set 2 Active time")).check(matches(withText("30")))
+            onView(withContentDescription("Set 1 Goal time")).check(matches(withText("30")))
+        }
+    }
+
+    @Test
+    fun progression_nextTargetAppearsOnlyAfterLoggingAndChangesWithTag() {
+        seedProgression("bench-press", 10)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Apply")).check(matches(not(isDisplayed())))
+            val done = onView(withContentDescription("Set 2 done"))
+            done.perform(scrollTo(), click())
+            val next = onView(withText("Next time · 20 kg × 11"))
+            next.perform(scrollTo()).check(matches(isDisplayed()))
+            done.perform(scrollTo(), click())
+            next.check(matches(not(isDisplayed())))
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withText("Set tag")).perform(click())
+            onView(withHint("Tag")).perform(replaceText("B"), closeSoftKeyboard())
+            onView(withText("Save")).inRoot(isDialog()).perform(click())
+            done.perform(scrollTo(), click())
+            next.check(doesNotExist())
+        }
+    }
+
+    @Test
+    fun progression_regressionSuggestsRestForPrimaryMuscle() {
+        seedProgression("bench-press", 12, 11, 10)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Deload · Chest")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(startsWith("Two declines"))).check(matches(isDisplayed()))
+            onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("10")))
+        }
+    }
+
+    @Test
     fun settings_suggestedWorkoutLookbackKeepsLastValidDuration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -512,6 +698,7 @@ class WorkoutFlowTest {
                         "Sound cues",
                         "Lock screen controls",
                         "Suggested workouts",
+                        "Progression",
                     ),
                 "Integrations" to listOf("Crane scale", "Health Connect", "Hevy export"),
                 "Data" to listOf("Backup and restore"),

@@ -46,6 +46,15 @@ without an account.
   and weight in kilograms, including added weight or assistance on supported
   bodyweight exercises. Record each side separately. Swipe a set to copy its
   targets to the rows below or delete sets in bulk.
+* **Progression** — Enable in Settings to get editable targets for reps and
+  timed holds, with or without weights. By default, repeat a result twice
+  with no more than 14 days between sessions. Each exercise and tag counts
+  separately. In a routine or workout, open an exercise’s **⋮ → Progression**
+  to override the global steps, ranges and session count for its current tag.
+  For weighted sets, increase all sets together or one at a time per side.
+  Apply or undo suggestions in the workout. Warm-ups stay unchanged. After
+  two declines or a plateau, Lofit suggests resting the muscle group or
+  cutting its sets.
 * **Live totals** — See elapsed time, completed sets, volume and new records.
   Add exercise notes and check when you last trained a movement or its
   primary muscle. Add a note for the whole workout when you finish.

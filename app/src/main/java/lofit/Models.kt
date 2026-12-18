@@ -386,6 +386,11 @@ enum class BiologicalGender(val label: String) {
     FEMALE("Female"),
 }
 
+internal fun WorkoutSession.lastLoggedExercise(exerciseId: String, tag: String?) =
+    exercises.lastOrNull {
+        it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
+    }
+
 data class AppData(
     val exercises: MutableList<Exercise> = DefaultData.exercises().toMutableList(),
     val routines: MutableList<Routine> = mutableListOf(),
@@ -406,6 +411,7 @@ data class AppData(
     var suggestedWorkoutSets: Int = DEFAULT_SUGGESTED_WORKOUT_SETS,
     var suggestedWorkoutsEnabled: Boolean = false,
     var lockScreenControlsEnabled: Boolean = true,
+    var progression: ProgressionSettings = ProgressionSettings(),
 ) {
     fun resumeWorkout(
         workoutId: String,
@@ -450,11 +456,7 @@ data class AppData(
             .asReversed()
             .asSequence()
             .mapNotNull { workout ->
-                workout.exercises
-                    .lastOrNull {
-                        it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
-                    }
-                    ?.let { workout to it }
+                workout.lastLoggedExercise(exerciseId, tag)?.let { workout to it }
             }
             .maxByOrNull { (workout, _) -> workout.completedAt ?: workout.startedAt }
 
