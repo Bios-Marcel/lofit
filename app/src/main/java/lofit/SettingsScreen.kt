@@ -114,19 +114,7 @@ internal class SettingsScreen(
                             )
                         }
                     )
-                    val suggestionOptions = suggestedWorkoutOptions()
-                    addView(
-                        ui.card {
-                            addToggle("Suggested workouts", data().suggestedWorkoutsEnabled) {
-                                enabled ->
-                                onSuggestedWorkoutsChanged(enabled)
-                                suggestionOptions.visibility =
-                                    if (enabled) View.VISIBLE else View.GONE
-                            }
-                            addView(ui.metaText("Save workout locations for nearby suggestions."))
-                        }
-                    )
-                    addView(suggestionOptions)
+                    addView(suggestedWorkoutsCard())
                     addView(progressionCard())
                 }
             )
@@ -271,60 +259,78 @@ internal class SettingsScreen(
         )
     }
 
-    private fun progressionCard() = ui.card {
+    private fun toggleCardWithOptions(
+        title: String,
+        description: String,
+        enabled: Boolean,
+        onChange: (Boolean) -> Unit,
+        buildOptions: LinearLayout.() -> Unit,
+    ) = ui.card {
         val options =
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.VERTICAL
-                visibility = if (data().progression.enabled) View.VISIBLE else View.GONE
-                addView(ui.fieldLabel("Sessions before increasing"))
-                addView(
-                    ui.numberField("Sessions").apply {
-                        contentDescription = "Sessions before increasing"
-                        setText(data().progression.sessions.toString())
-                        doAfterTextChanged {
-                            val count = it.toString().toIntOrNull()
-                            if (count == null || count <= 0) {
-                                error = "Enter a positive whole number"
-                            } else {
-                                error = null
-                                if (count != data().progression.sessions) {
-                                    data().progression = data().progression.copy(sessions = count)
-                                    save()
-                                }
+                visibility = if (enabled) View.VISIBLE else View.GONE
+                buildOptions()
+            }
+        addToggle(title, enabled) { checked ->
+            options.visibility = if (checked) View.VISIBLE else View.GONE
+            onChange(checked)
+        }
+        addView(ui.metaText(description))
+        addView(options)
+    }
+
+    private fun progressionCard() =
+        toggleCardWithOptions(
+            "Progression",
+            "Suggest harder sets or a deload based on recent workouts.",
+            data().progression.enabled,
+            onChange = { enabled ->
+                data().progression = data().progression.copy(enabled = enabled)
+                save()
+            },
+        ) {
+            addView(ui.fieldLabel("Sessions before increasing"))
+            addView(
+                ui.numberField("Sessions").apply {
+                    contentDescription = "Sessions before increasing"
+                    setText(data().progression.sessions.toString())
+                    doAfterTextChanged {
+                        val count = it.toString().toIntOrNull()
+                        if (count == null || count <= 0) {
+                            error = "Enter a positive whole number"
+                        } else {
+                            error = null
+                            if (count != data().progression.sessions) {
+                                data().progression = data().progression.copy(sessions = count)
+                                save()
                             }
                         }
                     }
-                )
-                addView(
-                    ui.metaText(
-                        "Repeat the same result with at most 14 days between sessions. Each tag counts separately."
-                    )
-                )
-                for (kind in ProgressionKind.entries) {
-                    fun summary() =
-                        "${kind.label}\n${progressionSummary(kind, data().progression.rule(kind))}"
-                    val button = ui.actionButton(summary(), secondary = true) {}
-                    button.setOnClickListener {
-                        editProgressionRule(kind) { button.text = summary() }
-                    }
-                    addView(
-                        button,
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { topMargin = ui.dp(8) },
-                    )
                 }
+            )
+            addView(
+                ui.metaText(
+                    "Repeat the same result with at most 14 days between sessions. Each tag counts separately."
+                )
+            )
+            for (kind in ProgressionKind.entries) {
+                fun summary() =
+                    "${kind.label}\n${progressionSummary(kind, data().progression.rule(kind))}"
+                val button = ui.actionButton(summary(), secondary = true) {}
+                button.setOnClickListener {
+                    editProgressionRule(kind) { button.text = summary() }
+                }
+                addView(
+                    button,
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { topMargin = ui.dp(8) },
+                )
             }
-        addToggle("Progression", data().progression.enabled) { enabled ->
-            data().progression = data().progression.copy(enabled = enabled)
-            options.visibility = if (enabled) View.VISIBLE else View.GONE
-            save()
         }
-        addView(ui.metaText("Suggest harder sets or a deload based on recent workouts."))
-        addView(options)
-    }
 
     private fun progressionSummary(kind: ProgressionKind, rule: ProgressionRule): String {
         val range = if (kind.weighted) "${rule.minimum}–${rule.maximum} ${kind.unit} · " else ""
@@ -458,58 +464,54 @@ internal class SettingsScreen(
         }
     }
 
-    private fun suggestedWorkoutOptions(): View =
-        LinearLayout(activityContext).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (data().suggestedWorkoutsEnabled) View.VISIBLE else View.GONE
+    private fun suggestedWorkoutsCard() =
+        toggleCardWithOptions(
+            "Suggested workouts",
+            "Save workout locations for nearby suggestions.",
+            data().suggestedWorkoutsEnabled,
+            onSuggestedWorkoutsChanged,
+        ) {
+            val lookbackLabel = "Suggested workout lookback"
+            addView(ui.fieldLabel(lookbackLabel))
             addView(
-                ui.card {
-                    val label = "Suggested workout lookback"
-                    addView(ui.titleText(label))
-                    addView(ui.metaText("d = days, w = weeks, m = months"))
-                    addView(
-                        ui.textField(DEFAULT_SUGGESTED_WORKOUT_LOOKBACK).apply {
-                            contentDescription = label
-                            setText(data().suggestedWorkoutLookback)
-                            setSelectAllOnFocus(true)
-                            doAfterTextChanged {
-                                val value = it.toString()
-                                if (suggestedWorkoutLookbackPattern.matches(value)) {
-                                    error = null
-                                    if (value != data().suggestedWorkoutLookback) {
-                                        data().suggestedWorkoutLookback = value
-                                        save()
-                                    }
-                                } else {
-                                    error = "Use a duration like 3d, 4w, or 1m"
-                                }
+                ui.textField(DEFAULT_SUGGESTED_WORKOUT_LOOKBACK).apply {
+                    contentDescription = lookbackLabel
+                    setText(data().suggestedWorkoutLookback)
+                    setSelectAllOnFocus(true)
+                    doAfterTextChanged {
+                        val value = it.toString()
+                        if (suggestedWorkoutLookbackPattern.matches(value)) {
+                            error = null
+                            if (value != data().suggestedWorkoutLookback) {
+                                data().suggestedWorkoutLookback = value
+                                save()
                             }
+                        } else {
+                            error = "Use a duration like 3d, 4w, or 1m"
                         }
-                    )
+                    }
                 }
             )
+            addView(ui.metaText("d = days, w = weeks, m = months"))
+
+            val setsLabel = "Suggested workout sets"
+            addView(ui.fieldLabel(setsLabel))
             addView(
-                ui.card {
-                    val label = "Suggested workout sets"
-                    addView(ui.titleText(label))
-                    addView(
-                        ui.numberField(DEFAULT_SUGGESTED_WORKOUT_SETS.toString()).apply {
-                            contentDescription = label
-                            setText(data().suggestedWorkoutSets.toString())
-                            doAfterTextChanged {
-                                val sets = it.toString().toIntOrNull()
-                                if (sets == null || sets < 1) {
-                                    error = "Enter a positive whole number"
-                                } else {
-                                    error = null
-                                    if (sets != data().suggestedWorkoutSets) {
-                                        data().suggestedWorkoutSets = sets
-                                        save()
-                                    }
-                                }
+                ui.numberField(DEFAULT_SUGGESTED_WORKOUT_SETS.toString()).apply {
+                    contentDescription = setsLabel
+                    setText(data().suggestedWorkoutSets.toString())
+                    doAfterTextChanged {
+                        val sets = it.toString().toIntOrNull()
+                        if (sets == null || sets < 1) {
+                            error = "Enter a positive whole number"
+                        } else {
+                            error = null
+                            if (sets != data().suggestedWorkoutSets) {
+                                data().suggestedWorkoutSets = sets
+                                save()
                             }
                         }
-                    )
+                    }
                 }
             )
         }

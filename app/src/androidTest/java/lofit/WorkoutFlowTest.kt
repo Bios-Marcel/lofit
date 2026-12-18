@@ -594,9 +594,19 @@ class WorkoutFlowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openSettings()
+            fun checkOptions(visibility: Visibility) {
+                for (label in listOf("Suggested workout lookback", "Suggested workout sets")) {
+                    onView(withText(label)).check(matches(withEffectiveVisibility(visibility)))
+                    onView(withContentDescription(label))
+                        .check(matches(withEffectiveVisibility(visibility)))
+                }
+                onView(withText("d = days, w = weeks, m = months"))
+                    .check(matches(withEffectiveVisibility(visibility)))
+            }
             val field = onView(withContentDescription("Suggested workout lookback"))
-            field.check(matches(not(isDisplayed())))
+            checkOptions(Visibility.GONE)
             onView(withText("Suggested workouts")).perform(scrollTo(), click())
+            checkOptions(Visibility.VISIBLE)
             field.perform(scrollTo()).check(matches(withText("4w")))
             field.perform(replaceText("12m"))
             field.perform(replaceText("12months"))
@@ -605,7 +615,7 @@ class WorkoutFlowTest {
             openSettings()
             field.perform(scrollTo()).check(matches(withText("12m")))
             onView(withText("Suggested workouts")).perform(scrollTo(), click())
-            field.check(matches(not(isDisplayed())))
+            checkOptions(Visibility.GONE)
             assertFalse(LofitRepository(context).data.suggestedWorkoutsEnabled)
         }
     }
