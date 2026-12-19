@@ -128,7 +128,7 @@ Remove only implementation-specific checks unless exact styling is an explicit U
 4. Move the 13 pure codec/import cases to JVM after checking JSON compatibility; consolidate repeated fixtures without losing adapter or state coverage.
 5. Consider the broader UI/voice merges only if profiling supports them.
 
-For a later implementation, run relevant JVM/script checks and the same Android suite before and after with **two shards**, using `./scripts/test-sharded.py --shards 2`. Use the established profiling workflow for speed comparisons; the current runner has no `--profile` option. Report observed differences only, including suite/case changes and shard balance. Parameterization still executes every case, and combining too much can worsen parallel balance. Run `./gradlew spotlessApply` last, with no test rerun afterward.
+For a later implementation, run relevant JVM/script checks and the same Android suite before and after using `./scripts/test-sharded.py`. Keep the emulator count the same for both runs. Use one unless explicitly asked for two. Use the established profiling workflow for speed comparisons. The current runner has no `--profile` option. Report observed differences only, including suite/case changes and shard balance. Parameterization still executes every case, and combining too much can worsen parallel balance. Run `./gradlew spotlessApply` last, with no test rerun afterward.
 
 
 ## Complete file inventory

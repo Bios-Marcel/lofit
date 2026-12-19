@@ -41,8 +41,8 @@ cause misses or false starts. Automated checks use synthetic US/UK speech,
 male/female natural voices, quieter speech, background hiss, and similar words.
 They do not replace testing the user's voice and phone in the actual gym.
 
-Run recognition and lifecycle checks on the default two emulators:
+Run recognition and lifecycle checks on one emulator by default.
 
 ```sh
-./scripts/test-sharded.py --shards 2 --class lofit.TimeKeywordDetectorTest,lofit.VoiceTimerFlowTest
+./scripts/test-sharded.py --class lofit.TimeKeywordDetectorTest,lofit.VoiceTimerFlowTest
 ```

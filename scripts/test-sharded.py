@@ -216,14 +216,14 @@ def run_shard(adb, serial, index, count, selection, expected, report, timeout):
     return failed
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shards", type=int, default=2)
+    parser.add_argument("--shards", type=int, default=1, help="number of emulators (default: %(default)s)")
     parser.add_argument("--avd", help="template AVD; defaults to the sole installed AVD")
     parser.add_argument("--serial", action="append", help="existing emulator to use; repeat once per shard")
     parser.add_argument("--class", dest="selection", help="comma-separated classes or Class#method selectors")
     parser.add_argument("--timeout", type=int, default=900, help="timeout in seconds per shard")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.shards < 1 or args.timeout < 1:
         parser.error("--shards and --timeout must be positive")
     if args.selection and not re.fullmatch(r"[\w.$#,]+", args.selection):
@@ -231,6 +231,11 @@ def main():
     if args.serial and (len(args.serial) != args.shards or len(set(args.serial)) != args.shards or
                         any(not re.fullmatch(r"emulator-\d+", s) for s in args.serial)):
         parser.error("Provide one distinct emulator serial per shard; physical devices are not supported")
+    return args
+
+
+def main():
+    args = parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     with (build / "sharded-tests.lock").open("w") as lock:

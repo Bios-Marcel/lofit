@@ -51,6 +51,10 @@ class ShardedRunnerTest(unittest.TestCase):
         self.assertEqual([], runner.validate_tests(tests, ["lofit.SampleTest#one", "lofit.SampleTest#two"]))
         self.assertEqual([-3, -4], [test.code for test in tests])
 
+    def test_one_emulator_by_default_and_two_on_request(self):
+        self.assertEqual(1, runner.parse_args([]).shards)
+        self.assertEqual(2, runner.parse_args(["--shards", "2"]).shards)
+
 
 if __name__ == "__main__":
     unittest.main()
