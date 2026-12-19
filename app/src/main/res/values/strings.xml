@@ -9,6 +9,8 @@
     <string name="unreadable_photo">Could not read photo</string>
     <string name="app_name">Lofit</string>
     <string name="lofit_brand" translatable="false">Lofit</string>
+    <string name="superset_round">Round %1$d</string>
+    <string name="superset_round_done">✓ Round %1$d</string>
     <string name="start_workout">Start empty workout</string>
     <string name="nav_workout">Home</string>
     <string name="nav_routines">Routines</string>

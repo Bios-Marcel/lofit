@@ -241,6 +241,8 @@ class MainActivity : AppCompatActivity() {
             activityContext = this,
             ui = ui,
             sets = setViews,
+            redraw = ::renderKeepingScroll,
+            focusExercise = { render(focusExerciseId = it) },
             data = { repository.data },
             muscleMaps = ::exerciseMuscleMaps,
             onEdit = ::openRoutineEditor,
@@ -364,6 +366,7 @@ class MainActivity : AppCompatActivity() {
     private var holdTimerButton: ImageButton? = null
     private var holdDoneCheckBox: CheckBox? = null
     private val progressionViews = mutableMapOf<String, ProgressionView>()
+    private val supersetCards = mutableMapOf<String, SupersetCard<WorkoutExercise>>()
     private val voiceTimerCards = mutableMapOf<String, View>()
     private val voiceDoneButtons = mutableMapOf<String, CheckBox>()
     private val workoutSetRows = mutableMapOf<String, View>()
@@ -1048,6 +1051,7 @@ class MainActivity : AppCompatActivity() {
         workoutVoice.foregroundTarget = null
         WorkoutVoiceService.current?.refresh()
         progressionViews.clear()
+        supersetCards.clear()
         voiceTimerCards.clear()
         voiceTimerButtons.clear()
         voiceDoneButtons.clear()
@@ -1558,7 +1562,7 @@ class MainActivity : AppCompatActivity() {
                 val cardViews = mutableMapOf<String, View>()
                 val reorder =
                     ExerciseReorderController(exerciseCards) { from, to ->
-                        workout.moveExercise(from, to)
+                        workout.exercises.moveBlock(from, to)
                         repository.save()
                         updateWorkoutNotification(force = true)
                     }
@@ -1602,21 +1606,44 @@ class MainActivity : AppCompatActivity() {
                         ui.emptyText("This workout is empty. Add any exercise when you’re ready.")
                     )
                 }
-                workout.exercises.forEach { item ->
-                    exercise(item.exerciseId)?.let { movement ->
-                        lateinit var handle: View
-                        val card =
-                            workoutExerciseCard(
-                                workout = workout,
-                                item = item,
-                                exercise = movement,
-                                onRemove = { removeWorkoutExercise(item) },
-                                onReorderHandleReady = { handle = it },
-                                onDoneStateUpdaterReady = { setId, update ->
-                                    doneStateUpdaters[setId] = update
-                                },
-                                onSetsChanged = ::updateDoneStates,
+                workout.exercises.exerciseBlocks().forEach { block ->
+                    lateinit var handle: View
+                    fun editor(item: WorkoutExercise, group: SupersetCard<WorkoutExercise>?): View =
+                        workoutExerciseCard(
+                            workout = workout,
+                            item = item,
+                            exercise = requireNotNull(exercise(item.exerciseId)),
+                            onRemove = { removeWorkoutExercise(item) },
+                            onReorderHandleReady = { handle = it },
+                            onDoneStateUpdaterReady = { setId, update ->
+                                doneStateUpdaters[setId] = update
+                            },
+                            onSetsChanged = ::updateDoneStates,
+                            group = group,
+                        )
+                    if (block.any { exercise(it.exerciseId) == null }) return@forEach
+                    if (block.size == 2) {
+                        val group =
+                            SupersetCard(
+                                this,
+                                ui,
+                                workout.exercises,
+                                block,
+                                exercise = { requireNotNull(exercise(it)) },
+                                save = { repository.save() },
+                                redraw = ::renderKeepingScroll,
+                                selections = workoutVoice.session.selectedRounds,
+                                isRunning = workoutVoice.session::isRunning,
+                                onSelection = ::updateTimerVoice,
                             )
+                        val card = group.attach(exerciseCards, reorder) { editor(it, group) }
+                        block.forEach {
+                            voiceTimerCards[it.id] = card
+                            supersetCards[it.id] = group
+                        }
+                    } else {
+                        val item = block.first()
+                        val card = editor(item, null)
                         cardViews[item.id] = card
                         card.tag = item.id
                         exerciseCards.addView(card)
@@ -1706,6 +1733,28 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun createWorkoutSuperset(workout: WorkoutSession, anchor: WorkoutExercise) {
+        SupersetPicker(
+                this,
+                ui,
+                repository.data,
+                workout.exercises,
+                anchor,
+                libraryPlan = { movement ->
+                    repository.data.lastKnownExercise(
+                        movement.id,
+                        copyRest = workout.sourceRoutine != null,
+                    ) ?: WorkoutExercise(exerciseId = movement.id)
+                },
+                onCreated = { id ->
+                    repository.save()
+                    render(focusExerciseId = id)
+                    updateWorkoutNotification(force = true)
+                },
+            )
+            .show()
+    }
+
     private fun workoutExerciseCard(
         workout: WorkoutSession,
         item: WorkoutExercise,
@@ -1715,6 +1764,7 @@ class MainActivity : AppCompatActivity() {
         onDoneStateUpdaterReady: (String, (Set<String>) -> Unit) -> Unit,
         onSetsChanged: () -> Unit,
         editingHistory: Boolean = false,
+        group: SupersetCard<WorkoutExercise>? = null,
     ): View =
         ui.card(horizontalPadding = 0) {
             if (!editingHistory) voiceTimerCards[item.id] = this
@@ -1722,119 +1772,126 @@ class MainActivity : AppCompatActivity() {
                 exerciseEditUndo?.dismiss()
                 if (!editingHistory) repository.save()
             }
-            addView(
-                ui.exerciseHeading(
-                    exercise,
-                    large = true,
-                    showMuscle = false,
-                    tag = item.tag,
-                    actions =
-                        ui.exerciseActions(
-                            exercise = exercise,
-                            tag = item.tag,
-                            onTagChange = { tag ->
-                                val previous =
-                                    repository.data.lastKnownExercise(item.exerciseId, tag)
-                                item.tag = tag
-                                item.note = ""
-                                item.noteCarriedForward = false
-                                item.previousNote =
-                                    if (editingHistory) "" else previous?.previousNote.orEmpty()
-                                previous?.plannedSets?.let { latest ->
-                                    val runningHold = activeHoldPlannedSetId
-                                    val liveSet = liveWorkoutMeasurement.active?.set?.id
-                                    if (
-                                        item.sets.isEmpty() &&
-                                            item.plannedSets.none {
-                                                it.id == runningHold || it.id == liveSet
+            if (group == null)
+                addView(
+                    ui.exerciseHeading(
+                        exercise,
+                        large = true,
+                        showMuscle = false,
+                        tag = item.tag,
+                        actions =
+                            ui.exerciseActions(
+                                exercise = exercise,
+                                tag = item.tag,
+                                onTagChange = { tag ->
+                                    val previous =
+                                        repository.data.lastKnownExercise(item.exerciseId, tag)
+                                    item.tag = tag
+                                    item.note = ""
+                                    item.noteCarriedForward = false
+                                    item.previousNote =
+                                        if (editingHistory) "" else previous?.previousNote.orEmpty()
+                                    previous?.plannedSets?.let { latest ->
+                                        val runningHold = activeHoldPlannedSetId
+                                        val liveSet = liveWorkoutMeasurement.active?.set?.id
+                                        if (
+                                            item.sets.isEmpty() &&
+                                                item.plannedSets.none {
+                                                    it.id == runningHold || it.id == liveSet
+                                                }
+                                        ) {
+                                            item.plannedSets.clear()
+                                            item.plannedSets.addAll(latest)
+                                        } else {
+                                            item.plannedSets.refreshSetTargets(latest) {
+                                                it.id != runningHold &&
+                                                    it.id != liveSet &&
+                                                    loggedSetFor(item, it) == null
                                             }
-                                    ) {
-                                        item.plannedSets.clear()
-                                        item.plannedSets.addAll(latest)
-                                    } else {
-                                        item.plannedSets.refreshSetTargets(latest) {
-                                            it.id != runningHold &&
-                                                it.id != liveSet &&
-                                                loggedSetFor(item, it) == null
                                         }
                                     }
-                                }
-                                saveChanges()
-                                render(
-                                    restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY
-                                )
-                            },
-                            onRemove = onRemove,
-                            onProgression =
-                                if (!editingHistory && repository.data.progression.enabled)
-                                    ({
-                                        settings.editExerciseProgression(
-                                            exercise,
-                                            item.tag,
-                                            ::renderKeepingScroll,
-                                        )
-                                    })
-                                else null,
-                            onInfo =
-                                if (editingHistory) null
-                                else ({ showWorkoutExerciseInfo(exercise) }),
-                            onReorderHandleReady = onReorderHandleReady,
-                            onSelectExercise = { placement ->
-                                openExercisePicker(
-                                    if (editingHistory) PickerTarget.HISTORY
-                                    else PickerTarget.WORKOUT,
-                                    item.id,
-                                    placement,
-                                )
-                            },
-                            pauseEverySecondSet = { item.pauseEverySecondSet },
-                            onPauseEverySecondSetChange = {
-                                item.pauseEverySecondSet = it
-                                saveChanges()
-                            },
-                            useScale =
-                                if (
-                                    !editingHistory &&
-                                        repository.data.craneScale != null &&
-                                        exercise.supportsLiveMeasurement
-                                )
-                                    ({ !item.manualMeasurement })
-                                else null,
-                            onUseScaleChange = { useScale ->
-                                if (activeHoldWorkoutExerciseId == item.id) stopActiveHold()
-                                if (liveWorkoutMeasurement.active?.item?.id == item.id) {
-                                    liveWorkoutMeasurement.interrupt()?.let {
-                                        refreshLiveSetTime(it.pull.set)
+                                    saveChanges()
+                                    render(
+                                        restoreScrollY =
+                                            (content.getChildAt(0) as? ScrollView)?.scrollY
+                                    )
+                                },
+                                onRemove = onRemove,
+                                onSuperset =
+                                    if (editingHistory) null
+                                    else ({ createWorkoutSuperset(workout, item) }),
+                                onProgression =
+                                    if (!editingHistory && repository.data.progression.enabled)
+                                        ({
+                                            settings.editExerciseProgression(
+                                                exercise,
+                                                item.tag,
+                                                ::renderKeepingScroll,
+                                            )
+                                        })
+                                    else null,
+                                onInfo =
+                                    if (editingHistory) null
+                                    else ({ showWorkoutExerciseInfo(exercise) }),
+                                onReorderHandleReady = onReorderHandleReady,
+                                onSelectExercise = { placement ->
+                                    openExercisePicker(
+                                        if (editingHistory) PickerTarget.HISTORY
+                                        else PickerTarget.WORKOUT,
+                                        item.id,
+                                        placement,
+                                    )
+                                },
+                                pauseEverySecondSet = { item.pauseEverySecondSet },
+                                onPauseEverySecondSetChange = {
+                                    item.pauseEverySecondSet = it
+                                    saveChanges()
+                                },
+                                useScale =
+                                    if (
+                                        !editingHistory &&
+                                            repository.data.craneScale != null &&
+                                            exercise.supportsLiveMeasurement
+                                    )
+                                        ({ !item.manualMeasurement })
+                                    else null,
+                                onUseScaleChange = { useScale ->
+                                    if (activeHoldWorkoutExerciseId == item.id) stopActiveHold()
+                                    if (liveWorkoutMeasurement.active?.item?.id == item.id) {
+                                        liveWorkoutMeasurement.interrupt()?.let {
+                                            refreshLiveSetTime(it.pull.set)
+                                        }
                                     }
-                                }
-                                item.manualMeasurement = !useScale
-                                repository.save()
-                                render(
-                                    restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY
-                                )
-                            },
-                        ),
-                ),
-                ui.insetCardLayoutParams(),
-            )
-            addView(
-                ui.exerciseNote(
-                    item.note,
-                    exercise,
-                    previousNote = item.previousNote,
-                    onChange = {
-                        if (item.note != it) {
-                            item.note = it
-                            item.noteCarriedForward = false
-                        }
+                                    item.manualMeasurement = !useScale
+                                    repository.save()
+                                    render(
+                                        restoreScrollY =
+                                            (content.getChildAt(0) as? ScrollView)?.scrollY
+                                    )
+                                },
+                            ),
+                    ),
+                    ui.insetCardLayoutParams(),
+                )
+            if (group == null || item.effectiveNote.isNotEmpty())
+                addView(
+                    ui.exerciseNote(
+                        item.note,
+                        exercise,
+                        previousNote = item.previousNote,
+                        onChange = {
+                            if (item.note != it) {
+                                item.note = it
+                                item.noteCarriedForward = false
+                            }
+                        },
+                        onCommit = saveChanges,
+                    ),
+                    ui.insetCardLayoutParams().apply {
+                        topMargin = ui.dp(8)
+                        bottomMargin = ui.dp(8)
                     },
-                    onCommit = saveChanges,
-                ),
-                ui.insetCardLayoutParams().apply {
-                    topMargin = ui.dp(8)
-                    bottomMargin = ui.dp(8)
-                },
-            )
+                )
             val updateRowValues = mutableMapOf<String, () -> Unit>()
             val progression =
                 if (!editingHistory && repository.data.progression.enabled) {
@@ -1894,14 +1951,15 @@ class MainActivity : AppCompatActivity() {
                     },
                 )
             }
-            addView(
-                setViews.plannedSetHeader(
-                    exercise,
-                    showDone = true,
-                    showActiveHold = exercise.type.tracksDuration,
-                    showActiveHoldAction = !editingHistory && !liveMeasurement,
+            if (group == null || exercise.type.tracksDuration)
+                addView(
+                    setViews.plannedSetHeader(
+                        exercise,
+                        showDone = true,
+                        showActiveHold = exercise.type.tracksDuration,
+                        showActiveHoldAction = !editingHistory && !liveMeasurement,
+                    )
                 )
-            )
             val setRows =
                 LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -2016,6 +2074,8 @@ class MainActivity : AppCompatActivity() {
                             ),
                         )
                     }
+                if (group != null)
+                    done.contentDescription = "${exercise.name} set ${setIndex+1} done"
                 val setRow =
                     setViews.plannedSetEditor(
                         exercise = exercise,
@@ -2024,18 +2084,24 @@ class MainActivity : AppCompatActivity() {
                         endAction = rowActions,
                         endActionHeight = 56,
                         completed = loggedSet != null,
-                        onRemove = {
-                            item.plannedSets
-                                .indexOf(plannedSet)
-                                .takeIf { it >= 0 }
-                                ?.let { removeWorkoutSets(it, false) }
-                        },
-                        onRemoveAndBelow = {
-                            item.plannedSets
-                                .indexOf(plannedSet)
-                                .takeIf { it >= 0 }
-                                ?.let { removeWorkoutSets(it, true) }
-                        },
+                        onRemove =
+                            if (group != null) null
+                            else
+                                ({
+                                    item.plannedSets
+                                        .indexOf(plannedSet)
+                                        .takeIf { it >= 0 }
+                                        ?.let { removeWorkoutSets(it, false) }
+                                }),
+                        onRemoveAndBelow =
+                            if (group != null) null
+                            else
+                                ({
+                                    item.plannedSets
+                                        .indexOf(plannedSet)
+                                        .takeIf { it >= 0 }
+                                        ?.let { removeWorkoutSets(it, true) }
+                                }),
                         onOverrideBelow = {
                             overrideSetsBelow(item.plannedSets, plannedSet).forEach { set ->
                                 loggedSetFor(item, set)?.let {
@@ -2104,6 +2170,7 @@ class MainActivity : AppCompatActivity() {
                     saveChanges()
                     refreshSets()
                     if (!editingHistory) {
+                        group?.logged(currentIndex)
                         updateWorkoutNotification(force = true)
                         updateTimerVoice()
                         if (checked) revealNextWorkoutSet(plannedSet.id)
@@ -2111,12 +2178,14 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (!editingHistory) workoutSetRows[plannedSet.id] = setRow
                 rowViews[plannedSet.id] = setRow
+                group?.register(setIndex, setRow)
                 setRows.addView(setRow)
             }
             item.plannedSets.forEachIndexed { setIndex, plannedSet ->
                 addWorkoutSetRow(plannedSet, setIndex)
             }
             addView(setRows)
+            if (group != null) return@card
             addView(
                 setViews.addSetButton {
                     val nextSets = nextPlannedSets(item.plannedSets, exercise)
@@ -3064,12 +3133,22 @@ class MainActivity : AppCompatActivity() {
                                 item.plannedSets.forEachIndexed { index, set ->
                                     addSet(set, loggedSetFor(item, set), index)
                                 }
-                                val rest =
-                                    formatRestTime(
-                                        item.restSeconds(workout.defaultRestSeconds),
-                                        showSecondsUnit = true,
-                                    )
-                                addView(ui.metaText("Set Rest: $rest"), ui.insetCardLayoutParams())
+                                val block = workout.blockFor(item)
+                                val restLabel =
+                                    if (block.size == 2) {
+                                        val position = if (item === block.first()) "A" else "B"
+                                        val partner = block.first { it !== item }
+                                        val seconds = requireNotNull(item.superset).restSeconds
+                                        "Superset $position · ${exercise(partner.exerciseId)?.name} · ${formatRestTime(seconds,true)} rest"
+                                    } else {
+                                        val rest =
+                                            formatRestTime(
+                                                item.restSeconds(workout.defaultRestSeconds),
+                                                true,
+                                            )
+                                        "Set Rest: $rest"
+                                    }
+                                addView(ui.metaText(restLabel), ui.insetCardLayoutParams())
                             }
                         )
                     }
@@ -4635,9 +4714,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun startRest(item: WorkoutExercise) {
+    private fun startRest(item: WorkoutExercise, set: PlannedSet) {
         val movement = exercise(item.exerciseId) ?: return
-        workoutVoice.session.startRest(item, movement)
+        workoutVoice.session.startRest(item, set, movement)
         updateRestBar()
         updateWorkoutNotification(force = true)
         updateTimerVoice()
@@ -4835,9 +4914,10 @@ class MainActivity : AppCompatActivity() {
                     visible,
                     repository.data.craneScale != null,
                     active,
+                    selectedRounds = workoutVoice.session.selectedRounds,
                 )
                 ?.takeIf { liveWorkoutMeasurement.active == null }
-                ?.takeIf { voiceTimerButtons[it.setId]?.isAttachedToWindow == true }
+                ?.takeIf { voiceTimerButtons[it.setId]?.isShown == true }
         val doneActive =
             liveWorkoutMeasurement.active?.let { VoiceTimerTarget(it.item.id, it.set.id) } ?: active
         val done =
@@ -4848,8 +4928,9 @@ class MainActivity : AppCompatActivity() {
                     repository.data.craneScale != null,
                     doneActive,
                     timersOnly = false,
+                    selectedRounds = workoutVoice.session.selectedRounds,
                 )
-                ?.takeIf { voiceDoneButtons[it.setId]?.isAttachedToWindow == true }
+                ?.takeIf { voiceDoneButtons[it.setId]?.isShown == true }
         val rest = restEndsAt.takeIf { it > SystemClock.elapsedRealtime() }
         return WorkoutVoiceTarget(timer, done, rest).takeIf {
             timer != null || done != null || rest != null
@@ -4903,7 +4984,7 @@ class MainActivity : AppCompatActivity() {
             updateRestBar()
         } else {
             if (change.completed) {
-                startRest(change.pull.item)
+                startRest(change.pull.item, change.pull.set)
             }
             render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
         }
@@ -4994,7 +5075,8 @@ class MainActivity : AppCompatActivity() {
         repository.save()
         clearActiveHold()
         if (loggedSet != null && movement != null) {
-            startRest(item)
+            supersetCards[item.id]?.logged(item.plannedSets.indexOf(plannedSet))
+            startRest(item, plannedSet)
             progressionViews[item.id]?.refresh()
             refreshWorkoutSetStates?.invoke()
         }
@@ -5107,7 +5189,7 @@ class MainActivity : AppCompatActivity() {
             syncLoggedSet(loggedSet, plannedSet, movement)
         }
         // LEGACY: Manual completion still starts rest without scheduling a cardio continuation.
-        if (!editingHistory && !completingHoldAutomatically) startRest(item)
+        if (!editingHistory && !completingHoldAutomatically) startRest(item, plannedSet)
     }
 
     // LEGACY: Set completion only scrolls down when all following rows are clipped or hidden.
@@ -5118,13 +5200,14 @@ class MainActivity : AppCompatActivity() {
         scroll.doOnPreDraw {
             if (content.getChildAt(0) !== scroll) return@doOnPreDraw
             val sets =
-                repository.data.activeWorkout?.exercises?.flatMap { it.plannedSets }
-                    ?: return@doOnPreDraw
+                repository.data.activeWorkout?.exercises?.exerciseBlocks()?.flatMap { block ->
+                    block.setsInOrder().map { it.second }
+                } ?: return@doOnPreDraw
             val completedIndex = sets.indexOfFirst { it.id == completedSetId }
             if (completedIndex < 0) return@doOnPreDraw
             val followingRows =
                 sets.drop(completedIndex + 1).mapNotNull {
-                    workoutSetRows[it.id]?.takeIf { row -> row.isAttachedToWindow }
+                    workoutSetRows[it.id]?.takeIf { row -> row.isShown }
                 }
             val viewport = Rect()
             if (!scroll.getLocalVisibleRect(viewport)) return@doOnPreDraw
@@ -5221,16 +5304,12 @@ class MainActivity : AppCompatActivity() {
                 if (index >= 0) Triple(item, item.plannedSets[index], index) else null
             }
         val current =
-            workout.exercises.firstNotNullOfOrNull { item ->
-                val nextSet =
-                    item.plannedSets.indexOfFirst { set ->
-                        loggedSetFor(item, set) == null
+            workout.exercises.exerciseBlocks().firstNotNullOfOrNull { block ->
+                if (block.roundCount == 0) Triple(block.first(), null, 0)
+                else
+                    block.nextPending(workoutVoice.session.selectedRounds)?.let { (item, set) ->
+                        Triple(item, set, item.plannedSets.indexOf(set))
                     }
-                when {
-                    item.plannedSets.isEmpty() -> Triple(item, null, 0)
-                    nextSet >= 0 -> Triple(item, item.plannedSets[nextSet], nextSet)
-                    else -> null
-                }
             }
         val fallback = workout.exercises.lastOrNull()?.let { Triple(it, null, it.plannedSets.size) }
         val (item, plannedSet, setIndex) = active ?: current ?: fallback ?: Triple(null, null, 0)

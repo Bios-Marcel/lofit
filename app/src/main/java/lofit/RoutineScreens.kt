@@ -15,6 +15,8 @@ internal class RoutineScreens(
     private val ui: LofitViews,
     private val sets: PlannedSetViews,
     private val data: () -> AppData,
+    private val redraw: () -> Unit,
+    private val focusExercise: (String) -> Unit,
     private val muscleMaps: (Routine) -> View,
     private val onEdit: (Routine?, String) -> Unit,
     private val onStart: (Routine) -> Unit,
@@ -26,6 +28,8 @@ internal class RoutineScreens(
     private val onSave: (String?) -> Unit,
     private val onCancel: (String?) -> Unit,
 ) {
+    private val selectedRounds = mutableMapOf<String, Int>()
+
     fun routinesScreen(searchQuery: String = ""): View =
         ui.page("Routines", "Prescribe each movement before you train.") { body ->
             val search = ui.textField("Search routines")
@@ -111,7 +115,7 @@ internal class RoutineScreens(
             val cardViews = mutableMapOf<String, View>()
             val reorder =
                 ExerciseReorderController(exerciseCards) { from, to ->
-                    draft.exercises.add(to, draft.exercises.removeAt(from))
+                    draft.exercises.moveBlock(from, to)
                 }
             fun removeExercise(item: RoutineExercise) {
                 draft.exercises.remove(item)
@@ -130,54 +134,79 @@ internal class RoutineScreens(
                 )
             }
             body.addView(exerciseCards)
-            draft.exercises.forEach { item ->
-                val movement =
-                    data().exercises.firstOrNull { it.id == item.exerciseId } ?: return@forEach
+            val catalog = data().exercises.associateBy { it.id }
+            fun createSuperset(item: RoutineExercise) {
+                SupersetPicker(
+                        activityContext,
+                        ui,
+                        data(),
+                        draft.exercises,
+                        item,
+                        libraryPlan = { movement ->
+                            RoutineExercise(
+                                exerciseId = movement.id,
+                                plannedSets =
+                                    data().lastKnownSets(movement.id, includePreviousHold = false)
+                                        ?: MutableList(3) {
+                                            PlannedSet(holdSeconds = movement.minimumHoldSeconds)
+                                        },
+                            )
+                        },
+                        onCreated = focusExercise,
+                    )
+                    .show()
+            }
+            draft.exercises.exerciseBlocks().forEach { block ->
+                if (block.any { it.exerciseId !in catalog }) return@forEach
                 lateinit var handle: View
-                val exerciseCard =
-                    ui.card(horizontalPadding = 0) {
-                        addView(
-                            ui.exerciseHeading(
-                                movement,
-                                large = true,
-                                tag = item.tag,
-                                actions =
-                                    ui.exerciseActions(
-                                        exercise = movement,
-                                        tag = item.tag,
-                                        onTagChange = { onTagChange(item, it) },
-                                        onProgression =
-                                            if (data().progression.enabled)
-                                                ({ onProgression(movement, item.tag) })
-                                            else null,
-                                        onRemove = { removeExercise(item) },
-                                        onReorderHandleReady = { handle = it },
-                                        onSelectExercise = { placement ->
-                                            onSelectExercise(item.id, placement)
-                                        },
-                                        useScale =
-                                            if (
-                                                data().craneScale != null &&
-                                                    movement.supportsLiveMeasurement
-                                            )
-                                                ({ !item.manualMeasurement })
-                                            else null,
-                                        onUseScaleChange = { item.manualMeasurement = !it },
-                                        pauseEverySecondSet = { item.pauseEverySecondSet },
-                                        onPauseEverySecondSetChange = {
-                                            item.pauseEverySecondSet = it
-                                        },
-                                    ),
-                            ),
-                            ui.insetCardLayoutParams(),
-                        )
-                        addView(
-                            ui.exerciseNote(item.note, movement) { item.note = it },
-                            ui.insetCardLayoutParams().apply {
-                                topMargin = ui.dp(8)
-                                bottomMargin = ui.dp(8)
-                            },
-                        )
+                fun editor(item: RoutineExercise, group: SupersetCard<RoutineExercise>?): View {
+                    val movement = catalog.getValue(item.exerciseId)
+                    return ui.card(horizontalPadding = 0) {
+                        if (group == null)
+                            addView(
+                                ui.exerciseHeading(
+                                    movement,
+                                    large = true,
+                                    tag = item.tag,
+                                    actions =
+                                        ui.exerciseActions(
+                                            exercise = movement,
+                                            tag = item.tag,
+                                            onTagChange = { onTagChange(item, it) },
+                                            onProgression =
+                                                if (data().progression.enabled)
+                                                    ({ onProgression(movement, item.tag) })
+                                                else null,
+                                            onRemove = { removeExercise(item) },
+                                            onSuperset = { createSuperset(item) },
+                                            onReorderHandleReady = { handle = it },
+                                            onSelectExercise = { placement ->
+                                                onSelectExercise(item.id, placement)
+                                            },
+                                            useScale =
+                                                if (
+                                                    data().craneScale != null &&
+                                                        movement.supportsLiveMeasurement
+                                                )
+                                                    ({ !item.manualMeasurement })
+                                                else null,
+                                            onUseScaleChange = { item.manualMeasurement = !it },
+                                            pauseEverySecondSet = { item.pauseEverySecondSet },
+                                            onPauseEverySecondSetChange = {
+                                                item.pauseEverySecondSet = it
+                                            },
+                                        ),
+                                ),
+                                ui.insetCardLayoutParams(),
+                            )
+                        if (group == null || item.note.isNotBlank())
+                            addView(
+                                ui.exerciseNote(item.note, movement) { item.note = it },
+                                ui.insetCardLayoutParams().apply {
+                                    topMargin = ui.dp(8)
+                                    bottomMargin = ui.dp(8)
+                                },
+                            )
                         val setRows =
                             LinearLayout(activityContext).apply {
                                 orientation = LinearLayout.VERTICAL
@@ -204,18 +233,24 @@ internal class RoutineScreens(
                                     movement,
                                     plannedSet,
                                     setIndex,
-                                    onRemove = {
-                                        item.plannedSets
-                                            .indexOf(plannedSet)
-                                            .takeIf { it >= 0 }
-                                            ?.let { removeRoutineSets(it, false) }
-                                    },
-                                    onRemoveAndBelow = {
-                                        item.plannedSets
-                                            .indexOf(plannedSet)
-                                            .takeIf { it >= 0 }
-                                            ?.let { removeRoutineSets(it, true) }
-                                    },
+                                    onRemove =
+                                        if (group != null) null
+                                        else
+                                            ({
+                                                item.plannedSets
+                                                    .indexOf(plannedSet)
+                                                    .takeIf { it >= 0 }
+                                                    ?.let { removeRoutineSets(it, false) }
+                                            }),
+                                    onRemoveAndBelow =
+                                        if (group != null) null
+                                        else
+                                            ({
+                                                item.plannedSets
+                                                    .indexOf(plannedSet)
+                                                    .takeIf { it >= 0 }
+                                                    ?.let { removeRoutineSets(it, true) }
+                                            }),
                                     onOverrideBelow = {
                                         overrideSetsBelow(item.plannedSets, plannedSet).forEach {
                                             updateRowValues[it.id]?.invoke()
@@ -227,6 +262,7 @@ internal class RoutineScreens(
                                     },
                                 )
                             rowViews[plannedSet.id] = row
+                            group?.register(setIndex, row)
                             setRows.addView(row)
                         }
                         setRows.addView(sets.plannedSetHeader(movement))
@@ -234,6 +270,7 @@ internal class RoutineScreens(
                             addRoutineSetRow(plannedSet, setIndex)
                         }
                         addView(setRows)
+                        if (group != null) return@card
                         addView(
                             sets.addSetButton {
                                 nextPlannedSets(item.plannedSets, movement).forEach { next ->
@@ -249,6 +286,24 @@ internal class RoutineScreens(
                             ui.insetCardLayoutParams(),
                         )
                     }
+                }
+                if (block.size == 2) {
+                    val group =
+                        SupersetCard(
+                            activityContext,
+                            ui,
+                            draft.exercises,
+                            block,
+                            catalog::getValue,
+                            {},
+                            redraw,
+                            selectedRounds,
+                        )
+                    group.attach(exerciseCards, reorder) { editor(it, group) }
+                    return@forEach
+                }
+                val item = block.first()
+                val exerciseCard = editor(item, null)
                 cardViews[item.id] = exerciseCard
                 exerciseCard.tag = item.id
                 exerciseCards.addView(exerciseCard)

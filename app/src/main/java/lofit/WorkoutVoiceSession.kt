@@ -25,6 +25,7 @@ internal class WorkoutVoiceSession(
         }
 
     var preferredExerciseId: String? = null
+    val selectedRounds = mutableMapOf<String, Int>()
     val liveMeasurement = LiveWorkoutMeasurement(data)
 
     val enabled: Boolean
@@ -50,13 +51,16 @@ internal class WorkoutVoiceSession(
         val active =
             liveMeasurement.active?.let { VoiceTimerTarget(it.item.id, it.set.id) }
                 ?: activeTarget()
-        val ordered = workout.exercises.sortedBy { if (it.id == preferredExerciseId) 0 else 1 }
+        val ordered =
+            workout.exercises.exerciseBlocks().sortedBy { block ->
+                if (block.any { it.id == preferredExerciseId }) 0 else 1
+            }
         val next =
             active?.takeIf { resolve(it) != null }
-                ?: ordered.firstNotNullOfOrNull { item ->
-                    item.plannedSets
-                        .firstOrNull { set -> item.sets.none { it.plannedSetId == set.id } }
-                        ?.let { VoiceTimerTarget(item.id, it.id) }
+                ?: ordered.firstNotNullOfOrNull { block ->
+                    block.nextPending(selectedRounds)?.let { (item, set) ->
+                        VoiceTimerTarget(item.id, set.id)
+                    }
                 }
         val timer = next?.takeIf {
             val item = resolve(it)?.first ?: return@takeIf false
@@ -125,7 +129,7 @@ internal class WorkoutVoiceSession(
                 if (activeTarget() == target) stopHold(item, set, exercise)
                 liveMeasurement.stopForManualCompletion(set, now())
                 record(item, set, exercise)
-                startRest(item, exercise)
+                startRest(item, set, exercise)
             }
             VoiceCommand.SKIP -> return null
         }
@@ -141,10 +145,10 @@ internal class WorkoutVoiceSession(
             ?: workout.addLoggedSet(item, loggedSetFrom(set, exercise))
     }
 
-    fun startRest(item: WorkoutExercise, exercise: Exercise) {
+    fun startRest(item: WorkoutExercise, set: PlannedSet, exercise: Exercise) {
         pendingCardio = null
         val workout = data().activeWorkout ?: return
-        val seconds = item.restSecondsAfterSet(workout.defaultRestSeconds, exercise)
+        val seconds = workout.restAfter(item, set, exercise)
         restEndsAt = if (seconds > 0) now() + seconds * 1000L else 0L
     }
 
@@ -176,31 +180,23 @@ internal class WorkoutVoiceSession(
         val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return false
         if (!exercise.cardio || !exercise.type.tracksDuration) return false
         if (liveMeasurement.isLive(item)) return false
-        val index = workout.exercises.indexOfFirst { it.id == item.id }
+        val blocks = workout.exercises.exerciseBlocks()
+        val index = blocks.indexOfFirst { block -> block.any { it.id == item.id } }
         if (index < 0) return false
-        val remainingSet =
-            item.plannedSets.firstOrNull { set ->
-                item.sets.none { it.plannedSetId == set.id }
-            }
-        val nextItem =
-            if (remainingSet != null) {
-                if (
-                    item.plannedSets.indexOf(remainingSet) <= item.plannedSets.indexOf(completedSet)
-                )
-                    return false
-                item
-            } else workout.exercises.getOrNull(index + 1) ?: return false
+        val block = blocks[index]
+        val remaining = block.nextPending()
+        val (nextItem, nextSet) =
+            remaining ?: blocks.getOrNull(index + 1)?.nextPending() ?: return false
+        if (remaining != null) {
+            fun order(member: WorkoutExercise, set: PlannedSet) =
+                member.plannedSets.indexOf(set) * block.size + block.indexOf(member)
+            if (order(nextItem, nextSet) <= order(item, completedSet)) return false
+        }
         val nextExercise =
             data().exercises.firstOrNull { it.id == nextItem.exerciseId } ?: return false
         // LEGACY: Non-cardio timers and automatic scale measurements still require a manual start.
         if (!nextExercise.cardio || !nextExercise.type.tracksDuration) return false
         if (liveMeasurement.isLive(nextItem)) return false
-        val nextSet =
-            remainingSet
-                ?: nextItem.plannedSets.firstOrNull { set ->
-                    nextItem.sets.none { it.plannedSetId == set.id }
-                }
-                ?: return false
         if (restEndsAt > now()) {
             pendingCardio =
                 CardioContinuation(workout.id, VoiceTimerTarget(item.id, completedSet.id))
@@ -218,7 +214,7 @@ internal class WorkoutVoiceSession(
             .firstOrNull { it.plannedSetId == set.id }
             ?.let {
                 syncLoggedSet(it, set, exercise)
-                startRest(item, exercise)
+                startRest(item, set, exercise)
             }
         clearHold()
     }

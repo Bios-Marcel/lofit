@@ -334,6 +334,7 @@ class LofitRepository(private val context: Context) {
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
                                     put("pauseEverySecondSet", item.pauseEverySecondSet)
+                                    putSuperset(item.superset)
                                 }
                                 put("plannedSets", encodePlannedSets(item.plannedSets))
                             }
@@ -406,6 +407,7 @@ class LofitRepository(private val context: Context) {
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
                                     put("pauseEverySecondSet", item.pauseEverySecondSet)
+                                    putSuperset(item.superset)
                                 }
                                 put("previousNote", item.previousNote)
                                 put("plannedSets", encodePlannedSets(item.plannedSets))
@@ -591,6 +593,7 @@ class LofitRepository(private val context: Context) {
                             tag = item.optString("tag", "").trim().ifEmpty { null },
                             exerciseId = item.getString("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),
+                            superset = item.readSuperset(),
                             pauseEverySecondSet = item.optBoolean("pauseEverySecondSet", false),
                             restSecondsOverride =
                                 if (item.isNull("restSecondsOverride")) null
@@ -672,6 +675,7 @@ class LofitRepository(private val context: Context) {
                             previousNote = item.optString("previousNote", ""),
                             exerciseId = item.getString("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),
+                            superset = item.readSuperset(),
                             pauseEverySecondSet = item.optBoolean("pauseEverySecondSet", false),
                             sourceRoutineExerciseId =
                                 if (item.isNull("sourceRoutineExerciseId")) null

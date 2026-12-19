@@ -35,6 +35,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                             note = item.note,
                             tag = item.tag,
                             manualMeasurement = item.manualMeasurement,
+                            superset = item.superset,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
                             // LEGACY: Keep the shared prescription when no history sets are used.
@@ -121,6 +122,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                         .put("note", item.effectiveNote)
                                         .put("tag", item.tag)
                                         .put("manualMeasurement", item.manualMeasurement)
+                                        .apply { putSuperset(item.superset) }
                                         .put("pauseEverySecondSet", item.pauseEverySecondSet)
                                         .put("rest", item.restSecondsOverride ?: JSONObject.NULL)
                                         .put(
@@ -191,6 +193,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                     // LEGACY: Older shared plans have untagged exercises.
                                     tag = e.optString("tag", "").trim().ifEmpty { null },
                                     manualMeasurement = e.optBoolean("manualMeasurement", false),
+                                    superset = e.readSuperset(),
                                     pauseEverySecondSet =
                                         e.optBoolean("pauseEverySecondSet", false),
                                     restSecondsOverride =

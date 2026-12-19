@@ -10,7 +10,19 @@ internal fun PlannedSet.activeSeconds(exercise: Exercise): Long =
 internal fun Routine.estimatedWorkoutSeconds(exercisesById: Map<String, Exercise>): Long {
     var totalSeconds = 0L
     var hasFollowingSet = false
-    for (item in exercises.asReversed()) {
+    for (block in exercises.exerciseBlocks().asReversed()) {
+        val item = block.first()
+        if (block.size == 2) {
+            for (member in block) {
+                val movement = exercisesById[member.exerciseId] ?: continue
+                totalSeconds += member.plannedSets.sumOf { 5L + it.activeSeconds(movement) }
+            }
+            totalSeconds +=
+                requireNotNull(item.superset).restSeconds.toLong() *
+                    (block.roundCount - 1).coerceAtLeast(0)
+            if (block.roundCount > 0) hasFollowingSet = true
+            continue
+        }
         val exercise = exercisesById[item.exerciseId] ?: continue
         if (item.plannedSets.isEmpty()) continue
         val setsBeforeFinish =
@@ -34,6 +46,7 @@ fun AppData.workoutFromRoutine(routine: Routine): WorkoutSession {
                 WorkoutExercise(
                     exerciseId = item.exerciseId,
                     manualMeasurement = item.manualMeasurement,
+                    superset = item.superset,
                     pauseEverySecondSet = item.pauseEverySecondSet,
                     restSecondsOverride = item.restSecondsOverride,
                     sourceRoutineExerciseId = item.id,
@@ -90,6 +103,7 @@ fun WorkoutSession.captureRoutineBaseline(): Routine? =
                         id = item.id,
                         exerciseId = item.exerciseId,
                         manualMeasurement = item.manualMeasurement,
+                        superset = item.superset,
                         pauseEverySecondSet = item.pauseEverySecondSet,
                         note = item.effectiveNote,
                         restSecondsOverride = item.restSecondsOverride,
@@ -111,6 +125,7 @@ class RoutineWorkoutChanges(
     val routine: Routine,
     val changed: List<Pair<RoutineExercise, WorkoutExercise>>,
     val added: List<WorkoutExercise>,
+    private val pairs: List<List<WorkoutExercise>>,
 ) {
     fun apply(updateSets: Boolean, includeAdded: Boolean) {
         if (updateSets)
@@ -118,6 +133,7 @@ class RoutineWorkoutChanges(
                 saved.note = trained.effectiveNote
                 saved.manualMeasurement = trained.manualMeasurement
                 saved.pauseEverySecondSet = trained.pauseEverySecondSet
+                if (trained.superset != saved.superset) saved.superset = null
                 saved.tag = trained.tag
                 saved.plannedSets.clear()
                 saved.plannedSets.addAll(trained.plannedSets.map { it.freshCopy() })
@@ -137,6 +153,25 @@ class RoutineWorkoutChanges(
                 routine.exercises.add(saved)
                 item.sourceRoutineExerciseId = saved.id
             }
+        // Copy groups only when both members were accepted, in their trained order.
+        val accepted = buildSet {
+            if (updateSets) changed.forEach { add(it.second.id) }
+            if (includeAdded) added.forEach { add(it.id) }
+        }
+        val rows = routine.exercises
+        for (pair in pairs) {
+            if (!pair.all { it.id in accepted }) continue
+            val members = pair.mapNotNull { item ->
+                rows.find { it.id == item.sourceRoutineExerciseId }
+            }
+            if (members.size != 2) continue
+            val index = members.minOf { rows.indexOf(it) }
+            rows.removeAll(members)
+            members.forEach { it.superset = pair.first().superset }
+            rows.addAll(index, members)
+        }
+        if (updateSets)
+            rows.exerciseBlocks().filter { it.size == 1 }.forEach { it.first().superset = null }
     }
 }
 
@@ -144,6 +179,20 @@ fun WorkoutSession.routineChanges(routines: List<Routine>): RoutineWorkoutChange
     val baseline = sourceRoutine ?: return null
     val routine = routines.firstOrNull { it.id == baseline.id } ?: return null
     val initialById = baseline.exercises.associateBy { it.id }
+    val pairs = exercises.exerciseBlocks().filter { it.size == 2 }
+    val originalPairs =
+        baseline.exercises
+            .exerciseBlocks()
+            .filter { it.size == 2 }
+            .associate { pair -> pair.first().superset to pair.map { it.id } }
+    val changedPairs =
+        pairs
+            .filter { pair ->
+                originalPairs[pair.first().superset] != pair.map { it.id }
+            }
+            .flatten()
+            .map { it.id }
+            .toSet()
     val changed = exercises.mapNotNull { item ->
         val initial = initialById[item.id] ?: return@mapNotNull null
         val saved =
@@ -155,12 +204,14 @@ fun WorkoutSession.routineChanges(routines: List<Routine>): RoutineWorkoutChange
                 initial.note == item.effectiveNote &&
                 initial.tag == item.tag &&
                 initial.manualMeasurement == item.manualMeasurement &&
-                initial.pauseEverySecondSet == item.pauseEverySecondSet
+                initial.pauseEverySecondSet == item.pauseEverySecondSet &&
+                initial.superset == item.superset &&
+                item.id !in changedPairs
         )
             null
         else saved to item
     }
     val added = exercises.filter { it.id !in initialById && it.sourceRoutineExerciseId == null }
     return if (changed.isEmpty() && added.isEmpty()) null
-    else RoutineWorkoutChanges(routine, changed, added)
+    else RoutineWorkoutChanges(routine, changed, added, pairs)
 }

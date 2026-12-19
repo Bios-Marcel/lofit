@@ -42,6 +42,11 @@ without an account.
   workout. Add several exercises at once, drag to reorder them or replace
   the remaining sets of an exercise. Resume an unfinished workout after
   reopening Lofit.
+* **Supersets** — Open an exercise’s **⋮ → Superset with…** in a routine or
+  workout. Choose a partner from the session or library, set the order and
+  choose the rest between rounds. Lofit adds sets to the shorter exercise
+  to match. Log both exercises to start rest. Swap or unlink them from the
+  superset menu without losing logged sets.
 * **Set logging** — Track warm-up, normal and failure sets. Log reps, time
   and weight in kilograms, including added weight or assistance on supported
   bodyweight exercises. Record each side separately. Swipe a set to copy its

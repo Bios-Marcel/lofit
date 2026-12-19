@@ -418,6 +418,7 @@ internal class LofitViews(
         onPauseEverySecondSetChange: (Boolean) -> Unit = {},
         onInfo: (() -> Unit)? = null,
         onProgression: (() -> Unit)? = null,
+        onSuperset: (() -> Unit)? = null,
     ): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -455,6 +456,12 @@ internal class LofitViews(
                                 menu.add("Add exercise below").setOnMenuItemClickListener {
                                     onSelectExercise(ExercisePlacement.BELOW)
                                     true
+                                }
+                                onSuperset?.let { create ->
+                                    menu.add("Superset with…").setOnMenuItemClickListener {
+                                        create()
+                                        true
+                                    }
                                 }
                                 menu.add("Set tag").setOnMenuItemClickListener {
                                     showExerciseTagDialog(tag, onTagChange)
@@ -569,14 +576,14 @@ internal class LofitViews(
             )
         }
 
-    fun restInput(value: Int, onChange: (Int) -> Unit): View =
+    fun restInput(value: Int, label: String? = null, onChange: (Int) -> Unit): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(3), 0, dp(16))
             addView(
                 TextView(activityContext).apply {
-                    text = "Set Rest"
+                    text = label ?: "Set Rest"
                     textSize = 16f
                     setTextColor(color(R.color.cream))
                     setTypeface(typeface, Typeface.BOLD)
@@ -586,7 +593,7 @@ internal class LofitViews(
             addView(
                 restField(
                     value.coerceIn(0, MAX_REST_SECONDS),
-                    "Rest duration",
+                    label ?: "Rest duration",
                     allowEmpty = false,
                 ) {
                     it?.let(onChange)

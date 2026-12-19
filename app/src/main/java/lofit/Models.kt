@@ -106,19 +106,20 @@ data class PlannedSet(
 }
 
 data class WorkoutExercise(
-    val id: String = UUID.randomUUID().toString(),
-    val exerciseId: String,
+    override val id: String = UUID.randomUUID().toString(),
+    override val exerciseId: String,
     var restSecondsOverride: Int? = null,
     val sets: MutableList<LoggedSet> = mutableListOf(),
-    val plannedSets: MutableList<PlannedSet> = mutableListOf(),
+    override val plannedSets: MutableList<PlannedSet> = mutableListOf(),
     var sourceRoutineExerciseId: String? = null,
     var note: String = "",
     var previousNote: String = "",
     var manualMeasurement: Boolean = false,
     var pauseEverySecondSet: Boolean = false,
-    var tag: String? = null,
+    override var tag: String? = null,
     var noteCarriedForward: Boolean = false,
-) {
+    override var superset: Superset? = null,
+) : ExercisePlan {
     fun restSeconds(defaultRestSeconds: Int): Int = restSecondsOverride ?: defaultRestSeconds
 
     fun restSecondsAfterSet(defaultRestSeconds: Int, exercise: Exercise): Int {
@@ -283,6 +284,7 @@ data class WorkoutSession(
                             plannedSets = setsFor(item),
                             previousNote = item.effectiveNote,
                             manualMeasurement = item.manualMeasurement,
+                            superset = item.superset,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             tag = item.tag,
                         )
@@ -309,6 +311,7 @@ data class WorkoutSession(
                                     .toMutableList(),
                             note = item.effectiveNote,
                             manualMeasurement = item.manualMeasurement,
+                            superset = item.superset,
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             tag = item.tag,
                         )
@@ -349,15 +352,16 @@ data class Routine(
 )
 
 data class RoutineExercise(
-    val id: String = UUID.randomUUID().toString(),
-    val exerciseId: String,
+    override val id: String = UUID.randomUUID().toString(),
+    override val exerciseId: String,
     var restSecondsOverride: Int? = null,
-    val plannedSets: MutableList<PlannedSet> = MutableList(3) { PlannedSet() },
+    override val plannedSets: MutableList<PlannedSet> = MutableList(3) { PlannedSet() },
     var note: String = "",
     var manualMeasurement: Boolean = false,
     var pauseEverySecondSet: Boolean = false,
-    var tag: String? = null,
-)
+    override var tag: String? = null,
+    override var superset: Superset? = null,
+) : ExercisePlan
 
 data class ExerciseRecord(
     val exercise: Exercise,

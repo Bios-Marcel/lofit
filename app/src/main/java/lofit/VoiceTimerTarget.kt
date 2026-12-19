@@ -10,9 +10,15 @@ internal fun voiceTimerTarget(
     scaleAvailable: Boolean,
     active: VoiceTimerTarget? = null,
     timersOnly: Boolean = true,
+    selectedRounds: Map<String, Int> = emptyMap(),
 ): VoiceTimerTarget? {
-    for (item in workout?.exercises.orEmpty()) {
-        if (active != null && item.id != active.exerciseId) continue
+    for (block in workout?.exercises.orEmpty().exerciseBlocks()) {
+        val (item, set) =
+            if (active == null) block.nextPending(selectedRounds) ?: continue
+            else {
+                val running = block.firstOrNull { it.id == active.exerciseId } ?: continue
+                running to (running.plannedSets.firstOrNull { it.id == active.setId } ?: continue)
+            }
         if (item.id !in visibleExerciseIds) continue
         val exercise = exercises.firstOrNull { it.id == item.exerciseId } ?: continue
         // LEGACY: “time” requires a manual timer; “done” also accepts repetition and live sets.
@@ -24,11 +30,6 @@ internal fun voiceTimerTarget(
                 !item.manualMeasurement
         )
             continue
-        val set =
-            item.plannedSets.firstOrNull { planned ->
-                if (active != null) planned.id == active.setId
-                else item.sets.none { it.plannedSetId == planned.id }
-            } ?: continue
         return VoiceTimerTarget(item.id, set.id)
     }
     return null

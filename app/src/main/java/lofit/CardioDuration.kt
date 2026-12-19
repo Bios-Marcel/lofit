@@ -22,29 +22,36 @@ internal fun WorkoutSession.setCardioDuration(
     val additions = mutableListOf<WorkoutExercise>()
     var remaining = target - cycle
     var addedSets = 0
+    val blocks = exercises.exerciseBlocks()
     while (remaining > 0) {
-        for (item in exercises) {
-            val exercise = catalog.getValue(item.exerciseId)
-            val sets = mutableListOf<PlannedSet>()
-            for (set in item.plannedSets) {
+        for (block in blocks) {
+            val copies = linkedMapOf<String, WorkoutExercise>()
+            for ((item, set) in block.setsInOrder()) {
                 // The workout screen creates a view for every set.
                 if (++addedSets > 500) return "Choose a shorter duration or use longer sets."
+                val exercise = catalog.getValue(item.exerciseId)
                 val next = set.freshCopy()
                 next.limitTo(remaining, exercise)
-                sets.add(next)
+                val copy =
+                    copies.getOrPut(item.id) {
+                        item.copy(
+                            id = UUID.randomUUID().toString(),
+                            plannedSets = mutableListOf(),
+                            sets = mutableListOf(),
+                            sourceRoutineExerciseId = null,
+                            superset = null,
+                        )
+                    }
+                copy.plannedSets.add(next)
                 remaining -= next.activeSeconds(exercise)
                 if (remaining <= 0) break
             }
-            if (sets.isNotEmpty()) {
-                additions.add(
-                    item.copy(
-                        id = UUID.randomUUID().toString(),
-                        plannedSets = sets,
-                        sets = mutableListOf(),
-                        sourceRoutineExerciseId = null,
-                    )
-                )
+            if (copies.size == 2) {
+                val group =
+                    Superset(restSeconds = requireNotNull(block.first().superset).restSeconds)
+                copies.values.forEach { it.superset = group }
             }
+            additions.addAll(copies.values)
             if (remaining <= 0) break
         }
     }
@@ -57,34 +64,32 @@ private fun WorkoutSession.trimCardioDuration(
     catalog: Map<String, Exercise>,
 ): String? {
     var remaining = target
-    for ((itemIndex, item) in exercises.withIndex()) {
+    val ordered = exercises.exerciseBlocks().flatMap { it.setsInOrder() }
+    for ((index, entry) in ordered.withIndex()) {
+        val (item, set) = entry
         val exercise = catalog.getValue(item.exerciseId)
-        for ((setIndex, set) in item.plannedSets.withIndex()) {
-            val seconds = set.activeSeconds(exercise)
-            if (seconds < remaining) {
-                remaining -= seconds
-                continue
-            }
-            val last = set.copy().apply { limitTo(remaining, exercise) }
-            val affectedSets = item.plannedSets.drop(if (last == set) setIndex + 1 else setIndex)
-            val later = exercises.subList(itemIndex + 1, exercises.size)
-            if (
-                affectedSets.any { s ->
-                    s.actualHoldSeconds != null || item.sets.any { it.plannedSetId == s.id }
-                } ||
-                    later.any { row ->
-                        row.sets.isNotEmpty() ||
-                            row.plannedSets.any { it.actualHoldSeconds != null }
-                    }
-            ) {
-                return "Choose a longer duration to keep sets you’ve already started."
-            }
-            set.reps = last.reps
-            set.holdSeconds = last.holdSeconds
-            item.plannedSets.subList(setIndex + 1, item.plannedSets.size).clear()
-            later.clear()
-            return null
+        val seconds = set.activeSeconds(exercise)
+        if (seconds < remaining) {
+            remaining -= seconds
+            continue
         }
+        val last = set.copy().apply { limitTo(remaining, exercise) }
+        val affected = ordered.drop(if (last == set) index + 1 else index)
+        val keptIds = ordered.take(index + 1).mapTo(mutableSetOf()) { it.second.id }
+        if (
+            affected.any { (member, s) -> s.actualHoldSeconds != null || member.logged(s) } ||
+                exercises.any { member ->
+                    member.sets.isNotEmpty() && member.plannedSets.none { it.id in keptIds }
+                }
+        ) {
+            return "Choose a longer duration to keep sets you’ve already started."
+        }
+        set.reps = last.reps
+        set.holdSeconds = last.holdSeconds
+        exercises.forEach { member -> member.plannedSets.removeAll { it.id !in keptIds } }
+        exercises.removeAll { it.plannedSets.isEmpty() }
+        exercises.exerciseBlocks().filter { it.size == 1 }.forEach { it.first().superset = null }
+        return null
     }
     error("Target exceeds the programmed cardio duration")
 }

@@ -84,12 +84,10 @@ internal class LiveWorkoutMeasurement(private val data: () -> AppData) {
         }
         if (!allowStart || kilograms <= PULL_THRESHOLD_KG) return null
         // One scale measures one live set at a time, in workout order.
-        val item =
-            workout.exercises.firstOrNull { item ->
-                isLive(item) &&
-                    item.plannedSets.any { set -> item.sets.none { it.plannedSetId == set.id } }
+        val (item, set) =
+            workout.exercises.exerciseBlocks().firstNotNullOfOrNull { block ->
+                block.nextPending()?.takeIf { isLive(it.first) }
             } ?: return null
-        val set = item.plannedSets.first { set -> item.sets.none { it.plannedSetId == set.id } }
         set.actualHoldSeconds = 0
         val pull = Pull(item, set, atMillis, atMillis)
         pull.addReading(atMillis, kilograms)
