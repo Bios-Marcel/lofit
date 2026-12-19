@@ -15,6 +15,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 
+private const val SUGGESTED_WORKOUTS_DESCRIPTION =
+    "Save your workout location and Wi-Fi name to suggest exercises you’ve done there."
+private const val PROGRESSION_DESCRIPTION =
+    "Use recent workouts to suggest when to push harder or ease off."
+
 internal class SettingsScreen(
     private val activityContext: Context,
     private val ui: LofitViews,
@@ -77,6 +82,16 @@ internal class SettingsScreen(
     fun recordCelebrationsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
         addToggle("Record celebrations", enabled, onChange = onChange)
         addView(ui.metaText("Show record popups and play a victory sound."))
+    }
+
+    fun suggestedWorkoutsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
+        addToggle("Suggested workouts", enabled, onChange = onChange)
+        addView(ui.metaText(SUGGESTED_WORKOUTS_DESCRIPTION))
+    }
+
+    fun progressionChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
+        addToggle("Progression", enabled, onChange = onChange)
+        addView(ui.metaText(PROGRESSION_DESCRIPTION))
     }
 
     fun settingsScreen(): View =
@@ -283,7 +298,7 @@ internal class SettingsScreen(
     private fun progressionCard() =
         toggleCardWithOptions(
             "Progression",
-            "Suggest harder sets or a deload based on recent workouts.",
+            PROGRESSION_DESCRIPTION,
             data().progression.enabled,
             onChange = { enabled ->
                 data().progression = data().progression.copy(enabled = enabled)
@@ -467,7 +482,7 @@ internal class SettingsScreen(
     private fun suggestedWorkoutsCard() =
         toggleCardWithOptions(
             "Suggested workouts",
-            "Save workout locations for nearby suggestions.",
+            SUGGESTED_WORKOUTS_DESCRIPTION,
             data().suggestedWorkoutsEnabled,
             onSuggestedWorkoutsChanged,
         ) {

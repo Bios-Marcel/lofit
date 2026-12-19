@@ -249,6 +249,7 @@ class WorkoutFlowTest {
         assertTrue(LofitRepository(context).data.onboardingComplete)
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
         assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertFalse(LofitRepository(context).data.progression.enabled)
         instrumentation.runOnMainSync { activity.finish() }
 
         val restarted = instrumentation.startActivitySync(intent)
@@ -286,6 +287,56 @@ class WorkoutFlowTest {
             onView(withContentDescription("Record celebrations"))
                 .perform(scrollTo())
                 .check(matches(isChecked()))
+        }
+    }
+
+    @Test
+    fun onboarding_progressionChoiceSurvivesRecreationAndPersists() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.onboardingComplete = false
+            data.progression = data.progression.copy(sessions = 3)
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val toggle = onView(withContentDescription("Progression"))
+            toggle.perform(scrollTo()).check(matches(not(isChecked()))).perform(click())
+            assertFalse(LofitRepository(context).data.progression.enabled)
+            scenario.recreate()
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+            onView(withText("Get started")).perform(scrollTo(), click())
+            assertFalse(LofitRepository(context).data.suggestedWorkoutsEnabled)
+            assertEquals(
+                ProgressionSettings(enabled = true, sessions = 3),
+                LofitRepository(context).data.progression,
+            )
+            scenario.recreate()
+            openSettings()
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+        }
+    }
+
+    @Test
+    fun onboarding_suggestedWorkoutsChoiceSurvivesRecreationAndEnablesHomeMenu() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.onboardingComplete = false
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val toggle = onView(withContentDescription("Suggested workouts"))
+            toggle.perform(scrollTo()).check(matches(not(isChecked()))).perform(click())
+            assertFalse(LofitRepository(context).data.suggestedWorkoutsEnabled)
+            scenario.recreate()
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+            onView(withText("Get started")).perform(scrollTo(), click())
+            val saved = LofitRepository(context).data
+            assertTrue(saved.suggestedWorkoutsEnabled)
+            assertFalse(saved.progression.enabled)
+            scenario.recreate()
+            onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
+                .perform(scrollTo(), click())
+            onView(withText("Suggest workout")).check(matches(isDisplayed()))
         }
     }
 

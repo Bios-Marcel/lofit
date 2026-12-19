@@ -325,6 +325,8 @@ class MainActivity : AppCompatActivity() {
     private var onboardingGender = BiologicalGender.MALE
     private var onboardingHealthEnabled = false
     private var onboardingRecordCelebrationsEnabled = false
+    private var onboardingSuggestedWorkoutsEnabled = false
+    private var onboardingProgressionEnabled = false
     private var bodyMetricsReadGeneration = 0
     private lateinit var content: FrameLayout
     private lateinit var root: LinearLayout
@@ -600,6 +602,12 @@ class MainActivity : AppCompatActivity() {
         onboardingRecordCelebrationsEnabled =
             savedInstanceState?.getBoolean("onboardingRecordCelebrationsEnabled")
                 ?: repository.data.recordCelebrationsEnabled
+        onboardingSuggestedWorkoutsEnabled =
+            savedInstanceState?.getBoolean("onboardingSuggestedWorkoutsEnabled")
+                ?: repository.data.suggestedWorkoutsEnabled
+        onboardingProgressionEnabled =
+            savedInstanceState?.getBoolean("onboardingProgressionEnabled")
+                ?: repository.data.progression.enabled
         exerciseDraft = savedInstanceState?.getBundle("exerciseDraft")
         exerciseDraft?.let {
             currentScreen = Screen.EXERCISES
@@ -814,6 +822,11 @@ class MainActivity : AppCompatActivity() {
             "onboardingRecordCelebrationsEnabled",
             onboardingRecordCelebrationsEnabled,
         )
+        outState.putBoolean(
+            "onboardingSuggestedWorkoutsEnabled",
+            onboardingSuggestedWorkoutsEnabled,
+        )
+        outState.putBoolean("onboardingProgressionEnabled", onboardingProgressionEnabled)
         outState.putBundle("exerciseDraft", exerciseDraft)
         super.onSaveInstanceState(outState)
     }
@@ -1180,9 +1193,22 @@ class MainActivity : AppCompatActivity() {
                 }
             )
             body.addView(
+                settings.suggestedWorkoutsChoice(onboardingSuggestedWorkoutsEnabled) {
+                    onboardingSuggestedWorkoutsEnabled = it
+                }
+            )
+            body.addView(
+                settings.progressionChoice(onboardingProgressionEnabled) {
+                    onboardingProgressionEnabled = it
+                }
+            )
+            body.addView(
                 ui.actionButton("Get started") {
                     repository.data.biologicalGender = onboardingGender
                     repository.data.recordCelebrationsEnabled = onboardingRecordCelebrationsEnabled
+                    repository.data.suggestedWorkoutsEnabled = onboardingSuggestedWorkoutsEnabled
+                    repository.data.progression =
+                        repository.data.progression.copy(enabled = onboardingProgressionEnabled)
                     repository.data.onboardingComplete = true
                     repository.save()
                     render()
