@@ -66,20 +66,27 @@ internal class ExerciseScreens(
             val search = ui.textField("Search name or muscle")
             val filters = ui.choiceGroup(listOf("Recent", "Custom", "All"), 0)
             val results = ExerciseResultRows(activityContext)
+            val expandedNote = ui.metaText("No matches in Recent. Searching all exercises.")
             val empty = ui.emptyText("No matching exercises.")
             val resultLabel = ui.metaText("")
             val searchTerms = data().exercises.associate { it.id to exerciseSearchTerms(it) }
             val lastUsedAt = data().exerciseLastUsedAt()
+            val recent = data().exercisesByRecency(includeUnused = false, lastUsedAt = lastUsedAt)
+            val all = data().exercises.filter { !it.retired }
             fun updateResults(query: String) {
+                val filter = ui.selectedChoice(filters)
                 val exercises =
-                    when (ui.selectedChoice(filters)) {
-                        0 ->
-                            data()
-                                .exercisesByRecency(includeUnused = false, lastUsedAt = lastUsedAt)
+                    when (filter) {
+                        0 -> recent
                         1 -> data().exercises.filter { it.custom }
-                        else -> data().exercises.filter { !it.retired }
+                        else -> all
                     }
-                val allMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
+                val filteredMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
+                val expanded = filter == 0 && query.isNotBlank() && filteredMatches.isEmpty()
+                expandedNote.visibility = if (expanded) View.VISIBLE else View.GONE
+                val allMatches =
+                    if (expanded) all.searchExercises(query, searchTerms, lastUsedAt)
+                    else filteredMatches
                 val matches = allMatches.take(40)
                 empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
                 resultLabel.text = "Showing 40 of ${allMatches.size}. Search to narrow the list."
@@ -126,6 +133,7 @@ internal class ExerciseScreens(
                     )
                     .apply { bottomMargin = ui.dp(12) },
             )
+            body.addView(expandedNote)
             body.addView(empty)
             body.addView(resultLabel)
             body.addView(results)
