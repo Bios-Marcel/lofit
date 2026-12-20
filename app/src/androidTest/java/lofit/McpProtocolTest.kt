@@ -331,7 +331,7 @@ class McpProtocolTest {
                     .put("weighted", false)
                     .put("asymmetric", false)
                     .put("cardio", false)
-                    .put("primaryMuscle", "front delts")
+                    .put("primaryMuscle", "front delts, Biceps, Front deltoids")
                     .put("secondaryMuscles", "Triceps, chest, Triceps")
                     .put("minimumHoldSeconds", 0),
             )
@@ -342,7 +342,7 @@ class McpProtocolTest {
         assertFalse(updated.asymmetric)
         assertFalse(updated.liveMeasurement)
         assertFalse(updated.cardio)
-        assertEquals("Front deltoids", updated.primaryMuscle)
+        assertEquals("Front deltoids, Biceps", updated.primaryMuscle)
         assertEquals("Triceps, Chest", updated.secondaryMuscles)
         assertEquals(0, updated.minimumHoldSeconds)
         val page =

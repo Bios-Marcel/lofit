@@ -148,12 +148,11 @@ internal class ExerciseScreens(
         ) { body ->
             val name = ui.textField("Exercise name").apply { setText(draft.getString("name")) }
             val primary =
-                ui.muscleGroupField("Search primary muscle", draft.getString("primary").orEmpty())
+                ui.muscleGroupField("Search primary muscles", draft.getString("primary").orEmpty())
             val secondary =
                 ui.muscleGroupField(
                     "Search secondary muscles",
                     draft.getString("secondary").orEmpty(),
-                    multiple = true,
                 )
             val typeGroup =
                 ui.choiceGroup(ExerciseType.entries.map { it.label }, draft.getInt("type"))
@@ -185,11 +184,11 @@ internal class ExerciseScreens(
             val cardio = exerciseOption("Cardio", draft.getBoolean("cardio"))
             val primaryLabel =
                 ui.fieldLabel(
-                    if (cardio.isChecked) "Primary muscle (optional)" else "Primary muscle"
+                    if (cardio.isChecked) "Primary muscles (optional)" else "Primary muscles"
                 )
             cardio.setOnCheckedChangeListener { _, checked ->
                 draft.putBoolean("cardio", checked)
-                primaryLabel.text = if (checked) "Primary muscle (optional)" else "Primary muscle"
+                primaryLabel.text = if (checked) "Primary muscles (optional)" else "Primary muscles"
             }
             name.doAfterTextChanged { draft.putString("name", it.toString()) }
             primary.doAfterTextChanged { draft.putString("primary", it.toString()) }
@@ -333,7 +332,7 @@ internal class ExerciseScreens(
                         Toast.makeText(
                                 activityContext,
                                 if (name.text.isBlank()) "Add a name"
-                                else "Choose a primary muscle from the list",
+                                else "Choose primary muscles from the list",
                                 Toast.LENGTH_SHORT,
                             )
                             .show()

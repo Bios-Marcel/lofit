@@ -297,6 +297,17 @@ class SharedWorkoutPlanTest {
     }
 
     @Test
+    fun multiplePrimariesSurviveSharingAndMatchInAnyOrder() {
+        val remote = movement.copy(primaryMuscle = "Core, Chest")
+        val local = remote.copy(id = "local-id", primaryMuscle = "Chest, Core")
+        val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(workout(), listOf(remote)))
+        assertEquals(remote, plan.exercises.single())
+        val data = AppData(exercises = mutableListOf(local))
+        assertEquals(local.id, plan.startIn(data).exercises.single().exerciseId)
+        assertEquals(listOf(local), data.exercises)
+    }
+
+    @Test
     fun cardioWithoutPrimaryMuscleSurvivesSharingWhileStrengthStillRequiresOne() {
         val cardio = movement.copy(cardio = true, primaryMuscle = "")
         val payload = SharedWorkoutPlan.encode(workout(), listOf(cardio))

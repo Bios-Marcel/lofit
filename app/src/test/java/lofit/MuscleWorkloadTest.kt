@@ -166,4 +166,57 @@ class MuscleWorkloadTest {
                 )
             }
     }
+
+    @Test
+    fun cossackCreditsBothPrimariesAndCountsLegsOnce() {
+        val cossack = DefaultData.exercises().single { it.id == "cossack-squat" }
+        val workload = MuscleWorkload(listOf(cossack to 4.0))
+        assertEquals(setOf("Quadriceps", "Adductors"), MuscleTargets(cossack).primary)
+        assertEquals(
+            setOf("Glutes", "Hamstrings"),
+            MuscleGroups.knownGroups(cossack.secondaryMuscles),
+        )
+        for (muscle in listOf("Quadriceps", "Adductors")) {
+            assertEquals(0.375f, workload.saturationFor(setOf(muscle)), 0f)
+        }
+        assertEquals(0.125f, workload.saturationFor(setOf("Glutes")), 0f)
+        assertEquals(3.0, workload.regionSetCredits().getValue("Legs"), 0.0)
+    }
+
+    @Test
+    fun catalogUsesSharedCreditOnlyForTheReviewedBenchVariation() {
+        val catalog = DefaultData.exercises().associateBy { it.id }
+        fun credit(id: String, muscle: String) =
+            MuscleWorkload(listOf(catalog.getValue(id) to 8.0)).saturationFor(setOf(muscle))
+
+        for (id in listOf("bench-press", "barbell-bench-press-medium-grip")) {
+            assertEquals(1f, credit(id, "Chest"), 0f)
+            assertEquals(0.25f, credit(id, "Triceps"), 0f)
+        }
+        assertEquals(0.25f, credit("bench-press", "Front deltoids"), 0f)
+        assertEquals(0.75f, credit("close-grip-barbell-bench-press", "Chest"), 0f)
+        assertEquals(0.75f, credit("close-grip-barbell-bench-press", "Triceps"), 0f)
+    }
+
+    @Test
+    fun multiplePrimariesGetThreeQuartersEachAcrossRegionsAndSharedPaths() {
+        val press = exercise("Chest, Front delts, Lateral deltoids", "Triceps, Chest")
+        val workload = MuscleWorkload(listOf(press to 4.0))
+        assertEquals(0.375f, workload.saturationFor(setOf("Chest")), 0f)
+        assertEquals(
+            0.375f,
+            workload.saturationFor(setOf("Front deltoids", "Lateral deltoids")),
+            0f,
+        )
+        assertEquals(0.125f, workload.saturationFor(setOf("Triceps")), 0f)
+        assertEquals(43, workload.targetPercentages().getValue("Chest"))
+        assertEquals(43, workload.regionPercentages().getValue("Shoulders"))
+        assertEquals(14, workload.regionPercentages().getValue("Arms"))
+        val duplicate = exercise("Front delts, front deltoids", "Front deltoids")
+        assertEquals(
+            0.5f,
+            MuscleWorkload(listOf(duplicate to 4.0)).saturationFor(setOf("Front delts")),
+            0f,
+        )
+    }
 }

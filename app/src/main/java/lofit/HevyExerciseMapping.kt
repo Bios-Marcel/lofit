@@ -34,6 +34,9 @@ internal object HevyExerciseMapping {
             "clap-push-up" to "10D76E8F", // Clap Push Ups
             "close-grip-push-up" to "947DAC23", // Push Up - Close Grip
             "cossack-squat" to "D731CCA8", // Lateral Squat
+            "lateral-lunge" to "F2A37357", // Lateral Lunge
+            "clamshell" to "CC016611", // Clamshell
+            "fire-hydrant" to "2AF8B552", // Fire Hydrants
             "dead-hang" to "B9380898", // Dead Hang
             "deadlift" to "C6272009", // Deadlift (Barbell)
             "decline-push-up" to "C43825EA", // Decline Push Up
@@ -246,6 +249,8 @@ internal object HevyExerciseMapping {
             "hanging-leg-raise" to "F8356514", // Hanging Leg Raise
             "hanging-pike" to "F8356514", // Hanging Leg Raise
             "high-cable-curls" to "582ADA23", // Overhead Curl (Cable)
+            "hip-abduction-machine" to "F4B4C6EE", // Hip Abduction (Machine)
+            "hip-adduction-machine" to "8BEBFED6", // Hip Adduction (Machine)
             "hip-circles-prone" to "79EF4E4F", // Warm Up
             "hug-a-ball" to "79EF4E4F", // Warm Up
             "hug-knees-to-chest" to "79EF4E4F", // Warm Up

@@ -251,10 +251,10 @@ internal class McpProtocol(
         val cardio = args.boolean("cardio", existing?.cardio ?: false)
         val primary =
             if (args.has("primaryMuscle"))
-                MuscleGroups.canonicalPrimary(args.string("primaryMuscle", 200), cardio)
+                MuscleGroups.canonicalPrimary(args.string("primaryMuscle", 2000), cardio)
             else existing?.primaryMuscle ?: MuscleGroups.canonicalPrimary("", cardio)
         require(primary != null && (cardio || primary.isNotBlank())) {
-            "primaryMuscle is required unless cardio is true; when provided, use one of: ${MuscleGroups.all.joinToString()}"
+            "primaryMuscle requires one or more comma-separated muscle groups unless cardio is true. Allowed groups: ${MuscleGroups.all.joinToString()}"
         }
         val secondary =
             if (args.has("secondaryMuscles"))
@@ -373,8 +373,8 @@ internal class McpProtocol(
                 "name":{"type":"string","minLength":1,"maxLength":200},
                 "type":{"type":"string","enum":["REPETITIONS","TIMED"]},
                 "asymmetric":{"type":"boolean"},
-                "primaryMuscle":{"type":"string","maxLength":200},
-                "secondaryMuscles":{"type":"string","maxLength":2000,"description":"Comma-separated muscle groups; empty string clears the list."},
+                "primaryMuscle":{"type":"string","maxLength":2000},
+                "secondaryMuscles":{"type":"string","maxLength":2000,"description":"Comma-separated muscle groups. An empty string clears the list."},
                 "minimumHoldSeconds":{"type":"integer","minimum":0,"maximum":2147483647},
                 "weighted":{"type":"boolean"},
                 "cardio":{"type":"boolean","description":"Marks cardio exercises eligible for zero-rest timer auto-start when enabled in the workout. Defaults to false."},
@@ -385,7 +385,7 @@ internal class McpProtocol(
             .getJSONObject("primaryMuscle")
             .put(
                 "description",
-                "Required unless cardio is true; cardio exercises may omit it or use an empty string. Omitted fields on edits keep their current values. Muscle group: ${MuscleGroups.all.joinToString()}. Case-insensitive; front delts and rear delts are accepted aliases.",
+                "Required unless cardio is true. Cardio exercises may omit it or use an empty string. Omitted fields on edits keep their current values. Use comma-separated primary groups from ${MuscleGroups.all.joinToString()}. Case-insensitive. Front delts and rear delts are accepted aliases.",
             )
         if (edit) {
             properties.put(

@@ -147,7 +147,9 @@ class WorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             done("push-up", chestTime),
-                            done("close-grip-push-up", secondaryTime),
+                            done("bench-dips", secondaryTime),
+                            done("cossack-squat", chestTime),
+                            done("barbell-squat", secondaryTime),
                             WorkoutExercise(exerciseId = "bench-press"),
                         ),
                 )
@@ -162,7 +164,10 @@ class WorkoutFlowTest {
             )
             saveHistory()
         }
-        seedWorkout(done("bench-press", System.currentTimeMillis()))
+        seedWorkout(
+            done("bench-press", System.currentTimeMillis()),
+            WorkoutExercise(exerciseId = "cossack-squat"),
+        )
 
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
@@ -174,6 +179,13 @@ class WorkoutFlowTest {
             onView(withText(message)).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withText("OK")).inRoot(isDialog()).perform(click())
             onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
+            onView(withContentDescription("Options for Cossack squat")).perform(scrollTo(), click())
+            onView(withText("Info")).perform(click())
+            val cossackInfo =
+                "Quadriceps last trained as primary: ${format.format(Date(secondaryTime))}\n\n" +
+                    "Adductors last trained as primary: ${format.format(Date(chestTime))}\n\n" +
+                    "Exercise last done: ${format.format(Date(chestTime))}"
+            onView(withText(cossackInfo)).inRoot(isDialog()).check(matches(isDisplayed()))
         }
     }
 
@@ -425,7 +437,11 @@ class WorkoutFlowTest {
                             RoutineExercise(
                                 exerciseId = "bench-press",
                                 plannedSets = MutableList(8) { PlannedSet() },
-                            )
+                            ),
+                            RoutineExercise(
+                                exerciseId = "cossack-squat",
+                                plannedSets = MutableList(8) { PlannedSet() },
+                            ),
                         ),
                 )
             )
@@ -454,19 +470,24 @@ class WorkoutFlowTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            fun checkMaps(chest: Int, triceps: Int) {
+            fun checkMaps(chest: Int, triceps: Int, cossacks: Boolean) {
                 onView(withContentDescription("Front muscle map")).perform(scrollTo()).check {
                     view,
                     _ ->
                     val state = view.stateDescription.toString()
                     assertTrue(state, state.contains("Chest $chest%"))
                     assertFalse(state, state.contains("Biceps"))
+                    if (cossacks) {
+                        assertTrue(state, state.contains("Quadriceps 75%"))
+                        assertTrue(state, state.contains("Adductors 75%"))
+                    }
                 }
                 onView(withContentDescription("Back muscle map")).perform(scrollTo()).check {
                     view,
                     _ ->
                     val state = view.stateDescription.toString()
                     assertTrue(state, state.contains("Triceps $triceps%"))
+                    if (cossacks) assertTrue(state, state.contains("Adductors 75%"))
                 }
                 onView(withContentDescription("Muscle maps, page 1 of 2"))
                     .check(matches(isSelected()))
@@ -476,7 +497,8 @@ class WorkoutFlowTest {
                     .check(matches(isDisplayed()))
                     .check { view, _ ->
                         assertEquals(
-                            "Legs 0%, Arms 17%, Shoulders 17%, Back 0%, Chest 66%",
+                            if (cossacks) "Legs 33%, Arms 11%, Shoulders 11%, Back 0%, Chest 45%"
+                            else "Legs 0%, Arms 17%, Shoulders 17%, Back 0%, Chest 66%",
                             view.stateDescription.toString(),
                         )
                     }
@@ -492,10 +514,10 @@ class WorkoutFlowTest {
                     .perform(scrollTo(), click())
             }
             onView(withText(R.string.home_show_routines)).perform(scrollTo(), click())
-            checkMaps(chest = 100, triceps = 25)
+            checkMaps(chest = 100, triceps = 25, cossacks = true)
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_history)).perform(click())
-            checkMaps(chest = 50, triceps = 13)
+            checkMaps(chest = 50, triceps = 13, cossacks = false)
         }
     }
 

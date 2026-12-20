@@ -10,8 +10,8 @@ object ExerciseCatalog {
                         "Barbell Squat",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings, Lower Back",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings, Lower Back",
                         30,
                         imageResource = R.drawable.exercise_squat,
                     ),
@@ -29,8 +29,8 @@ object ExerciseCatalog {
                         "Dumbbell Bulgarian split squat",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Glutes, adductors",
+                        "Quadriceps, Glutes",
+                        "Adductors",
                         imageName = "exercise_dumbbell_bulgarian_split_squat",
                     ),
                     Exercise(
@@ -49,11 +49,29 @@ object ExerciseCatalog {
                         "Cossack squat",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Adductors, glutes, hamstrings",
+                        "Quadriceps, Adductors",
+                        "Glutes, Hamstrings",
                         30,
                         imageName = "exercise_cossack_squat",
                         weighted = false,
+                    ),
+                    Exercise(
+                        "hip-abduction-machine",
+                        "Hip Abduction (Machine)",
+                        ExerciseType.REPETITIONS,
+                        false,
+                        "Abductors",
+                        "",
+                        imageName = "exercise_hip_abduction_machine",
+                    ),
+                    Exercise(
+                        "hip-adduction-machine",
+                        "Hip Adduction (Machine)",
+                        ExerciseType.REPETITIONS,
+                        false,
+                        "Adductors",
+                        "",
+                        imageName = "exercise_hip_adduction_machine",
                     ),
                     Exercise(
                         "back-extension",
@@ -113,8 +131,8 @@ object ExerciseCatalog {
                         "Push-up",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Chest",
-                        "Shoulders, Triceps, Abdominals",
+                        "Chest, Triceps",
+                        "Shoulders, Abdominals",
                         30,
                         imageName = "exercise_push_up",
                     ),
@@ -133,8 +151,8 @@ object ExerciseCatalog {
                         "Close-grip push-up",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Triceps",
-                        "Chest, Shoulders, Abdominals",
+                        "Triceps, Chest",
+                        "Shoulders, Abdominals",
                         30,
                         imageName = "exercise_close_grip_push_up",
                     ),
@@ -163,8 +181,8 @@ object ExerciseCatalog {
                         "Diamond push-up",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Triceps",
-                        "Chest, Shoulders",
+                        "Triceps, Chest",
+                        "Shoulders",
                         30,
                         imageName = "exercise_diamond_push_up",
                     ),
@@ -263,8 +281,8 @@ object ExerciseCatalog {
                         "Dumbbell Romanian deadlift",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Hamstrings",
-                        "Glutes, erector spinae",
+                        "Hamstrings, Glutes",
+                        "Erector spinae",
                         imageName = "exercise_dumbbell_romanian_deadlift",
                     ),
                     Exercise(
@@ -852,8 +870,8 @@ object ExerciseCatalog {
                         "Barbell Lunge",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_018",
                     ),
@@ -872,8 +890,8 @@ object ExerciseCatalog {
                         "Barbell Step Ups",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings, Quadriceps",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_020",
                     ),
@@ -882,8 +900,8 @@ object ExerciseCatalog {
                         "Barbell Walking Lunge",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_021",
                     ),
@@ -892,8 +910,8 @@ object ExerciseCatalog {
                         "Bodyweight Walking Lunge",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_023",
                     ),
@@ -942,8 +960,8 @@ object ExerciseCatalog {
                         "Dumbbell Lunges",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_028",
                     ),
@@ -1042,8 +1060,8 @@ object ExerciseCatalog {
                         "Dumbbell Step Ups",
                         ExerciseType.REPETITIONS,
                         true,
-                        "Quadriceps",
-                        "Calves, Glutes, Hamstrings",
+                        "Quadriceps, Glutes",
+                        "Calves, Hamstrings",
                         30,
                         imageName = "exercise_db_035",
                     ),
@@ -3302,8 +3320,8 @@ object ExerciseCatalog {
                         "Close-Grip Barbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Triceps",
-                        "Chest, Shoulders",
+                        "Triceps, Chest",
+                        "Shoulders",
                         30,
                         imageName = "exercise_db_270",
                     ),
@@ -3982,8 +4000,8 @@ object ExerciseCatalog {
                         "Chin-Up",
                         ExerciseType.REPETITIONS,
                         false,
-                        "Lats",
-                        "Biceps, Forearms, Middle Back",
+                        "Lats, Biceps",
+                        "Forearms, Middle Back",
                         30,
                         imageName = "exercise_db_340",
                     ),
@@ -4430,7 +4448,161 @@ object ExerciseCatalog {
                         else -> exercise
                     }
                 }
-        return exercises
+        return exercises + bodyweightHipExercises()
+    }
+
+    private fun bodyweightHipExercises(): List<Exercise> {
+        fun movement(
+            id: String,
+            name: String,
+            primary: String,
+            secondary: String = "",
+            type: ExerciseType = ExerciseType.REPETITIONS,
+            asymmetric: Boolean = true,
+            weighted: Boolean = true,
+        ) =
+            Exercise(
+                id,
+                name,
+                type,
+                asymmetric,
+                primary,
+                secondary,
+                imageName = "exercise_" + id.replace('-', '_'),
+                weighted = weighted,
+            )
+
+        return buildList {
+            add(movement("side-lying-leg-raise", "Side-lying leg raise", "Abductors", "Glutes"))
+            add(
+                movement(
+                    "kneeling-side-leg-lift",
+                    "Kneeling side leg lift",
+                    "Abductors",
+                    "Glutes, Obliques",
+                )
+            )
+            add(
+                movement(
+                    "side-plank-leg-raise",
+                    "Side plank with leg raise",
+                    "Abductors",
+                    "Glutes, Obliques, Shoulders",
+                )
+            )
+            add(movement("standing-hip-abduction", "Standing hip abduction", "Abductors", "Glutes"))
+            add(
+                movement(
+                    "standing-wall-press",
+                    "Standing wall press",
+                    "Abductors",
+                    "Glutes",
+                    ExerciseType.TIMED,
+                    weighted = false,
+                )
+            )
+            add(
+                movement(
+                    "fire-hydrant",
+                    "Fire hydrant",
+                    "Abductors",
+                    "Glutes, Core",
+                    weighted = false,
+                )
+            )
+            add(movement("clamshell", "Clamshell", "Abductors", "Glutes"))
+            add(movement("hip-hike", "Hip hike", "Abductors", "Obliques"))
+            add(
+                movement(
+                    "lateral-step-down",
+                    "Lateral step-down",
+                    "Quadriceps, Abductors",
+                    "Glutes",
+                )
+            )
+            add(movement("side-lying-inner-thigh-lift", "Side-lying inner thigh lift", "Adductors"))
+            add(
+                movement(
+                    "lateral-lunge",
+                    "Lateral lunge",
+                    "Quadriceps, Adductors",
+                    "Glutes, Hamstrings",
+                )
+            )
+            add(
+                movement(
+                    "sliding-lateral-lunge",
+                    "Sliding lateral lunge",
+                    "Quadriceps, Adductors",
+                    "Glutes, Hamstrings",
+                )
+            )
+            add(
+                movement(
+                    "adductor-squeeze",
+                    "Adductor squeeze",
+                    "Adductors",
+                    type = ExerciseType.TIMED,
+                    asymmetric = false,
+                    weighted = false,
+                )
+            )
+            add(
+                movement(
+                    "adductor-bridge",
+                    "Bridge with adductor squeeze",
+                    "Glutes, Adductors",
+                    "Hamstrings",
+                    asymmetric = false,
+                    weighted = false,
+                )
+            )
+
+            for ((id, support) in
+                listOf("knee" to "Knee supported", "ankle" to "Ankle supported")) {
+                add(
+                    movement(
+                        "copenhagen-$id",
+                        "Copenhagen plank · $support",
+                        "Adductors",
+                        "Obliques, Shoulders",
+                        ExerciseType.TIMED,
+                    )
+                )
+                add(
+                    movement(
+                        "copenhagen-adduction-$id",
+                        "Copenhagen adduction · $support",
+                        "Adductors",
+                        "Obliques, Shoulders",
+                    )
+                )
+            }
+            for ((id, support) in
+                listOf(
+                    "knee" to "Knee supported",
+                    "foot" to "Foot supported",
+                    "elevated" to "Foot elevated",
+                )) {
+                add(
+                    movement(
+                        "star-side-plank-$id",
+                        "Star side plank · $support",
+                        "Abductors",
+                        "Glutes, Obliques, Shoulders",
+                        ExerciseType.TIMED,
+                    )
+                )
+                add(
+                    movement(
+                        "star-hip-dip-$id",
+                        "Side plank hip dips · $support",
+                        "Abductors, Obliques",
+                        "Glutes, Shoulders",
+                    )
+                )
+            }
+        }
     }
 
     internal val mergedLoadIds =
@@ -4478,7 +4650,8 @@ object ExerciseCatalog {
 
     internal val bodyweightLoadIds =
         mergedLoadIds +
-            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise")
+            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise") +
+            bodyweightHipExercises().filter { it.weighted }.map { it.id }
 
     private val weightedVariantImageNames =
         mapOf(

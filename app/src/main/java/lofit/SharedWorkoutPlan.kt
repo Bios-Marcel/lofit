@@ -96,7 +96,7 @@ data class SharedWorkoutPlan(
             a.name == b.name &&
                 a.type == b.type &&
                 a.asymmetric == b.asymmetric &&
-                a.primaryMuscle == b.primaryMuscle &&
+                MuscleGroups.names(a.primaryMuscle) == MuscleGroups.names(b.primaryMuscle) &&
                 a.secondaryMuscles == b.secondaryMuscles &&
                 a.minimumHoldSeconds == b.minimumHoldSeconds &&
                 a.weighted == b.weighted &&
@@ -209,7 +209,11 @@ data class SharedWorkoutPlan(
                         type = ExerciseType.valueOf(e.getString("type")),
                         asymmetric = e.getBoolean("asymmetric"),
                         primaryMuscle =
-                            e.text("primary", allowBlank = e.optBoolean("cardio", false)),
+                            e.text(
+                                "primary",
+                                allowBlank = e.optBoolean("cardio", false),
+                                maxLength = 500,
+                            ),
                         secondaryMuscles =
                             e.getString("secondary").also { require(it.length <= 500) },
                         minimumHoldSeconds = e.number("hold", 1, 3_600),
@@ -279,9 +283,13 @@ data class SharedWorkoutPlan(
             return List(length()) { getJSONObject(it) }
         }
 
-        private fun JSONObject.text(key: String, allowBlank: Boolean = false): String =
+        private fun JSONObject.text(
+            key: String,
+            allowBlank: Boolean = false,
+            maxLength: Int = 200,
+        ): String =
             getString(key).also {
-                require((allowBlank || it.isNotBlank()) && it.length <= 200)
+                require((allowBlank || it.isNotBlank()) && it.length <= maxLength)
             }
 
         private fun JSONObject.number(key: String, min: Int, max: Int): Int =

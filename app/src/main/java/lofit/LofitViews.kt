@@ -14,7 +14,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
-import android.widget.AutoCompleteTextView
 import android.widget.CheckBox
 import android.widget.DatePicker
 import android.widget.EditText
@@ -1007,12 +1006,8 @@ internal class LofitViews(
     fun muscleGroupField(
         hint: String,
         value: String,
-        multiple: Boolean = false,
-    ): AutoCompleteTextView {
-        val field =
-            if (multiple) MultiAutoCompleteTextView(activityContext)
-            else AutoCompleteTextView(activityContext)
-        return field.apply {
+    ): MultiAutoCompleteTextView {
+        return MultiAutoCompleteTextView(activityContext).apply {
             this.hint = hint
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
@@ -1026,8 +1021,7 @@ internal class LofitViews(
             setOnFocusChangeListener { view, focused -> view.background = fieldBackground(focused) }
             setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.arrow_down_float, 0)
             setAdapter(searchAdapter(MuscleGroups.all))
-            if (this is MultiAutoCompleteTextView)
-                setTokenizer(MultiAutoCompleteTextView.CommaTokenizer())
+            setTokenizer(MultiAutoCompleteTextView.CommaTokenizer())
             setText(value, false)
             contentDescription = hint
             setOnClickListener { showDropDown() }

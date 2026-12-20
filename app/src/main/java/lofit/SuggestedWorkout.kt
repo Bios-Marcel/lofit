@@ -49,6 +49,7 @@ internal class SuggestedWorkout(
 ) {
     data class Candidate(
         val primary: String,
+        val primaries: Set<String>,
         val muscles: Set<String>,
         val source: WorkoutExercise,
         val tracksDuration: Boolean,
@@ -60,8 +61,9 @@ internal class SuggestedWorkout(
     val suggestedMuscles = buildSet {
         var remaining = setLimit
         for (next in ranked.filter { it.recovered }.workoutOrder(allowOverlap = false)) {
-            if (remaining <= 0) break
+            if (remaining <= 0 || size == maxSelectedMuscles) break
             add(next.primary)
+            addAll(next.primaries.filterNot(::contains).take(maxSelectedMuscles - size))
             remaining -= next.source.sets.size
         }
     }
@@ -79,7 +81,7 @@ internal class SuggestedWorkout(
         return ordered
             .mapIndexed { index, next ->
                 val source = next.source
-                // Reserve one set for each remaining muscle the user selected.
+                // Reserve one set for each remaining movement.
                 val sets =
                     source
                         .freshPlannedSets(next.tracksDuration)
@@ -106,7 +108,8 @@ internal class SuggestedWorkout(
                 remaining.firstOrNull { it.muscles.none(previous::contains) }
                     ?: if (allowOverlap) remaining.first() else break
             yield(next)
-            remaining.removeAll { it.primary == next.primary }
+            // One movement can cover several requested primary muscles.
+            remaining.removeAll { it.primary in next.primaries }
             previous = next.muscles
         }
     }
@@ -126,10 +129,7 @@ internal fun AppData.suggestWorkout(
     val recovering = mutableSetOf<String>()
     val credits = mutableMapOf<String, Double>()
     val nearby = linkedMapOf<Exercise, WorkoutExercise>()
-    fun muscles(exercise: Exercise) =
-        (listOf(exercise.primaryMuscle) + exercise.secondaryMuscles.split(','))
-            .mapNotNull(MuscleGroups::canonical)
-            .toSet()
+    val targets = mutableMapOf<String, MuscleTargets>()
     for (session in history.sortedByDescending { it.startedAt }) {
         val local =
             if (location != null) session.startLocation?.within100Meters(location) == true
@@ -137,33 +137,42 @@ internal fun AppData.suggestWorkout(
         for (entry in session.exercises) {
             val exercise = catalog[entry.exerciseId] ?: continue
             if (exercise.cardio) continue
-            val primary = MuscleGroups.canonical(exercise.primaryMuscle)
-            if (primary != null && entry.sets.any { it.completedAt in recoveryWindow })
-                recovering.add(primary)
+            val muscles = targets.getOrPut(exercise.id) { MuscleTargets(exercise) }
+            if (entry.sets.any { it.completedAt in recoveryWindow })
+                recovering.addAll(muscles.primary)
             val recentSets = entry.sets.filter { it.completedAt in recent }
             if (recentSets.isEmpty()) continue
-            if (local && !exercise.retired && primary != null) nearby.putIfAbsent(exercise, entry)
+            if (local && !exercise.retired && muscles.primary.isNotEmpty())
+                nearby.putIfAbsent(exercise, entry)
             // Training credit fades linearly to zero at the lookback cutoff.
             val weightedSets = recentSets.sumOf { set ->
                 (set.completedAt.toDouble() - recent.first) / windowMillis
             }
-            for (group in muscles(exercise)) {
-                val weight = if (group == primary) 1.0 else 0.25
-                credits[group] = credits.getOrDefault(group, 0.0) + weight * weightedSets
+            for (group in muscles.primary) {
+                credits[group] =
+                    credits.getOrDefault(group, 0.0) + muscles.primaryCredit * weightedSets
+            }
+            for (group in muscles.secondary) {
+                credits[group] =
+                    credits.getOrDefault(group, 0.0) + MuscleTargets.SECONDARY_CREDIT * weightedSets
             }
         }
     }
     val ranked =
         nearby
-            .map { (exercise, source) ->
-                val groups = muscles(exercise)
-                SuggestedWorkout.Candidate(
-                    primary = checkNotNull(MuscleGroups.canonical(exercise.primaryMuscle)),
-                    muscles = groups,
-                    source = source,
-                    tracksDuration = exercise.type.tracksDuration,
-                    recovered = groups.none(recovering::contains),
-                )
+            .flatMap { (exercise, source) ->
+                val muscles = targets.getValue(exercise.id)
+                val groups = muscles.primary + muscles.secondary
+                muscles.primary.map { primary ->
+                    SuggestedWorkout.Candidate(
+                        primary = primary,
+                        primaries = muscles.primary,
+                        muscles = groups,
+                        source = source,
+                        tracksDuration = exercise.type.tracksDuration,
+                        recovered = groups.none(recovering::contains),
+                    )
+                }
             }
             .sortedBy { credits[it.primary] ?: 0.0 }
     if (ranked.isEmpty()) return null

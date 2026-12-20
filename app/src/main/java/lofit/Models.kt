@@ -30,6 +30,7 @@ data class Exercise(
     var name: String,
     var type: ExerciseType,
     var asymmetric: Boolean,
+    // Both muscle lists are comma-separated. Keep the existing primaryMuscle field in saved plans.
     var primaryMuscle: String,
     var secondaryMuscles: String,
     var minimumHoldSeconds: Int = 30,

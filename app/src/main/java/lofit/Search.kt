@@ -61,6 +61,19 @@ internal fun exerciseSearchTerms(exercise: Exercise): String =
             exercise.type.label,
             "Pushups".takeIf { exercise.name.contains("push-up", ignoreCase = true) },
             "Scapular".takeIf { exercise.id == "serratus-push-up" },
+            "Seated leg outer thigh".takeIf { exercise.id == "hip-abduction-machine" },
+            "Seated leg inner thigh".takeIf { exercise.id == "hip-adduction-machine" },
+            "Side lunge"
+                .takeIf {
+                    exercise.id == "lateral-lunge" || exercise.id == "sliding-lateral-lunge"
+                },
+            "Short lever"
+                .takeIf { exercise.id.startsWith("copenhagen-") && exercise.id.endsWith("-knee") },
+            "Long lever"
+                .takeIf { exercise.id.startsWith("copenhagen-") && exercise.id.endsWith("-ankle") },
+            "Star hip raises".takeIf { exercise.id.startsWith("star-hip-dip-") },
+            "Bodyweight"
+                .takeIf { !exercise.weighted || exercise.id in ExerciseCatalog.bodyweightLoadIds },
             "Cardio".takeIf { exercise.cardio },
             "Weighted".takeIf { exercise.weighted },
             "Live measurement".takeIf { exercise.supportsLiveMeasurement },

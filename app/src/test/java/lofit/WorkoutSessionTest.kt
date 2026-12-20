@@ -52,7 +52,7 @@ class WorkoutSessionTest {
         val catalogGroups =
             DefaultData.exercises()
                 .flatMap {
-                    listOf(it.primaryMuscle) + it.secondaryMuscles.split(',')
+                    it.primaryMuscle.split(',') + it.secondaryMuscles.split(',')
                 }
                 .map(String::trim)
                 .filter { it.isNotBlank() && it != "—" }

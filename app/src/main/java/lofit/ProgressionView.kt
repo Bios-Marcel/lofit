@@ -85,11 +85,18 @@ internal class ProgressionView(
             null -> return false
             is ProgressionAdvice.Deload -> {
                 val muscle = exercise.primaryMuscle
-                val subject = if (muscle.isBlank()) "this exercise" else "this muscle group"
+                val multiple = MuscleGroups.names(muscle).size > 1
+                val subject =
+                    when {
+                        muscle.isBlank() -> "this exercise"
+                        multiple -> "these muscle groups"
+                        else -> "this muscle group"
+                    }
+                val possessive = if (multiple) "their" else "its"
                 val whenToRest = if (started) "next time" else "today"
                 title.text = "Deload · ${muscle.ifBlank { exercise.name }}"
                 detail.text =
-                    "${advice.reason}. Skip $subject $whenToRest or cut its sets by two thirds."
+                    "${advice.reason}. Skip $subject $whenToRest or cut $possessive sets by two thirds."
                 action.visibility = GONE
                 detail.visibility = VISIBLE
             }

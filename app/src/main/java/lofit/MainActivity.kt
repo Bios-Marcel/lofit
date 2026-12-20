@@ -1730,15 +1730,15 @@ class MainActivity : AppCompatActivity() {
         val data = repository.data
         val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
         fun date(time: Long?): String = time?.let { dateFormat.format(Date(it)) } ?: "Never"
-        fun primaryMuscle(movement: Exercise): String =
-            MuscleGroups.canonical(movement.primaryMuscle) ?: movement.primaryMuscle.trim()
-
-        val muscle = primaryMuscle(exercise)
         val message = buildString {
-            if (muscle.isNotBlank() && muscle != "—") {
+            for (muscle in MuscleGroups.names(exercise.primaryMuscle)) {
                 val exerciseIds =
                     data.exercises
-                        .filter { primaryMuscle(it).equals(muscle, ignoreCase = true) }
+                        .filter {
+                            MuscleGroups.names(it.primaryMuscle).any { name ->
+                                name.equals(muscle, ignoreCase = true)
+                            }
+                        }
                         .mapTo(mutableSetOf()) { it.id }
                 append(
                     "$muscle last trained as primary: ${date(data.lastLoggedSetAt(exerciseIds))}\n\n"
@@ -2293,11 +2293,15 @@ class MainActivity : AppCompatActivity() {
                 .filter { !replacing || it.id != anchorMovement?.id }
                 .filter { !hasLoggedSets || hasPendingSets || keepsLoggedSets(it) }
                 .let { movements ->
-                    if (replacing)
-                        movements.sortedByDescending {
-                            it.primaryMuscle == anchorMovement?.primaryMuscle
-                        }
-                    else movements
+                    if (replacing && anchorMovement != null) {
+                        val primary = MuscleGroups.names(anchorMovement.primaryMuscle)
+                        val (matching, others) =
+                            movements.partition {
+                                val groups = MuscleGroups.names(it.primaryMuscle)
+                                groups == primary || groups.any(primary::contains)
+                            }
+                        matching + others
+                    } else movements
                 }
         val search =
             ui.textField("Search name or muscle").apply {
@@ -4160,7 +4164,7 @@ class MainActivity : AppCompatActivity() {
                 val movement = exercise(item.exerciseId)
                 val sets = item.plannedSets.size
                 val count = if (sets == 1) "1 set" else "$sets sets"
-                val muscle = movement?.primaryMuscle?.let(MuscleGroups::canonical)
+                val muscle = movement?.primaryMuscle?.let(MuscleGroups::canonicalList)
                 ui.card {
                     addView(ui.titleText(movement?.name ?: item.exerciseId))
                     addView(ui.metaText(listOfNotNull(muscle, count).joinToString(" · ")))

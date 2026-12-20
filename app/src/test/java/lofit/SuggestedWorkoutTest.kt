@@ -323,4 +323,43 @@ class SuggestedWorkoutTest {
             suggestion.exercisesFor(setOf("Shoulders")).map { it.exerciseId },
         )
     }
+
+    @Test
+    fun bothCossackPrimariesAreSelectableTogetherOrAloneAndRecoverTogether() {
+        val day = 86400000L
+        val now = 40 * day
+        val data = AppData()
+        val set = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, completedAt = now - 7 * day)
+        val entry = WorkoutExercise(exerciseId = "cossack-squat", sets = mutableListOf(set))
+        data.history.add(
+            WorkoutSession(
+                name = "Legs",
+                intervals = mutableListOf(WorkoutInterval(set.completedAt, set.completedAt)),
+                startWifiName = "Gym",
+                exercises = mutableListOf(entry),
+            )
+        )
+        val plan = data.suggestWorkout("Gym", now = now)!!
+        assertEquals(listOf("Adductors", "Quadriceps"), plan.availableMuscles)
+        assertEquals(setOf("Quadriceps", "Adductors"), plan.suggestedMuscles)
+        for (selection in listOf(setOf("Adductors"), setOf("Quadriceps"), plan.suggestedMuscles)) {
+            assertEquals("cossack-squat", plan.exercisesFor(selection).single().exerciseId)
+        }
+        data.suggestedWorkoutSets = 1
+        assertEquals(1, data.suggestWorkout("Gym", now = now)!!.defaultExercises().size)
+        data.suggestedWorkoutSets = 2
+        // Despite being more recent, each Cossack primary has less credit than the bench press.
+        val bench =
+            WorkoutExercise(
+                exerciseId = "bench-press",
+                sets = mutableListOf(set.copy(completedAt = now - 10 * day)),
+            )
+        data.history.single().exercises.add(bench)
+        assertEquals(
+            plan.suggestedMuscles,
+            data.suggestWorkout("Gym", now = now)!!.suggestedMuscles,
+        )
+        entry.sets.add(set.copy(completedAt = now - day))
+        assertEquals(setOf("Chest"), data.suggestWorkout("Gym", now = now)!!.suggestedMuscles)
+    }
 }

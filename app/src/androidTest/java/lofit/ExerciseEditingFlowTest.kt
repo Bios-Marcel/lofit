@@ -115,7 +115,7 @@ class ExerciseEditingFlowTest {
             onView(withText("Weighted")).check(matches(not(isChecked())))
             onView(withText("Asymmetrical")).check(matches(not(isChecked())))
             onView(withText("Use crane scale")).check(matches(not(isChecked())))
-            onView(withText("Primary muscle (optional)"))
+            onView(withText("Primary muscles (optional)"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             onView(withText("Save exercise")).perform(scrollTo(), click())
@@ -148,10 +148,11 @@ class ExerciseEditingFlowTest {
                 saved,
                 LofitRepository(context).data.exercises.single { it.id == saved.id },
             )
-            onView(withHint("Search primary muscle")).perform(scrollTo(), replaceText("Core"))
+            onView(withHint("Search primary muscles"))
+                .perform(scrollTo(), replaceText("Core, chest, CORE, "))
             onView(withText("Save exercise")).perform(scrollTo(), click())
             assertEquals(
-                saved.copy(cardio = false, primaryMuscle = "Core"),
+                saved.copy(cardio = false, primaryMuscle = "Core, Chest"),
                 LofitRepository(context).data.exercises.single { it.id == saved.id },
             )
         }

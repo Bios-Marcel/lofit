@@ -143,4 +143,16 @@ class ExerciseEditingTest {
 
         assertEquals(PlannedSet(id = added.id, holdSeconds = 45), added)
     }
+
+    @Test
+    fun primaryListNormalizesAliasesAndRequiresValidGroups() {
+        assertEquals(
+            "Chest, Front deltoids",
+            MuscleGroups.canonicalPrimary(" chest, front delts, CHEST, ", false),
+        )
+        for (invalid in listOf("Chest, Nope", "—", ", ,")) {
+            assertNull(MuscleGroups.canonicalPrimary(invalid, false))
+            assertNull(MuscleGroups.canonicalPrimary(invalid, true))
+        }
+    }
 }

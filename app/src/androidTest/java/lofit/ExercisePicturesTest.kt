@@ -63,7 +63,7 @@ class ExercisePicturesTest {
         onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(click())
         onView(withText("Create custom exercise")).perform(scrollTo(), click())
         onView(withHint("Exercise name")).perform(replaceText("My movement"))
-        onView(withHint("Search primary muscle")).perform(replaceText("Chest"))
+        onView(withHint("Search primary muscles")).perform(replaceText("Chest"))
         return scenario
     }
 
@@ -168,6 +168,8 @@ class ExercisePicturesTest {
             val male = context.resources.getIdentifier(name, "drawable", context.packageName)
             val female =
                 context.resources.getIdentifier("${name}_female", "drawable", context.packageName)
+            assertNotEquals("Missing picture for ${exercise.name}", 0, male)
+            assertNotEquals("Missing female picture for ${exercise.name}", 0, female)
             assertEquals(
                 exercise.name,
                 male,

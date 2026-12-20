@@ -51,9 +51,11 @@ and `2025-11-25`. It has no sessions or SSE stream. Send `initialize`, then
 | `edit_exercise` | Update a custom exercise by `exerciseId`; omitted fields stay unchanged. |
 
 Exercise writes support `name`, `type` (`REPETITIONS` or `TIMED`), `primaryMuscle`,
-`secondaryMuscles` (comma-separated), `weighted`, `asymmetric`, `cardio`,
-`minimumHoldSeconds`, and `liveMeasurement`. Muscle groups use the app's list
-shown in the tool schema. Live measurement requires a timed, weighted exercise.
+`secondaryMuscles`, `weighted`, `asymmetric`, `cardio`,
+`minimumHoldSeconds`, and `liveMeasurement`. Both muscle fields accept comma-separated
+names from the tool schema. One primary earns full set credit. Multiple primary
+muscles earn 75% each. Secondary muscles earn 25% each.
+Live measurement requires a timed, weighted exercise.
 Cardio defaults to false and is metadata only; it does not change tracking.
 For cardio exercises, omit `primaryMuscle` on creation or pass an empty string to
 clear it. Turning cardio off requires a primary muscle. The app shows “Cardio”

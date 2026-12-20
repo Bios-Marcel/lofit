@@ -22,6 +22,8 @@ without an account.
   and track reps or time. Mark movements as weighted, one-sided or cardio.
 * **Routines** — Plan exercise order, sets, weights, reps, holds and rest
   periods. Preview the estimated duration and see which muscles you'll train.
+  One primary muscle earns full set credit. Multiple primary muscles earn 75%
+  each. Secondary muscles earn 25% each.
   Swipe the muscle maps to see each muscle's share of the work.
 * **Previous results** — Start with the latest weights, reps, hold times and
   notes while keeping the routine's set count. Use tags to keep variants of
@@ -65,7 +67,7 @@ without an account.
   cutting its sets.
 * **Live totals** — See elapsed time, completed sets, volume and new records.
   Add exercise notes and check when you last trained a movement or its
-  primary muscle. Add a note for the whole workout when you finish.
+  primary muscles. Add a note for the whole workout when you finish.
 * **Rest and hold timers** — Set a default rest, override it per exercise or
   rest after both sides. Adjust or skip rest and get vibration cues with
   optional sound. Compare actual hold time with the goal. Failure sets keep

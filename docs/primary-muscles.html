@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Primary muscle review · Lofit</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f5f2eb;
+      --muted: #aab8b4;
+      --line: #39413e;
+      --card: #202625;
+      --coral: #ff9076;
+      --mint: #b2d8be;
+      background: #141918;
+      color: var(--ink);
+      font: 100%/1.5 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box }
+    body, h1, h2, h3, p { margin: 0 }
+    main, header { width: min(91%, 75rem); margin: auto }
+    header, .row, .filters, .tabs, .brand, .actions { display: flex; align-items: center; gap: .75rem }
+    header, .row, .filters { justify-content: space-between }
+    header { padding-block: 1.15rem; border-bottom: 1px solid var(--line) }
+    .brand { font-size: 1.5rem; font-weight: 780; letter-spacing: -.05em }
+    .brand svg { color: var(--coral) }
+    button, input { font: inherit; color: inherit; font-size: .9rem; min-height: 2.65rem; border-radius: .65rem }
+    button { cursor: pointer; background: transparent; padding: .5rem .85rem; border: 1px solid var(--line); font-weight: 600 }
+    button:disabled { opacity: .52; cursor: default }
+    button:enabled:hover, input:hover { border-color: var(--mint) }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px }
+    h1 { margin: 2.25rem 0 .6rem; font-size: clamp(2.1rem, 5vw, 3.6rem); font-weight: 690; letter-spacing: -.05em; line-height: 1.1 }
+    h2 { font-size: 1.6rem; letter-spacing: -.03em }
+    h3 { font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.25 }
+    p, small, .tabs { color: var(--muted) }
+    small, a { font-size: .875rem }
+    a { color: var(--mint); text-underline-offset: .25em }
+    .example {
+      display: grid; align-items: center; grid-template-columns: 24% 32% 1fr;
+      background: linear-gradient(108deg,#2c3934,#1e2825);
+      border: 1px solid #42544c; border-radius: 1.1rem; margin-block: 1.7rem 2.5rem; gap: 1.5rem; padding: 1.4rem 2rem;
+    }
+    img { display: block; width: 100%; object-fit: contain; height: 9.5rem; border-radius: .75rem; background: #181b18 }
+    .eyebrow { color: var(--mint); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em }
+    .example h2 { margin: .25rem 0 }
+    .compare { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: .55rem 1.4rem; font-variant-numeric: tabular-nums }
+    .compare > :nth-child(3n+2), .compare > :nth-child(3n) { text-align: right }
+    .compare b { color: var(--coral) }
+    .compare span { color: var(--muted) }
+    .bench { margin: -1.25rem 0 2rem; padding-left: 1rem; border-left: 3px solid var(--mint) }
+    .bench strong { color: var(--ink) }
+    #hips { margin-block: 2rem; scroll-margin-top: 1rem }
+    .machines { display: grid; gap: 1rem; margin-block: 1rem 2rem; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    #hips h2 { margin: .25rem 0 }
+    .hip-list { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); margin-block: 1.25rem 2.5rem }
+    .hip-list figure { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; margin: 0; padding: .65rem; display: flex; flex-direction: column }
+    .hip-list [hidden] { display: none }
+    .hip-list button { padding: 0; cursor: zoom-in; border-color: transparent; border-radius: .8rem }
+    .hip-list img, #viewer img { height: auto; aspect-ratio: 627/314 }
+    .hip-list figcaption { padding: .85rem .55rem .5rem; display: flex; flex-direction: column; flex: 1 }
+    .hip-list h3 { margin: .3rem 0 .45rem }
+    .hip-list p { flex: 1 }
+    .hip-list .row { margin-top: .9rem; flex-wrap: wrap; gap: .35rem }
+    .load { display: block; margin-top: .85rem }
+    .load b { color: #f3ce88; margin-right: .4rem }
+    .load a { color: inherit }
+    .hip-list [data-group="Adduction"] .eyebrow { color: var(--coral) }
+    #hips .tabs { margin-top: 1rem }
+    #copenhagen, #star-side-plank { scroll-margin-top: 1rem }
+    #change-phase { margin-bottom: .8rem }
+    #viewer { background: var(--card); color: var(--ink); width: min(94%, 52rem); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem }
+    #viewer::backdrop { background: #070a09dc }
+    #viewer img { margin: .8rem 0 }
+    #viewer .row:last-child { margin-top: 1rem }
+    .machines > div { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 1rem; padding: 1rem; background: var(--card); border-radius: 1rem }
+    .machines img { height: auto }
+    .machines p { margin-top: .5rem }
+    @media (max-width: 62rem) { .machines { grid-template-columns: 1fr } }
+    @media (max-width: 30rem) { .machines > div { grid-template-columns: 1fr } }
+    .filters { margin: 1rem 0 1.25rem; flex-wrap: wrap }
+    .tabs { gap: .45rem; flex-wrap: wrap }
+    .tabs button[aria-pressed=true] { color: #141918; background: var(--mint); border-color: var(--mint) }
+    input { background: var(--card); padding: .45rem .8rem; width: 17rem; border: 1px solid var(--line) }
+    input::placeholder { color: var(--muted) }
+    #grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.1rem; margin-bottom: 2rem }
+    article { display: flex; flex-direction: column; padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--line); background: var(--card) }
+    article:has([aria-pressed=true]) { border-color: var(--mint) }
+    article img { margin-bottom: .85rem }
+    article .compare { margin: 1rem 0; gap: .3rem .85rem; border-block: 1px solid var(--line); padding-block: .85rem }
+    article p { flex: 1 }
+    .actions { justify-content: space-between; margin-top: 1.25rem }
+    .actions button { color: var(--ink); background: #303936 }
+    .actions button[aria-pressed=true] { color: var(--mint); background: #283e32 }
+    #empty { grid-column: 1/-1; text-align: center; padding: 3rem 0 }
+    footer { border-top: 1px solid var(--line); padding: 1.5rem 0 3rem; color: var(--muted) }
+    @media (max-width: 62rem) {
+      #grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+      .example { grid-template-columns: 35% 1fr; gap: 1rem }
+      .example .compare { grid-column: 1/-1; border-top: 1px solid var(--line); padding-top: 1rem }
+    }
+    @media (max-width: 42rem) {
+      #grid { grid-template-columns: minmax(0,1fr) }
+      .example { padding: 1rem; margin-bottom: 1.75rem; grid-template-columns: 1fr }
+      .example img { height: 7rem }
+      .tabs button { font-size: .875rem; padding-inline: .55rem }
+      .tabs { gap: .4rem }
+      .filters input { width: 100% }
+      .compare { gap: .4rem .8rem }
+      h2 { font-size: 1.3rem }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="35" height="27" viewBox="0 0 36 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+        <path d="M3 10v8M9 5v18M27 5v18M33 10v8M9 14h18"/>
+      </svg>
+      Lofit
+    </div>
+    <button id="export" disabled>Export shortlist</button>
+  </header>
+  <main>
+    <h1>Primary muscle review</h1>
+    <p>One primary muscle earns 100% of a set. Two or more earn 75% each. Secondary muscles earn 25% each.</p>
+    <section id="hips">
+      <div class="eyebrow"><span id="hip-count"></span> exercises added to Lofit</div>
+      <h2>Bodyweight hip exercises</h2>
+      <p>Abduction moves the leg away from the midline. Adduction draws it inward. Added weight is optional.</p>
+      <div class="tabs" role="group" aria-label="Filter hip exercises">
+        <button data-hip="All" aria-pressed="true">All</button>
+        <button data-hip="Abduction" aria-pressed="false">Abduction</button>
+        <button data-hip="Adduction" aria-pressed="false">Adduction</button>
+        <button data-hip="Weighted" aria-pressed="false">Weighted</button>
+      </div>
+      <div class="hip-list">
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Side-lying leg raise" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_side_lying_leg_raise_female.webp" width="627" height="314" alt="Side-lying leg raise">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Side-lying leg raise</h3>
+            <p>Lie on your side with hips stacked. Lift the straight top leg and lower it slowly.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://pubmed.ncbi.nlm.nih.gov/19574661/">Gluteus medius study</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction">
+          <button aria-label="Enlarge Side-lying inner thigh lift" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_side_lying_inner_thigh_lift.webp" width="627" height="314" alt="Side-lying inner thigh lift">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Side-lying inner thigh lift</h3>
+            <p>Cross the top foot in front of the bottom knee. Lift the straight bottom leg off the floor, then lower slowly.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the bottom leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://healthsciences.unimelb.edu.au/departments/physiotherapy/chesm/video-library/exercise/hip-oa/hip-adductor-exercises">Exercise guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Kneeling side leg lift" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_kneeling_side_leg_lift_female.webp" width="627" height="314" alt="Kneeling side leg lift">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Kneeling side leg lift</h3>
+            <p>Support yourself on one knee and the same-side hand. Reach the other leg out straight and lift it toward hip height.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the raised leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://us.humankinetics.com/blogs/excerpt/pilates-side-kick-kneeling">Pilates guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" id="star-side-plank" data-group="Abduction">
+          <button aria-label="View Star side plank · Knee supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_knee_female.webp" width="627" height="314" alt="Forearm and bottom knee supporting a side plank with the top leg raised">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Star side plank · Knee supported</h3>
+            <p>Rest on your forearm and bent bottom knee. Lift your hips in line with your shoulder and knee. Hold the top leg straight and raised.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Hold per side · Floor</small><a href="https://catalystathletics.com/exercise/513/Star-Side-Plank/">Star plank guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="View Star side plank · Foot supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_foot.webp" width="627" height="314" alt="Forearm and bottom foot supporting a side plank with the top leg raised">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Star side plank · Foot supported</h3>
+            <p>Balance on your forearm and the outer edge of your bottom foot. Hold your hips high and keep your straight top leg lifted.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Hold per side · Floor</small><a href="https://catalystathletics.com/exercise/513/Star-Side-Plank/">Star plank guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="View Star side plank · Foot elevated" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_elevated.webp" width="627" height="314" alt="Bottom foot on a bench, hips high and top leg lifted">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Star side plank · Foot elevated</h3>
+            <p>Rest your forearm on the floor and the outer edge of your bottom foot on a stable bench. Hold your hips in line with your shoulder and bottom ankle. Keep the top leg raised.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Hold per side · Bench</small><a href="https://www.infinityfitness.com/video/side-plank-with-feet-elevated/">Bench setup</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction" data-raised="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_knee_female.webp">
+          <button aria-label="View Side plank hip dips · Knee supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_hip_dip_knee_female.webp" width="627" height="314" alt="Hips lowered with the bottom knee on the floor and the top leg raised">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Side plank hip dips · Knee supported</h3>
+            <p>Support yourself on your forearm and bottom knee. Keep your top leg lifted as you lower your hips, then press through the knee to return to the plank.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://redefiningstrength.com/side-plank-hip-dips/">Hip dip guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction" data-raised="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_foot.webp">
+          <button aria-label="View Side plank hip dips · Foot supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_hip_dip_foot.webp" width="627" height="314" alt="Hips lowered with the bottom foot on the floor and the top leg raised">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Side plank hip dips · Foot supported</h3>
+            <p>Balance on your forearm and bottom foot. Lower your hips, then lift them back in line with your shoulders and ankles. Keep the top leg raised throughout.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://redefiningstrength.com/side-plank-hip-dips/">Hip dip guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction" data-raised="../app/src/main/res/drawable-nodpi/exercise_star_side_plank_elevated.webp">
+          <button aria-label="View Side plank hip dips · Foot elevated" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_star_hip_dip_elevated.webp" width="627" height="314" alt="Hips lowered between the grounded forearm and the bottom foot on a bench, top leg raised">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Side plank hip dips · Foot elevated</h3>
+            <p>Support yourself on your forearm with your bottom foot on a stable bench. Lower your hips slowly, then lift them back into line. Keep your top leg raised throughout.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Reps per side · Bench</small><a href="https://redefiningstrength.com/side-plank-hip-dips/">Hip dip guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Side plank with leg raise" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_side_plank_leg_raise.webp" width="627" height="314" alt="Side plank with leg raise">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Side plank with leg raise</h3>
+            <p>Hold a forearm side plank. Raise and lower the straight top leg while keeping the lower hip lifted.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the top leg</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://theprehabguys.com/vimeo-video/side-plank-hip-abduction/">Video</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction">
+          <button aria-label="Enlarge Lateral lunge" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_lateral_lunge_female.webp" width="627" height="314" alt="Lateral lunge">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Lateral lunge</h3>
+            <p>Step wide, sit back over the stepping leg and keep both feet flat. Push back to center. Quads and glutes also work.</p>
+            <small class="load"><b>Weighted</b> Dumbbell at chest height</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://forceworkout.com/exercises/iso-lateral-bodyweight-lateral-lunge/">Technique</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction">
+          <button aria-label="Enlarge Sliding lateral lunge" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_sliding_lateral_lunge.webp" width="627" height="314" alt="Sliding lateral lunge">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Sliding lateral lunge</h3>
+            <p>Slide one foot sideways on a towel as you bend the planted knee. Pull the sliding foot inward as you return to standing.</p>
+            <small class="load"><b>Weighted</b> Dumbbell at chest height</small>
+            <div class="row"><small>Reps per side · Towel on smooth floor</small><a href="https://theprehabguys.com/vimeo-video/lateral-adductor-lunge-slider/">Video</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="false" data-group="Abduction">
+          <button aria-label="Enlarge Standing wall press" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_standing_wall_press_female.webp" width="627" height="314" alt="Standing wall press">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Standing wall press</h3>
+            <p>Stand sideways to a wall. Raise the knee nearest the wall and press its outer side into the wall. Keep your pelvis level.</p>
+            <div class="row"><small>Hold per side · Wall</small><a href="https://www.physioprint.org/en/exercise/standing-wall-press-hip-abduction">Technique</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Hip hike" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_hip_hike.webp" width="627" height="314" alt="Hip hike">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Hip hike</h3>
+            <p>Stand on one leg at the edge of a low step. Let the unsupported hip dip slightly, then lift it back to level with the stance knee straight.</p>
+            <small class="load"><b>Weighted</b> Dumbbell on the free leg’s side</small>
+            <div class="row"><small>Reps per side · Step</small><a href="https://www.royalberkshire.nhs.uk/media/uqqjxbsx/hip-arthroscopy-staged-rehabilitation_nov22.pdf#page=4">NHS guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Lateral step-down" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_lateral_step_down_female.webp" width="627" height="314" alt="Lateral step-down">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Lateral step-down</h3>
+            <p>Bend the standing knee to tap the opposite heel beside the step. Keep your hips level as you stand up. The outer hip stabilizes the movement.</p>
+            <small class="load"><b>Weighted</b> Dumbbell at chest height</small>
+            <div class="row"><small>Reps per side · Step</small><a href="https://theprehabguys.com/vimeo-video/lateral-step-down/">Video</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="false" data-group="Adduction">
+          <button aria-label="Enlarge Adductor squeeze" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_adductor_squeeze.webp" width="627" height="314" alt="Adductor squeeze">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Adductor squeeze</h3>
+            <p>Lie on your back with knees bent and feet planted. Squeeze a folded pillow between your knees and hold.</p>
+            <div class="row"><small>Timed hold · Pillow</small><a href="https://healthsciences.unimelb.edu.au/departments/physiotherapy/chesm/video-library/exercise/hip-oa/hip-adductor-exercises">Exercise guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="false" data-group="Adduction">
+          <button aria-label="Enlarge Bridge with adductor squeeze" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_adductor_bridge_female.webp" width="627" height="314" alt="Bridge with adductor squeeze">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Bridge with adductor squeeze</h3>
+            <p>Keep squeezing the pillow as you raise and lower your hips. The glutes drive the bridge while the inner thighs hold the squeeze.</p>
+            <div class="row"><small>Reps · Pillow</small><a href="https://www.bannerhealth.com/healthcareblog/teach-me/why-inner-thigh-strength-matters-more-than-you-think">Exercise guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="false" data-group="Abduction">
+          <button aria-label="Enlarge Fire hydrant" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_fire_hydrant.webp" width="627" height="314" alt="Fire hydrant">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Fire hydrant</h3>
+            <p>Start on hands and knees. Lift one bent knee out to the side while keeping your hips level.</p>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://www.healthline.com/health/exercise-fitness/fire-hydrant-exercise">Fire hydrant technique</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" id="copenhagen" data-group="Adduction" data-raised="../app/src/main/res/drawable-nodpi/exercise_copenhagen_knee_female.webp">
+          <button aria-label="View Copenhagen adduction · Knee supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_copenhagen_adduction_knee_female.webp" width="627" height="314" alt="Hips lowered with the top knee supported on a bench">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Copenhagen adduction · Knee supported</h3>
+            <p>Rest your top knee on a bench and prop yourself up on your forearm. Press the knee down to lift your hips into a side plank, then lower slowly.</p>
+            <small class="load"><b>Weighted</b> <a href="https://www.mensjournal.com/fitness/6-weighted-ab-exercises-shredded-six-pack">Light plate held against the top hip</a></small>
+            <div class="row"><small>Reps per side · Bench</small><a href="https://us.physitrack.com/home-exercise-video/short-lever-copenhagen-hip-adduction-exercise">Video</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction" data-raised="../app/src/main/res/drawable-nodpi/exercise_copenhagen_ankle.webp">
+          <button aria-label="View Copenhagen adduction · Ankle supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_copenhagen_adduction_ankle.webp" width="627" height="314" alt="Hips lowered with the top ankle supported on a bench">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Copenhagen adduction · Ankle supported</h3>
+            <p>Rest your top ankle on a bench with that leg straight. Lift your hips and lower leg together into a side plank, then slowly lower both.</p>
+            <small class="load"><b>Weighted</b> <a href="https://www.mensjournal.com/fitness/6-weighted-ab-exercises-shredded-six-pack">Light plate held against the top hip</a></small>
+            <div class="row"><small>Reps per side · Bench</small><a href="https://www.aspetar.com/AspetarFILEUPLOAD/UploadCenter/637316240569681376_Acute%20adductor%20injuries%20-%20Aspetar%20Treatment%20protocol.pdf#page=18">Technique</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction">
+          <button aria-label="Enlarge Copenhagen plank · Knee supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_copenhagen_knee_female.webp" width="627" height="314" alt="Copenhagen plank · Knee supported">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Copenhagen plank · Knee supported</h3>
+            <p>Rest the top knee on a stable bench and the lower forearm on the floor. Press down through the knee to lift your hips and hold.</p>
+            <small class="load"><b>Weighted</b> <a href="https://www.mensjournal.com/fitness/6-weighted-ab-exercises-shredded-six-pack">Light plate held against the top hip</a></small>
+            <div class="row"><small>Hold per side · Bench</small><a href="https://us.physitrack.com/home-exercise-video/short-lever-copenhagen-hip-adduction-exercise">Video</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Adduction">
+          <button aria-label="Enlarge Copenhagen plank · Ankle supported" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_copenhagen_ankle.webp" width="627" height="314" alt="Copenhagen plank · Ankle supported">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Adduction · Inner thigh</div>
+            <h3>Copenhagen plank · Ankle supported</h3>
+            <p>For a harder version, support the straight top leg at the ankle. Lift the hips and bring the lower leg up to meet the bench.</p>
+            <small class="load"><b>Weighted</b> <a href="https://www.mensjournal.com/fitness/6-weighted-ab-exercises-shredded-six-pack">Light plate held against the top hip</a></small>
+            <div class="row"><small>Hold per side · Bench</small><a href="https://www.thephysiobot.com/long-adductor-plank/">Technique</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Clamshell" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_clamshell_female.webp" width="627" height="314" alt="Clamshell">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Clamshell</h3>
+            <p>Lie on your side with knees bent. Keep your feet together and rotate the top knee upward.</p>
+            <small class="load"><b>Weighted</b> Dumbbell held on the top thigh</small>
+            <div class="row"><small>Reps per side · Floor</small><a href="https://www.yorkhospitals.nhs.uk/seecmsfile/?id=7235#page=56">NHS exercise guide</a></div>
+          </figcaption>
+        </figure>
+        <figure data-weighted="true" data-group="Abduction">
+          <button aria-label="Enlarge Standing hip abduction" aria-haspopup="dialog">
+            <img src="../app/src/main/res/drawable-nodpi/exercise_standing_hip_abduction.webp" width="627" height="314" alt="Standing hip abduction">
+          </button>
+          <figcaption>
+            <div class="eyebrow">Abduction · Outer hip</div>
+            <h3>Standing hip abduction</h3>
+            <p>Hold a support and move one leg sideways. Keep toes forward and your trunk upright.</p>
+            <small class="load"><b>Weighted</b> Ankle weight on the raised leg</small>
+            <div class="row"><small>Reps per side · Support</small><a href="https://www.southtees.nhs.uk/resources/hip-abduction-in-standing/">NHS exercise guide</a></div>
+          </figcaption>
+        </figure>
+      </div>
+      <dialog id="viewer" aria-labelledby="pose-name">
+        <div class="row"><h3 id="pose-name"></h3><button id="close-pose" autofocus>Close</button></div>
+        <img alt="" width="627" height="314">
+        <button id="change-phase" hidden>Show hips up</button>
+        <p id="pose-cue"></p>
+        <div id="pose-load"></div>
+        <div class="row">
+          <button id="previous-pose">Previous</button>
+          <small id="pose-count" aria-live="polite"></small>
+          <button id="next-pose">Next</button>
+        </div>
+      </dialog>
+      <div class="eyebrow">Added to Lofit</div>
+      <h2>Seated hip machines</h2>
+      <div class="machines">
+        <div>
+          <img src="../app/src/main/res/drawable-nodpi/exercise_hip_abduction_machine.webp" alt="Pads outside the knees">
+          <div><h3>Hip Abduction (Machine)</h3><p>Press outward against the pads. Abductors get full credit.</p></div>
+        </div>
+        <div>
+          <img src="../app/src/main/res/drawable-nodpi/exercise_hip_adduction_machine_female.webp" alt="Pads between the knees">
+          <div><h3>Hip Adduction (Machine)</h3><p>Squeeze the pads inward. Adductors get full credit.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="example" aria-label="Updated Cossack squat">
+      <img src="../app/src/main/res/drawable-nodpi/exercise_weighted_cossack_squat.webp" alt="Weighted Cossack squat">
+      <div>
+        <div class="eyebrow">Updated in Lofit</div>
+        <h2>Cossack squat</h2>
+        <p>Adductors now share primary credit with quadriceps. Glutes and hamstrings keep secondary credit.</p>
+      </div>
+      <div class="compare">
+        <small>Credit per set</small><small>Before</small><small>Now</small>
+        <strong>Quadriceps</strong><span>100%</span><b>75%</b>
+        <strong>Adductors</strong><span>25%</span><b>75%</b>
+      </div>
+    </section>
+    <p class="bench"><strong>Standard and medium-grip bench stay unchanged.</strong> Standard bench keeps 100% for chest and 25% each for front delts and triceps. Medium-grip bench also keeps chest as its sole primary muscle.</p>
+    <div class="row"><h2>Applied updates</h2><small id="count" aria-live="polite"></small></div>
+    <div class="filters">
+      <div class="tabs" role="group" aria-label="Filter updates">
+        <button aria-pressed="true" data-filter="All">All</button>
+        <button aria-pressed="false" data-filter="Lower">Lower body</button>
+        <button aria-pressed="false" data-filter="Upper">Upper body</button>
+        <button aria-pressed="false" data-filter="Shortlist">Shortlist (<span id="saved">0</span>)</button>
+      </div>
+      <input id="search" type="search" placeholder="Search exercise or muscle" aria-label="Search exercise or muscle">
+    </div>
+    <div id="grid"></div>
+    <footer>These percentages are Lofit's workload estimates. Sources explain muscle involvement. Each update moved one secondary muscle into the primary group. Shortlisting saves your choices in this browser without changing the app.</footer>
+  </main>
+  <script>
+    const squat = 'https://pubmed.ncbi.nlm.nih.gov/31230110/';
+    const split = 'https://pubmed.ncbi.nlm.nih.gov/36542838/';
+    const step = 'https://pubmed.ncbi.nlm.nih.gov/32132843/';
+    const lunge = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8136561/';
+    const hinge = 'https://www.acefitness.org/resources/pros/expert-articles/7963/what-is-the-difference-between-romanian-deadlift-vs-deadlift/';
+    const press = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8296276/';
+    const push = 'https://pubmed.ncbi.nlm.nih.gov/16095413/';
+    const chin = 'https://pubmed.ncbi.nlm.nih.gov/21068680/';
+    const updates = [
+      ['barbell-squat', 'Barbell Squat', 'squat', 'Quadriceps', 'Glutes', squat,
+        'The glutes extend the hips as you stand. The case is strongest for deep squats.'],
+      ['chin-up', 'Chin-Up', 'db_340', 'Lats', 'Biceps', chin,
+        'An underhand grip gives the biceps a larger role in bending the elbows than in an overhand pull-up.'],
+      ['dumbbell-romanian-deadlift', 'Dumbbell Romanian deadlift', 'dumbbell_romanian_deadlift_female', 'Hamstrings', 'Glutes', hinge,
+        'The glutes and hamstrings work together to extend the hips as the torso rises.'],
+      ['dumbbell-bulgarian-split-squat', 'Dumbbell Bulgarian split squat', 'dumbbell_bulgarian_split_squat', 'Quadriceps', 'Glutes', split,
+        'The elevated rear foot puts much of the hip extension work on the front leg.'],
+      ['push-up', 'Push-up', 'db_005_female', 'Chest', 'Triceps', push,
+        'The triceps straighten the elbows to lift the body. Hand spacing affects how much work they do.'],
+      ['close-grip-push-up', 'Close-grip push-up', 'close_grip_push_up', 'Triceps', 'Chest', push,
+        'A narrow hand position can increase chest activity alongside triceps activity.'],
+      ['diamond-push-up', 'Diamond push-up', 'diamond_push_up_female', 'Triceps', 'Chest', push,
+        'Even with hands touching, the chest helps bring the upper arms inward during the press.'],
+      ['barbell-step-ups', 'Barbell Step Ups', 'db_020', 'Quadriceps', 'Glutes', step,
+        'The lead leg extends both the hip and knee to raise the body and bar onto the step.'],
+      ['dumbbell-step-ups', 'Dumbbell Step Ups', 'db_035_female', 'Quadriceps', 'Glutes', step,
+        'The glutes of the lead leg help lift the body onto the step, especially with little push from the trailing foot.'],
+      ['close-grip-barbell-bench-press', 'Close-Grip Barbell Bench Press', 'db_270_female', 'Triceps', 'Chest', press,
+        'Moving the hands closer together keeps the chest involved as the upper arms move inward.'],
+      ['barbell-lunge', 'Barbell Lunge', 'db_018', 'Quadriceps', 'Glutes', lunge,
+        'The front hip extends against the load of the bar as you push back to standing.'],
+      ['dumbbell-lunges', 'Dumbbell Lunges', 'db_028_female', 'Quadriceps', 'Glutes', lunge,
+        'The front glute helps reverse the descent. A forward step can increase its contribution.'],
+      ['barbell-walking-lunge', 'Barbell Walking Lunge', 'db_021', 'Quadriceps', 'Glutes', lunge,
+        'The lead glute extends the hip to drive the next stride under the bar.'],
+      ['bodyweight-walking-lunge', 'Bodyweight Walking Lunge', 'db_023_female', 'Quadriceps', 'Glutes', lunge,
+        'The lead leg raises the body and propels it forward through hip and knee extension.']
+    ].map(([id, name, image, primary, added, source, reason]) =>
+      ({id, name, image, primary, added, source, reason, region: added === 'Glutes' ? 'Lower' : 'Upper'}));
+
+    const get = id => document.getElementById(id);
+    const poses = [...document.querySelectorAll('.hip-list figure')];
+    const hipFilters = document.querySelectorAll('[data-hip]');
+    const viewer = get('viewer');
+    let currentPose;
+    get('hip-count').textContent = poses.length;
+    for (const button of hipFilters) {
+      const filter = button.dataset.hip;
+      const matches = pose => filter === 'Weighted' ? pose.dataset.weighted === 'true'
+        : filter === 'All' || pose.dataset.group === filter;
+      button.textContent = filter + ' ' + poses.filter(matches).length;
+      button.onclick = () => {
+        for (const tab of hipFilters) tab.setAttribute('aria-pressed', tab === button);
+        for (const pose of poses) pose.hidden = !matches(pose);
+      };
+    }
+    const phaseButton = get('change-phase');
+    function showPhase(raised) {
+      const base = currentPose.querySelector('img');
+      const image = viewer.querySelector('img');
+      image.src = raised ? currentPose.dataset.raised : base.src;
+      image.alt = raised ? get('pose-name').textContent + ' with hips raised' : base.alt;
+      phaseButton.textContent = raised ? 'Show hips down' : 'Show hips up';
+      phaseButton.onclick = () => showPhase(!raised);
+    }
+    function showPose(pose) {
+      currentPose = pose;
+      const visible = poses.filter(item => !item.hidden);
+      get('pose-name').textContent = pose.querySelector('h3').textContent;
+      get('pose-cue').textContent = pose.querySelector('p').textContent;
+      const load = pose.querySelector('.load');
+      get('pose-load').replaceChildren(...(load ? [load.cloneNode(true)] : []));
+      if (!pose.dataset.raised && document.activeElement === phaseButton) get('next-pose').focus();
+      phaseButton.hidden = !pose.dataset.raised;
+      showPhase(false);
+      get('pose-count').textContent = (visible.indexOf(pose) + 1) + ' of ' + visible.length;
+      if (!viewer.open) viewer.showModal();
+    }
+    function stepPose(direction) {
+      const visible = poses.filter(item => !item.hidden);
+      showPose(visible[(visible.indexOf(currentPose) + direction + visible.length) % visible.length]);
+    }
+    for (const pose of poses) pose.querySelector('button').onclick = () => showPose(pose);
+    get('close-pose').onclick = () => viewer.close();
+    get('previous-pose').onclick = () => stepPose(-1);
+    get('next-pose').onclick = () => stepPose(1);
+    viewer.onkeydown = event => {
+      if (event.key === 'ArrowRight') stepPose(1);
+      if (event.key === 'ArrowLeft') stepPose(-1);
+    };
+
+    const storageKey = 'lofit-primary-review-v1';
+    const saved = new Set();
+    try {
+      const ids = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      for (const {id} of updates) if (ids.includes(id)) saved.add(id);
+    } catch {}
+    let filter = 'All';
+    function render() {
+      const words = get('search').value.toLowerCase().trim().split(/\s+/);
+      const visible = updates.filter(p => {
+        const label = [p.name, p.primary, p.added].join(' ').toLowerCase();
+        return words.every(w => label.includes(w)) &&
+          (filter === 'All' || p.region === filter || (filter === 'Shortlist' && saved.has(p.id)));
+      });
+      get('saved').textContent = saved.size;
+      get('export').disabled = !saved.size;
+      get('count').textContent = visible.length + ' of ' + updates.length;
+      get('grid').innerHTML = visible.map(p => `
+        <article>
+          <img loading="lazy" src="../app/src/main/res/drawable-nodpi/exercise_${p.image}.webp" alt="">
+          <h3>${p.name}</h3>
+          <div class="compare">
+            <small>Credit per set</small><small>Before</small><small>Now</small>
+            <strong>${p.primary}</strong><span>100%</span><b>75%</b>
+            <strong>${p.added}</strong><span>25%</span><b>75%</b>
+          </div>
+          <p>${p.reason}</p>
+          <div class="actions">
+            <a href="${p.source}" target="_blank" rel="noopener noreferrer" aria-label="Source for ${p.name}">Source</a>
+            <button data-id="${p.id}" aria-label="Shortlist ${p.name}" aria-pressed="${saved.has(p.id)}">
+              ${saved.has(p.id) ? '✓ Shortlisted' : '+ Shortlist'}
+            </button>
+          </div>
+        </article>`).join('') || '<p id="empty">' +
+          (filter === 'Shortlist' && !saved.size ? 'Your shortlist is empty. Choose All to review exercises.' : 'No matches. Try another exercise or muscle.') + '</p>';
+    }
+    document.querySelectorAll('[data-filter]').forEach(button => {
+      button.onclick = () => {
+        filter = button.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach(tab => tab.setAttribute('aria-pressed', tab === button));
+        render();
+      };
+    });
+    get('search').oninput = render;
+    get('grid').onclick = event => {
+      const button = event.target.closest('[data-id]');
+      if (!button) return;
+      const id = button.dataset.id;
+      if (saved.has(id)) saved.delete(id);
+      else saved.add(id);
+      try { localStorage.setItem(storageKey, JSON.stringify([...saved])); } catch {}
+      render();
+      (document.querySelector('[data-id="' + id + '"]') || document.querySelector('[data-filter="Shortlist"]')).focus({preventScroll:true});
+    };
+    get('export').onclick = () => {
+      const rows = updates.filter(p => saved.has(p.id)).map(p =>
+        [p.id, p.name, p.primary, p.added, '75%', p.source].join(','));
+      const csv = ['exerciseId,name,originalPrimary,addedPrimary,creditPerPrimary,source', ...rows].join('\r\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+      link.download = 'lofit-primary-muscles.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    render();
+  </script>
+</body>
+</html>

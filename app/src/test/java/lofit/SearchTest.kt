@@ -31,6 +31,40 @@ class SearchTest {
     }
 
     @Test
+    fun seatedHipMachinesUseWeightedRepsAndTargetOppositeMuscleGroups() {
+        val exercises = ExerciseCatalog.exercises()
+        val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
+        fun checkMachine(id: String, muscle: String, vararg queries: String) {
+            val machine = exercises.single { it.id == id }
+            assertEquals(ExerciseType.REPETITIONS, machine.type)
+            assertTrue(machine.weighted)
+            assertFalse(machine.asymmetric)
+            assertEquals(setOf(muscle), MuscleTargets(machine).primary)
+            for (query in queries) {
+                assertEquals(
+                    query,
+                    listOf(machine),
+                    exercises.searchExercises(query, terms, emptyMap()),
+                )
+            }
+        }
+        checkMachine(
+            "hip-abduction-machine",
+            "Abductors",
+            "outer thigh",
+            "seated hip abduction",
+            "leg abductor machine",
+        )
+        checkMachine(
+            "hip-adduction-machine",
+            "Adductors",
+            "inner thigh machine",
+            "seated hip adduction",
+            "leg adductor machine",
+        )
+    }
+
+    @Test
     fun serratusPushUpIsSearchableByEitherName() {
         val exercises = ExerciseCatalog.exercises()
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }

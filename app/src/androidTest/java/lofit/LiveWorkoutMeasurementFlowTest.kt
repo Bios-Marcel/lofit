@@ -845,7 +845,7 @@ class LiveWorkoutMeasurementFlowTest {
             navigate(scenario, R.string.nav_exercises)
             onView(withText("Create custom exercise")).perform(scrollTo(), click())
             onView(withHint("Exercise name")).perform(replaceText("Custom live pull"))
-            onView(withHint("Search primary muscle")).perform(scrollTo(), replaceText("Forearms"))
+            onView(withHint("Search primary muscles")).perform(scrollTo(), replaceText("Forearms"))
             onView(withText("Repetitions")).check(matches(isChecked()))
             onView(withText("Weighted")).check(matches(not(isChecked())))
             onView(withText("Use crane scale")).perform(scrollTo(), click())
