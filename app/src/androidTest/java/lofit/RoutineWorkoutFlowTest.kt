@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -191,8 +193,13 @@ class RoutineWorkoutFlowTest {
         }
     }
 
+    private fun openProgression() {
+        onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+        onView(withText("Progression")).perform(click())
+    }
+
     @Test
-    fun routineProgression_usesUntaggedDefaultsAndLeavesDraftIntact() {
+    fun routineProgression_exerciseScopeSavesImmediatelyAndLeavesDraftIntact() {
         LofitRepository(context).apply {
             data.progression = ProgressionSettings(enabled = true)
             save()
@@ -201,8 +208,16 @@ class RoutineWorkoutFlowTest {
             editRoutine(scenario)
             val reps = onView(withContentDescription("Set 1 Repetitions"))
             reps.perform(scrollTo(), replaceText("15"))
-            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
-            onView(withText("Progression")).perform(click())
+            openProgression()
+            onView(isAssignableFrom(RadioGroup::class.java)).inRoot(isDialog()).check { group, _ ->
+                val choices = group as RadioGroup
+                val routine = choices.getChildAt(0) as RadioButton
+                val exercise = choices.getChildAt(1) as RadioButton
+                assertEquals(1, routine.lineCount)
+                assertEquals(1, exercise.lineCount)
+                assertEquals(routine.top + routine.baseline, exercise.top + exercise.baseline)
+            }
+            onView(withText("Exercise")).inRoot(isDialog()).perform(click())
             onView(withText("Use global defaults")).perform(click())
             onView(withContentDescription("Weight increase (kg)"))
                 .perform(scrollTo(), replaceText("0.5"))
@@ -211,7 +226,60 @@ class RoutineWorkoutFlowTest {
             val saved = LofitRepository(context).data
             val key = ProgressionKey("bench-press", null)
             assertEquals(0.5, saved.progression.overrides.getValue(key).rule.weightStep, 0.0)
+            assertNull(saved.routines.single().exercises.single().progressionOverride)
             assertEquals(5, saved.routines.single().exercises.single().plannedSets.single().reps)
+        }
+    }
+
+    @Test
+    fun routineProgression_savesWithRoutineAndResetsToExerciseRuleInWorkout() {
+        val kind = ProgressionKind.WEIGHTED_REPS
+        val key = ProgressionKey("bench-press", null)
+        val shared = ProgressionOverride(kind, kind.defaults.copy(step = 2), 1)
+        LofitRepository(context).apply {
+            data.progression = ProgressionSettings(enabled = true, overrides = mapOf(key to shared))
+            val end = System.currentTimeMillis() - 60_000
+            data.history.single().intervals[0] = WorkoutInterval(end - 60_000, end)
+            saveWorkoutChange()
+        }
+        launch().use { scenario ->
+            editRoutine(scenario)
+            openProgression()
+            onView(withText("Routine")).inRoot(isDialog()).check(matches(isChecked()))
+            val defaults = onView(withText("Use exercise defaults"))
+            defaults.check(matches(isChecked())).perform(click())
+            val step = onView(withContentDescription("Increase (reps)"))
+            step.check(matches(withText("2"))).perform(scrollTo(), replaceText("3"))
+            val save = onView(withText("Save")).inRoot(isDialog())
+            save.perform(click())
+            assertNull(
+                LofitRepository(context)
+                    .data
+                    .routines
+                    .single()
+                    .exercises
+                    .single()
+                    .progressionOverride
+            )
+            onView(withText("Save routine")).perform(scrollTo(), click())
+            val saved = LofitRepository(context).data
+            assertEquals(
+                shared.copy(rule = shared.rule.copy(step = 3)),
+                saved.routines.single().exercises.single().progressionOverride,
+            )
+            assertEquals(shared, saved.progression.overrides[key])
+
+            scenario.recreate()
+            openRoutines(scenario)
+            onView(withText("Start")).perform(scrollTo(), click())
+            onView(withText("Try 80 kg × 9")).perform(scrollTo()).check(matches(isDisplayed()))
+            openProgression()
+            defaults.check(matches(not(isChecked()))).perform(click())
+            save.perform(click())
+            onView(withText("Try 80 kg × 8")).perform(scrollTo()).check(matches(isDisplayed()))
+            val reset = LofitRepository(context).data
+            assertNull(reset.routines.single().exercises.single().progressionOverride)
+            assertEquals(shared, reset.progression.overrides[key])
         }
     }
 

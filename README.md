@@ -54,8 +54,11 @@ without an account.
 * **Progression** — Enable in Settings to get editable targets for reps and
   timed holds, with or without weights. By default, repeat a result twice
   with no more than 14 days between sessions. Each exercise and tag counts
-  separately. In a routine or workout, open an exercise’s **⋮ → Progression**
-  to override the global steps, ranges and session count for its current tag.
+  separately. Open **⋮ → Progression** to override steps, ranges and session
+  count. **Exercise** applies across workouts for the current tag.
+  In a routine or a workout started from one, **Routine** takes priority
+  for that entry alone. In the routine editor, choose **Save routine** to
+  keep routine changes. Exercise overrides save immediately.
   For weighted sets, increase all sets together or one at a time per side.
   Apply or undo suggestions in the workout. Warm-ups stay unchanged. After
   two declines or a plateau, Lofit suggests resting the muscle group or

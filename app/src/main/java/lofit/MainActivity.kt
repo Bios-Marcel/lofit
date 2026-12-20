@@ -258,7 +258,9 @@ class MainActivity : AppCompatActivity() {
             onSelectExercise = { id, placement ->
                 openExercisePicker(PickerTarget.ROUTINE, id, placement)
             },
-            onProgression = { exercise, tag -> settings.editExerciseProgression(exercise, tag) },
+            onProgression = { exercise, item ->
+                settings.editExerciseProgression(exercise, item.tag, item)
+            },
             onTagChange = { item, tag ->
                 item.tag = tag
                 item.note = ""
@@ -1835,6 +1837,7 @@ class MainActivity : AppCompatActivity() {
                                             settings.editExerciseProgression(
                                                 exercise,
                                                 item.tag,
+                                                repository.data.routineExerciseFor(item),
                                                 ::renderKeepingScroll,
                                             )
                                         })
@@ -2403,6 +2406,7 @@ class MainActivity : AppCompatActivity() {
                         if (replacing && anchor != null)
                             anchor.copy(
                                 exerciseId = movement.id,
+                                progressionOverride = null,
                                 note = "",
                                 manualMeasurement = false,
                                 pauseEverySecondSet =

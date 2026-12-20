@@ -363,6 +363,7 @@ data class RoutineExercise(
     var pauseEverySecondSet: Boolean = false,
     override var tag: String? = null,
     override var superset: Superset? = null,
+    var progressionOverride: ProgressionOverride? = null,
 ) : ExercisePlan
 
 data class ExerciseRecord(

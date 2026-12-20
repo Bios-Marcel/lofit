@@ -62,6 +62,15 @@ data class ProgressionSettings(
         overrides[key]?.takeIf { it.kind == kind }
 }
 
+internal fun AppData.routineExerciseFor(item: WorkoutExercise): RoutineExercise? {
+    val rowId = item.sourceRoutineExerciseId ?: return null
+    val routineId = activeWorkout?.sourceRoutine?.id ?: return null
+    val routine = routines.firstOrNull { it.id == routineId } ?: return null
+    return routine.exercises.firstOrNull {
+        it.id == rowId && it.exerciseId == item.exerciseId && it.tag == item.tag
+    }
+}
+
 internal data class SetTarget(val amount: Int, val weightKg: Double)
 
 internal sealed interface ProgressionAdvice {
@@ -94,7 +103,8 @@ internal class ExerciseProgression(
     private val timed = exercise.type.tracksDuration
     private val kind = ProgressionKind.forExercise(exercise)
     private val custom =
-        data.progression.overrideFor(ProgressionKey(item.exerciseId, item.tag), kind)
+        data.routineExerciseFor(item)?.progressionOverride?.takeIf { it.kind == kind }
+            ?: data.progression.overrideFor(ProgressionKey(item.exerciseId, item.tag), kind)
     private val rule = custom?.rule ?: data.progression.rule(kind)
     private val sessions = custom?.sessions ?: data.progression.sessions
     private val stallWindow = maxOf(4L, sessions + 2L)

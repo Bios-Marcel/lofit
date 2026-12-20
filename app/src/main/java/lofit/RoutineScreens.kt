@@ -23,7 +23,7 @@ internal class RoutineScreens(
     private val onDelete: (String) -> Unit,
     private val onAddExercise: () -> Unit,
     private val onSelectExercise: (String, ExercisePlacement) -> Unit,
-    private val onProgression: (Exercise, String?) -> Unit,
+    private val onProgression: (Exercise, RoutineExercise) -> Unit,
     private val onTagChange: (RoutineExercise, String?) -> Unit,
     private val onSave: (String?) -> Unit,
     private val onCancel: (String?) -> Unit,
@@ -175,7 +175,7 @@ internal class RoutineScreens(
                                             onTagChange = { onTagChange(item, it) },
                                             onProgression =
                                                 if (data().progression.enabled)
-                                                    ({ onProgression(movement, item.tag) })
+                                                    ({ onProgression(movement, item) })
                                                 else null,
                                             onRemove = { removeExercise(item) },
                                             onSuperset = { createSuperset(item) },

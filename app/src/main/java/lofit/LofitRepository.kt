@@ -333,6 +333,7 @@ class LofitRepository(private val context: Context) {
                                 )
                                 put("note", item.note)
                                 put("tag", item.tag)
+                                put("progressionOverride", item.progressionOverride?.encode())
                                 if (includeExerciseOptions) {
                                     put("manualMeasurement", item.manualMeasurement)
                                     put("pauseEverySecondSet", item.pauseEverySecondSet)
@@ -599,6 +600,9 @@ class LofitRepository(private val context: Context) {
                     .mapObjects { item ->
                         RoutineExercise(
                             id = item.getString("id"),
+                            // LEGACY: Older routines inherit exercise and global settings.
+                            progressionOverride =
+                                item.optJSONObject("progressionOverride")?.progressionOverride(),
                             note = item.optString("note", ""),
                             // LEGACY: Exercises saved before tags are untagged.
                             tag = item.optString("tag", "").trim().ifEmpty { null },
@@ -830,6 +834,12 @@ private fun ProgressionRule.encode(kind: ProgressionKind) =
         }
     }
 
+private fun ProgressionOverride.encode() =
+    rule.encode(kind).apply {
+        put("kind", kind.name)
+        put("sessions", sessions)
+    }
+
 private fun ProgressionSettings.encode() =
     JSONObject().apply {
         put("enabled", enabled)
@@ -840,11 +850,9 @@ private fun ProgressionSettings.encode() =
             JSONArray().apply {
                 overrides.forEach { (key, custom) ->
                     put(
-                        custom.rule.encode(custom.kind).apply {
+                        custom.encode().apply {
                             put("exerciseId", key.exerciseId)
                             put("tag", key.tag)
-                            put("kind", custom.kind.name)
-                            put("sessions", custom.sessions)
                         }
                     )
                 }
@@ -861,6 +869,13 @@ private fun JSONObject.progressionRule(kind: ProgressionKind) =
             optBoolean("gradual"),
         )
         .takeIf(kind::valid)
+
+private fun JSONObject.progressionOverride(): ProgressionOverride? {
+    val kind = ProgressionKind.entries.firstOrNull { it.name == optString("kind") } ?: return null
+    val rule = progressionRule(kind) ?: return null
+    val sessions = optInt("sessions").takeIf { it > 0 } ?: return null
+    return ProgressionOverride(kind, rule, sessions)
+}
 
 private fun decodeProgression(json: JSONObject) =
     ProgressionSettings(
@@ -880,12 +895,7 @@ private fun decodeProgression(json: JSONObject) =
                     val item = entries.optJSONObject(index) ?: continue
                     val id = item.optString("exerciseId").takeIf { it.isNotBlank() } ?: continue
                     val tag = item.optString("tag", "").trim().ifEmpty { null }
-                    val kind =
-                        ProgressionKind.entries.firstOrNull { it.name == item.optString("kind") }
-                            ?: continue
-                    val rule = item.progressionRule(kind) ?: continue
-                    val sessions = item.optInt("sessions").takeIf { it > 0 } ?: continue
-                    put(ProgressionKey(id, tag), ProgressionOverride(kind, rule, sessions))
+                    put(ProgressionKey(id, tag), item.progressionOverride() ?: continue)
                 }
             },
     )

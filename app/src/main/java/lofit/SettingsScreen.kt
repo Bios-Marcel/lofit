@@ -394,49 +394,103 @@ internal class SettingsScreen(
         return "$range+${rule.step}$unit$weight$mode"
     }
 
-    fun editExerciseProgression(exercise: Exercise, tag: String?, onSaved: () -> Unit = {}) {
+    fun editExerciseProgression(
+        exercise: Exercise,
+        tag: String?,
+        routineItem: RoutineExercise? = null,
+        onSaved: () -> Unit = {},
+    ) {
         editProgressionRule(
             ProgressionKind.forExercise(exercise),
             ProgressionKey(exercise.id, tag),
             listOfNotNull(exercise.name, tag).joinToString(" · "),
+            routineItem,
             onSaved,
         )
     }
+
+    private class ProgressionForm(val view: LinearLayout, val commit: () -> Boolean)
 
     private fun editProgressionRule(
         kind: ProgressionKind,
         key: ProgressionKey? = null,
         title: String = kind.label,
+        routineItem: RoutineExercise? = null,
         onSaved: () -> Unit,
     ) {
-        val settings = data().progression
-        val custom = key?.let { settings.overrideFor(it, kind) }
-        val global = settings.rule(kind)
-        val rule = custom?.rule ?: global
         val body =
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(8))
             }
+        var form = progressionForm(kind, key, routineItem)
+        if (routineItem != null) {
+            val routineForm = form
+            val exerciseForm by lazy { progressionForm(kind, key, null) }
+            val scope =
+                ui.choiceGroup(listOf("Routine", "Exercise"), 0).apply {
+                    isBaselineAligned = false
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+            body.addView(scope)
+            scope.setOnCheckedChangeListener { group, _ ->
+                body.removeView(form.view)
+                form = if (ui.selectedChoice(group) == 0) routineForm else exerciseForm
+                body.addView(form.view)
+            }
+        }
+        body.addView(form.view)
+        val dialog =
+            AlertDialog.Builder(activityContext)
+                .setTitle(title)
+                .setView(ScrollView(activityContext).apply { addView(body) })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (form.commit()) {
+                save()
+                dialog.dismiss()
+                onSaved()
+            }
+        }
+    }
+
+    private fun progressionForm(
+        kind: ProgressionKind,
+        key: ProgressionKey?,
+        routineItem: RoutineExercise?,
+    ): ProgressionForm {
+        val settings = data().progression
+        val exerciseOverride = key?.let { settings.overrideFor(it, kind) }
+        val inherited = exerciseOverride.takeIf { routineItem != null }
+        val custom =
+            if (routineItem == null) exerciseOverride
+            else routineItem.progressionOverride?.takeIf { it.kind == kind }
+        val defaultRule = inherited?.rule ?: settings.rule(kind)
+        val defaultSessions = inherited?.sessions ?: settings.sessions
+        val rule = custom?.rule ?: defaultRule
+        val body = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
         val fields =
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.VERTICAL
             }
-        var useGlobal = key != null && custom == null
+        var useDefaults = key != null && custom == null
         if (key != null) {
             val summary =
                 ui.metaText(
-                    progressionSummary(kind, global) +
-                        "\nSessions before increasing · ${settings.sessions}"
+                    progressionSummary(kind, defaultRule) +
+                        "\nSessions before increasing · $defaultSessions"
                 )
             fun showDefaults(enabled: Boolean) {
-                useGlobal = enabled
+                useDefaults = enabled
                 summary.visibility = if (enabled) View.VISIBLE else View.GONE
                 fields.visibility = if (enabled) View.GONE else View.VISIBLE
             }
-            body.addToggle("Use global defaults", useGlobal, onChange = ::showDefaults)
+            val label = if (inherited == null) "Use global defaults" else "Use exercise defaults"
+            body.addToggle(label, useDefaults, onChange = ::showDefaults)
             body.addView(summary)
-            showDefaults(useGlobal)
+            showDefaults(useDefaults)
         }
         body.addView(fields)
         fun field(label: String, value: String, decimal: Boolean = false) =
@@ -460,36 +514,33 @@ internal class SettingsScreen(
             if (key != null)
                 field(
                     "Sessions before increasing",
-                    (custom?.sessions ?: settings.sessions).toString(),
+                    (custom?.sessions ?: defaultSessions).toString(),
                 )
             else null
         var gradual = rule.gradual
         if (kind.weighted) {
             fields.addToggle("Increase one set at a time", gradual) { gradual = it }
         }
-        val dialog =
-            AlertDialog.Builder(activityContext)
-                .setTitle(title)
-                .setView(ScrollView(activityContext).apply { addView(body) })
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", null)
-                .show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            fun commit(value: ProgressionSettings) {
-                data().progression = value
-                save()
-                dialog.dismiss()
-                onSaved()
+        fun setOverride(key: ProgressionKey, value: ProgressionOverride?) {
+            if (routineItem != null) {
+                routineItem.progressionOverride = value
+            } else {
+                val overrides =
+                    if (value == null) settings.overrides - key
+                    else settings.overrides + (key to value)
+                data().progression = settings.copy(overrides = overrides)
             }
-            if (key != null && useGlobal) {
-                commit(settings.copy(overrides = settings.overrides - key))
-                return@setOnClickListener
+        }
+        return ProgressionForm(body) {
+            if (key != null && useDefaults) {
+                setOverride(key, null)
+                return@ProgressionForm true
             }
             val count = sessions?.text?.toString()?.toIntOrNull() ?: 0
             if (sessions != null && count <= 0) {
                 sessions.error = "Enter a positive whole number"
                 sessions.requestFocus()
-                return@setOnClickListener
+                return@ProgressionForm false
             }
             val updated =
                 ProgressionRule(
@@ -507,14 +558,14 @@ internal class SettingsScreen(
                         max?.error = "Must be at least ${updated.minimum}"
                     else -> kg?.error = "Enter a positive weight"
                 }
-                return@setOnClickListener
+                return@ProgressionForm false
             }
             if (key == null) {
-                commit(settings.copy(rules = settings.rules + (kind to updated)))
+                data().progression = settings.copy(rules = settings.rules + (kind to updated))
             } else {
-                val value = ProgressionOverride(kind, updated, count)
-                commit(settings.copy(overrides = settings.overrides + (key to value)))
+                setOverride(key, ProgressionOverride(kind, updated, count))
             }
+            true
         }
     }
 

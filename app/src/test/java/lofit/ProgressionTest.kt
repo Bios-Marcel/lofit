@@ -65,6 +65,43 @@ class ProgressionTest {
         (progression(tag).advice as ProgressionAdvice.Increase).targets
 
     @Test
+    fun routineOverrideOnlyAffectsTheMatchingRowAndFallsBackToTheExercise() {
+        val kind = ProgressionKind.WEIGHTED_REPS
+        val shared = ProgressionOverride(kind, kind.defaults.copy(step = 2), 1)
+        val local = ProgressionOverride(kind, kind.defaults.copy(step = 3), 2)
+        data.progression =
+            data.progression.copy(overrides = mapOf(ProgressionKey(exercise.id, "A") to shared))
+        fun row() =
+            RoutineExercise(
+                exerciseId = exercise.id,
+                tag = "A",
+                plannedSets = mutableListOf(PlannedSet()),
+            )
+        val first = row().apply { progressionOverride = local }
+        val routine = Routine(name = "Heavy", exercises = mutableListOf(first, row()))
+        val other = Routine(name = "Light", exercises = mutableListOf(row()))
+        data.routines.addAll(listOf(routine, other))
+        log(2, 8, tag = "A")
+        val workout = data.workoutFromRoutine(routine)
+        data.activeWorkout = workout
+        fun advice(item: WorkoutExercise) = ExerciseProgression(data, exercise, item, day(0)).advice
+        fun reps(item: WorkoutExercise) =
+            (advice(item) as ProgressionAdvice.Increase).targets.single().amount
+        val item = workout.exercises.first()
+        assertNull(advice(item))
+        log(1, 8, tag = "A")
+        assertEquals(11, reps(item))
+        assertEquals(10, reps(workout.exercises.last()))
+        assertEquals(10, targets("A").single().amount)
+        assertNull(advice(item.copy(tag = "B")))
+        first.progressionOverride = null
+        assertEquals(10, reps(item))
+        first.progressionOverride = local
+        data.activeWorkout = data.workoutFromRoutine(other)
+        assertEquals(10, reps(data.activeWorkout!!.exercises.single()))
+    }
+
+    @Test
     fun countsOnlySameTagOncePerSessionAndAllowsFourteenDaysBetweenEach() {
         data.progression = data.progression.copy(sessions = 3)
         val duplicate = log(28, 12, tag = "A")
