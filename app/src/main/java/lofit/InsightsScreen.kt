@@ -92,8 +92,11 @@ internal class InsightsScreen(
             addView(ui.metaText("Daily averages on logged days"))
             val configuration = context.resources.configuration
             val columns =
-                if (configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.2f) 4 else 2
-            NutritionInsights.metrics.chunked(columns).forEach { metrics ->
+                if (configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.2f) 3 else 2
+            val nutrients = NutritionInsights.metrics.toMutableList()
+            nutrients.remove(FoodMetric.SUGAR)
+            nutrients.add(nutrients.indexOf(FoodMetric.CARBS) + columns, FoodMetric.SUGAR)
+            nutrients.chunked(columns).forEach { metrics ->
                 val tiles = metrics.map { nutrient ->
                     val average = nutrition.averages[nutrient]?.let { wholeNumber.format(it) }
                     val unit = if (nutrient == FoodMetric.CALORIES) "kcal" else "g"

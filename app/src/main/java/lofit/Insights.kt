@@ -59,7 +59,14 @@ internal data class NutritionInsights(
 ) {
     companion object {
         val metrics =
-            listOf(FoodMetric.CALORIES, FoodMetric.PROTEIN, FoodMetric.CARBS, FoodMetric.FAT)
+            listOf(
+                FoodMetric.CALORIES,
+                FoodMetric.PROTEIN,
+                FoodMetric.CARBS,
+                FoodMetric.FAT,
+                FoodMetric.SUGAR,
+                FoodMetric.FIBER,
+            )
     }
 }
 

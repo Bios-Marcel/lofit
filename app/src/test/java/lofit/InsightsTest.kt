@@ -65,8 +65,8 @@ class InsightsTest {
         val totals =
             mapOf(
                 period.start.minusDays(1) to nutrition(8_000.0, 80.0),
-                period.start to nutrition(2_000.0, 120.0),
-                period.end to nutrition(1_000.0, 80.0),
+                period.start to nutrition(2_000.0, 120.0, sugar = 40.0, fiber = 28.0),
+                period.end to nutrition(1_000.0, 80.0, sugar = 20.0, fiber = 16.0),
                 period.end.plusDays(1) to nutrition(7_000.0, 70.0),
             )
 
@@ -74,17 +74,26 @@ class InsightsTest {
         assertEquals(2, summary.loggedDays)
         assertEquals(1_500.0, summary.averages.getValue(FoodMetric.CALORIES), 0.0)
         assertEquals(100.0, summary.averages.getValue(FoodMetric.PROTEIN), 0.0)
+        assertEquals(30.0, summary.averages.getValue(FoodMetric.SUGAR), 0.0)
+        assertEquals(22.0, summary.averages.getValue(FoodMetric.FIBER), 0.0)
         assertEquals(NutritionInsights(0, emptyMap()), period.nutrition(emptyMap()))
     }
 
     private fun workout(time: Long) =
         WorkoutSession(name = "Strength", startedAt = time, completedAt = time + 1)
 
-    private fun nutrition(calories: Double, protein: Double) =
+    private fun nutrition(
+        calories: Double,
+        protein: Double,
+        sugar: Double = 0.0,
+        fiber: Double = 0.0,
+    ) =
         mapOf(
             FoodMetric.CALORIES to calories,
             FoodMetric.PROTEIN to protein,
             FoodMetric.CARBS to 150.0,
             FoodMetric.FAT to 60.0,
+            FoodMetric.SUGAR to sugar,
+            FoodMetric.FIBER to fiber,
         )
 }

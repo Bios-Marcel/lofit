@@ -4,6 +4,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
+import androidx.test.espresso.assertion.PositionAssertions.isLeftAlignedWith
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -103,6 +105,11 @@ class InsightsFlowTest {
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(2000))
+            checkMetric("Sugar", "24")
+            onView(withText("Sugar"))
+                .check(isCompletelyBelow(withText("Carbs")))
+                .check(isLeftAlignedWith(withText("Carbs")))
+            checkMetric("Fiber", "16")
             onView(withText("1 of 28 days")).perform(scrollTo()).check(matches(isDisplayed()))
             checkMetric("Latest weight", formatBodyWeight(73.2))
             onView(withContentDescription("Body weight trend"))
@@ -126,7 +133,8 @@ class InsightsFlowTest {
                     .perform(scrollTo())
                     .check(matches(isDisplayed()))
             }
-            for (label in listOf("Calories", "Protein", "Carbs", "Fat", "Latest weight")) {
+            for (label in
+                listOf("Calories", "Protein", "Carbs", "Fat", "Sugar", "Fiber", "Latest weight")) {
                 checkMetric(label, "—")
             }
             onView(withText("0 of 7 days")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -141,6 +149,8 @@ class InsightsFlowTest {
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(1500))
+            checkMetric("Sugar", "18")
+            checkMetric("Fiber", "12")
             onView(withText("2 of 84 days")).perform(scrollTo()).check(matches(isDisplayed()))
             checkMetric("Latest weight", formatBodyWeight(73.2))
             onView(withText("−${formatBodyWeight(1.8)} kg in this range"))
@@ -213,7 +223,13 @@ class InsightsFlowTest {
             listOf(
                 CookedItem(
                     "Lunch",
-                    FoodMetric.inputs.associateWith { 0.0 } + (FoodMetric.CALORIES to calories),
+                    FoodMetric.inputs.associateWith { 0.0 } +
+                        mapOf(
+                            FoodMetric.CALORIES to calories,
+                            FoodMetric.CARBS to 50.0,
+                            FoodMetric.SUGAR to 12.0,
+                            FoodMetric.FIBER to 8.0,
+                        ),
                 )
             ),
         )
