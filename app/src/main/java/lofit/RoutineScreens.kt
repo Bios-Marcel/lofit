@@ -20,6 +20,8 @@ internal class RoutineScreens(
     private val muscleMaps: (Routine) -> View,
     private val onEdit: (Routine?, String) -> Unit,
     private val onStart: (Routine) -> Unit,
+    private val onShare: (Routine) -> Unit,
+    private val onOpenFile: () -> Unit,
     private val onDelete: (String) -> Unit,
     private val onAddExercise: () -> Unit,
     private val onSelectExercise: (String, ExercisePlacement) -> Unit,
@@ -34,7 +36,14 @@ internal class RoutineScreens(
         ui.page("Routines", "Prescribe each movement before you train.") { body ->
             val search = ui.textField("Search routines")
             body.addView(
-                ui.actionButton("Create routine") { onEdit(null, search.text.toString()) },
+                ui.horizontalActions(
+                    ui.actionButton("Create routine") { onEdit(null, search.text.toString()) },
+                    ui.actionButton(
+                        "Open ${WorkoutPlanFile.ROUTINE_EXTENSION} file",
+                        secondary = true,
+                        action = onOpenFile,
+                    ),
+                ),
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -317,16 +326,7 @@ internal class RoutineScreens(
             body.addView(ui.divider("Routine actions separator"))
             body.addView(
                 ui.actionButton("Save routine") {
-                    if (draft.name.isBlank()) {
-                        Toast.makeText(
-                                activityContext,
-                                "Give the routine a name",
-                                Toast.LENGTH_SHORT,
-                            )
-                            .show()
-                    } else {
-                        onSave(originalId)
-                    }
+                    if (hasName(draft)) onSave(originalId)
                 }
             )
             body.addView(
@@ -340,6 +340,12 @@ internal class RoutineScreens(
                     },
             )
         }
+    }
+
+    private fun hasName(draft: Routine): Boolean {
+        if (draft.name.isNotBlank()) return true
+        Toast.makeText(activityContext, "Give the routine a name", Toast.LENGTH_SHORT).show()
+        return false
     }
 
     private fun routineMenuButton(draft: Routine) =
@@ -358,6 +364,12 @@ internal class RoutineScreens(
                                 true
                             }
                         }
+                        menu
+                            .add("Share ${WorkoutPlanFile.ROUTINE_EXTENSION} file")
+                            .setOnMenuItemClickListener {
+                                if (hasName(draft)) onShare(draft)
+                                true
+                            }
                         show()
                     }
                 }

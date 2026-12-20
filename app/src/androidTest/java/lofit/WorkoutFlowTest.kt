@@ -1280,6 +1280,68 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun routineFile_previewAndSaveCopyWithoutChangingActiveWorkout() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        seedWorkout(WorkoutExercise(exerciseId = "bench-press"))
+        val before = LofitRepository(context).data
+        val routine =
+            Routine(
+                name = "Shared routine",
+                exercises =
+                    mutableListOf(RoutineExercise(exerciseId = "bench-press", note = "Pause")),
+            )
+        val share = WorkoutPlanFile.shareIntent(context, routine, before.exercises)
+        val uri = share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        val monitor =
+            instrumentation.addMonitor(
+                IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addDataType("*/*")
+                },
+                android.app.Instrumentation.ActivityResult(
+                    android.app.Activity.RESULT_OK,
+                    Intent().setData(uri),
+                ),
+                true,
+            )
+        val activity =
+            instrumentation.startActivitySync(
+                Intent(context, MainActivity::class.java)
+                    .setAction(Intent.ACTION_MAIN)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        try {
+            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
+            onView(withText("Open .routine file")).perform(scrollTo(), click())
+            awaitWindowText(routine.name)
+            assertEquals(1, monitor.hits)
+            onView(withText("Cancel")).inRoot(isDialog()).perform(click())
+            assertTrue(LofitRepository(context).data.routines.isEmpty())
+            instrumentation.runOnMainSync {
+                activity.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, share.type)
+                        .setPackage(context.packageName)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            }
+            awaitWindowText(routine.name)
+            onView(withText("Save routine")).inRoot(isDialog()).perform(click())
+            onView(withText(routine.name)).check(matches(isDisplayed()))
+            val saved = LofitRepository(context).data
+            assertEquals(before.activeWorkout?.id, saved.activeWorkout?.id)
+            val row = saved.routines.single().exercises.single()
+            assertEquals("bench-press", row.exerciseId)
+            assertEquals("Pause", row.note)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
     fun workoutTogether_filePickerImportsExactPlan() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

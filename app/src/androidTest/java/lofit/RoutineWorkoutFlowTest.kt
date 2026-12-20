@@ -3,6 +3,7 @@ package lofit
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.IntentFilter
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.RadioButton
@@ -360,6 +361,35 @@ class RoutineWorkoutFlowTest {
             search.check(matches(withText("Routine")))
             assertEquals(scrollY, routinesScrollY())
             edit.check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun routineEditorSharesDraftViaFileWithoutSavingOrStarting() {
+        val monitor =
+            instrumentation.addMonitor(
+                IntentFilter(Intent.ACTION_CHOOSER),
+                android.app.Instrumentation.ActivityResult(
+                    android.app.Activity.RESULT_CANCELED,
+                    null,
+                ),
+                true,
+            )
+        try {
+            launch().use { scenario ->
+                editRoutine(scenario)
+                onView(withHint("Routine name")).perform(replaceText("My draft"))
+                onView(withContentDescription("Routine options")).perform(click())
+                onView(withText("Share via Bluetooth")).check(doesNotExist())
+                onView(withText("Share .routine file")).perform(click())
+                assertEquals(1, monitor.hits)
+                onView(withHint("Routine name")).check(matches(withText("My draft")))
+                val data = LofitRepository(context).data
+                assertEquals("Strength", data.routines.single().name)
+                assertNull(data.activeWorkout)
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
         }
     }
 

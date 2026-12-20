@@ -57,6 +57,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/vnd.lofit.workout" />
+                <data android:mimeType="application/vnd.lofit.routine" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -67,6 +68,7 @@
                 <data android:host="*" />
                 <data android:mimeType="*/*" />
                 <data android:pathSuffix=".workout" />
+                <data android:pathSuffix=".routine" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -76,6 +78,7 @@
                 <data android:scheme="file" />
                 <data android:host="*" />
                 <data android:pathSuffix=".workout" />
+                <data android:pathSuffix=".routine" />
             </intent-filter>
         </activity>
         <provider

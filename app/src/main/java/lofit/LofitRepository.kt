@@ -834,7 +834,7 @@ private fun ProgressionRule.encode(kind: ProgressionKind) =
         }
     }
 
-private fun ProgressionOverride.encode() =
+internal fun ProgressionOverride.encode() =
     rule.encode(kind).apply {
         put("kind", kind.name)
         put("sessions", sessions)
@@ -870,7 +870,7 @@ private fun JSONObject.progressionRule(kind: ProgressionKind) =
         )
         .takeIf(kind::valid)
 
-private fun JSONObject.progressionOverride(): ProgressionOverride? {
+internal fun JSONObject.progressionOverride(): ProgressionOverride? {
     val kind = ProgressionKind.entries.firstOrNull { it.name == optString("kind") } ?: return null
     val rule = progressionRule(kind) ?: return null
     val sessions = optInt("sessions").takeIf { it > 0 } ?: return null

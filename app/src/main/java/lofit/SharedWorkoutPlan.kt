@@ -9,17 +9,43 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A plan only: no history, completed sets, body metrics, or running timers. */
-data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>) {
+data class SharedWorkoutPlan(
+    val routine: Routine,
+    val exercises: List<Exercise>,
+    val isRoutine: Boolean = false,
+) {
+    private fun mapMovements(data: AppData): Map<String, String> {
+        val referenced = routine.exercises.map { it.exerciseId }.toSet()
+        return exercises
+            .filter { it.id in referenced }
+            .associate { remote ->
+                val local =
+                    data.exercises.firstOrNull { candidate -> sameMovement(candidate, remote) }
+                        ?: remote
+                            .copy(id = UUID.randomUUID().toString(), custom = true)
+                            .also(data.exercises::add)
+                remote.id to local.id
+            }
+    }
+
+    fun saveRoutineIn(data: AppData) {
+        val mapped = mapMovements(data)
+        val rows =
+            routine.exercises.map { item ->
+                item.copy(
+                    id = UUID.randomUUID().toString(),
+                    exerciseId = mapped.getValue(item.exerciseId),
+                    plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
+                )
+            }
+        data.routines.add(
+            routine.copy(id = UUID.randomUUID().toString(), exercises = rows.toMutableList())
+        )
+    }
+
     fun startIn(data: AppData, useLastKnownSets: Boolean = false): WorkoutSession {
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
-        val mapped = exercises.associate { remote ->
-            val local =
-                data.exercises.firstOrNull { candidate -> sameMovement(candidate, remote) }
-                    ?: remote
-                        .copy(id = UUID.randomUUID().toString(), custom = true)
-                        .also(data.exercises::add)
-            remote.id to local.id
-        }
+        val mapped = mapMovements(data)
         return WorkoutSession(
             name = routine.name,
             defaultRestSeconds = routine.defaultRestSeconds,
@@ -77,9 +103,20 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                 a.cardio == b.cardio &&
                 a.supportsLiveMeasurement == b.supportsLiveMeasurement
 
-        fun encode(workout: WorkoutSession, catalog: List<Exercise>): ByteArray {
+        fun encode(workout: WorkoutSession, catalog: List<Exercise>): ByteArray =
+            // Keep unfinished prescribed sets even if some sets have been logged.
+            encode(workout.toRoutine { it.plannedSets }, catalog, isRoutine = false)
+
+        fun encode(routine: Routine, catalog: List<Exercise>): ByteArray =
+            encode(routine, catalog, isRoutine = true)
+
+        private fun encode(
+            routine: Routine,
+            catalog: List<Exercise>,
+            isRoutine: Boolean,
+        ): ByteArray {
             val movements =
-                workout.exercises
+                routine.exercises
                     .map { item ->
                         requireNotNull(catalog.firstOrNull { it.id == item.exerciseId })
                     }
@@ -87,9 +124,10 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
             val root =
                 JSONObject()
                     .put("version", 1)
-                    .put("name", workout.name)
-                    .put("rest", workout.defaultRestSeconds)
-                    .put("autoStartCardio", workout.autoStartCardio)
+                    .apply { if (isRoutine) put("kind", "routine") }
+                    .put("name", routine.name)
+                    .put("rest", routine.defaultRestSeconds)
+                    .put("autoStartCardio", routine.autoStartCardio)
                     .put(
                         "movements",
                         JSONArray().apply {
@@ -113,13 +151,15 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                     .put(
                         "exercises",
                         JSONArray().apply {
-                            workout.exercises.forEach { item ->
-                                // Unlike history-to-routine conversion, keep unfinished prescribed
-                                // sets too.
+                            routine.exercises.forEach { item ->
                                 put(
                                     JSONObject()
                                         .put("movement", item.exerciseId)
-                                        .put("note", item.effectiveNote)
+                                        .put("note", item.note)
+                                        .put(
+                                            "progressionOverride",
+                                            item.progressionOverride?.encode(),
+                                        )
                                         .put("tag", item.tag)
                                         .put("manualMeasurement", item.manualMeasurement)
                                         .apply { putSuperset(item.superset) }
@@ -154,6 +194,13 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
             require(bytes.size in 1..MAX_BYTES)
             val root = JSONObject(bytes.toString(Charsets.UTF_8))
             require(root.getInt("version") == 1) { "Unsupported workout plan version" }
+            // LEGACY: Original .workout files and Bluetooth plans have no kind.
+            val isRoutine =
+                when (root.optString("kind", "workout")) {
+                    "workout" -> false
+                    "routine" -> true
+                    else -> throw IllegalArgumentException("Unknown plan kind")
+                }
             val movements =
                 root.getJSONArray("movements").objects(200).map { e ->
                     Exercise(
@@ -190,6 +237,9 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                                 RoutineExercise(
                                     exerciseId = movement,
                                     note = e.optString("note", ""),
+                                    progressionOverride =
+                                        e.optJSONObject("progressionOverride")
+                                            ?.progressionOverride(),
                                     // LEGACY: Older shared plans have untagged exercises.
                                     tag = e.optString("tag", "").trim().ifEmpty { null },
                                     manualMeasurement = e.optBoolean("manualMeasurement", false),
@@ -221,7 +271,7 @@ data class SharedWorkoutPlan(val routine: Routine, val exercises: List<Exercise>
                             }
                             .toMutableList(),
                 )
-            return SharedWorkoutPlan(routine, movements)
+            return SharedWorkoutPlan(routine, movements, isRoutine)
         }
 
         private fun JSONArray.objects(max: Int): List<JSONObject> {

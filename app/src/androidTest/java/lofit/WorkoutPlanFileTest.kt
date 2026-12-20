@@ -85,6 +85,23 @@ class WorkoutPlanFileTest {
     }
 
     @Test
+    fun shareIntentGrantsReadAccessToNamedRoutineAttachment() {
+        val routine = workout().toRoutine()
+        val share = WorkoutPlanFile.shareIntent(context, routine, listOf(movement))
+        assertEquals(Intent.ACTION_SEND, share.action)
+        assertEquals("application/vnd.lofit.routine", share.type)
+        assertTrue(share.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals(0, share.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val uri = share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals("Partner _ workout.routine", uri.lastPathSegment)
+        assertEquals(uri, share.clipData!!.getItemAt(0).uri)
+        assertEquals(share.type, context.contentResolver.getType(uri))
+        val plan = context.contentResolver.openInputStream(uri)!!.use(WorkoutPlanFile::decode)
+        assertTrue(plan.isRoutine)
+        assertEquals(routine.name, plan.routine.name)
+    }
+
+    @Test
     fun manifestHandlesCustomMimeAndWorkoutExtensionWithOrWithoutMime() {
         fun handles(uri: String, mime: String?): Boolean {
             val intent =
@@ -95,6 +112,10 @@ class WorkoutPlanFileTest {
                 .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
                 .any { it.activityInfo.packageName == context.packageName }
         }
+        assertTrue(handles("content://test/document/opaque-id", WorkoutPlanFile.ROUTINE_MIME_TYPE))
+        assertTrue(handles("content://test/document/a.b.routine", "application/octet-stream"))
+        assertTrue(handles("file:///sdcard/Download/plan.routine", null))
+        assertFalse(handles("content://test/document/a.routine.exe", "application/gzip"))
         assertTrue(handles("content://test/document/opaque-id", WorkoutPlanFile.MIME_TYPE))
         assertTrue(
             handles(

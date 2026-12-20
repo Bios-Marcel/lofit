@@ -53,11 +53,84 @@ class WorkoutPlanFileCodecTest {
         )
         assertTrue(file.size < SharedWorkoutPlan.encode(source, listOf(movement)).size)
         val received = WorkoutPlanFile.decode(ByteArrayInputStream(file))
+        assertFalse(received.isRoutine)
         assertEquals(source.name, received.routine.name)
         assertEquals(45, received.routine.defaultRestSeconds)
         assertEquals(8, received.routine.exercises.single().plannedSets.size)
         assertEquals(Side.LEFT, received.routine.exercises.single().plannedSets.first().side)
         assertNull(received.routine.exercises.single().plannedSets.first().actualHoldSeconds)
+    }
+
+    @Test
+    fun routineFilePreservesPrescriptionAndImportsIndependentCopiesDuringWorkout() {
+        val group = Superset(restSeconds = 20)
+        val kind = ProgressionKind.WEIGHTED_TIMED
+        val row =
+            RoutineExercise(
+                exerciseId = movement.id,
+                tag = "Left",
+                note = "Stay still",
+                pauseEverySecondSet = true,
+                manualMeasurement = true,
+                restSecondsOverride = 40,
+                superset = group,
+                progressionOverride = ProgressionOverride(kind, kind.defaults, 3),
+                plannedSets =
+                    mutableListOf(
+                        PlannedSet(
+                            type = SetType.WARMUP,
+                            weightKg = 2.5,
+                            holdSeconds = 25,
+                            side = Side.LEFT,
+                            actualHoldSeconds = 12,
+                            previousHoldSeconds = 15,
+                        )
+                    ),
+            )
+        val local = movement.copy(id = "local")
+        val other = movement.copy(id = "other", name = "New hold")
+        val source =
+            Routine(
+                name = "Partner routine",
+                defaultRestSeconds = 45,
+                autoStartCardio = false,
+                exercises =
+                    mutableListOf(row, RoutineExercise(exerciseId = other.id, superset = group)),
+            )
+        val file = WorkoutPlanFile.encode(source, listOf(movement, other))
+        val plan = WorkoutPlanFile.decode(ByteArrayInputStream(file))
+        assertTrue(plan.isRoutine)
+        val active = workout()
+        val data = AppData(exercises = mutableListOf(local), activeWorkout = active)
+        repeat(2) { plan.saveRoutineIn(data) }
+        assertSame(active, data.activeWorkout)
+        assertTrue(data.history.isEmpty())
+        assertEquals(2, data.exercises.size)
+        val saved = data.routines.first()
+        val copy = data.routines.last()
+        assertNotEquals(saved.id, copy.id)
+        assertNotEquals(saved.exercises.first().id, copy.exercises.first().id)
+        assertEquals(source.name, saved.name)
+        assertEquals(45, saved.defaultRestSeconds)
+        assertFalse(saved.autoStartCardio)
+        val first = saved.exercises.first()
+        assertEquals(
+            row.copy(id = first.id, exerciseId = local.id, plannedSets = first.plannedSets),
+            first,
+        )
+        val set = first.plannedSets.single()
+        assertEquals(
+            row.plannedSets
+                .single()
+                .copy(id = set.id, actualHoldSeconds = null, previousHoldSeconds = null),
+            set,
+        )
+        set.holdSeconds = 99
+        assertEquals(25, copy.exercises.first().plannedSets.single().holdSeconds)
+        val second = saved.exercises.last()
+        assertEquals(group, second.superset)
+        assertNotEquals(other.id, second.exerciseId)
+        assertEquals(other.copy(id = second.exerciseId), data.exercises.last())
     }
 
     @Test

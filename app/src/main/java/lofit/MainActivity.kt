@@ -248,6 +248,12 @@ class MainActivity : AppCompatActivity() {
             muscleMaps = ::exerciseMuscleMaps,
             onEdit = ::openRoutineEditor,
             onStart = ::startRoutine,
+            onShare = { routine ->
+                sharePlanFile("routine") {
+                    WorkoutPlanFile.shareIntent(this, routine, repository.data.exercises)
+                }
+            },
+            onOpenFile = { openPlanFile.launch(arrayOf("*/*")) },
             onDelete = { id ->
                 route = Route.Confirm(ConfirmAction.DELETE_ROUTINE, id)
                 render()
@@ -437,12 +443,12 @@ class MainActivity : AppCompatActivity() {
     private var lastWorkoutNotificationAt = 0L
     private val refreshWorkoutNotification = Runnable { updateWorkoutNotification(force = true) }
     private val handler = Handler(Looper.getMainLooper())
-    private val workoutFileWorker = Executors.newSingleThreadExecutor()
-    private var workoutFileGeneration = 0
+    private val planFileWorker = Executors.newSingleThreadExecutor()
+    private var planFileGeneration = 0
     private var pendingImportedPlan: SharedWorkoutPlan? = null
-    private val openWorkoutFile =
+    private val openPlanFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let(::importWorkoutFile)
+            uri?.let(::importPlanFile)
         }
     private val workoutBluetooth by lazy { WorkoutBluetooth(this) }
     private val craneScaleScreens by lazy {
@@ -706,7 +712,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         handler.post(tick)
-        handleWorkoutFileIntent(intent)
+        handlePlanFileIntent(intent)
     }
 
     override fun onStart() {
@@ -775,7 +781,7 @@ class MainActivity : AppCompatActivity() {
         ) {
             openActiveWorkout()
         }
-        handleWorkoutFileIntent(intent)
+        handlePlanFileIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -860,8 +866,8 @@ class MainActivity : AppCompatActivity() {
         craneScaleScreens.clear()
         mcpServer?.close()
         mcpServer = null
-        workoutFileGeneration++
-        workoutFileWorker.shutdownNow()
+        planFileGeneration++
+        planFileWorker.shutdownNow()
         hevyWorker.shutdown()
         pictureGeneration++
         pictureWorker.shutdown()
@@ -1250,7 +1256,7 @@ class MainActivity : AppCompatActivity() {
         repository.flushPendingSave()
         restoringBackup = true
         bodyMetricsReadGeneration++
-        workoutFileGeneration++
+        planFileGeneration++
         locationSignal?.cancel()
         locationWorkoutId = null
         craneScaleScreens.clear()
@@ -1399,7 +1405,7 @@ class MainActivity : AppCompatActivity() {
                     ::scanTogetherWorkouts,
                     "Open ${WorkoutPlanFile.EXTENSION} file",
                 ) {
-                    openWorkoutFile.launch(arrayOf("*/*"))
+                    openPlanFile.launch(arrayOf("*/*"))
                 },
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3607,7 +3613,13 @@ class MainActivity : AppCompatActivity() {
                         menu
                             .add("Share ${WorkoutPlanFile.EXTENSION} file")
                             .setOnMenuItemClickListener {
-                                shareWorkoutFile(workout)
+                                sharePlanFile("workout") {
+                                    WorkoutPlanFile.shareIntent(
+                                        this@MainActivity,
+                                        workout,
+                                        repository.data.exercises,
+                                    )
+                                }
                                 true
                             }
                         show()
@@ -3719,43 +3731,38 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-    private fun shareWorkoutFile(workout: WorkoutSession) {
+    private fun sharePlanFile(kind: String, share: () -> Intent) {
         try {
-            startActivity(
-                Intent.createChooser(
-                    WorkoutPlanFile.shareIntent(this, workout, repository.data.exercises),
-                    "Share workout",
-                )
-            )
+            startActivity(Intent.createChooser(share(), "Share $kind"))
         } catch (_: Exception) {
-            Toast.makeText(this, "Could not share workout file", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Could not share $kind file", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun handleWorkoutFileIntent(incoming: Intent) {
-        if (incoming.action == Intent.ACTION_VIEW) incoming.data?.let(::importWorkoutFile)
+    private fun handlePlanFileIntent(incoming: Intent) {
+        if (incoming.action == Intent.ACTION_VIEW) incoming.data?.let(::importPlanFile)
     }
 
-    private fun importWorkoutFile(uri: Uri) {
+    private fun importPlanFile(uri: Uri) {
         if (uri.scheme !in listOf("content", "file")) {
-            Toast.makeText(this, "Could not open workout file", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Could not open plan file", Toast.LENGTH_LONG).show()
             return
         }
-        val generation = ++workoutFileGeneration
-        workoutFileWorker.execute {
+        val generation = ++planFileGeneration
+        planFileWorker.execute {
             val plan = runCatching {
                 requireNotNull(contentResolver.openInputStream(uri)).use(WorkoutPlanFile::decode)
             }
                 .getOrNull()
             handler.post {
-                if (isFinishing || isDestroyed || generation != workoutFileGeneration) return@post
+                if (isFinishing || isDestroyed || generation != planFileGeneration) return@post
                 if (intent.action == Intent.ACTION_VIEW && intent.data == uri) {
                     setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
                 }
                 if (plan == null) {
                     Toast.makeText(
                             this,
-                            "Invalid or damaged ${WorkoutPlanFile.EXTENSION} file",
+                            "Invalid or damaged workout or routine file",
                             Toast.LENGTH_LONG,
                         )
                         .show()
@@ -3775,7 +3782,7 @@ class MainActivity : AppCompatActivity() {
             return
         pendingImportedPlan?.let { plan ->
             pendingImportedPlan = null
-            previewTogetherWorkout(plan)
+            if (plan.isRoutine) previewRoutine(plan) else previewTogetherWorkout(plan)
         }
     }
 
@@ -3928,27 +3935,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun previewTogetherWorkout(plan: SharedWorkoutPlan) {
-        val body =
-            dialogBody().apply {
-                addView(ui.titleText(plan.routine.name))
-                val rest = formatRestTime(plan.routine.defaultRestSeconds, showSecondsUnit = true)
-                addView(
-                    ui.metaText("${plan.routine.exercises.size} exercises · $rest default rest")
-                )
-                addView(
-                    ScrollView(this@MainActivity).apply {
-                        addView(
-                            ui.metaText(
-                                plan.routine.exercises.joinToString("\n") { item ->
-                                    "${plan.exercises.first { it.id == item.exerciseId }.name} · ${item.plannedSets.size} sets"
-                                }
-                            )
+    private fun planPreviewBody(plan: SharedWorkoutPlan) =
+        dialogBody().apply {
+            addView(ui.titleText(plan.routine.name))
+            val rest = formatRestTime(plan.routine.defaultRestSeconds, showSecondsUnit = true)
+            addView(ui.metaText("${plan.routine.exercises.size} exercises · $rest default rest"))
+            addView(
+                ScrollView(this@MainActivity).apply {
+                    addView(
+                        ui.metaText(
+                            plan.routine.exercises.joinToString("\n") { item ->
+                                "${plan.exercises.first { it.id == item.exerciseId }.name} · ${item.plannedSets.size} sets"
+                            }
                         )
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(180)),
+                    )
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(180)),
+            )
+        }
+
+    private fun previewRoutine(plan: SharedWorkoutPlan) {
+        val body = planPreviewBody(plan)
+        val dialog = togetherDialog("Import routine", body)
+        body.addView(
+            ui.actionButton("Save routine") {
+                dialog.dismiss()
+                plan.saveRoutineIn(repository.data)
+                repository.save()
+                openScreen(Screen.ROUTINES)
+            },
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
                 )
-            }
+                .apply {
+                    topMargin = ui.dp(12)
+                },
+        )
+    }
+
+    private fun previewTogetherWorkout(plan: SharedWorkoutPlan) {
+        val body = planPreviewBody(plan)
         val dialog = togetherDialog("Workout Together", body)
         fun addStartButton(label: String, useLastKnownSets: Boolean) {
             body.addView(
