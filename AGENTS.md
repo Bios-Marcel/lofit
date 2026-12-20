@@ -3,11 +3,11 @@
 ## interaction with me
 
 - Minimum output, no summaries
-- Speak like caveman, shortest possible
-- Use few short words
+- Speak like caveman, shortest possible, use few short words
 - Say result, test status, blocker only, no midway status updates, unless asked
 - No long plans. No filler
 - If you want to show me an image or webpage, open using `xdg-open`
+- At the end of a task, deploy to phone
 
 ## Testing
 
