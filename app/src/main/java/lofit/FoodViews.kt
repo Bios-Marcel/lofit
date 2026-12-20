@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -39,7 +40,7 @@ internal fun <T> AlertDialog.Builder.showFoodPicker(
             setPadding(ui.dp(16), ui.dp(32), ui.dp(16), ui.dp(32))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-    var matches = choices
+    var matches = choices.foodSearchResults("", nameOf)
     val adapter =
         object : BaseAdapter() {
             override fun getCount() = matches.size
@@ -52,18 +53,25 @@ internal fun <T> AlertDialog.Builder.showFoodPicker(
                 rowView(getItem(position), convertView, parent)
         }
     val list = ListView(context)
+    list.isStackFromBottom = true
+    list.transcriptMode = AbsListView.TRANSCRIPT_MODE_ALWAYS_SCROLL
     list.adapter = adapter
     list.emptyView = empty
     search.doAfterTextChanged {
-        val query = SearchQuery(it.toString())
-        matches = choices.filter { query.matches(nameOf(it)) }
+        matches = choices.foodSearchResults(it.toString(), nameOf)
         adapter.notifyDataSetChanged()
-        list.setSelection(0)
     }
     val content =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             isFocusableInTouchMode = true
+            addView(
+                FrameLayout(context).apply {
+                    addView(list, MATCH_PARENT, MATCH_PARENT)
+                    addView(empty, MATCH_PARENT, WRAP_CONTENT)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f),
+            )
             addView(
                 search,
                 ui.foodSpacing().apply {
@@ -71,15 +79,10 @@ internal fun <T> AlertDialog.Builder.showFoodPicker(
                     marginEnd = ui.dp(24)
                 },
             )
-            addView(
-                FrameLayout(context).apply {
-                    addView(list, MATCH_PARENT, WRAP_CONTENT)
-                    addView(empty, MATCH_PARENT, WRAP_CONTENT)
-                }
-            )
             requestFocus()
         }
     val dialog = setView(content).create()
+    dialog.window?.setGravity(Gravity.BOTTOM)
     list.setOnItemClickListener { _, _, position, _ ->
         val choice = adapter.getItem(position)
         dialog.dismiss()
@@ -93,6 +96,7 @@ internal class FoodAmountView(
     ui: LofitViews,
     label: String,
     stacked: Boolean = false,
+    compact: Boolean = false,
 ) : LinearLayout(context) {
     val value = ui.titleText("")
 
@@ -102,8 +106,10 @@ internal class FoodAmountView(
             addView(ui.fieldLabel(label))
         } else {
             gravity = Gravity.CENTER_VERTICAL
-            addView(ui.metaText(label), LayoutParams(0, WRAP_CONTENT, 1f))
-            value.textSize = 15f
+            val caption = ui.metaText(label)
+            if (compact) caption.setPadding(0, ui.dp(1), ui.dp(4), ui.dp(1))
+            addView(caption, LayoutParams(0, WRAP_CONTENT, 1f))
+            value.textSize = if (compact) 14f else 15f
         }
         addView(value)
     }
@@ -139,22 +145,52 @@ internal class FoodSummary(
     private val ui: LofitViews,
     metrics: List<FoodMetric> = FoodMetric.entries,
     showUnitPrices: Boolean = false,
+    compact: Boolean = false,
 ) {
     private val values = mutableMapOf<FoodMetric, TextView>()
     private val unitPrices = if (showUnitPrices) FoodUnitPrices(context, ui) else null
-    val view =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            metrics.forEach { metric ->
-                val row = FoodAmountView(context, ui, metric.label)
-                values[metric] = row.value
-                addView(row)
+    private val calories =
+        if (compact && FoodMetric.CALORIES in metrics)
+            ui.titleText("").apply {
+                setTextColor(ui.color(R.color.coral))
+                values[FoodMetric.CALORIES] = this
             }
-        }
+        else null
+    private val rows =
+        metrics
+            .filterNot { it == FoodMetric.CALORIES && calories != null }
+            .map { metric ->
+                FoodAmountView(context, ui, metric.label, compact = compact).also {
+                    values[metric] = it.value
+                }
+            }
+            .chunked(if (compact) 2 else 1)
 
     fun card() = ui.card {
-        addView(ui.titleText("Totals"))
-        addView(view)
+        if (calories == null) addView(ui.titleText("Totals"))
+        else
+            addView(
+                LinearLayout(context).apply {
+                    addView(ui.titleText("Totals"), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                    addView(calories)
+                }
+            )
+        rows.forEach { row ->
+            if (row.size == 1) addView(row.single())
+            else
+                addView(
+                    LinearLayout(context).apply {
+                        row.forEachIndexed { index, amount ->
+                            addView(
+                                amount,
+                                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                                    if (index > 0) marginStart = ui.dp(20)
+                                },
+                            )
+                        }
+                    }
+                )
+        }
         unitPrices?.let { addView(it) }
     }
 

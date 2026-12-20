@@ -7,14 +7,17 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Space
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +29,7 @@ import androidx.core.text.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import java.io.File
@@ -46,7 +50,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
     private val pictures by lazy { ingredientPictures(this) }
     private val ui by lazy { LofitViews(this, pictures) { BiologicalGender.MALE } }
     private var draft = Bundle()
-    private lateinit var root: FrameLayout
+    private lateinit var root: LinearLayout
     private val pictureWorker = Executors.newSingleThreadExecutor()
     private val nutritionFields =
         listOf(
@@ -98,7 +102,8 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     return
                 }
         root =
-            FrameLayout(this).apply {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 setBackgroundColor(ui.color(R.color.charcoal))
                 isFocusableInTouchMode = true
             }
@@ -182,6 +187,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
             } else {
                 putBoolean("singleItem", meal.singleItem)
                 if (meal.singleItem) {
+                    putString("sourceItemId", meal.itemId)
                     val source = meal.itemId?.let { ingredients[it] }
                     putDouble("portionGrams", source?.portionGrams ?: meal.items.single().gramsEach)
                 }
@@ -224,18 +230,24 @@ internal class FoodEditorActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        val y = (root.getChildAt(0) as? ScrollView)?.scrollY ?: 0
+        val y = root.children.filterIsInstance<ScrollView>().firstOrNull()?.scrollY ?: 0
         root.removeAllViews()
         val cropDraft = draft.getBundle("cropDraft")
         cancelCrop.isEnabled = cropDraft != null
+        val footer =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(8))
+            }
         val view =
             when {
                 cropDraft != null -> cropForm(cropDraft)
                 section == FoodSection.INGREDIENTS -> ingredientForm()
-                isFreeMeal -> freeMealForm()
-                else -> compositionForm()
+                isFreeMeal -> freeMealForm(footer)
+                else -> compositionForm(footer)
             }
-        root.addView(view)
+        root.addView(view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        if (footer.childCount > 0) root.addView(footer, MATCH_PARENT, WRAP_CONTENT)
         if (y > 0 && view is ScrollView) view.post { view.scrollTo(0, y) }
     }
 
@@ -797,8 +809,44 @@ internal class FoodEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun freeMealForm() =
-        ui.page(if (loggedMealId == null) "Free meal" else "Edit meal") { body ->
+    private fun editorPage(
+        title: String,
+        totals: View?,
+        photo: View? = null,
+        build: (LinearLayout) -> Unit,
+    ): View {
+        if (totals == null) return ui.page(title, build = build)
+        val header =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(14), ui.dp(8), ui.dp(14), 0)
+                addView(
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        photo?.let { addView(it) }
+                        addView(
+                            ui.titleText(title).apply {
+                                textSize = 21f
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            },
+                            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                        )
+                    }
+                )
+                addView(totals, ui.foodSpacing())
+            }
+        root.addView(header, MATCH_PARENT, WRAP_CONTENT)
+        return ui.page { body ->
+            body.addView(Space(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            build(body)
+        }
+    }
+
+    private fun freeMealForm(footer: LinearLayout): View {
+        val estimate = FoodAmountView(this, ui, "Estimated calories")
+        val title = if (loggedMealId == null) "Free meal" else "Edit meal"
+        return editorPage(title, estimate) { body ->
             body.addView(mealDateButton(), ui.foodSpacing())
             val name = field(body, "Meal name (optional)", "name")
             val modes =
@@ -815,15 +863,12 @@ internal class FoodEditorActivity : AppCompatActivity() {
             val energy = FoodMetric.CALORIES
             val direct = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val calories = field(direct, "Calories (kcal)", energy.name, decimal = true)
-            val estimate = ui.titleText("")
-            macros.addView(ui.fieldLabel("Estimated calories"))
-            macros.addView(estimate)
             fun updateEstimate() {
                 val amounts =
                     FoodMetric.energySources.associateWith { metric ->
                         nutrients.getValue(metric).text.toString().foodNumber() ?: 0.0
                     }
-                estimate.text = energy.format(energy.valueIn(amounts))
+                estimate.value.text = energy.format(energy.valueIn(amounts))
             }
             nutrients.values.forEach { it.doAfterTextChanged { updateEstimate() } }
             updateEstimate()
@@ -833,6 +878,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 val enterMacros = draft.getBoolean("enterMacros")
                 direct.visibility = if (enterMacros) View.GONE else View.VISIBLE
                 macros.visibility = if (enterMacros) View.VISIBLE else View.GONE
+                estimate.visibility = macros.visibility
             }
             showMode()
             modes.setOnCheckedChangeListener { _, _ ->
@@ -840,7 +886,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 showMode()
             }
             val price = field(body, "Price (optional)", FoodMetric.PRICE.name, decimal = true)
-            body.addView(
+            footer.addView(
                 ui.actionButton("Save meal") {
                     val enterMacros = draft.getBoolean("enterMacros")
                     if (enterMacros && nutrients.values.all { it.text.isBlank() }) {
@@ -880,6 +926,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 ui.foodSpacing(),
             )
         }
+    }
 
     private fun saveMeal(id: String, name: String, items: List<CookedItem>) {
         val day = LocalDate.parse(draft.getString("day"))
@@ -937,14 +984,32 @@ internal class FoodEditorActivity : AppCompatActivity() {
         return ui.horizontalActions(minus, value, plus)
     }
 
-    private fun compositionForm(): View {
+    private fun Bundle.itemThumbnail(): View {
+        val id = getString("ingredient") ?: draft.getString("sourceItemId")
+        // Logged recipe rows retain the name and nutrition, but no ingredient ID.
+        val source =
+            if (id != null) ingredients[id]
+            else ingredients.values.singleOrNull { it.name == itemName() }
+        return ui.foodImage(
+            this@FoodEditorActivity,
+            pictures,
+            itemName(),
+            source?.image,
+            48,
+            source?.crop,
+        )
+    }
+
+    private fun compositionForm(footer: LinearLayout): View {
         val cooking = section == FoodSection.MEALS
         val singleItem = mealItemId != null || draft.getBoolean("singleItem")
         val title =
             if (loggedMealId != null) "Edit meal"
             else if (cooking) draft.getString("name")!!
             else if (intent.hasExtra("id")) "Edit recipe" else "Add recipe"
-        return ui.page(title) { body ->
+        val photo = if (singleItem) rows.single().itemThumbnail() else null
+        val summary = FoodSummary(this, ui, showUnitPrices = !cooking, compact = cooking)
+        return editorPage(title, if (cooking) summary.card() else null, photo) { body ->
             val name =
                 when {
                     loggedMealId != null -> field(body, "Meal name", "name")
@@ -953,7 +1018,6 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 }
             if (cooking) body.addView(mealDateButton(), ui.foodSpacing())
             if (!singleItem) body.addView(ui.sectionTitle("Items"))
-            val summary = FoodSummary(this, ui, showUnitPrices = !cooking)
             fun updateTotals() {
                 val amounts =
                     rows.map { item -> item.portion(item.totalGrams() ?: 0.0) }.foodTotals()
@@ -978,7 +1042,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 } else
                     body.addView(
                         ui.card {
-                            addView(
+                            val replace =
                                 ui.smallButton(itemName) {
                                         pickIngredient {
                                             rows[index] =
@@ -987,6 +1051,12 @@ internal class FoodEditorActivity : AppCompatActivity() {
                                         }
                                     }
                                     .apply { contentDescription = "Replace $itemName" }
+                            addView(
+                                LinearLayout(context).apply {
+                                    gravity = Gravity.CENTER_VERTICAL
+                                    addView(item.itemThumbnail())
+                                    addView(replace, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                                }
                             )
                             addView(ui.fieldLabel("Weight (g)"))
                             addView(
@@ -1030,8 +1100,9 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     ui.foodSpacing(),
                 )
             updateTotals()
-            body.addView(summary.card(), ui.foodSpacing())
-            body.addView(
+            if (!cooking) body.addView(summary.card(), ui.foodSpacing())
+            val actions = if (cooking) footer else body
+            actions.addView(
                 ui.actionButton(if (cooking) "Save meal" else "Save recipe") {
                     val foodName = draft.getString("name").orEmpty().trim()
                     if (name != null && foodName.isEmpty()) {

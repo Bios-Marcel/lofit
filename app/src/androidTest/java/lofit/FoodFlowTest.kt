@@ -23,6 +23,7 @@ import android.widget.CheckBox
 import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -222,7 +223,10 @@ class FoodFlowTest {
             onView(withHint("Of which sugars per 100 g")).perform(scrollTo(), replaceText("10"))
             onView(withText("200 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Save item")).perform(scrollTo(), click())
-            onView(withHint("Search items")).perform(replaceText("YOG"))
+            onView(withHint("Search items"))
+                .check(isCompletelyBelow(displayedScrollView()))
+                .check(matches(isCompletelyDisplayed()))
+                .perform(replaceText("YOG"))
             onView(withText(yogurt)).check(matches(isDisplayed()))
             onView(withSubstring("200 kcal / 100 g")).check(matches(isDisplayed()))
             onView(withText(oats.name)).check(doesNotExist())
@@ -507,15 +511,27 @@ class FoodFlowTest {
         }
     }
 
-    @Test
-    fun recipeRowsUpdateTotalsAndSave() {
+    private fun saveOatsWithPhoto(portion: Double) {
         val picture = ByteArrayOutputStream()
         val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.BLUE)
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, picture)
         bitmap.recycle()
         val image = ingredientPictures(context).importPicture(picture.toByteArray())
-        store.save(oats.copy(image = image, crop = Rect(2, 2, 14, 14), defaultPortionGrams = 40.0))
+        store.save(
+            oats.copy(image = image, crop = Rect(2, 2, 14, 14), defaultPortionGrams = portion)
+        )
+    }
+
+    private fun checkOatsPhoto() {
+        onView(withContentDescription("${oats.name} illustration"))
+            .perform(waitUntil("ingredient photo") { (it as ImageView).drawable != null })
+            .check(matches(isDisplayed()))
+    }
+
+    @Test
+    fun recipeRowsUpdateTotalsAndSave() {
+        saveOatsWithPhoto(40.0)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openFood(scenario)
             selectFoodTab("Recipes")
@@ -541,9 +557,7 @@ class FoodFlowTest {
             onView(withContentDescription("${rice.name} weight (g)")).check(matches(withText("")))
             onView(withContentDescription("Remove ${rice.name}")).perform(scrollTo(), click())
             addIngredient.perform(scrollTo(), click())
-            onView(withContentDescription("${oats.name} illustration"))
-                .perform(waitUntil("ingredient photo") { (it as ImageView).drawable != null })
-                .check(matches(isDisplayed()))
+            checkOatsPhoto()
             onView(withText(oats.name)).perform(click())
             val weight = onView(withContentDescription("${oats.name} weight (g)"))
             weight.check(matches(withText("40")))
@@ -625,6 +639,73 @@ class FoodFlowTest {
     }
 
     @Test
+    fun itemSearchKeepsBestMatchAtBottomWithKeyboardOpen() {
+        val others =
+            List(16) {
+                oats.copy(id = "variant-$suffix-$it", name = "Another ${oats.name} $it")
+            }
+        try {
+            others.forEach { store.save(it) }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                openFood(scenario)
+                selectFoodTab("Items")
+                val search = onView(withHint("Search items"))
+                search.perform(
+                    click(),
+                    waitUntil("item keyboard") {
+                        ViewCompat.getRootWindowInsets(it)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    },
+                    replaceText(oats.name),
+                )
+                onView(allOf(withText(oats.name), isDescendantOfA(displayedScrollView())))
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(withHint("Search items")))
+                search.perform(replaceText(rice.name))
+                onView(allOf(withText(rice.name), isDescendantOfA(displayedScrollView())))
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(withHint("Search items")))
+                    .check { label, _ ->
+                        val list =
+                            TreeIterables.breadthFirstViewTraversal(label.rootView).single {
+                                displayedScrollView().matches(it)
+                            }
+                        val bounds = Rect()
+                        val item = Rect()
+                        list.getGlobalVisibleRect(bounds)
+                        label.getGlobalVisibleRect(item)
+                        assertTrue(item.centerY() > bounds.centerY())
+                    }
+                search.perform(closeSoftKeyboard())
+                selectFoodTab("Logging")
+                onView(withText("Log")).perform(click())
+                val picker = onView(withHint("Search recipes and items")).inRoot(isDialog())
+                picker
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(withText("Free meal")))
+                    .check(isCompletelyAbove(withText("Cancel")))
+                picker.perform(
+                    click(),
+                    waitUntil("picker keyboard") {
+                        ViewCompat.getRootWindowInsets(it)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    },
+                    replaceText(oats.name),
+                )
+                onView(allOf(withId(android.R.id.text1), withText(oats.name)))
+                    .inRoot(isDialog())
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(withHint("Search recipes and items")))
+                    .perform(waitForStableLayout(), click())
+                onView(withContentDescription("${oats.name} weight (g)"))
+                    .check(matches(withText("500")))
+            }
+        } finally {
+            others.forEach { store.deleteIngredient(it.id) }
+        }
+    }
+
+    @Test
     fun mealPickerShowsRecentlyLoggedRecipeAndSearchesUnusedRecipes() {
         val recent = FoodRecipe("porridge-$suffix", porridge, listOf(RecipeItem(oats.id, 200.0)))
         val unused =
@@ -642,7 +723,7 @@ class FoodFlowTest {
             search.perform(replaceText(suffix))
             onView(withText(recent.name))
                 .inRoot(isDialog())
-                .check(isCompletelyAbove(withText(unused.name)))
+                .check(isCompletelyBelow(withText(unused.name)))
             onView(withText(startsWith("Recipe · Last logged ")))
                 .inRoot(isDialog())
                 .check(matches(isDisplayed()))
@@ -667,7 +748,7 @@ class FoodFlowTest {
 
     @Test
     fun singleItemCountSetsTotalWeightFromDefaultPortionAndAllowsManualOverrides() {
-        store.save(oats.copy(defaultPortionGrams = 25.0))
+        saveOatsWithPhoto(25.0)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openFood(scenario)
             onView(withText("Log")).perform(click())
@@ -675,6 +756,8 @@ class FoodFlowTest {
             onView(allOf(withId(android.R.id.text1), withText(oats.name)))
                 .inRoot(isDialog())
                 .perform(waitForStableLayout(), click())
+            checkOatsPhoto()
+            onView(withText("Totals")).check(isCompletelyAbove(withText("Count")))
             val minus = withContentDescription("Decrease count")
             val plus = withContentDescription("Increase count")
             val count = allOf(hasSibling(minus), hasSibling(plus))
@@ -688,10 +771,25 @@ class FoodFlowTest {
             onView(plus).check(isCompletelyRightOf(count)).perform(click(), click())
             onView(count).check(matches(withText("3")))
             onView(withText("75 g")).check(matches(isDisplayed()))
-            weight.check(matches(withText("75"))).perform(replaceText("120"))
-            onView(withText("120 g")).check(matches(isDisplayed()))
-            onView(withText("240 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            weight
+                .check(matches(withText("75")))
+                .perform(
+                    scrollTo(),
+                    click(),
+                    waitUntil("weight keyboard") {
+                        ViewCompat.getRootWindowInsets(it)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    },
+                )
+            onView(withText("Save meal"))
+                .perform(waitForStableLayout())
+                .check(matches(isCompletelyDisplayed()))
+            weight.perform(replaceText("120"))
+            onView(withText("Totals")).check(matches(isCompletelyDisplayed()))
+            onView(withText("120 g")).check(matches(isCompletelyDisplayed()))
+            onView(withText("240 kcal")).check(matches(isCompletelyDisplayed()))
+            weight.perform(closeSoftKeyboard())
+            onView(withText("Save meal")).perform(click())
             val meal = store.meals().single { it.itemId == oats.id }
             assertEquals(CookedItem(oats.name, oats.portion(120.0), count = 3), meal.items.single())
             openLoggedMeals()
@@ -707,7 +805,7 @@ class FoodFlowTest {
             onView(minus).perform(click()).check(matches(not(isEnabled())))
             weight.check(matches(withText("25")))
             onView(count).check(matches(withText("1")))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withText("Save meal")).perform(click())
             val edited = store.meals(meal.id).single().items.single()
             assertEquals(1, edited.count)
             oats.portion(25.0).forEach { (metric, amount) ->
@@ -730,13 +828,13 @@ class FoodFlowTest {
                 .perform(waitForStableLayout(), click())
             val weight = onView(withContentDescription("${pizza.name} weight (g)"))
             weight.check(matches(withText("125"))).perform(replaceText("0"))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withText("Save meal")).perform(click())
             weight.check(matches(hasErrorText("Enter a weight above zero")))
             weight.perform(scrollTo(), replaceText("250"))
-            onView(withText("500 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withText("500 kcal")).check(matches(isCompletelyDisplayed()))
+            onView(withText("Save meal")).perform(click())
             openLoggedMeals()
-            onView(withText(pizza.name)).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(pizza.name)).check(matches(isCompletelyDisplayed()))
             store.save(
                 pizza.copy(name = "New pizza", product = pizza.product + (FoodMetric.PRICE to 8.0))
             )
@@ -752,8 +850,8 @@ class FoodFlowTest {
             onView(withText(pizza.name)).perform(scrollTo(), click())
             onView(withText("Edit")).inRoot(isDialog()).perform(click())
             weight.check(matches(withText("250"))).perform(replaceText("125"))
-            onView(withText("Save meal")).perform(scrollTo(), click())
-            onView(withText(pizza.name)).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Save meal")).perform(click())
+            onView(withText(pizza.name)).check(matches(isCompletelyDisplayed()))
             assertEquals(
                 meal.copy(items = listOf(CookedItem(pizza.name, pizza.portion(125.0)))),
                 store.meals().single { it.itemId == pizza.id },
@@ -898,7 +996,7 @@ class FoodFlowTest {
                 onView(withContentDescription("${rice.name} weight (g)"))
                     .check(matches(withText("125")))
                     .perform(replaceText("50"))
-                onView(withText("Save meal")).perform(scrollTo(), click())
+                onView(withText("Save meal")).perform(click())
                 onView(withText(porridge)).perform(scrollTo()).check(matches(isDisplayed()))
                 val items = listOf(topping, CookedItem(rice.name, rice.portion(50.0)))
                 assertEquals(
@@ -927,7 +1025,7 @@ class FoodFlowTest {
             onView(withText("Free meal")).inRoot(isDialog()).perform(click())
             onView(withHint("Meal name (optional)")).perform(replaceText(porridge))
             onView(withHint("Calories (kcal)")).perform(replaceText("320"))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withText("Save meal")).perform(click())
 
             val meal = store.meals().single { it.name == porridge }
             val calories = FoodMetric.CALORIES
@@ -957,8 +1055,10 @@ class FoodFlowTest {
                 .forEach { (label, value) ->
                     onView(withHint(label)).perform(scrollTo(), replaceText(value))
                 }
-            onView(withText("680 kcal")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withText("680 kcal"))
+                .check(matches(isCompletelyDisplayed()))
+                .check(isCompletelyAbove(withHint("Price (optional)")))
+            onView(withText("Save meal")).perform(click())
 
             val edited = store.meals(meal.id).single()
             val profile = edited.items.single().amounts
@@ -1140,6 +1240,7 @@ class FoodFlowTest {
 
     @Test
     fun mealDateAndIngredientsSaveAndStatisticsRetainFilters() {
+        saveOatsWithPhoto(40.0)
         val template =
             FoodRecipe(
                 "porridge-$suffix",
@@ -1155,7 +1256,19 @@ class FoodFlowTest {
             openFood(scenario)
             onView(withText("Log")).perform(click())
             onView(withText(porridge)).perform(click())
-            onView(withText("Meal date · Today")).perform(click())
+            checkOatsPhoto()
+            onView(withText("Totals"))
+                .check(isCompletelyAbove(withText("Meal date · Today")))
+                .check(matches(not(isDescendantOfA(isAssignableFrom(ScrollView::class.java)))))
+            onView(withText("Price")).check(isCompletelyRightOf(withText("Weight")))
+            onView(withText("Sugar")).check(isCompletelyRightOf(withText("Carbs")))
+            onView(withText("Add item")).perform(scrollTo())
+            onView(withText("600 kcal")).check(matches(isCompletelyDisplayed()))
+            val save = onView(withText("Save meal"))
+            save
+                .check(matches(isCompletelyDisplayed()))
+                .check(matches(not(isDescendantOfA(isAssignableFrom(ScrollView::class.java)))))
+            onView(withText("Meal date · Today")).perform(scrollTo(), click())
             selectDate(day)
             onView(withText("Meal date · $day")).check(matches(isDisplayed()))
             onView(withContentDescription("${oats.name} weight (g)"))
@@ -1168,8 +1281,9 @@ class FoodFlowTest {
             onView(riceWeight).check(doesNotExist())
             onView(withContentDescription("Replace ${oats.name}")).perform(scrollTo(), click())
             onView(withText(rice.name)).perform(click())
-            onView(riceWeight).perform(replaceText("60"))
-            onView(withText("Save meal")).perform(scrollTo(), click())
+            onView(withContentDescription("${oats.name} illustration")).check(doesNotExist())
+            onView(riceWeight).perform(scrollTo(), replaceText("60"))
+            onView(withText("Save meal")).perform(click())
             val daily = withContentDescription("Daily totals, page 1 of 4")
             onView(daily).check(matches(isSelected()))
             openLoggedMeals()

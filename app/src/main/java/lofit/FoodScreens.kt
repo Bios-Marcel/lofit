@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -254,65 +255,74 @@ internal class FoodScreens(
         )
     }
 
-    private fun ingredients() = scrollPage { body ->
-        val items = store.ingredients()
-        val search = ui.textField("Search items").apply { setText(query) }
-        body.addView(search, ui.foodSpacing())
-        val results = column()
-        body.addView(results, ui.foodSpacing())
-        fun filter() {
-            results.removeAllViews()
-            val searchQuery = SearchQuery(query)
-            val matches = items.filter { searchQuery.matches(it.name) }
-            if (matches.isEmpty())
-                results.addView(
-                    ui.card(cornerRadius = 14) {
-                        addView(
-                            ui.emptyText(
-                                if (query.isBlank()) "No items yet." else "No matching items."
-                            )
-                        )
+    private fun ingredients() =
+        column().apply {
+            val items = store.ingredients()
+            val results = column().apply { gravity = Gravity.BOTTOM }
+            val list =
+                ScrollView(context).apply {
+                    isFillViewport = true
+                    addView(results)
+                    addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+                        if (bottom != oldBottom) scrollTo(0, results.height)
                     }
-                )
-            matches.forEach { item ->
-                results.addView(
-                    ui.card(horizontalPadding = 14, cornerRadius = 14) {
+                }
+            addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            val search = ui.textField("Search items").apply { setText(query) }
+            addView(search, ui.foodSpacing())
+            fun filter() {
+                results.removeAllViews()
+                val matches = items.foodSearchResults(query, Ingredient::name)
+                if (matches.isEmpty())
+                    results.addView(
+                        ui.card(cornerRadius = 14) {
                             addView(
-                                LinearLayout(context).apply {
-                                    gravity = Gravity.CENTER_VERTICAL
-                                    addView(
-                                        ui.foodImage(
-                                            context,
-                                            pictures,
-                                            item.name,
-                                            item.image,
-                                            54,
-                                            item.crop,
-                                        )
-                                    )
-                                    addView(
-                                        column().apply {
-                                            addView(ui.titleText(item.name))
-                                            addView(
-                                                ui.metaText(
-                                                    foodDetails(item.product, per100g = true)
-                                                )
-                                            )
-                                        }
-                                    )
-                                }
+                                ui.emptyText(
+                                    if (query.isBlank()) "No items yet." else "No matching items."
+                                )
                             )
                         }
-                        .apply { setOnClickListener { edit(FoodSection.INGREDIENTS, item.id) } }
-                )
+                    )
+                matches.forEach { item ->
+                    results.addView(
+                        ui.card(horizontalPadding = 14, cornerRadius = 14) {
+                                addView(
+                                    LinearLayout(context).apply {
+                                        gravity = Gravity.CENTER_VERTICAL
+                                        addView(
+                                            ui.foodImage(
+                                                context,
+                                                pictures,
+                                                item.name,
+                                                item.image,
+                                                54,
+                                                item.crop,
+                                            )
+                                        )
+                                        addView(
+                                            column().apply {
+                                                addView(ui.titleText(item.name))
+                                                addView(
+                                                    ui.metaText(
+                                                        foodDetails(item.product, per100g = true)
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+                            .apply { setOnClickListener { edit(FoodSection.INGREDIENTS, item.id) } }
+                    )
+                }
             }
-        }
-        search.doAfterTextChanged {
-            query = it.toString()
+            search.doAfterTextChanged {
+                query = it.toString()
+                filter()
+                list.doOnPreDraw { list.scrollTo(0, results.height) }
+            }
             filter()
         }
-        filter()
-    }
 
     private fun foodDetails(
         amounts: FoodAmounts,

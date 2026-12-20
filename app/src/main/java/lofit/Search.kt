@@ -14,6 +14,25 @@ internal class SearchQuery(query: String) {
     }
 }
 
+// The best match goes next to the search field. Ties keep the source priority
+// (recent meals or alphabetical items) when read from the bottom up.
+internal fun <T> List<T>.foodSearchResults(query: String, nameOf: (T) -> String): List<T> {
+    val phrase = query.trim()
+    if (phrase.isEmpty()) return asReversed()
+    val search = SearchQuery(phrase)
+    return filter { search.matches(nameOf(it)) }
+        .sortedBy {
+            val name = nameOf(it)
+            when {
+                name.equals(phrase, ignoreCase = true) -> 0
+                name.startsWith(phrase, ignoreCase = true) -> 1
+                name.contains(phrase, ignoreCase = true) -> 2
+                else -> 3
+            }
+        }
+        .asReversed()
+}
+
 internal fun List<Exercise>.searchExercises(
     query: String,
     searchTerms: Map<String, String>,

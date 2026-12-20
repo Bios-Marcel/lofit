@@ -5,6 +5,17 @@ import org.junit.Test
 
 class SearchTest {
     @Test
+    fun foodResultsPlaceBestMatchLastAndKeepPriorityForTies() {
+        val names =
+            listOf("Hot oat milk", "Oat milk B", "Milk with oats", "Oat milk A", "Oat milk", "Rice")
+        assertEquals(names.reversed(), names.foodSearchResults(" ") { it })
+        assertEquals(
+            listOf("Milk with oats", "Hot oat milk", "Oat milk A", "Oat milk B", "Oat milk"),
+            names.foodSearchResults("  OAT milk ") { it },
+        )
+    }
+
+    @Test
     fun searchQueries() {
         val query = SearchQuery("  BENCH\tchest  ")
         assertTrue(query.matches("Bench press", "Upper chest"))
