@@ -250,6 +250,33 @@ class WorkoutSessionTest {
     }
 
     @Test
+    fun finishingWorkout_usesFirstTimedSetDurationWithinOriginalStart() {
+        fun finishedInterval(seconds: Int): WorkoutInterval {
+            val item = WorkoutExercise(exerciseId = "plank")
+            val workout =
+                WorkoutSession(name = "Plank", startedAt = 100_000, exercises = mutableListOf(item))
+            val first =
+                LoggedSet(
+                    type = SetType.NORMAL,
+                    weightKg = 0.0,
+                    holdSeconds = seconds,
+                    completedAt = 700_000,
+                )
+            workout.addLoggedSet(item, first)
+            workout.addLoggedSet(
+                item,
+                first.copy(id = "second", holdSeconds = 15, completedAt = 800_000),
+            )
+            workout.finish(900_000)
+            return workout.intervals.single()
+        }
+
+        assertEquals(WorkoutInterval(670_000, 800_000), finishedInterval(30))
+        assertEquals(WorkoutInterval(400_000, 800_000), finishedInterval(300))
+        assertEquals(WorkoutInterval(100_000, 800_000), finishedInterval(900))
+    }
+
+    @Test
     fun finishingContinuedWorkout_trimsEachEndAndDropsAContinuationWithNoNewSets() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val item = WorkoutExercise(exerciseId = "bench")

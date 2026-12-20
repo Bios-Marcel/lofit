@@ -157,6 +157,7 @@ data class WorkoutSession(
     var startLocation: WorkoutLocation? = null,
     var startWifiName: String? = null,
     var firstSetLoggedTime: Long? = null,
+    var firstSetHoldSeconds: Int = 0,
     var lastSetLoggedTime: Long? = null,
     var heartRateMillisByBpm: Map<Int, Long> = emptyMap(),
     var heartRateProgress: HeartRateProgress? = null,
@@ -208,7 +209,10 @@ data class WorkoutSession(
     internal fun addLoggedSet(item: WorkoutExercise, set: LoggedSet) {
         item.sets.add(set)
         if (completedAt != null) return
-        if (firstSetLoggedTime == null) firstSetLoggedTime = set.completedAt
+        if (firstSetLoggedTime == null) {
+            firstSetLoggedTime = set.completedAt
+            firstSetHoldSeconds = set.holdSeconds
+        }
         lastSetLoggedTime = set.completedAt
     }
 
@@ -234,7 +238,9 @@ data class WorkoutSession(
         val firstSetTime = firstSetLoggedTime
         val start =
             if (lastIndex == 0 && firstSetTime != null) {
-                maxOf(interval.startedAt, firstSetTime - 120_000L)
+                // LEGACY: Keep the two-minute estimate for sets without a recorded duration.
+                val seconds = firstSetHoldSeconds.takeIf { it > 0 } ?: 120
+                maxOf(interval.startedAt, firstSetTime - seconds * 1_000L)
             } else interval.startedAt
         // LEGACY: Workouts without a logged time for this interval still end when finished.
         intervals[lastIndex] = WorkoutInterval(start, lastSetTime ?: completedAt)

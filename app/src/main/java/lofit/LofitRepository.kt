@@ -359,6 +359,8 @@ class LofitRepository(private val context: Context) {
             put("name", workout.name)
             put("note", workout.note)
             put("firstSetLoggedTime", workout.firstSetLoggedTime ?: JSONObject.NULL)
+            if (workout.firstSetLoggedTime != null)
+                put("firstSetHoldSeconds", workout.firstSetHoldSeconds)
             put("lastSetLoggedTime", workout.lastSetLoggedTime ?: JSONObject.NULL)
             workout.startWifiName?.let { put("startWifiName", it) }
             workout.startLocation?.let {
@@ -639,6 +641,13 @@ class LofitRepository(private val context: Context) {
                 lastSetLoggedTime =
                     loggedTimes.filter { it >= intervals.last().startedAt }.maxOrNull()
             }
+            // LEGACY: Active workouts saved before the first hold was stored separately.
+            if (firstSetLoggedTime != null && !value.has("firstSetHoldSeconds")) {
+                firstSetHoldSeconds =
+                    exercises.firstNotNullOfOrNull { item ->
+                        item.sets.firstOrNull { it.completedAt == firstSetLoggedTime }?.holdSeconds
+                    } ?: 0
+            }
         }
 
     private fun decodeWorkout(value: JSONObject) =
@@ -657,6 +666,7 @@ class LofitRepository(private val context: Context) {
             firstSetLoggedTime =
                 if (value.isNull("firstSetLoggedTime")) null
                 else value.getLong("firstSetLoggedTime"),
+            firstSetHoldSeconds = value.optInt("firstSetHoldSeconds", 0),
             lastSetLoggedTime =
                 if (value.isNull("lastSetLoggedTime")) null else value.getLong("lastSetLoggedTime"),
             bodyWeightKg =

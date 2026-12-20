@@ -74,6 +74,36 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun firstTimedSetDurationSurvivesReloadAndSetRemoval() {
+        val repository = LofitRepository(context)
+        val item = WorkoutExercise(exerciseId = "plank")
+        val workout =
+            WorkoutSession(name = "Plank", startedAt = 100_000, exercises = mutableListOf(item))
+        workout.addLoggedSet(
+            item,
+            LoggedSet(
+                type = SetType.NORMAL,
+                weightKg = 0.0,
+                holdSeconds = 300,
+                completedAt = 500_000,
+            ),
+        )
+        repository.data.activeWorkout = workout
+        repository.save()
+
+        val legacy = JSONObject(stored())
+        legacy.getJSONObject("activeWorkout").remove("firstSetHoldSeconds")
+        store(legacy.toString())
+        val reloaded = LofitRepository(context)
+        reloaded.data.activeWorkout!!.exercises.single().sets.clear()
+        reloaded.save()
+
+        val loaded = LofitRepository(context).data.activeWorkout!!
+        loaded.finish(600_000)
+        assertEquals(WorkoutInterval(200_000, 500_000), loaded.intervals.single())
+    }
+
+    @Test
     fun cardioPersistsAndDefaultsOffForExistingExercises() {
         val repository = LofitRepository(context)
         assertTrue(repository.data.exercises.all { !it.cardio })
