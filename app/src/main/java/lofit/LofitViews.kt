@@ -804,7 +804,20 @@ internal class LofitViews(
             setPadding(dp(5), 0, dp(5), 0)
         }
 
-    fun chooseDate(current: LocalDate, onSelect: (LocalDate) -> Unit) {
+    fun chooseDate(current: LocalDate, onSelect: (LocalDate) -> Unit) =
+        chooseDate(
+            current,
+            activityContext.getString(R.string.today),
+            { onSelect(LocalDate.now()) },
+            onSelect,
+        )
+
+    fun chooseDate(
+        current: LocalDate,
+        shortcut: String,
+        onShortcut: () -> Unit,
+        onSelect: (LocalDate) -> Unit,
+    ) {
         val dialog = AlertDialog.Builder(activityContext).create()
         val picker =
             DatePicker(dialog.context).apply {
@@ -813,9 +826,9 @@ internal class LofitViews(
             }
         val actions =
             horizontalActions(
-                    smallButton(activityContext.getString(R.string.today)) {
+                    smallButton(shortcut) {
                         dialog.dismiss()
-                        onSelect(LocalDate.now())
+                        onShortcut()
                     },
                     smallButton(activityContext.getString(android.R.string.cancel), dialog::cancel),
                     actionButton(activityContext.getString(android.R.string.ok)) {

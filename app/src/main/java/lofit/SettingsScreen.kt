@@ -14,6 +14,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private const val SUGGESTED_WORKOUTS_DESCRIPTION =
     "Save your workout location and Wi-Fi name to suggest exercises you’ve done there."
@@ -50,6 +53,36 @@ internal class SettingsScreen(
         )
     }
 
+    fun birthDateChoice(selected: LocalDate?, onChange: (LocalDate?) -> Unit): View = ui.card {
+        var date = selected
+        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        fun label() = date?.format(format) ?: "Set birth date"
+        addView(ui.titleText("Birth date"))
+        addView(ui.metaText("Optional. Used to estimate heart rate zones."))
+        val button = ui.smallButton(label()) {}
+        fun select(value: LocalDate?) {
+            date = value
+            button.text = label()
+            onChange(value)
+        }
+        button.setOnClickListener {
+            ui.chooseDate(
+                date ?: LocalDate.now().minusYears(30),
+                "Clear",
+                { select(null) },
+                ::select,
+            )
+        }
+        addView(
+            button,
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(8) },
+        )
+    }
+
     fun healthIntegrationChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
         addHealthConnectToggle(enabled, onChange)
     }
@@ -76,7 +109,7 @@ internal class SettingsScreen(
 
     private fun LinearLayout.addHealthConnectToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
         addToggle("Health Connect", enabled, "Android health integration", onChange)
-        addView(ui.metaText("Save weight and average heart rate with workouts."))
+        addView(ui.metaText("Save weight and heart rate data with workouts."))
     }
 
     fun recordCelebrationsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
@@ -101,6 +134,12 @@ internal class SettingsScreen(
                     addView(
                         genderChoice(data().biologicalGender) {
                             data().biologicalGender = it
+                            save()
+                        }
+                    )
+                    addView(
+                        birthDateChoice(data().birthDate) {
+                            data().birthDate = it
                             save()
                         }
                     )

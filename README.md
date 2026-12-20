@@ -128,7 +128,12 @@ without an account.
   meals, settings and exercise and food pictures to a file of your choice.
   Progress photos stay on the device and are excluded from backups.
 * **Health Connect** — Save body weight at the start of a workout and average
-  heart rate across training intervals. Refresh health data from History.
+  heart rate across training intervals. Add a birth date during onboarding or
+  in Settings to show heart rate zones beside the calendar heart. Each number
+  marks at least five minutes in that zone in one workout, including separate
+  stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90% of estimated maximum
+  heart rate (220 minus age on the workout date). Use **Update health data** in
+  History for older workouts. An average alone cannot show time in a zone.
   Access is optional and read-only.
 * **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
   and graphs, time weighted holds automatically and view average pull weight.

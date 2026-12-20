@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -322,7 +323,13 @@ internal class TrainingStatsView(
                     1 -> ", 1 workout with cardio"
                     else -> ", $cardioCount workouts with cardio"
                 }
-            contentDescription = "$day, $workoutCount$cardio"
+            val zonesByWorkout = workouts.associate {
+                it.id to it.heartRateZones(day, data().birthDate)
+            }
+            val zones = zonesByWorkout.values.flatten().toSortedSet()
+            val zoneDescription =
+                if (zones.isEmpty()) "" else ", heart rate zones ${zones.joinToString()}"
+            contentDescription = "$day, $workoutCount$cardio$zoneDescription"
             if (isToday) stateDescription = activityContext.getString(R.string.today)
 
             background =
@@ -341,6 +348,7 @@ internal class TrainingStatsView(
             addView(
                 TextView(activityContext).apply {
                     text = day.dayOfMonth.toString()
+                    if (zones.isNotEmpty()) setPadding(0, 0, 0, ui.dp(11))
                     textSize = 15f
                     gravity = Gravity.CENTER
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -360,7 +368,7 @@ internal class TrainingStatsView(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
-            if (cardioCount > 0) {
+            if (cardioCount > 0 || zones.isNotEmpty()) {
                 addView(
                     ImageView(activityContext).apply {
                         setImageResource(R.drawable.ic_cardio)
@@ -370,6 +378,35 @@ internal class TrainingStatsView(
                         .apply {
                             marginStart = ui.dp(3)
                             bottomMargin = ui.dp(3)
+                        },
+                )
+            }
+            if (zones.isNotEmpty()) {
+                addView(
+                    TextView(activityContext).apply {
+                        text = zones.joinToString(if (zones.size <= 3) " " else "\u2009")
+                        setTextColor(Color.WHITE)
+                        setTypeface(typeface, Typeface.BOLD)
+                        gravity = Gravity.CENTER_VERTICAL
+                        includeFontPadding = false
+                        maxLines = 1
+                        setAutoSizeTextTypeUniformWithConfiguration(
+                            6,
+                            11,
+                            1,
+                            TypedValue.COMPLEX_UNIT_DIP,
+                        )
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ui.dp(13),
+                            Gravity.BOTTOM,
+                        )
+                        .apply {
+                            marginStart = ui.dp(15)
+                            marginEnd = ui.dp(1)
+                            bottomMargin = ui.dp(2)
                         },
                 )
             }
@@ -384,9 +421,9 @@ internal class TrainingStatsView(
                                 DateFormat.getDateInstance(DateFormat.MEDIUM)
                                     .format(Date(workouts.first().startedAt))
                             )
-                            .setAdapter(calendarWorkoutAdapter(workouts, cardioWorkoutIds)) {
-                                _,
-                                index ->
+                            .setAdapter(
+                                calendarWorkoutAdapter(workouts, cardioWorkoutIds, zonesByWorkout)
+                            ) { _, index ->
                                 onOpenWorkout(workouts[index])
                             }
                             .show()
@@ -398,6 +435,7 @@ internal class TrainingStatsView(
     private fun calendarWorkoutAdapter(
         workouts: List<WorkoutSession>,
         cardioWorkoutIds: Set<String>,
+        zonesByWorkout: Map<String, List<Int>>,
     ): ArrayAdapter<String> {
         val timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT)
         val labels = workouts.map { "${it.name} · ${timeFormat.format(Date(it.startedAt))}" }
@@ -406,15 +444,22 @@ internal class TrainingStatsView(
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
                     val cardio = workouts[position].id in cardioWorkoutIds
+                    val zones = zonesByWorkout.getValue(workouts[position].id)
+                    if (zones.isNotEmpty())
+                        text = "${labels[position]}   ♥ ${zones.joinToString(" ")}"
                     val icon =
-                        if (cardio)
+                        if (cardio && zones.isEmpty())
                             activityContext.getDrawable(R.drawable.ic_cardio)?.apply {
                                 setBounds(0, 0, ui.dp(20), ui.dp(20))
                             }
                         else null
                     compoundDrawablePadding = ui.dp(12)
                     setCompoundDrawablesRelative(null, null, icon, null)
-                    contentDescription = labels[position] + if (cardio) ", includes cardio" else ""
+                    contentDescription = buildString {
+                        append(labels[position])
+                        if (cardio) append(", includes cardio")
+                        if (zones.isNotEmpty()) append(", heart rate zones ${zones.joinToString()}")
+                    }
                 }
         }
     }

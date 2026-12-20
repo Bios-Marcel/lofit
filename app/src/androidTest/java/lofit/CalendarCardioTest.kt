@@ -1,6 +1,7 @@
 package lofit
 
 import android.Manifest
+import android.graphics.Color
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
@@ -163,6 +164,41 @@ class CalendarCardioTest {
             onView(withText("Cardio session")).check(matches(isDisplayed()))
             pressBack()
             checkCalendarIcon(description, cardio = true)
+        }
+    }
+
+    @Test
+    fun calendarShowsZonesPerWorkoutAndDoesNotPoolShortEffortsAcrossWorkouts() {
+        LofitRepository(context).apply {
+            data.birthDate = day.minusYears(20)
+            save()
+        }
+        fun measured(name: String, hour: Int, bpm: Int) =
+            workout(name, day, hour, "bench-press").apply {
+                intervals[0] = WorkoutInterval(startedAt, startedAt + 900_000)
+                heartRateMillisByBpm = mapOf(bpm to 300_000L, 150 to 180_000L)
+            }
+        saveWorkouts(measured("Morning", 9, 130), measured("Evening", 18, 170))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("$day, 2 workouts completed, heart rate zones 2, 4"))
+                .check { view, _ ->
+                    val cell = view as ViewGroup
+                    val icon = cell.getChildAt(1) as ImageView
+                    val zones = cell.getChildAt(2) as TextView
+                    assertEquals("2 4", zones.text.toString())
+                    assertEquals(Color.WHITE, zones.currentTextColor)
+                    assertTrue(zones.left >= icon.right)
+                    assertTrue(isCompletelyDisplayed().matches(zones))
+                    assertEquals(1, zones.lineCount)
+                    assertEquals(3, zones.layout.getLineEnd(0))
+                }
+                .perform(scrollTo(), click())
+            onView(withText(startsWith("Morning · "))).check { view, _ ->
+                assertTrue((view as TextView).text.endsWith("♥ 2"))
+            }
+            onView(withText(startsWith("Evening · "))).check { view, _ ->
+                assertTrue((view as TextView).text.endsWith("♥ 4"))
+            }
         }
     }
 

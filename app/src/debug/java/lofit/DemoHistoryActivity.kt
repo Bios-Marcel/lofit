@@ -3,6 +3,7 @@ package lofit
 import android.app.Activity
 import android.os.Bundle
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
@@ -12,10 +13,36 @@ class DemoHistoryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repository = LofitRepository(this)
-        repository.data.history.removeAll { it.id.startsWith("demo-calendar-") }
-        repository.data.history.addAll(demoWorkouts())
+        val history = repository.data.history
+        if (intent.getBooleanExtra("zones", false)) {
+            history.removeAll { it.id.startsWith("demo-zones-") }
+            for (demo in zoneWorkouts(history, repository.data.birthDate)) {
+                history.add(history.indexOfLast { it.startedAt < demo.startedAt } + 1, demo)
+            }
+        } else {
+            history.removeAll { it.id.startsWith("demo-calendar-") }
+            history.addAll(demoWorkouts())
+        }
         repository.saveHistory()
         finish()
+    }
+
+    private fun zoneWorkouts(
+        history: List<WorkoutSession>,
+        birthDate: LocalDate?,
+    ): List<WorkoutSession> {
+        val zone = ZoneId.systemDefault()
+        val taken =
+            history.mapTo(mutableSetOf()) {
+                Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate()
+            }
+        var date = LocalDate.now(zone)
+        return listOf(listOf(2, 4), listOf(4), listOf(2)).map { zones ->
+            do {
+                date = date.minusDays(1)
+            } while (date in taken)
+            zoneDemoWorkout(date, birthDate, zones)
+        }
     }
 
     private fun demoWorkouts(): List<WorkoutSession> {

@@ -72,6 +72,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import java.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
@@ -324,6 +325,7 @@ class MainActivity : AppCompatActivity() {
     private val healthHeartRateReader by lazy { HealthConnectHeartRateReader(this) }
     private var historyHealthReadPending = false
     private var healthPermissionPending = false
+    private var onboardingBirthDate: LocalDate? = null
     private var onboardingGender = BiologicalGender.MALE
     private var onboardingHealthEnabled = false
     private var onboardingRecordCelebrationsEnabled = false
@@ -596,6 +598,10 @@ class MainActivity : AppCompatActivity() {
             currentScreen = Screen.WORKOUT
         }
         healthPermissionPending = savedInstanceState?.getBoolean("healthPermissionPending") ?: false
+        onboardingBirthDate =
+            if (savedInstanceState?.containsKey("onboardingBirthDate") == true)
+                savedInstanceState.getString("onboardingBirthDate")?.let(LocalDate::parse)
+            else repository.data.birthDate
         onboardingGender =
             savedInstanceState?.getString("onboardingGender")?.let(BiologicalGender::valueOf)
                 ?: repository.data.biologicalGender
@@ -819,6 +825,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         outState.putBoolean("healthPermissionPending", healthPermissionPending)
+        outState.putString("onboardingBirthDate", onboardingBirthDate?.toString())
         outState.putString("onboardingGender", onboardingGender.name)
         outState.putBoolean("onboardingHealthEnabled", onboardingHealthEnabled)
         outState.putBoolean(
@@ -1185,6 +1192,7 @@ class MainActivity : AppCompatActivity() {
     private fun onboardingScreen(): View =
         ui.page("Welcome to Lofit") { body ->
             body.addView(settings.genderChoice(onboardingGender) { onboardingGender = it })
+            body.addView(settings.birthDateChoice(onboardingBirthDate) { onboardingBirthDate = it })
             body.addView(ui.sectionTitle("Android health integration"))
             body.addView(
                 settings.healthIntegrationChoice(onboardingHealthEnabled) {
@@ -1209,6 +1217,7 @@ class MainActivity : AppCompatActivity() {
             body.addView(
                 ui.actionButton("Get started") {
                     repository.data.biologicalGender = onboardingGender
+                    repository.data.birthDate = onboardingBirthDate
                     repository.data.recordCelebrationsEnabled = onboardingRecordCelebrationsEnabled
                     repository.data.suggestedWorkoutsEnabled = onboardingSuggestedWorkoutsEnabled
                     repository.data.progression =
@@ -2865,6 +2874,10 @@ class MainActivity : AppCompatActivity() {
                             true
                         }
                         if (repository.data.debugMode) {
+                            menu.add("Heart rate data").setOnMenuItemClickListener {
+                                showHeartRateData(workout, repository.data, healthHeartRateReader)
+                                true
+                            }
                             val hasPlace =
                                 workout.startWifiName != null || workout.startLocation != null
                             val place =
@@ -2974,6 +2987,7 @@ class MainActivity : AppCompatActivity() {
                         intervals = original.intervals.toMutableList(),
                         bodyWeightKg = original.bodyWeightKg,
                         averageHeartRateBpm = original.averageHeartRateBpm,
+                        heartRateMillisByBpm = original.heartRateMillisByBpm,
                     )
                 repository.saveHistory()
             }
@@ -3334,7 +3348,7 @@ class MainActivity : AppCompatActivity() {
                     if (finished == null) repository.save()
                     else {
                         repository.saveWorkoutChange()
-                        queryWorkoutHeartRate(finished)
+                        queryWorkoutHeartRates(listOf(finished))
                         if (exportToHevy?.isChecked == true) {
                             exportWorkoutToHevy(finished, repository.data.exercises.toList())
                         }
@@ -4489,8 +4503,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun queryWorkoutHeartRate(
-        workout: WorkoutSession,
+    private fun queryWorkoutHeartRates(
+        workouts: List<WorkoutSession>,
+        zonesOnly: List<WorkoutSession> = emptyList(),
         onFinished: (Result<Boolean>) -> Unit = {},
     ) {
         if (repository.data.bodyMetricsEnabled != true || !healthHeartRateReader.canReadHeartRate) {
@@ -4498,30 +4513,46 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val generation = bodyMetricsReadGeneration
-        val intervals = workout.intervals.toList()
-        healthHeartRateReader.readAverage(intervals) { result ->
-            val savedWorkout = repository.data.history.firstOrNull { it.id == workout.id }
+        val intervals = (workouts + zonesOnly).associate { it.id to it.intervals.toList() }
+        val averageIds = workouts.mapTo(mutableSetOf()) { it.id }
+        healthHeartRateReader.readWorkouts(intervals) { result ->
             if (
                 isDestroyed ||
                     repository.data.bodyMetricsEnabled != true ||
-                    generation != bodyMetricsReadGeneration ||
-                    savedWorkout == null ||
-                    savedWorkout.intervals != intervals
+                    generation != bodyMetricsReadGeneration
             ) {
                 onFinished(Result.success(false))
-                return@readAverage
+                return@readWorkouts
             }
             onFinished(
-                result.map { average ->
-                    if (average == null || savedWorkout.averageHeartRateBpm != null) false
-                    else {
-                        savedWorkout.averageHeartRateBpm = average
-                        historyEditDraft?.takeIf { it.id == savedWorkout.id }?.averageHeartRateBpm =
-                            average
-                        repository.saveHistory()
-                        refreshHealthHistory()
-                        true
+                result.map { summaries ->
+                    var changed = false
+                    for (workout in repository.data.history) {
+                        val summary = summaries[workout.id] ?: continue
+                        if (intervals[workout.id] != workout.intervals) continue
+                        if (
+                            workout.id in averageIds &&
+                                workout.averageHeartRateBpm == null &&
+                                summary.average != null
+                        ) {
+                            workout.averageHeartRateBpm = summary.average
+                            changed = true
+                        }
+                        if (
+                            workout.heartRateMillisByBpm.isEmpty() &&
+                                summary.millisByBpm.isNotEmpty()
+                        ) {
+                            workout.heartRateMillisByBpm = summary.millisByBpm
+                            changed = true
+                        }
                     }
+                    if (changed) {
+                        repository.saveHistory()
+                        if (currentScreen == Screen.HOME && route == Route.Root)
+                            renderKeepingScroll()
+                        else refreshHealthHistory()
+                    }
+                    changed
                 }
             )
         }
@@ -4550,7 +4581,9 @@ class MainActivity : AppCompatActivity() {
         }
         val batch = HistoryHealthUpdate(repository.data.history)
         val weights = batch.weights.iterator()
-        val heartRates = batch.heartRates.iterator()
+        var readHeartRates =
+            canReadHeartRate &&
+                (batch.heartRates.isNotEmpty() || batch.missingZoneData.isNotEmpty())
         val generation = bodyMetricsReadGeneration
         var weightFailed = false
         var heartRateFailed = false
@@ -4568,7 +4601,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val readWeight = canReadWeight && !weightFailed && weights.hasNext()
-            if (!readWeight && !(canReadHeartRate && !heartRateFailed && heartRates.hasNext())) {
+            if (!readWeight && !readHeartRates) {
                 historyHealthReadPending = false
                 refreshHealthHistory()
                 val message =
@@ -4589,7 +4622,10 @@ class MainActivity : AppCompatActivity() {
             }
             if (readWeight)
                 queryWorkoutWeight(weights.next(), refreshHistory = true, onFinished = ::onFinished)
-            else queryWorkoutHeartRate(heartRates.next(), ::onFinished)
+            else {
+                readHeartRates = false
+                queryWorkoutHeartRates(batch.heartRates, batch.missingZoneData, ::onFinished)
+            }
         }
         readNext()
     }

@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.CheckBox
+import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.ScrollView
@@ -62,6 +63,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -220,6 +222,54 @@ class WorkoutFlowTest {
             onView(withText("Exercise last done: Never"))
                 .inRoot(isDialog())
                 .check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun onboarding_birthDateSurvivesRecreationAndCanBeChangedAndClearedInSettings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.onboardingComplete = false
+            save()
+        }
+        fun pick(date: LocalDate) {
+            onView(isAssignableFrom(DatePicker::class.java))
+                .perform(
+                    object : ViewAction {
+                        override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
+
+                        override fun getDescription() = "Choose birth date"
+
+                        override fun perform(controller: UiController, view: View) {
+                            (view as DatePicker).updateDate(
+                                date.year,
+                                date.monthValue - 1,
+                                date.dayOfMonth,
+                            )
+                        }
+                    }
+                )
+            onView(withText(android.R.string.ok)).perform(click())
+        }
+        val date = LocalDate.of(1992, 2, 29)
+        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            onView(withText("Set birth date")).perform(scrollTo(), click())
+            pick(date)
+            scenario.recreate()
+            onView(withText(date.format(format))).check(matches(isDisplayed()))
+            assertNull(LofitRepository(context).data.birthDate)
+            onView(withText("Get started")).perform(scrollTo(), click())
+            assertEquals(date, LofitRepository(context).data.birthDate)
+            onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+            onView(withText(R.string.nav_settings)).perform(click())
+            onView(withText(date.format(format))).perform(scrollTo(), click())
+            val changed = date.plusDays(1)
+            pick(changed)
+            assertEquals(changed, LofitRepository(context).data.birthDate)
+            onView(withText(changed.format(format))).perform(scrollTo(), click())
+            onView(withText("Clear")).perform(click())
+            assertNull(LofitRepository(context).data.birthDate)
         }
     }
 
@@ -752,7 +802,7 @@ class WorkoutFlowTest {
     fun settings_groupsControlsUnderOrderedHeadings() {
         val sections =
             linkedMapOf(
-                "Profile" to listOf("Biological gender"),
+                "Profile" to listOf("Biological gender", "Birth date"),
                 "Workouts" to
                     listOf(
                         "Record celebrations",

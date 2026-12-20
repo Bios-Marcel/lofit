@@ -23,6 +23,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
@@ -31,6 +32,9 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -66,6 +70,56 @@ class HealthConnectHeartRateReaderTest {
     }
 
     @Test
+    fun debugHistoryListsWorkoutReadingsInOrderWithoutTotalsToggle() {
+        val start = Instant.ofEpochMilli(System.currentTimeMillis() - 3_600_000L)
+        val zone = ZoneId.systemDefault()
+        val times = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(zone)
+        fun interval(from: Long, to: Long) =
+            WorkoutInterval(
+                start.plusSeconds(from).toEpochMilli(),
+                start.plusSeconds(to).toEpochMilli(),
+            )
+        LofitRepository(context).apply {
+            data.debugMode = true
+            data.birthDate = start.atZone(zone).toLocalDate().minusYears(20)
+            data.history.add(
+                WorkoutSession(
+                    name = "Intervals",
+                    intervals = mutableListOf(interval(0, 60), interval(120, 180)),
+                    averageHeartRateBpm = 125.0,
+                    heartRateMillisByBpm = mapOf(125 to 60_000L),
+                )
+            )
+            saveWorkoutChange()
+        }
+        val before = context.readRepositoryHistory().toString()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            withRecords(
+                listOf(
+                    record(start.minusSeconds(1), listOf(0L to 90L, 1L to 130L, 61L to 160L)),
+                    record(start.plusSeconds(90), listOf(0L to 100L, 30L to 170L, 90L to 200L)),
+                )
+            ) {
+                openHistory(scenario)
+                onView(withContentDescription("Options for Intervals")).perform(scrollTo(), click())
+                onView(withText("Heart rate data")).perform(click())
+                val first = "${times.format(start)} · 130 bpm · Zone 2"
+                val second = "${times.format(start.plusSeconds(120))} · 170 bpm · Zone 4"
+                onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText(first))))
+                onView(withText(first)).check { view, _ ->
+                    val list = view.parent as android.widget.ListView
+                    assertEquals(2, list.count)
+                    assertEquals(first, list.getItemAtPosition(0))
+                    assertEquals(second, list.getItemAtPosition(1))
+                }
+                onView(withText("Saved totals")).check(doesNotExist())
+                onView(withText(second)).check(matches(isDisplayed()))
+                assertEquals(before, context.readRepositoryHistory().toString())
+            }
+        }
+    }
+
+    @Test
     fun finishingWorkoutSavesAverageAndShowsHeartInOverviewAndDetail() {
         val start = Instant.now().minusSeconds(120)
         seedActiveWorkout(start)
@@ -83,6 +137,42 @@ class HealthConnectHeartRateReaderTest {
                     LofitRepository(context).data.history.single().averageHeartRateBpm!!,
                     0.0,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun updateBackfillsTimePerRateForOlderWorkoutsAndPreservesSavedAverage() {
+        val start = Instant.ofEpochMilli(System.currentTimeMillis() - 3_600_000L)
+        val day = start.atZone(ZoneId.systemDefault()).toLocalDate()
+        LofitRepository(context).apply {
+            data.birthDate = day.minusYears(20)
+            data.history.add(
+                WorkoutSession(
+                    name = "Old average",
+                    startedAt = start.toEpochMilli(),
+                    completedAt = start.plusSeconds(600).toEpochMilli(),
+                    averageHeartRateBpm = 145.0,
+                )
+            )
+            saveWorkoutChange()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            withRecords(
+                listOf(record(start, (0L..9L).map { it * 60L to if (it % 2 == 0L) 130L else 170L }))
+            ) {
+                openHistory(scenario)
+                updateHistoryHealthData()
+                awaitRequestFinished()
+                val saved = LofitRepository(context).data.history.single()
+                assertEquals(145.0, saved.averageHeartRateBpm!!, 0.0)
+                assertEquals(mapOf(130 to 300_000L, 170 to 300_000L), saved.heartRateMillisByBpm)
+                scenario.recreate()
+                if (YearMonth.from(day) != YearMonth.now()) {
+                    onView(withContentDescription("Previous month")).perform(click())
+                }
+                onView(withContentDescription("$day, workout completed, heart rate zones 2, 4"))
+                    .check(matches(isDisplayed()))
             }
         }
     }
@@ -279,8 +369,8 @@ class HealthConnectHeartRateReaderTest {
                 override fun checkSelfPermission(permission: String): Int =
                     PackageManager.PERMISSION_DENIED
             }
-        var result: Result<Double?>? = null
-        HealthConnectHeartRateReader(denied).readAverage(emptyList()) { result = it }
+        var result: Result<Map<String, HeartRateSummary>>? = null
+        HealthConnectHeartRateReader(denied).readWorkouts(emptyMap()) { result = it }
         assertTrue(result!!.isFailure)
     }
 
@@ -395,8 +485,9 @@ class HealthConnectHeartRateReaderTest {
     private fun read(intervals: List<WorkoutInterval>): Result<Double?> {
         val latch = CountDownLatch(1)
         var result: Result<Double?>? = null
-        HealthConnectHeartRateReader(context).readAverage(intervals) {
-            result = it
+        HealthConnectHeartRateReader(context).readWorkouts(mapOf("workout" to intervals)) { response
+            ->
+            result = response.map { it["workout"]?.average }
             latch.countDown()
         }
         assertTrue("Heart rate read timed out", latch.await(10, TimeUnit.SECONDS))

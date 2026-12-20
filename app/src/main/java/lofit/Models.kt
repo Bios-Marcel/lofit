@@ -1,6 +1,7 @@
 package lofit
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
@@ -157,6 +158,7 @@ data class WorkoutSession(
     var startWifiName: String? = null,
     var firstSetLoggedTime: Long? = null,
     var lastSetLoggedTime: Long? = null,
+    var heartRateMillisByBpm: Map<Int, Long> = emptyMap(),
 ) {
     constructor(
         id: String = UUID.randomUUID().toString(),
@@ -416,6 +418,7 @@ data class AppData(
     var suggestedWorkoutsEnabled: Boolean = false,
     var lockScreenControlsEnabled: Boolean = true,
     var progression: ProgressionSettings = ProgressionSettings(),
+    var birthDate: LocalDate? = null,
 ) {
     fun resumeWorkout(
         workoutId: String,
@@ -433,6 +436,7 @@ data class AppData(
                         .toMutableList(),
                 sourceRoutine = finishedWorkout.captureRoutineBaseline(),
                 averageHeartRateBpm = null,
+                heartRateMillisByBpm = emptyMap(),
             )
             .also { activeWorkout = it }
     }

@@ -5,6 +5,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.GridLayout
+import android.widget.ListView
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
@@ -22,6 +23,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.card.MaterialCardView
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -100,6 +102,7 @@ class HistoryWorkoutStartTest {
             if (fromDetails)
                 onView(withContentDescription("View Push day")).perform(scrollTo(), click())
             onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+            onView(withText("Heart rate data")).check(doesNotExist())
             var deriveBottom = 0
             onView(withText("Derive Routine")).check { view, _ ->
                 deriveBottom = IntArray(2).also(view::getLocationOnScreen)[1] + view.height
@@ -142,6 +145,93 @@ class HistoryWorkoutStartTest {
     @Test fun historyMenuStartsFreshWorkout() = startFreshWorkout(fromDetails = false)
 
     @Test fun historyDetailMenuStartsFreshWorkout() = startFreshWorkout(fromDetails = true)
+
+    @Test
+    fun demoWorkoutsReplayTimestampedReadingsAndUseTheRegularZoneCalculation() {
+        val date = LocalDate.now().minusDays(1)
+        val birthDate = date.minusYears(40)
+        val plans = listOf(listOf(2), listOf(4), listOf(2, 4))
+        LofitRepository(context).apply {
+            data.debugMode = true
+            data.birthDate = birthDate
+            plans.forEachIndexed { index, zones ->
+                data.history.add(
+                    zoneDemoWorkout(date.minusDays((2 - index).toLong()), birthDate, zones)
+                )
+            }
+            saveWorkoutChange()
+        }
+        val saved = LofitRepository(context).data.history.drop(1)
+        assertEquals(plans.size, saved.size)
+        saved.zip(plans).forEachIndexed { index, (workout, zones) ->
+            val day = date.minusDays((2 - index).toLong())
+            val samples = demoHeartRateSamples(workout)!!
+            val readings = samples.workoutReadings()
+            assertEquals(zones.size * 180, readings.size)
+            assertEquals(workout.startedAt, readings.first().time)
+            assertEquals(workout.completedAt!!, readings.last().time + 5000L)
+            assertTrue(readings.zipWithNext().all { (a, b) -> b.time - a.time == 5000L })
+            assertEquals(workout.averageHeartRateBpm, samples.summary().average)
+            assertEquals(workout.heartRateMillisByBpm, samples.summary().millisByBpm)
+            assertTrue(workout.heartRateZones(day, null).isEmpty())
+            assertEquals(zones, workout.heartRateZones(day, birthDate))
+            val maximum = heartRateMaximum(day, birthDate)!!
+            val totals =
+                workout.heartRateMillisByBpm.entries.groupBy { heartRateZone(it.key, maximum) }
+            zones.forEach {
+                assertEquals(900_000L, totals.getValue(it).sumOf { entry -> entry.value })
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openHistory(scenario)
+            onView(withContentDescription("Options for Demo · Zone 2 + 4"))
+                .perform(scrollTo(), click())
+            onView(withText("Heart rate data")).perform(click())
+            onView(isAssignableFrom(ListView::class.java)).check { view, _ ->
+                val list = view as ListView
+                assertEquals(360, list.count)
+                assertEquals("18:00:00 · 113 bpm · Zone 2", list.getItemAtPosition(0))
+                assertEquals("18:15:00 · 149 bpm · Zone 4", list.getItemAtPosition(180))
+            }
+        }
+    }
+
+    @Test
+    fun debugHistoryShowsSavedHeartRatesWithoutHealthConnect() {
+        LofitRepository(context).apply {
+            data.debugMode = true
+            data.history.single().apply {
+                averageHeartRateBpm = 150.0
+                heartRateMillisByBpm = mapOf(170 to 900_000L, 130 to 900_000L)
+            }
+            saveWorkoutChange()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openHistory(scenario)
+            onView(withContentDescription("View Push day")).perform(scrollTo(), click())
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+            onView(withText("Heart rate data")).perform(click())
+            onView(withText("Saved average · 150 bpm")).check(matches(isDisplayed()))
+            onView(withText("15:00 · 130 bpm")).check(matches(isDisplayed()))
+            onView(withText("15:00 · 170 bpm")).check(matches(isDisplayed()))
+            onView(withText("Close")).perform(click())
+            onView(withText("Push day")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun debugHistoryShowsEmptyHeartRateListWhenNoDataIsAvailable() {
+        LofitRepository(context).apply {
+            data.debugMode = true
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openHistory(scenario)
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+            onView(withText("Heart rate data")).perform(click())
+            onView(withText("No saved heart rate data")).check(matches(isDisplayed()))
+        }
+    }
 
     private fun checkClearPlace(
         wifi: String?,

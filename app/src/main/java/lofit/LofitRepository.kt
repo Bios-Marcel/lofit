@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -280,6 +281,7 @@ class LofitRepository(private val context: Context) {
                 } ?: JSONObject.NULL,
             )
             put("bodyMetricsEnabled", data.bodyMetricsEnabled ?: JSONObject.NULL)
+            data.birthDate?.let { put("birthDate", it.toString()) }
             put("biologicalGender", data.biologicalGender.name)
             put("onboardingComplete", data.onboardingComplete)
             put("exerciseLastSelectedAt", JSONObject(data.exerciseLastSelectedAt))
@@ -364,6 +366,12 @@ class LofitRepository(private val context: Context) {
             }
             put("bodyWeightKg", workout.bodyWeightKg?.let(::roundBodyWeight) ?: JSONObject.NULL)
             put("averageHeartRateBpm", workout.averageHeartRateBpm ?: JSONObject.NULL)
+            if (workout.heartRateMillisByBpm.isNotEmpty()) {
+                put(
+                    "heartRateMillisByBpm",
+                    JSONObject(workout.heartRateMillisByBpm.mapKeys { it.key.toString() }),
+                )
+            }
             put(
                 "sourceRoutine",
                 workout.sourceRoutine?.let { encodeRoutine(it, includeExerciseOptions) }
@@ -509,6 +517,9 @@ class LofitRepository(private val context: Context) {
             bodyMetricsEnabled =
                 if (root.isNull("bodyMetricsEnabled")) null
                 else root.getBoolean("bodyMetricsEnabled"),
+            birthDate =
+                if (root.isNull("birthDate")) null
+                else LocalDate.parse(root.getString("birthDate")),
             biologicalGender =
                 BiologicalGender.valueOf(
                     root.optString("biologicalGender", BiologicalGender.MALE.name)
@@ -636,6 +647,14 @@ class LofitRepository(private val context: Context) {
             bodyWeightKg =
                 if (value.isNull("bodyWeightKg")) null
                 else roundBodyWeight(value.getDouble("bodyWeightKg")),
+            // LEGACY: A saved average alone cannot tell us time spent in a zone.
+            heartRateMillisByBpm =
+                value
+                    .optJSONObject("heartRateMillisByBpm")
+                    ?.let { times ->
+                        times.keys().asSequence().associate { it.toInt() to times.getLong(it) }
+                    }
+                    .orEmpty(),
             // LEGACY: Workouts saved before heart rate support have no average.
             averageHeartRateBpm =
                 if (value.isNull("averageHeartRateBpm")) null

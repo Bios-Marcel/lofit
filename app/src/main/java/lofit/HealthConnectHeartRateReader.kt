@@ -2,8 +2,6 @@ package lofit
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.health.connect.AggregateRecordsRequest
-import android.health.connect.AggregateRecordsResponse
 import android.health.connect.HealthConnectException
 import android.health.connect.HealthConnectManager
 import android.health.connect.HealthPermissions
@@ -13,14 +11,39 @@ import android.health.connect.TimeInstantRangeFilter
 import android.health.connect.datatypes.HeartRateRecord
 import android.os.OutcomeReceiver
 import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
 
 class HealthConnectHeartRateReader(private val context: Context) {
+    private companion object {
+        val executor = Executors.newSingleThreadExecutor()
+    }
+
     val canReadHeartRate: Boolean
         get() =
             context.checkSelfPermission(HealthPermissions.READ_HEART_RATE) ==
                 PackageManager.PERMISSION_GRANTED
 
-    fun readAverage(intervals: List<WorkoutInterval>, callback: (Result<Double?>) -> Unit) {
+    internal fun readWorkouts(
+        workouts: Map<String, List<WorkoutInterval>>,
+        callback: (Result<Map<String, HeartRateSummary>>) -> Unit,
+    ) = read(workouts, WorkoutHeartRateSamples::summary, callback)
+
+    internal fun readWorkoutSamples(
+        workout: WorkoutSession,
+        callback: (Result<List<HeartRateReading>>) -> Unit,
+    ) {
+        val intervals = mapOf(workout.id to workout.intervals.toList())
+        read(intervals, WorkoutHeartRateSamples::workoutReadings) { result ->
+            callback(result.map { it[workout.id].orEmpty() })
+        }
+    }
+
+    private fun <T> read(
+        workouts: Map<String, List<WorkoutInterval>>,
+        transform: (WorkoutHeartRateSamples) -> T,
+        callback: (Result<Map<String, T>>) -> Unit,
+    ) {
         val manager = context.getSystemService(HealthConnectManager::class.java)
         if (manager == null || !canReadHeartRate) {
             callback(
@@ -31,80 +54,34 @@ class HealthConnectHeartRateReader(private val context: Context) {
             return
         }
         val earliest = context.healthReadStart()
-        val ranges = intervals.mapNotNull { interval ->
-            val end = interval.endedAt?.let(Instant::ofEpochMilli) ?: return@mapNotNull null
-            val start = maxOf(Instant.ofEpochMilli(interval.startedAt), earliest)
-            if (start < end) start to end else null
-        }
-        var totalBpm = 0.0
-        var sampleCount = 0L
-
-        fun readInterval(index: Int) {
-            if (index == ranges.size) {
-                if (sampleCount > 0L) {
-                    // LEGACY: Keep the sample-weighted Health Connect average when readings exist.
-                    callback(Result.success(totalBpm / sampleCount))
-                } else if (ranges.isEmpty()) callback(Result.success(null))
-                else readNearbySamples(manager, ranges, earliest, callback)
-                return
-            }
-            val (start, end) = ranges[index]
-            try {
-                val request =
-                    AggregateRecordsRequest.Builder<Long>(
-                            TimeInstantRangeFilter.Builder()
-                                .setStartTime(start)
-                                .setEndTime(end)
-                                .build()
-                        )
-                        .addAggregationType(HeartRateRecord.BPM_AVG)
-                        .addAggregationType(HeartRateRecord.HEART_MEASUREMENTS_COUNT)
-                        .build()
-                manager.aggregate(
-                    request,
-                    context.mainExecutor,
-                    object :
-                        OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException> {
-                        override fun onResult(result: AggregateRecordsResponse<Long>) {
-                            val average = result.get(HeartRateRecord.BPM_AVG)
-                            val count = result.get(HeartRateRecord.HEART_MEASUREMENTS_COUNT) ?: 0L
-                            if (average != null && count > 0) {
-                                // Weight each interval by its sample count, not its duration.
-                                totalBpm += average.toDouble() * count
-                                sampleCount += count
-                            }
-                            readInterval(index + 1)
-                        }
-
-                        override fun onError(error: HealthConnectException) {
-                            callback(Result.failure(error))
-                        }
-                    },
-                )
-            } catch (error: RuntimeException) {
-                callback(Result.failure(error))
+        val ranges = workouts.mapValues { (_, intervals) ->
+            intervals.mapNotNull { interval ->
+                val end = interval.endedAt ?: return@mapNotNull null
+                val start = maxOf(interval.startedAt, earliest.toEpochMilli())
+                if (start < end) WorkoutInterval(start, end) else null
             }
         }
-        readInterval(0)
-    }
-
-    private fun readNearbySamples(
-        manager: HealthConnectManager,
-        ranges: List<Pair<Instant, Instant>>,
-        earliest: Instant,
-        callback: (Result<Double?>) -> Unit,
-    ) {
-        val average =
-            WorkoutHeartRateAverage(
-                ranges.map { (start, end) ->
-                    WorkoutInterval(start.toEpochMilli(), end.toEpochMilli())
-                }
+        val intervals = ranges.values.flatten()
+        if (intervals.isEmpty()) {
+            callback(Result.success(emptyMap()))
+            return
+        }
+        val samples =
+            ranges.filterValues { it.isNotEmpty() }.mapValues { WorkoutHeartRateSamples(it.value) }
+        val lookback =
+            Instant.ofEpochMilli(intervals.minOf { it.startedAt }).minus(1, ChronoUnit.DAYS)
+        val end =
+            Instant.ofEpochMilli(
+                intervals.maxOf { it.endedAt!! } + HEART_RATE_NEARBY_WINDOW_MILLIS + 1
             )
-        val end = ranges.maxOf { it.second }.plusMillis(HEART_RATE_NEARBY_WINDOW_MILLIS + 1)
+
+        fun finish(result: Result<Map<String, T>>) {
+            context.mainExecutor.execute { callback(result) }
+        }
         fun readPage(token: Long? = null) {
             try {
-                // Health Connect filters series by their start time. Older batches can contain
-                // samples beside this workout, so page through them and filter the samples.
+                // Health Connect filters series by start time. A much older batch may contain
+                // workout samples. Share one pass across all workouts in a history refresh.
                 val request =
                     ReadRecordsRequestUsingFilters.Builder(HeartRateRecord::class.java)
                         .setTimeRangeFilter(
@@ -120,7 +97,7 @@ class HealthConnectHeartRateReader(private val context: Context) {
                         .build()
                 manager.readRecords(
                     request,
-                    context.mainExecutor,
+                    executor,
                     object :
                         OutcomeReceiver<
                             ReadRecordsResponse<HeartRateRecord>,
@@ -128,29 +105,40 @@ class HealthConnectHeartRateReader(private val context: Context) {
                         > {
                         override fun onResult(result: ReadRecordsResponse<HeartRateRecord>) {
                             result.records.forEach { record ->
-                                record.samples.forEach { sample ->
-                                    if (!sample.time.isBefore(earliest)) {
-                                        average.add(
-                                            sample.time.toEpochMilli(),
-                                            sample.beatsPerMinute.toDouble(),
-                                        )
+                                val from = record.startTime.toEpochMilli()
+                                val to = record.endTime.toEpochMilli()
+                                samples.values.forEach { workout ->
+                                    if (workout.overlaps(from, to)) {
+                                        record.samples.forEach { sample ->
+                                            if (!sample.time.isBefore(earliest)) {
+                                                workout.add(sample)
+                                            }
+                                        }
                                     }
                                 }
                             }
-                            if (result.nextPageToken == -1L)
-                                callback(Result.success(average.average()))
+                            // Once each workout has readings, allow an extra day for batches
+                            // spanning midnight without scanning years of unrelated data.
+                            val covered =
+                                result.records.any { it.startTime < lookback } &&
+                                    samples.values.all { it.hasSamples }
+                            if (result.nextPageToken == -1L || covered)
+                                finish(Result.success(samples.mapValues { transform(it.value) }))
                             else readPage(result.nextPageToken)
                         }
 
                         override fun onError(error: HealthConnectException) {
-                            callback(Result.failure(error))
+                            finish(Result.failure(error))
                         }
                     },
                 )
             } catch (error: RuntimeException) {
-                callback(Result.failure(error))
+                finish(Result.failure(error))
             }
         }
         readPage()
     }
 }
+
+internal fun WorkoutHeartRateSamples.add(sample: HeartRateRecord.HeartRateSample) =
+    add(sample.time.toEpochMilli(), sample.beatsPerMinute.toDouble())
