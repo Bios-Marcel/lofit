@@ -159,6 +159,7 @@ data class WorkoutSession(
     var firstSetLoggedTime: Long? = null,
     var lastSetLoggedTime: Long? = null,
     var heartRateMillisByBpm: Map<Int, Long> = emptyMap(),
+    var heartRateProgress: HeartRateProgress? = null,
 ) {
     constructor(
         id: String = UUID.randomUUID().toString(),
@@ -438,6 +439,7 @@ data class AppData(
                 sourceRoutine = finishedWorkout.captureRoutineBaseline(),
                 averageHeartRateBpm = null,
                 heartRateMillisByBpm = emptyMap(),
+                heartRateProgress = null,
             )
             .also { activeWorkout = it }
     }

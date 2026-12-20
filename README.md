@@ -137,8 +137,10 @@ without an account.
   in Settings to show heart rate zones beside the calendar heart. Each number
   marks at least five minutes in that zone in one workout, including separate
   stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90% of estimated maximum
-  heart rate (220 minus age on the workout date). Use **Update health data** in
-  History for older workouts. An average alone cannot show time in a zone.
+  heart rate (220 minus age on the workout date). Lofit refreshes weight and
+  heart rate silently the first time you open the app each day. You can also
+  use **Update health data** in History. Both add readings newer than the last
+  saved workout sample and update averages and zone times for partial workouts.
   Access is optional and read-only.
 * **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
   and graphs, time weighted holds automatically and view average pull weight.

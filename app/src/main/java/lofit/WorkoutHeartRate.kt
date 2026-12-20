@@ -29,7 +29,62 @@ internal fun WorkoutSession.heartRateZones(day: LocalDate, birthDate: LocalDate?
     return (1..5).filter { totals[it] >= MIN_ZONE_MILLIS }
 }
 
-internal data class HeartRateSummary(val average: Double?, val millisByBpm: Map<Int, Long>)
+data class HeartRateProgress(
+    val lastTime: Long,
+    val lastBpm: Int,
+    val count: Long,
+    val totalBpm: Long,
+) {
+    val average: Double
+        get() = totalBpm.toDouble() / count
+}
+
+internal data class HeartRateSummary(
+    val average: Double?,
+    val millisByBpm: Map<Int, Long>,
+    val firstTime: Long?,
+    val progress: HeartRateProgress?,
+)
+
+internal fun WorkoutSession.appendHeartRates(summary: HeartRateSummary): Boolean {
+    val incoming = summary.progress
+    if (incoming == null) {
+        // Nearby estimates never advance the sample timestamp or replace a measurement.
+        if (averageHeartRateBpm != null || summary.average == null) return false
+        averageHeartRateBpm = summary.average
+        return true
+    }
+
+    val previous = heartRateProgress
+    if (previous == null) {
+        // LEGACY: Rebuild summaries without timestamps from available workout samples.
+        // Keep saved durations if Health Connect only has partial history left.
+        if (summary.millisByBpm.values.sum() < heartRateMillisByBpm.values.sum()) return false
+        heartRateMillisByBpm = summary.millisByBpm
+        heartRateProgress = incoming
+    } else {
+        val firstTime = requireNotNull(summary.firstTime)
+        if (firstTime <= previous.lastTime) return false
+        val totals = heartRateMillisByBpm.toMutableMap()
+        // The last reading was provisionally held until the interval ended or a minute passed.
+        val end = intervals.first { previous.lastTime in it.startedAt until it.endedAt!! }.endedAt!!
+        val heldUntil = minOf(end, previous.lastTime + MAX_SAMPLE_DURATION_MILLIS)
+        if (firstTime < heldUntil) {
+            totals[previous.lastBpm] = totals.getValue(previous.lastBpm) - (heldUntil - firstTime)
+        }
+        for ((bpm, millis) in summary.millisByBpm) {
+            totals[bpm] = totals.getOrDefault(bpm, 0L) + millis
+        }
+        heartRateMillisByBpm = totals
+        heartRateProgress =
+            incoming.copy(
+                count = previous.count + incoming.count,
+                totalBpm = previous.totalBpm + incoming.totalBpm,
+            )
+    }
+    averageHeartRateBpm = heartRateProgress!!.average
+    return true
+}
 
 internal data class HeartRateReading(val time: Long, val bpm: Int)
 
@@ -39,10 +94,7 @@ internal class WorkoutHeartRateSamples(intervals: List<WorkoutInterval>) {
     private val end = this.intervals.maxOfOrNull { it.endedAt!! }
     private val readings = this.intervals.map { TreeMap<Long, Int>() }
     val hasSamples: Boolean
-        get() = count > 0
-
-    private var totalBpm = 0.0
-    private var count = 0L
+        get() = readings.any { it.isNotEmpty() }
 
     private data class Sample(val time: Long, val bpm: Double)
 
@@ -57,8 +109,6 @@ internal class WorkoutHeartRateSamples(intervals: List<WorkoutInterval>) {
         when {
             index >= 0 -> {
                 readings[index][time] = bpm.roundToInt()
-                totalBpm += bpm
-                count++
             }
             time < start && time >= start - HEART_RATE_NEARBY_WINDOW_MILLIS -> {
                 if (before == null || time > before!!.time) before = Sample(time, bpm)
@@ -81,20 +131,28 @@ internal class WorkoutHeartRateSamples(intervals: List<WorkoutInterval>) {
 
     fun summary(): HeartRateSummary {
         val totals = mutableMapOf<Int, Long>()
-        intervals.forEachIndexed { index, interval ->
+        var firstTime: Long? = null
+        var last: HeartRateReading? = null
+        var totalBpm = 0L
+        var count = 0L
+        for ((index, interval) in intervals.withIndex()) {
             var next = interval.endedAt!!
             // Hold each reading until the next sample or interval end, limiting sensor gaps.
             for ((time, bpm) in readings[index].descendingMap()) {
+                if (firstTime == null || time < firstTime) firstTime = time
+                if (last == null || time > last.time) last = HeartRateReading(time, bpm)
+                totalBpm += bpm
+                count++
                 val duration = minOf(next - time, MAX_SAMPLE_DURATION_MILLIS)
                 totals[bpm] = totals.getOrDefault(bpm, 0L) + duration
                 next = time
             }
         }
-        return HeartRateSummary(average(), totals)
+        val progress = last?.let { HeartRateProgress(it.time, it.bpm, count, totalBpm) }
+        return HeartRateSummary(progress?.average ?: nearbyAverage(), totals, firstTime, progress)
     }
 
-    private fun average(): Double? {
-        if (count > 0) return totalBpm / count
+    private fun nearbyAverage(): Double? {
         val before = before ?: return after?.bpm
         val after = after ?: return before.bpm
         val sampleSpan = (after.time - before.time).toDouble()

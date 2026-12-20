@@ -6,11 +6,9 @@ internal class HistoryHealthUpdate(history: List<WorkoutSession>) {
             .filter { it.completedAt != null && !it.id.startsWith("demo-") }
             .sortedByDescending { it.completedAt }
 
-    // LEGACY: Heart rate backfill stops at the first already-saved average.
-    val heartRates = newestFirst.takeWhile { it.averageHeartRateBpm == null }
-    val missingZoneData =
-        newestFirst.drop(heartRates.size).filter {
-            it.heartRateMillisByBpm.isEmpty() && it.durationMillis() >= MIN_ZONE_MILLIS
-        }
+    val lastHeartRateTime = newestFirst.mapNotNull { it.heartRateProgress?.lastTime }.maxOrNull()
+    val heartRates = newestFirst.takeWhile {
+        lastHeartRateTime == null || it.completedAt!! > lastHeartRateTime
+    }
     val weights = newestFirst.takeWhile { it.bodyWeightKg == newestFirst.first().bodyWeightKg }
 }

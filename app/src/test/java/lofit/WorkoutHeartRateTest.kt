@@ -2,6 +2,7 @@ package lofit
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,30 +142,77 @@ class WorkoutHeartRateTest {
     }
 
     @Test
-    fun missingHeartRatesAreNewestFirstAndStopAtFirstSavedAverage() {
-        val oldest = workout(1)
-        val boundary = workout(2).apply { averageHeartRateBpm = 100.0 }
-        val newer = workout(3)
-        val newest = workout(4)
-        val pending = HistoryHealthUpdate(listOf(newer, oldest, newest, boundary)).heartRates
-        assertEquals(listOf(newest, newer), pending)
-        newest.averageHeartRateBpm = 120.0
-        assertEquals(listOf(newest, newer), pending)
-        assertTrue(HistoryHealthUpdate(listOf(oldest, boundary, newest)).heartRates.isEmpty())
+    fun latestReadingAcrossWorkoutsDeterminesCutoffEvenWhenNewerWorkoutsHaveAverages() {
+        val older = workout(100)
+        val boundary = workout(200).apply { appendHeartRates(summary(100L to 110)) }
+        val newer = workout(300).apply { appendHeartRates(summary(80L to 120)) }
+        val newest = workout(400).apply { averageHeartRateBpm = 130.0 }
+        val demo =
+            workout(500).copy(id = "demo-zones-2").apply {
+                appendHeartRates(summary(450L to 150))
+            }
+
+        val batch = HistoryHealthUpdate(listOf(newer, older, demo, newest, boundary))
+        assertEquals(100L, batch.lastHeartRateTime)
+        assertEquals(listOf(newest, newer, boundary), batch.heartRates)
+        assertTrue(demo !in batch.weights)
     }
 
     @Test
-    fun zoneBackfillIncludesOlderWorkoutsAndSkipsDemosAndAlreadyMeasuredWorkouts() {
-        val missing = workout(300_000)
+    fun legacyAveragesAndZoneTimesDoNotSetASampleCutoff() {
+        val older = workout(300_000)
         val measured = workout(400_000).apply { heartRateMillisByBpm = mapOf(130 to 400_000L) }
-        val boundary = workout(500_000).apply { averageHeartRateBpm = 120.0 }
-        val newer = workout(600_000)
-        val demo = workout(700_000).copy(id = "demo-zones-2", averageHeartRateBpm = 130.0)
-        val batch = HistoryHealthUpdate(listOf(missing, measured, boundary, newer, demo))
-        assertEquals(listOf(newer), batch.heartRates)
-        assertEquals(listOf(boundary, missing), batch.missingZoneData)
-        assertTrue(demo !in batch.weights)
+        val newer = workout(500_000).apply { averageHeartRateBpm = 120.0 }
+        val batch = HistoryHealthUpdate(listOf(older, measured, newer))
+        assertNull(batch.lastHeartRateTime)
+        assertEquals(listOf(newer, measured, older), batch.heartRates)
+        assertFalse(measured.appendHeartRates(measured.summary(5_000L to 140)))
+        assertEquals(mapOf(130 to 400_000L), measured.heartRateMillisByBpm)
     }
+
+    @Test
+    fun incrementalReadingsMatchSinglePassAcrossPausesDuplicatesAndSensorGaps() {
+        val workout =
+            WorkoutSession(
+                name = "Continued",
+                intervals =
+                    mutableListOf(WorkoutInterval(0, 60_000), WorkoutInterval(70_000, 240_000)),
+            )
+        val initial = arrayOf(40_000L to 160, 10_000L to 100, 10_000L to 100)
+        val next = arrayOf(50_000L to 130, 65_000L to 180, 75_000L to 140)
+        val last = arrayOf(180_000L to 155)
+        with(workout) {
+            assertTrue(appendHeartRates(summary(*initial)))
+            assertEquals(130.0, averageHeartRateBpm!!, 0.0)
+            assertTrue(appendHeartRates(summary(*next)))
+            assertFalse(appendHeartRates(summary(*next)))
+            assertTrue(appendHeartRates(summary(*last)))
+            val combined = summary(*initial, *next, *last)
+            assertEquals(combined.average, averageHeartRateBpm)
+            assertEquals(combined.progress, heartRateProgress)
+            assertEquals(combined.millisByBpm, heartRateMillisByBpm)
+        }
+    }
+
+    @Test
+    fun estimateDoesNotAdvanceCutoffAndIsReplacedByRealSamples() {
+        val workout = workout(60_000)
+        with(workout) {
+            assertTrue(appendHeartRates(summary(70_000L to 120)))
+            assertNull(heartRateProgress)
+            assertTrue(appendHeartRates(summary(50_000L to 150)))
+            assertFalse(appendHeartRates(summary(80_000L to 100)))
+            assertEquals(150.0, averageHeartRateBpm!!, 0.0)
+            assertEquals(50_000L, heartRateProgress!!.lastTime)
+        }
+    }
+
+    private fun WorkoutSession.summary(vararg readings: Pair<Long, Int>) =
+        WorkoutHeartRateSamples(intervals)
+            .apply {
+                readings.forEach { (time, bpm) -> add(time, bpm.toDouble()) }
+            }
+            .summary()
 
     @Test
     fun noSavedAverageChecksAllFinishedWorkoutsIncludingOlderPages() {
@@ -186,10 +234,11 @@ class WorkoutHeartRateTest {
                 completedAt = now,
                 averageHeartRateBpm = 110.0,
             )
-        finished.heartRateMillisByBpm = mapOf(110 to 60_000L)
+        finished.appendHeartRates(finished.summary(now - 60_000 to 110))
         val data = AppData(history = mutableListOf(finished))
         val resumed = data.resumeWorkout(finished.id, now + 1_000)!!
         assertNull(resumed.averageHeartRateBpm)
+        assertNull(resumed.heartRateProgress)
         assertTrue(resumed.heartRateMillisByBpm.isEmpty())
         resumed.finish(now + 60_000)
         assertEquals(2, resumed.intervals.size)

@@ -26,21 +26,23 @@ class HealthConnectHeartRateReader(private val context: Context) {
 
     internal fun readWorkouts(
         workouts: Map<String, List<WorkoutInterval>>,
+        afterTime: Long? = null,
         callback: (Result<Map<String, HeartRateSummary>>) -> Unit,
-    ) = read(workouts, WorkoutHeartRateSamples::summary, callback)
+    ) = read(workouts, afterTime, WorkoutHeartRateSamples::summary, callback)
 
     internal fun readWorkoutSamples(
         workout: WorkoutSession,
         callback: (Result<List<HeartRateReading>>) -> Unit,
     ) {
         val intervals = mapOf(workout.id to workout.intervals.toList())
-        read(intervals, WorkoutHeartRateSamples::workoutReadings) { result ->
+        read(intervals, null, WorkoutHeartRateSamples::workoutReadings) { result ->
             callback(result.map { it[workout.id].orEmpty() })
         }
     }
 
     private fun <T> read(
         workouts: Map<String, List<WorkoutInterval>>,
+        afterTime: Long?,
         transform: (WorkoutHeartRateSamples) -> T,
         callback: (Result<Map<String, T>>) -> Unit,
     ) {
@@ -68,8 +70,14 @@ class HealthConnectHeartRateReader(private val context: Context) {
         }
         val samples =
             ranges.filterValues { it.isNotEmpty() }.mapValues { WorkoutHeartRateSamples(it.value) }
+        // Series are filtered by start time. Include batches beginning the previous day,
+        // then apply the exact cutoff to each sample, including within a spanning batch.
+        val firstSample = afterTime?.let { Instant.ofEpochMilli(it).plusMillis(1) } ?: earliest
+        val sampleStart = maxOf(earliest, firstSample)
         val lookback =
-            Instant.ofEpochMilli(intervals.minOf { it.startedAt }).minus(1, ChronoUnit.DAYS)
+            maxOf(sampleStart, Instant.ofEpochMilli(intervals.minOf { it.startedAt }))
+                .minus(1, ChronoUnit.DAYS)
+        val recordStart = maxOf(earliest, sampleStart.minus(1, ChronoUnit.DAYS))
         val end =
             Instant.ofEpochMilli(
                 intervals.maxOf { it.endedAt!! } + HEART_RATE_NEARBY_WINDOW_MILLIS + 1
@@ -86,7 +94,7 @@ class HealthConnectHeartRateReader(private val context: Context) {
                     ReadRecordsRequestUsingFilters.Builder(HeartRateRecord::class.java)
                         .setTimeRangeFilter(
                             TimeInstantRangeFilter.Builder()
-                                .setStartTime(earliest)
+                                .setStartTime(recordStart)
                                 .setEndTime(end)
                                 .build()
                         )
@@ -110,7 +118,7 @@ class HealthConnectHeartRateReader(private val context: Context) {
                                 samples.values.forEach { workout ->
                                     if (workout.overlaps(from, to)) {
                                         record.samples.forEach { sample ->
-                                            if (!sample.time.isBefore(earliest)) {
+                                            if (!sample.time.isBefore(sampleStart)) {
                                                 workout.add(sample)
                                             }
                                         }

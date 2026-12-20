@@ -367,6 +367,17 @@ class LofitRepository(private val context: Context) {
             }
             put("bodyWeightKg", workout.bodyWeightKg?.let(::roundBodyWeight) ?: JSONObject.NULL)
             put("averageHeartRateBpm", workout.averageHeartRateBpm ?: JSONObject.NULL)
+            workout.heartRateProgress?.let {
+                put(
+                    "heartRateProgress",
+                    JSONObject().apply {
+                        put("lastTime", it.lastTime)
+                        put("lastBpm", it.lastBpm)
+                        put("count", it.count)
+                        put("totalBpm", it.totalBpm)
+                    },
+                )
+            }
             if (workout.heartRateMillisByBpm.isNotEmpty()) {
                 put(
                     "heartRateMillisByBpm",
@@ -651,6 +662,16 @@ class LofitRepository(private val context: Context) {
             bodyWeightKg =
                 if (value.isNull("bodyWeightKg")) null
                 else roundBodyWeight(value.getDouble("bodyWeightKg")),
+            // LEGACY: Older summaries have no sample timestamp or count.
+            heartRateProgress =
+                value.optJSONObject("heartRateProgress")?.let {
+                    HeartRateProgress(
+                        lastTime = it.getLong("lastTime"),
+                        lastBpm = it.getInt("lastBpm"),
+                        count = it.getLong("count"),
+                        totalBpm = it.getLong("totalBpm"),
+                    )
+                },
             // LEGACY: A saved average alone cannot tell us time spent in a zone.
             heartRateMillisByBpm =
                 value

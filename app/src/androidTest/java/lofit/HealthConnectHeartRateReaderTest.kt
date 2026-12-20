@@ -32,6 +32,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -49,10 +50,13 @@ class HealthConnectHeartRateReaderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val manager = context.getSystemService(HealthConnectManager::class.java)
+    private val healthSync = context.getSharedPreferences("health-sync", 0)
 
     @Before
     fun prepare() {
         context.clearRepositoryTestData()
+        // Keep manual refresh and read-only dialog tests independent of startup sync.
+        healthSync.edit().putString("lastUpdate", LocalDate.now().toString()).apply()
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = true
@@ -67,6 +71,60 @@ class HealthConnectHeartRateReaderTest {
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
             }
+    }
+
+    @Test
+    fun firstLaunchEachDayUpdatesWeightAndHeartRateAndAllowsManualRefresh() {
+        val start = Instant.ofEpochMilli(System.currentTimeMillis() - 3_600_000L)
+        LofitRepository(context).apply {
+            data.history.add(
+                WorkoutSession(
+                    name = "Morning",
+                    startedAt = start.toEpochMilli(),
+                    completedAt = start.plusSeconds(120).toEpochMilli(),
+                )
+            )
+            saveHistory()
+        }
+        healthSync.edit().clear().apply()
+        withRecords(
+            listOf(
+                record(start, listOf(10L to 100L)),
+                WeightRecord.Builder(Metadata.Builder().build(), start, Mass.fromGrams(72_000.0))
+                    .build(),
+            )
+        ) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                awaitAverage("Morning", 100.0)
+                openHistory(scenario)
+                awaitRequestFinished()
+                assertEquals(
+                    72.0,
+                    LofitRepository(context).data.history.single().bodyWeightKg!!,
+                    0.0,
+                )
+            }
+        }
+        withRecords(listOf(record(start.plusSeconds(30), listOf(0L to 140L)))) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                openHistory(scenario)
+                awaitRequestFinished()
+                assertEquals(
+                    100.0,
+                    LofitRepository(context).data.history.single().averageHeartRateBpm!!,
+                    0.0,
+                )
+                updateHistoryHealthData()
+                awaitRequestFinished()
+                awaitAverage("Morning", 120.0)
+            }
+        }
+        healthSync.edit().putString("lastUpdate", LocalDate.now().minusDays(1).toString()).apply()
+        withRecords(listOf(record(start.plusSeconds(60), listOf(0L to 150L)))) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                awaitAverage("Morning", 130.0)
+            }
+        }
     }
 
     @Test
@@ -142,7 +200,7 @@ class HealthConnectHeartRateReaderTest {
     }
 
     @Test
-    fun updateBackfillsTimePerRateForOlderWorkoutsAndPreservesSavedAverage() {
+    fun updateRebuildsLegacySummaryFromWorkoutSamples() {
         val start = Instant.ofEpochMilli(System.currentTimeMillis() - 3_600_000L)
         val day = start.atZone(ZoneId.systemDefault()).toLocalDate()
         LofitRepository(context).apply {
@@ -165,7 +223,7 @@ class HealthConnectHeartRateReaderTest {
                 updateHistoryHealthData()
                 awaitRequestFinished()
                 val saved = LofitRepository(context).data.history.single()
-                assertEquals(145.0, saved.averageHeartRateBpm!!, 0.0)
+                assertEquals(150.0, saved.averageHeartRateBpm!!, 0.0)
                 assertEquals(mapOf(130 to 300_000L, 170 to 300_000L), saved.heartRateMillisByBpm)
                 scenario.recreate()
                 if (YearMonth.from(day) != YearMonth.now()) {
@@ -178,14 +236,13 @@ class HealthConnectHeartRateReaderTest {
     }
 
     @Test
-    fun hindsightSkipsEmptyWorkoutsFillsNewDataAndStopsAtSavedBoundary() {
+    fun historyAppendsAfterLastSampleAndSkipsOlderWorkouts() {
         val start = Instant.now().minusSeconds(3_600)
-        fun workout(name: String, offset: Long, weight: Double, average: Double? = null) =
+        fun workout(name: String, offset: Long, weight: Double) =
             WorkoutSession(
                 name = name,
                 startedAt = start.plusSeconds(offset).toEpochMilli(),
                 completedAt = start.plusSeconds(offset + 60).toEpochMilli(),
-                averageHeartRateBpm = average,
                 bodyWeightKg = weight,
             )
         LofitRepository(context).apply {
@@ -193,7 +250,12 @@ class HealthConnectHeartRateReaderTest {
                 listOf(
                     workout("Oldest", -120, 50.0),
                     workout("Older", 0, 50.0),
-                    workout("Boundary", 120, 51.0, 90.0),
+                    workout("Boundary", 120, 51.0).apply {
+                        val samples = WorkoutHeartRateSamples(intervals)
+                        samples.add(start.plusSeconds(125).toEpochMilli(), 70.0)
+                        samples.add(start.plusSeconds(130).toEpochMilli(), 110.0)
+                        appendHeartRates(samples.summary())
+                    },
                     workout("Delayed one", 240, 51.0),
                     workout("Delayed two", 360, 51.0),
                     workout("Still missing", 900, 51.0),
@@ -223,14 +285,28 @@ class HealthConnectHeartRateReaderTest {
                 updateHistoryHealthData()
                 awaitRequestFinished()
                 val history = LofitRepository(context).data.history
+                val boundary = history.single { it.name == "Boundary" }
+                assertEquals(3L, boundary.heartRateProgress!!.count)
                 assertEquals(
-                    listOf(null, null, 90.0, 120.0, 120.0, null),
+                    start.plusSeconds(140).toEpochMilli(),
+                    boundary.heartRateProgress!!.lastTime,
+                )
+                assertEquals(
+                    mapOf(70 to 5000L, 110 to 10000L, 130 to 40000L),
+                    boundary.heartRateMillisByBpm,
+                )
+                assertEquals(
+                    listOf(null, null, 310.0 / 3, 120.0, 120.0, null),
                     history.map { it.averageHeartRateBpm },
                 )
                 assertEquals(
                     listOf(50.0, 50.0, 52.0, 52.0, 52.0, 52.0),
                     history.map { it.bodyWeightKg },
                 )
+                val saved = context.readRepositoryHistory().toString()
+                updateHistoryHealthData()
+                awaitRequestFinished()
+                assertEquals(saved, context.readRepositoryHistory().toString())
             }
         }
     }
