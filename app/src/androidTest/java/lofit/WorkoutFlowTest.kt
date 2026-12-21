@@ -3,6 +3,7 @@ package lofit
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -23,6 +24,7 @@ import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -1298,6 +1300,73 @@ class WorkoutFlowTest {
             assertEquals("Open workout", LofitRepository(context).data.activeWorkout?.name)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun planFiles_fromSeparateTasksKeepRoutineAndWorkoutAfterResumeAndSave() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val routine =
+            Routine(
+                name = "Imported routine",
+                exercises = mutableListOf(RoutineExercise(exerciseId = "bench-press")),
+            )
+        val share = WorkoutPlanFile.shareIntent(context, routine, DefaultData.exercises())
+        val uri = share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        val separateTask = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        val original =
+            instrumentation.startActivitySync(
+                Intent.makeMainActivity(ComponentName(context, MainActivity::class.java))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ) as MainActivity
+        try {
+            fun openFromSeparateTask(file: Intent, name: String) {
+                context.startActivity(
+                    file
+                        .setComponent(null)
+                        .setPackage(context.packageName)
+                        .addFlags(separateTask or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+                awaitWindowText(name)
+                instrumentation.runOnMainSync {
+                    assertEquals(Lifecycle.State.RESUMED, original.lifecycle.currentState)
+                }
+            }
+
+            fun switchAwayAndBack() {
+                val other =
+                    instrumentation.startActivitySync(
+                        Intent(context, HealthPrivacyActivity::class.java).addFlags(separateTask)
+                    )
+                instrumentation.runOnMainSync { other.finish() }
+            }
+
+            openFromSeparateTask(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, share.type),
+                routine.name,
+            )
+            onView(withText("Save routine")).inRoot(isDialog()).perform(click())
+            switchAwayAndBack()
+            awaitWindowText(routine.name)
+            onView(withText(routine.name)).check(matches(isDisplayed()))
+            assertEquals(routine.name, LofitRepository(context).data.routines.single().name)
+
+            val workoutName = "Imported workout"
+            openFromSeparateTask(workoutFileIntent(workoutName), workoutName)
+            onView(withText("Start with shared sets")).inRoot(isDialog()).perform(click())
+            switchAwayAndBack()
+            awaitWindowText(workoutName)
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+
+            val saved = LofitRepository(context).data
+            assertTrue(saved.onboardingComplete)
+            assertEquals(routine.name, saved.routines.single().name)
+            val workout = requireNotNull(saved.activeWorkout)
+            assertEquals(workoutName, workout.name)
+            assertEquals(1, workout.setCount())
+        } finally {
+            instrumentation.runOnMainSync { original.finish() }
         }
     }
 

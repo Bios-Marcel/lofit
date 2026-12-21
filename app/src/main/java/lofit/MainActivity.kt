@@ -381,7 +381,7 @@ class MainActivity : AppCompatActivity() {
     private val voiceDoneButtons = mutableMapOf<String, CheckBox>()
     private val workoutSetRows = mutableMapOf<String, View>()
     private val voiceTimerButtons = mutableMapOf<String, ImageButton>()
-    private var voiceResumed = false
+    private var activityResumed = false
     private var voicePermissionAsked = false
     private lateinit var workoutVoice: WorkoutVoiceRuntime
     private var voiceRevision = 0
@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
                 if (isDestroyed) return
                 if (
                     !restoringBackup &&
-                        (voiceResumed || WorkoutVoiceService.currentRuntime !== workoutVoice)
+                        (activityResumed || WorkoutVoiceService.currentRuntime !== workoutVoice)
                 ) {
                     updateWorkoutTimer()
                     updateHoldTimer()
@@ -727,7 +727,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        voiceResumed = true
+        activityResumed = true
         workoutVoice.foreground = true
         workoutVoice.failed = false
         workoutVoice.serviceFailed = false
@@ -746,7 +746,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         repository.flushPendingSave()
-        voiceResumed = false
+        activityResumed = false
         workoutVoice.foreground = false
         workoutVoice.foregroundTarget = null
         workoutVoice.onCommand = null
@@ -3789,11 +3789,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPendingImportedPlan() {
-        if (
-            !repository.data.onboardingComplete ||
-                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-        )
-            return
+        // A fast file read can finish before onPostResume, where Lifecycle may still be STARTED.
+        if (!repository.data.onboardingComplete || !activityResumed) return
         pendingImportedPlan?.let { plan ->
             pendingImportedPlan = null
             if (plan.isRoutine) previewRoutine(plan) else previewTogetherWorkout(plan)
@@ -4964,7 +4961,7 @@ class MainActivity : AppCompatActivity() {
 
     internal fun visibleWorkoutVoiceTarget(): WorkoutVoiceTarget? {
         if (
-            !voiceResumed ||
+            !activityResumed ||
                 !workoutVoice.session.enabled ||
                 !::content.isInitialized ||
                 !window.decorView.hasWindowFocus() ||
@@ -5017,7 +5014,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTimerVoice() {
-        if (isDestroyed || !voiceResumed || !::workoutVoice.isInitialized) return
+        if (isDestroyed || !activityResumed || !::workoutVoice.isInitialized) return
         if (
             repository.data.activeWorkout?.completedAt != null ||
                 repository.data.activeWorkout == null
