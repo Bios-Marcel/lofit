@@ -16,6 +16,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.swipeUp
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +25,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -185,6 +187,31 @@ class LockedWorkoutVoiceTest {
         await { power.isInteractive && keyguard.isKeyguardLocked }
     }
 
+    private fun assertLockedRest(active: Boolean) {
+        onView(withContentDescription("Rest timer overlay")).check(doesNotExist())
+        onView(withText("Rest")).check(matches(isDisplayed()))
+        if (!active) onView(withText("00s")).check(matches(isDisplayed()))
+        for (label in listOf("−15s", "+15s", "Skip")) {
+            onView(withText(label))
+                .check(matches(isDisplayed()))
+                .check(matches(if (active || label == "+15s") isEnabled() else not(isEnabled())))
+                .check { view, _ ->
+                    assertTrue(view.height >= (68 * view.resources.displayMetrics.density).toInt())
+                }
+        }
+    }
+
+    private fun lockedControlPositions(): List<Int> {
+        onView(withText("+15s")).perform(waitForStableLayout())
+        return listOf("Rest", "−15s", "+15s", "Skip", "Open workout").map { label ->
+            val position = IntArray(2)
+            onView(withText(label)).check(matches(isCompletelyDisplayed())).check { view, _ ->
+                view.getLocationOnScreen(position)
+            }
+            position[1]
+        }
+    }
+
     @Test
     fun lockedNotificationOpensControlsAfterWorkoutActivityCloses() = withSwipeLock {
         ActivityScenario.launch(MainActivity::class.java).use { ready() }
@@ -193,7 +220,7 @@ class LockedWorkoutVoiceTest {
         val notification = manager.activeNotifications.single { it.id == 1 }.notification
         notification.contentIntent.send()
         onView(withText("Complete Set")).perform(click())
-        onView(withText("Skip")).check(matches(isDisplayed()))
+        assertLockedRest(active = true)
         assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
         assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
         onView(withText("Skip")).perform(click())
@@ -201,7 +228,11 @@ class LockedWorkoutVoiceTest {
         onView(withText("Skip")).perform(click())
         onView(withText("All sets done")).check(matches(isDisplayed()))
         onView(withText("Complete Set")).check(matches(withEffectiveVisibility(Visibility.GONE)))
-        onView(withText("Skip")).check(matches(withEffectiveVisibility(Visibility.GONE)))
+        assertLockedRest(active = false)
+        onView(withText("+15s")).perform(click())
+        assertLockedRest(active = true)
+        onView(withText("Skip")).perform(click())
+        assertLockedRest(active = false)
         onView(withText("Open workout")).perform(click())
         await { !background() }
         onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
@@ -218,6 +249,15 @@ class LockedWorkoutVoiceTest {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
             sleepAndWakeLocked()
             onView(withText("Set 1 of 2")).check(matches(isDisplayed()))
+            assertLockedRest(active = false)
+            val positions = lockedControlPositions()
+            onView(withText("+15s")).perform(click())
+            assertLockedRest(active = true)
+            assertEquals(positions, lockedControlPositions())
+            onView(withText("−15s")).perform(click())
+            assertLockedRest(active = false)
+            assertEquals(positions, lockedControlPositions())
+            assertEquals(0, LofitRepository(context).data.activeWorkout!!.setCount())
             onView(withContentDescription("Set 1 weight"))
                 .perform(
                     // The notification shade can still intercept taps as the screen wakes.
@@ -229,6 +269,8 @@ class LockedWorkoutVoiceTest {
                     replaceText("52.5"),
                 )
             onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("10"))
+            onView(withText("+15s")).check(matches(isCompletelyDisplayed()))
+            onView(withText("Open workout")).check(matches(isCompletelyDisplayed()))
             onView(withText("Complete Set")).perform(scrollTo(), click())
             val stored = LofitRepository(context).data.activeWorkout!!.exercises.single()
             assertEquals(52.5, stored.sets.single().weightKg, 0.0)
@@ -250,6 +292,7 @@ class LockedWorkoutVoiceTest {
             assertEquals(original, deadline())
             onView(withText("Skip")).perform(click())
             assertEquals(0L, deadline())
+            assertLockedRest(active = false)
             assertTrue(keyguard.isKeyguardLocked)
             onView(withText("Complete Set")).check(matches(isDisplayed()))
             onView(withText("Open workout")).perform(click())
@@ -353,8 +396,7 @@ class LockedWorkoutVoiceTest {
             wake()
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Set 1 weight")).check(matches(withText("50")))
-            onView(withContentDescription("Rest timer overlay"))
-                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            assertRestTimer(active = false)
         }
     }
 

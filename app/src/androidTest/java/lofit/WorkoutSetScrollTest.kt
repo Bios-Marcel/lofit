@@ -248,7 +248,7 @@ class WorkoutSetScrollTest {
             row(10).perform(position(1f))
             row(11).check(matches(isCompletelyDisplayed()))
             done(10).perform(click())
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             assertNextVisible()
         }
     }

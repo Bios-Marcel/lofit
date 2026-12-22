@@ -244,20 +244,30 @@ class WorkoutVoiceService : Service() {
         setId: String?,
         restEndsAt: Long?,
     ) {
-        if (closed || runtime.repository.data.activeWorkout?.id != workoutId) return
+        val workout = runtime.repository.data.activeWorkout ?: return
+        if (closed || workout.id != workoutId || workout.completedAt != null) return
         val session = runtime.session
-        val target = session.backgroundTarget(includeManual = true) ?: return
-        if (target.restEndsAt != restEndsAt) return
-        if (control == WorkoutControl.COMPLETE) {
-            if (restEndsAt != null || setId == null || target.done?.setId != setId) return
-            applyBackground(VoiceCommand.DONE, target)
-        } else {
-            if (restEndsAt == null) return
-            if (control == WorkoutControl.SKIP) {
+        val target = session.backgroundTarget(includeManual = true)
+        if (target?.restEndsAt != restEndsAt) return
+        when (control) {
+            WorkoutControl.COMPLETE -> {
+                if (restEndsAt != null || setId == null || target?.done?.setId != setId) return
+                applyBackground(VoiceCommand.DONE, target)
+            }
+            WorkoutControl.SKIP -> {
+                if (restEndsAt == null || target == null) return
                 applyBackground(VoiceCommand.SKIP, target)
-            } else {
-                val adjustment = if (control == WorkoutControl.ADD) 15_000L else -15_000L
-                session.restEndsAt = maxOf(SystemClock.elapsedRealtime(), restEndsAt + adjustment)
+            }
+            WorkoutControl.ADD,
+            WorkoutControl.SUBTRACT -> {
+                if (control == WorkoutControl.ADD) {
+                    // The lock screen can start a rest even after the last set.
+                    if (restEndsAt == null && target?.done?.setId != setId) return
+                    session.addRest()
+                } else {
+                    if (restEndsAt == null) return
+                    session.restEndsAt = maxOf(SystemClock.elapsedRealtime(), restEndsAt - 15_000L)
+                }
                 runtime.revision++
                 runtime.onChanged?.invoke()
             }

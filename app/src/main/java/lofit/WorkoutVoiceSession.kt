@@ -152,6 +152,10 @@ internal class WorkoutVoiceSession(
         restEndsAt = if (seconds > 0) now() + seconds * 1000L else 0L
     }
 
+    fun addRest() {
+        restEndsAt = maxOf(now(), restEndsAt) + 15_000L
+    }
+
     /** Ends a rest and resumes an eligible cardio chain, including when rest is skipped. */
     fun finishRest(): Boolean {
         val pending = pendingCardio

@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Chronometer
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -79,12 +78,14 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
             }
         val timerLabel = ui.metaText("").apply { gravity = Gravity.CENTER }
-        val timer =
+        fun largeTimer() =
             ui.titleText("").apply {
                 gravity = Gravity.CENTER
                 textSize = 54f
                 setTextColor(ui.color(R.color.coral))
             }
+        val holdTimer = largeTimer()
+        val restTimer = largeTimer()
         val elapsed =
             Chronometer(this).apply {
                 base = SystemClock.elapsedRealtime() - workout.durationMillis()
@@ -94,55 +95,77 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 start()
             }
         val editor = LockedSetEditor(this, ui, service, workout.id)
-        val buttons =
-            WorkoutControl.entries.associateWith { control ->
-                val secondary = control == WorkoutControl.SUBTRACT || control == WorkoutControl.ADD
-                ui.actionButton(control.label, secondary = secondary) {
-                        val shown = service.lockScreenState.value ?: return@actionButton
-                        if (control == WorkoutControl.COMPLETE && !editor.canComplete(shown.setId))
-                            return@actionButton
-                        service.handleControl(
-                            control,
-                            shown.workoutId,
-                            shown.setId,
-                            shown.restEndsAt,
-                        )
-                    }
-                    .apply {
-                        minHeight = ui.dp(68)
-                        textSize = 18f
-                    }
-            }
-        val actions = ui.horizontalActions(*buttons.values.toTypedArray())
+        fun controlButton(control: WorkoutControl, secondary: Boolean = false) =
+            ui.actionButton(control.label, secondary = secondary) {
+                    val shown = service.lockScreenState.value ?: return@actionButton
+                    if (control == WorkoutControl.COMPLETE && !editor.canComplete(shown.setId))
+                        return@actionButton
+                    service.handleControl(control, shown.workoutId, shown.setId, shown.restEndsAt)
+                }
+                .apply {
+                    minHeight = ui.dp(68)
+                    textSize = 18f
+                }
+        val complete = controlButton(WorkoutControl.COMPLETE)
+        val subtract = controlButton(WorkoutControl.SUBTRACT, secondary = true)
+        val add = controlButton(WorkoutControl.ADD, secondary = true)
+        val skip = controlButton(WorkoutControl.SKIP)
         page = ui.page { body ->
-            body.gravity = Gravity.CENTER
-            body.addView(exercise)
-            body.addView(details)
-            body.addView(editor)
+            val info =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    addView(exercise)
+                    addView(details)
+                    addView(editor)
+                    addView(
+                        timerLabel,
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(30) },
+                    )
+                    addView(holdTimer)
+                    addView(elapsed)
+                }
+            // Let the workout details take spare height so the rest timer stays by its buttons.
+            body.addView(info, LinearLayout.LayoutParams(-1, -2, 1f))
             body.addView(
-                timerLabel,
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(30) },
+                complete,
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(24) },
             )
-            body.addView(timer)
-            body.addView(elapsed)
-            body.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(24) })
             body.addView(
-                ui.smallButton("Open workout") {
-                    if (!keyguard.isKeyguardLocked) leaveControls()
-                    else
-                        keyguard.requestDismissKeyguard(
-                            this,
-                            object : KeyguardManager.KeyguardDismissCallback() {
-                                override fun onDismissSucceeded() {
-                                    leaveControls()
-                                }
-                            },
-                        )
-                },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(16) },
+                ui.metaText("Rest").apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(24) },
             )
+            body.addView(restTimer)
         }
-        setInsetContent(FrameLayout(this).apply { addView(page) }, includeIme = true)
+        val footer =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(20))
+                addView(ui.horizontalActions(subtract, add, skip))
+                addView(
+                    ui.smallButton("Open workout") {
+                        if (!keyguard.isKeyguardLocked) leaveControls()
+                        else
+                            keyguard.requestDismissKeyguard(
+                                this@WorkoutLockActivity,
+                                object : KeyguardManager.KeyguardDismissCallback() {
+                                    override fun onDismissSucceeded() {
+                                        leaveControls()
+                                    }
+                                },
+                            )
+                    },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(16) },
+                )
+            }
+        setInsetContent(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(footer, LinearLayout.LayoutParams(-1, -2))
+            },
+            includeIme = true,
+        )
         service.lockScreenState.observe(this) { state ->
             if (
                 state == null || state.workoutId != workout.id || !state.lockScreenControlsEnabled
@@ -153,18 +176,16 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             exercise.text = state.title
             editor.bind(state)
             details.text = if (editor.isVisible) state.setLabel else state.setText
-            timerLabel.text =
-                when {
-                    state.rest != null -> "Rest"
-                    state.hold != null -> "Hold"
-                    else -> "Workout"
-                }
-            timer.text = state.rest ?: state.hold
-            timer.isVisible = timer.text.isNotEmpty()
-            elapsed.isVisible = !timer.isVisible
-            val available = state.controls
-            actions.isVisible = available.isNotEmpty()
-            buttons.forEach { (control, button) -> button.isVisible = control in available }
+            val resting = state.rest != null
+            timerLabel.isVisible = !resting
+            timerLabel.text = if (state.hold != null) "Hold" else "Workout"
+            holdTimer.text = state.hold
+            holdTimer.isVisible = !resting && state.hold != null
+            elapsed.isVisible = !resting && state.hold == null
+            complete.isVisible = WorkoutControl.COMPLETE in state.controls
+            restTimer.text = state.rest ?: formatRestTime(0, showSecondsUnit = true)
+            subtract.isEnabled = resting
+            skip.isEnabled = resting
         }
     }
 

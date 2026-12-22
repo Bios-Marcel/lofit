@@ -44,8 +44,13 @@ internal class PlannedSetViews(
                         .apply {
                             marginStart = inset
                             marginEnd = inset
+                            topMargin = ui.dp(8)
                         }
             }
+
+    fun updateSetBackground(row: View, completed: Boolean) {
+        row.setBackgroundResource(if (completed) R.color.done_green else 0)
+    }
 
     fun plannedSetEditor(
         exercise: Exercise,
@@ -77,7 +82,7 @@ internal class PlannedSetViews(
             else ui.formatInteger(plannedSet.reps)
         return LinearLayout(activityContext).apply {
             orientation = LinearLayout.VERTICAL
-            if (completed) background = ui.roundedBackground(R.color.done_green)
+            updateSetBackground(this, completed)
             val setNumber =
                 if (readOnly)
                     readOnlySetField(

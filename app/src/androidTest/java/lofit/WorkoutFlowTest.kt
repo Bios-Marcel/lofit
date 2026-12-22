@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.SystemClock
 import android.text.InputType
@@ -1782,6 +1783,7 @@ class WorkoutFlowTest {
         }
         onView(withText("Add set")).perform(scrollTo(), click())
         assertWorkoutTotals("0/1 sets · 0 kg volume")
+        var rowBottom = 0
         onView(withContentDescription("Set 1 row")).check { view, _ ->
             var ancestor = view.parent
             while (ancestor !is MaterialCardView) ancestor = ancestor.parent
@@ -1791,6 +1793,12 @@ class WorkoutFlowTest {
             ancestor.getLocationOnScreen(cardLocation)
             assertEquals(cardLocation[0], rowLocation[0])
             assertEquals(cardLocation[0] + ancestor.width, rowLocation[0] + view.width)
+            rowBottom = rowLocation[1] + view.height
+        }
+        onView(withText("Add set")).check { button, _ ->
+            val location = IntArray(2)
+            button.getLocationOnScreen(location)
+            assertTrue("Add set needs a gap below the last row", location[1] > rowBottom)
         }
         onView(withContentDescription("Set 1 weight"))
             .perform(click(), replaceText("7"), closeSoftKeyboard())
@@ -1837,6 +1845,10 @@ class WorkoutFlowTest {
         onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("10"))
         onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
         onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
+        onView(withContentDescription("Set 1 row")).check { view, _ ->
+            val background = (view.parent as View).background as ColorDrawable
+            assertEquals(view.context.getColor(R.color.done_green), background.color)
+        }
         val active = LofitRepository(instrumentation.targetContext).data.activeWorkout!!
         val setTime = active.exercises.single().sets.single().completedAt
         assertEquals(setTime, active.firstSetLoggedTime)
@@ -1876,7 +1888,7 @@ class WorkoutFlowTest {
                 .contains("Rest")
         )
         assertEquals(0, skippedNotification.actions?.size ?: 0)
-        onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+        assertRestTimer(active = false)
         onView(withText("Add set")).perform(scrollTo(), click())
         onView(withContentDescription("Set 2 weight")).check(matches(withText("20")))
         onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("10")))
@@ -4124,8 +4136,7 @@ class WorkoutFlowTest {
                         )
                     )
                     .perform(scrollTo(), click())
-                onView(withContentDescription("Rest timer overlay"))
-                    .check(matches(if (index % 2 == 0) not(isDisplayed()) else isDisplayed()))
+                assertRestTimer(active = index % 2 == 1)
             }
             onView(withText("Skip")).perform(click())
             onView(withContentDescription("Options for ${movement.name}"))
@@ -4133,7 +4144,7 @@ class WorkoutFlowTest {
             onView(withText("Pause every second set")).perform(click())
             onView(allOf(withContentDescription("Set 3 done"), isDescendantOfA(pairedCard)))
                 .perform(scrollTo(), click(), click())
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             assertFalse(
                 LofitRepository(context)
                     .data
@@ -4201,14 +4212,49 @@ class WorkoutFlowTest {
                 onView(withText("+15")).perform(click())
                 assertKeyboardVisible(true)
                 onView(withText("Skip")).perform(click())
-                onView(withContentDescription("Rest timer overlay"))
-                    .check(matches(not(isDisplayed())))
+                assertRestTimer(active = false)
             }
         }
     }
 
     @Test
-    fun restTimer_reachingEndHidesOverlay() {
+    fun restTimer_canStartFromIdleAndOnlyShowsActiveRestInExercisePicker() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.activeWorkout = WorkoutSession(name = "Manual rest")
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            assertRestTimer(active = false)
+            onView(withContentDescription("Rest timer overlay")).check { bar, _ ->
+                val parent = bar.parent as ViewGroup
+                assertEquals(0, bar.left)
+                assertEquals(parent.width, bar.right)
+                assertEquals(parent.height - parent.paddingBottom, bar.bottom)
+            }
+            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+            pressBack()
+            onView(withText("+15")).perform(click())
+            assertRestTimer(active = true)
+            onView(withText("+15")).perform(click())
+            onView(withText("−15")).perform(click())
+            assertRestTimer(active = true)
+            onView(withText("−15")).perform(click())
+            assertRestTimer(active = false)
+
+            onView(withText("+15")).perform(click())
+            onView(withText("Add exercise")).perform(scrollTo(), click())
+            assertRestTimer(active = true)
+            onView(withText("Skip")).perform(click())
+            onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+            pressBack()
+            assertRestTimer(active = false)
+        }
+    }
+
+    @Test
+    fun restTimer_reachingEndReturnsToIdle() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         LofitRepository(context).apply {
@@ -4232,10 +4278,9 @@ class WorkoutFlowTest {
             )
 
         onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
-        onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
-        onView(withContentDescription("Rest timer overlay"))
-            .perform(waitUntilMatches(not(isDisplayed())))
-        onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+        assertRestTimer(active = true)
+        onView(withText("Skip")).perform(waitUntilMatches(not(isEnabled())))
+        assertRestTimer(active = false)
         onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
         instrumentation.runOnMainSync { activity.finish() }
     }
@@ -4381,9 +4426,9 @@ class WorkoutFlowTest {
                 ?.sets
                 ?.single()
         assert(savedSet != null && savedSet.holdSeconds >= 1)
-        onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+        assertRestTimer(active = true)
         onView(withContentDescription("Start set 1 hold")).perform(click())
-        onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+        assertRestTimer(active = false)
         onView(withContentDescription("Stop set 1 hold")).perform(click())
     }
 

@@ -93,10 +93,10 @@ class SupersetFlowTest {
             assertEquals(items.first().superset, items.last().superset)
             assertEquals(listOf(6, 6, 6), items.last().plannedSets.map { it.reps })
             done("Bench press", 1)
-            onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+            assertRestTimer(active = false)
             scenario.recreate()
             done("Pull-up", 1)
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             onView(withContentDescription("Round 2")).check(matches(isSelected()))
             onView(withText("Skip")).perform(click())
             done("Bench press", 2)
@@ -166,7 +166,7 @@ class SupersetFlowTest {
                         hasDescendant(allOf(withContentDescription("Round 2"), isSelected()))
                     )
                 )
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             assertEquals(2, LofitRepository(context).data.activeWorkout!!.setCount())
         }
     }

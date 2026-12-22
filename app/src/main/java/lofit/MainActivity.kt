@@ -344,9 +344,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: LinearLayout
     private lateinit var drawerLayout: DrawerLayout
     private val drawerMenuItems = mutableMapOf<Screen, MaterialButton>()
-    private lateinit var restBar: LinearLayout
+    private lateinit var restBar: RestBar
     private lateinit var historyPager: LinearLayout
-    private lateinit var restTimeText: TextView
     private var currentScreen = Screen.HOME
     private var historyPage = 0
     private var route: Route = Route.Root
@@ -565,6 +564,12 @@ class MainActivity : AppCompatActivity() {
                         (activityResumed || WorkoutVoiceService.currentRuntime !== workoutVoice)
                 ) {
                     updateWorkoutTimer()
+                    if (
+                        repository.data.activeWorkout != null &&
+                            WorkoutVoiceService.currentRuntime !== workoutVoice
+                    ) {
+                        updateWorkoutNotification()
+                    }
                     updateHoldTimer()
                     updateTimerVoice()
                 }
@@ -932,19 +937,12 @@ class MainActivity : AppCompatActivity() {
                     bottomMargin = ui.dp(8)
                 },
         )
-        restBar = createRestBar()
-        root.addView(
-            restBar,
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply {
-                    marginStart = ui.dp(14)
-                    marginEnd = ui.dp(14)
-                    bottomMargin = ui.dp(8)
-                },
-        )
+        restBar =
+            RestBar(this, ui, ::subtractRest, ::addRest, ::skipRest).apply {
+                setOnClickListener { openActiveWorkout() }
+                visibility = View.GONE
+            }
+        root.addView(restBar)
         drawerLayout.addView(
             root,
             DrawerLayout.LayoutParams(
@@ -1108,7 +1106,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (repository.data.activeWorkout == null) {
             restEndsAt = 0L
-            if (::restBar.isInitialized) restBar.visibility = View.GONE
             clearActiveHold()
         }
         WindowCompat.getInsetsController(window, root).hide(WindowInsetsCompat.Type.ime())
@@ -1162,6 +1159,7 @@ class MainActivity : AppCompatActivity() {
                 is Route.Confirm -> confirmationScreen(activeRoute)
             }
         content.addView(view)
+        updateWorkoutTimer()
         craneScaleScreens.startLive()
         updateWorkoutScaleScan()
         if (focusExerciseId != null && view is ScrollView) {
@@ -1544,7 +1542,6 @@ class MainActivity : AppCompatActivity() {
                     updateWorkoutNotification(force = true)
                 },
             ) { body ->
-                updateWorkoutTimer()
                 body.addView(
                     LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -2186,8 +2183,7 @@ class MainActivity : AppCompatActivity() {
                             item.sets.remove(removedSet)
                         }
                     }
-                    setRow.background =
-                        if (checked) ui.roundedBackground(R.color.done_green) else null
+                    setViews.updateSetBackground(setRow, checked)
                     saveChanges()
                     refreshSets()
                     if (!editingHistory) {
@@ -4799,52 +4795,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateWorkoutTimer() {
-        val workout = repository.data.activeWorkout
-        if (workout == null) {
-            restEndsAt = 0L
-            updateRestBar()
-            return
-        }
+        updateRestBar()
+        val workout = repository.data.activeWorkout ?: return
         val elapsed = (workout.durationMillis() / 1_000).toInt()
         val label = formatWorkoutTime(elapsed)
         timerText?.let { if (it.text.toString() != label) it.text = label }
-        updateRestBar()
-        // The tick refreshes voice once, after both workout and hold timers have advanced.
-        if (WorkoutVoiceService.currentRuntime !== workoutVoice) updateWorkoutNotification()
     }
-
-    private fun createRestBar(): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(14), ui.dp(8), ui.dp(10), ui.dp(8))
-            background = ui.roundedBackground(R.color.coral_dark, R.dimen.lofit_corner_card)
-            contentDescription = "Rest timer overlay"
-            setOnClickListener { openActiveWorkout() }
-            visibility = View.GONE
-            restTimeText =
-                TextView(this@MainActivity).apply {
-                    textSize = 18f
-                    setTextColor(ui.color(R.color.cream))
-                    setTypeface(typeface, Typeface.BOLD)
-                }
-            addView(
-                restTimeText,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            addView(
-                ui.smallButton("−15", ::subtractRest),
-                LinearLayout.LayoutParams(ui.dp(56), ui.dp(48)),
-            )
-            addView(
-                ui.smallButton("+15", ::addRest),
-                LinearLayout.LayoutParams(ui.dp(56), ui.dp(48)).apply { marginStart = ui.dp(6) },
-            )
-            addView(
-                ui.smallButton("Skip", ::skipRest),
-                LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)).apply { marginStart = ui.dp(6) },
-            )
-        }
 
     private fun subtractRest() {
         if (restEndsAt <= 0L) return
@@ -4855,8 +4811,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addRest() {
-        if (restEndsAt <= 0L) return
-        restEndsAt += 15_000L
+        if (repository.data.activeWorkout == null) return
+        workoutVoice.session.addRest()
         updateRestBar()
         updateWorkoutNotification(force = true)
         updateTimerVoice()
@@ -4883,21 +4839,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateRestBar() {
         if (!::restBar.isInitialized) return
-        if (repository.data.activeWorkout == null) restEndsAt = 0L
-        if (restEndsAt <= 0L) {
-            restBar.visibility = View.GONE
-            return
-        }
-        val remaining = ((restEndsAt - SystemClock.elapsedRealtime() + 999L) / 1_000L).toInt()
-        if (remaining <= 0) {
+        val hasWorkout = repository.data.activeWorkout != null
+        if (!hasWorkout) restEndsAt = 0L
+        val now = SystemClock.elapsedRealtime()
+        if (restEndsAt > 0L && restEndsAt <= now) {
             finishRest()
-            restBar.visibility = View.GONE
             playCue()
             updateWorkoutNotification(force = true)
+        }
+        val resting = restEndsAt > now
+        val onWorkout = hasWorkout && currentScreen == Screen.WORKOUT && route == Route.Root
+        if (!resting && !onWorkout) {
+            restBar.visibility = View.GONE
             return
         }
-        val label = "Rest ${formatRestTime(remaining)}"
-        if (restTimeText.text.toString() != label) restTimeText.text = label
+        restBar.isClickable = !onWorkout
+        restBar.bind(
+            if (resting) formatRestTime(((restEndsAt - now + 999L) / 1_000L).toInt()) else null
+        )
         restBar.visibility = View.VISIBLE
     }
 

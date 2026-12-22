@@ -32,6 +32,23 @@ class WorkoutVoiceSessionTest {
     private val session = WorkoutVoiceSession({ data }, { saves++ }, { now })
 
     @Test
+    fun manualRestStartsAndExtendsWithoutAPendingSet() {
+        data.activeWorkout!!.exercises.clear()
+        assertNull(session.backgroundTarget())
+        session.addRest()
+        assertEquals(16_000L, session.backgroundTarget()!!.restEndsAt)
+        now += 5_000
+        session.addRest()
+        assertEquals(31_000L, session.restEndsAt)
+        now = 32_000L
+        session.addRest()
+        assertEquals(47_000L, session.restEndsAt)
+        now = 47_000L
+        assertTrue(session.tick())
+        assertNull(session.backgroundTarget())
+    }
+
+    @Test
     fun onlyCurrentUnloggedSetCanBeEditedEvenWithoutVoice() {
         val workout = data.activeWorkout!!
         workout.voiceCommandsEnabled = false

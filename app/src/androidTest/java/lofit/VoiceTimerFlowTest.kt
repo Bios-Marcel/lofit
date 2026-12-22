@@ -109,17 +109,16 @@ class VoiceTimerFlowTest {
             command(scenario, VoiceCommand.DONE)
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Set 2 done")).check(matches(isNotChecked()))
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             scenario.onActivity { it.onWorkoutVoiceCommand(VoiceCommand.DONE, oldTarget) }
             assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
             lateinit var oldRest: WorkoutVoiceTarget
             scenario.onActivity { oldRest = it.visibleWorkoutVoiceTarget()!! }
             command(scenario, VoiceCommand.SKIP)
-            onView(withContentDescription("Rest timer overlay"))
-                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            assertRestTimer(active = false)
             command(scenario, VoiceCommand.DONE)
             scenario.onActivity { it.onWorkoutVoiceCommand(VoiceCommand.SKIP, oldRest) }
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             awaitMicrophone(true)
             command(scenario, VoiceCommand.SKIP)
             awaitMicrophone(false)
@@ -139,7 +138,7 @@ class VoiceTimerFlowTest {
             val saved = LofitRepository(context).data.activeWorkout!!.exercises.single()
             assertTrue(saved.plannedSets[0].actualHoldSeconds!! >= 1)
             assertEquals(1, saved.sets.size)
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
         }
     }
 
@@ -158,7 +157,7 @@ class VoiceTimerFlowTest {
             }
             scenario.moveToState(Lifecycle.State.RESUMED)
             onView(withContentDescription("Set 2 done")).check(matches(isNotChecked()))
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
         }
     }

@@ -444,7 +444,7 @@ class LiveWorkoutMeasurementFlowTest {
             }
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Set 1 weight")).check(matches(withText("21.75")))
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             val workout = LofitRepository(context).data.activeWorkout!!
             val saved = workout.exercises.single().sets.single()
             assertEquals(saved.completedAt, workout.firstSetLoggedTime)
@@ -544,7 +544,7 @@ class LiveWorkoutMeasurementFlowTest {
                 .perform(waitUntilMatches(withText("99")))
                 .check(matches(not(isEnabled())))
             onView(withContentDescription("Set 1 done")).check(matches(not(isChecked())))
-            onView(withContentDescription("Rest timer overlay")).check(matches(not(isDisplayed())))
+            assertRestTimer(active = false)
             scenario.onActivity {
                 scaleTimeMillis += 1_000
                 scanner.reading(selected, 2.0)
@@ -556,7 +556,7 @@ class LiveWorkoutMeasurementFlowTest {
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Set 1 Active time")).check(matches(isEnabled()))
             onView(withContentDescription("Set 1 weight")).check(matches(withText("50")))
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             val logged =
                 LofitRepository(context).data.activeWorkout!!.exercises.single().sets.single()
             assertEquals(SetType.FAILURE, logged.type)
@@ -589,7 +589,7 @@ class LiveWorkoutMeasurementFlowTest {
                 .check(matches(isEnabled()))
                 .perform(scrollTo(), click())
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
-            onView(withContentDescription("Rest timer overlay")).check(matches(isDisplayed()))
+            assertRestTimer(active = true)
             val logged =
                 LofitRepository(context).data.activeWorkout!!.exercises.single().sets.single()
             assertEquals(50.0, logged.weightKg, 0.0)
