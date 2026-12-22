@@ -48,6 +48,7 @@ internal class AppBackup(private val context: Context) {
                     "exercise_recency",
                     "active_workout",
                     "workout_history",
+                    "workout_heart_rates",
                 )
     }
 

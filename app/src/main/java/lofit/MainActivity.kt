@@ -300,6 +300,7 @@ class MainActivity : AppCompatActivity() {
             onHealthChanged = ::setBodyMetricsEnabled,
             onMcpChanged = ::updateMcpServer,
             onMcpPortChange = ::changeMcpPort,
+            heartRateSettings = { heartRateSettings.card(repository.data.heartRateSensor) },
             craneScaleSettings = { craneScaleScreens.settingsCard() },
             onCreateBackup = backupActions::create,
             onRestoreBackup = backupActions::select,
@@ -314,7 +315,10 @@ class MainActivity : AppCompatActivity() {
     private val backupActions =
         BackupActions(
             this,
-            flush = { repository.flushPendingSave() },
+            flush = {
+                workoutVoice.heartRate.flush()
+                repository.flushPendingSave()
+            },
             beforeRestore = ::pauseForBackupRestore,
             restoreFailed = ::resumeAfterFailedRestore,
             restored = ::restartAfterBackupRestore,
@@ -450,6 +454,14 @@ class MainActivity : AppCompatActivity() {
             uri?.let(::importPlanFile)
         }
     private val workoutBluetooth by lazy { WorkoutBluetooth(this) }
+    private val heartRateSettings by lazy {
+        HeartRateSettings(this, ui, ::withBluetooth) { sensor ->
+            repository.data.heartRateSensor = sensor
+            WorkoutVoiceService.current?.refresh()
+            repository.save()
+            renderKeepingScroll()
+        }
+    }
     private val craneScaleScreens by lazy {
         CraneScaleScreens(
             context = this,
@@ -858,6 +870,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        heartRateSettings.close()
         craneScaleScreens.onStop()
         workoutForeground = false
         updateWorkoutScaleScan()
@@ -1254,6 +1267,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pauseForBackupRestore() {
+        workoutVoice.heartRate.flush()
         repository.flushPendingSave()
         restoringBackup = true
         bodyMetricsReadGeneration++
@@ -1698,7 +1712,7 @@ class MainActivity : AppCompatActivity() {
         val workout = repository.data.activeWorkout ?: return
         fun discard() {
             discardActiveWorkout()
-            repository.save()
+            repository.saveDiscardedWorkout(workout.id)
             route = Route.Root
             render()
         }
@@ -2888,7 +2902,14 @@ class MainActivity : AppCompatActivity() {
                         }
                         if (repository.data.debugMode) {
                             menu.add("Heart rate data").setOnMenuItemClickListener {
-                                showHeartRateData(workout, repository.data, healthHeartRateReader)
+                                showHeartRateData(
+                                    workout,
+                                    repository.data,
+                                    healthHeartRateReader,
+                                    if (workout.hasSensorHeartRate)
+                                        repository.sensorSamples(workout).workoutReadings()
+                                    else null,
+                                )
                                 true
                             }
                             val hasPlace =
@@ -3317,6 +3338,7 @@ class MainActivity : AppCompatActivity() {
             body.addView(
                 ui.actionButton(buttonLabel) {
                     var finishedWorkout: WorkoutSession? = null
+                    var discardedId: String? = null
                     when (confirm.action) {
                         ConfirmAction.FINISH_WORKOUT ->
                             repository.data.activeWorkout?.let { workout ->
@@ -3325,9 +3347,12 @@ class MainActivity : AppCompatActivity() {
                                     includeAdded?.isChecked == true,
                                 )
                                 if (workout.setCount() == 0) {
+                                    discardedId = workout.id
                                     discardActiveWorkout()
                                 } else {
+                                    workoutVoice.heartRate.flush()
                                     workout.finish()
+                                    repository.finishSensorHeartRate(workout)
                                     repository.data.recordExerciseRecency(workout)
                                     repository.data.recordWorkout(workout)
                                     repository.data.history.add(workout)
@@ -3359,8 +3384,9 @@ class MainActivity : AppCompatActivity() {
                             repository.data.routines.removeAll { it.id == confirm.targetId }
                     }
                     val finished = finishedWorkout
-                    if (finished == null) repository.save()
-                    else {
+                    if (finished == null) {
+                        discardedId?.let(repository::saveDiscardedWorkout) ?: repository.save()
+                    } else {
                         repository.saveWorkoutChange()
                         val batch = HistoryHealthUpdate(repository.data.history)
                         val lastTime = batch.lastHeartRateTime
@@ -4551,7 +4577,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val generation = bodyMetricsReadGeneration
-        val intervals = workouts.associate { it.id to it.intervals.toList() }
+        val intervals =
+            workouts
+                .filterNot { it.hasSensorHeartRate }
+                .associate { it.id to it.intervals.toList() }
+        if (intervals.isEmpty()) {
+            onFinished(Result.success(false))
+            return
+        }
         healthHeartRateReader.readWorkouts(intervals, afterTime) { result ->
             if (
                 isDestroyed ||
@@ -4566,7 +4599,10 @@ class MainActivity : AppCompatActivity() {
                     var changed = false
                     for (workout in repository.data.history) {
                         val summary = summaries[workout.id] ?: continue
-                        if (intervals[workout.id] != workout.intervals) continue
+                        if (
+                            workout.hasSensorHeartRate || intervals[workout.id] != workout.intervals
+                        )
+                            continue
                         if (workout.appendHeartRates(summary)) changed = true
                     }
                     if (changed) {
@@ -4855,7 +4891,9 @@ class MainActivity : AppCompatActivity() {
         }
         restBar.isClickable = !onWorkout
         restBar.bind(
-            if (resting) formatRestTime(((restEndsAt - now + 999L) / 1_000L).toInt()) else null
+            if (resting) formatRestTime(((restEndsAt - now + 999L) / 1_000L).toInt()) else null,
+            onWorkout && repository.data.heartRateSensor != null,
+            workoutVoice.heartRate.bpm,
         )
         restBar.visibility = View.VISIBLE
     }

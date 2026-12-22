@@ -33,6 +33,7 @@ internal class SettingsScreen(
     private val onHealthChanged: (Boolean) -> Unit,
     private val onMcpChanged: () -> Unit,
     private val onMcpPortChange: (Int) -> Boolean,
+    private val heartRateSettings: () -> View,
     private val craneScaleSettings: () -> View,
     private val onCreateBackup: () -> Unit,
     private val onRestoreBackup: () -> Unit,
@@ -180,6 +181,7 @@ internal class SettingsScreen(
             body.addView(
                 settingsSection("Integrations") {
                     addView(craneScaleSettings())
+                    addView(heartRateSettings())
                     addView(healthConnectSettingsCard())
                     addView(hevySettingsCard(hevySessionFields))
                 }

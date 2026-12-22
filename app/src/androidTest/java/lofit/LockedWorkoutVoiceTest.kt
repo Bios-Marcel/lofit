@@ -239,6 +239,41 @@ class LockedWorkoutVoiceTest {
     }
 
     @Test
+    fun liveHeartRateAboveRestAndOnLockScreenClearsOnContactLoss() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
+            data.activeWorkout!!.voiceCommandsEnabled = false
+            save()
+        }
+        fun reading(bpm: Int?) {
+            instrumentation.runOnMainSync {
+                val runtime = WorkoutVoiceService.current!!.runtime
+                runtime.heartRate.record(
+                    runtime.repository.data.activeWorkout!!.id,
+                    bpm,
+                    System.currentTimeMillis(),
+                    SystemClock.elapsedRealtime(),
+                )
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
+            await { WorkoutVoiceService.current != null }
+            reading(122)
+            onView(withContentDescription("Rest timer overlay"))
+                .perform(waitUntilMatches(hasDescendant(withText("122 bpm"))))
+            sleepAndWakeLocked()
+            onView(withText("Rest")).check(matches(isDisplayed()))
+            reading(131)
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText("131 bpm"))))
+            onView(withText("131 bpm")).check(matches(isDisplayed()))
+            reading(null)
+            onView(isRoot()).perform(waitUntilMatches(not(hasDescendant(withText("131 bpm")))))
+            assertLockedRest(active = false)
+        }
+    }
+
+    @Test
     fun wakingLockedWorkoutOffersSetAndRestControlsWithoutVoice() = withSwipeLock {
         LofitRepository(context).apply {
             data.activeWorkout!!.voiceCommandsEnabled = false

@@ -14,6 +14,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -37,7 +38,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Lofit">
         <service android:name=".WorkoutVoiceService" android:exported="false"
-            android:foregroundServiceType="microphone|specialUse">
+            android:foregroundServiceType="microphone|specialUse|connectedDevice">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Active workout timers, rest countdowns and completion sounds" />
         </service>

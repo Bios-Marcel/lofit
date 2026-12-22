@@ -88,7 +88,10 @@ internal fun WorkoutSession.appendHeartRates(summary: HeartRateSummary): Boolean
 
 internal data class HeartRateReading(val time: Long, val bpm: Int)
 
-internal class WorkoutHeartRateSamples(intervals: List<WorkoutInterval>) {
+internal class WorkoutHeartRateSamples(
+    intervals: List<WorkoutInterval>,
+    private val maxSampleDuration: Long = MAX_SAMPLE_DURATION_MILLIS,
+) {
     private val intervals = intervals.filter { it.endedAt != null && it.startedAt < it.endedAt }
     private val start = this.intervals.minOfOrNull { it.startedAt }
     private val end = this.intervals.maxOfOrNull { it.endedAt!! }
@@ -143,7 +146,7 @@ internal class WorkoutHeartRateSamples(intervals: List<WorkoutInterval>) {
                 if (last == null || time > last.time) last = HeartRateReading(time, bpm)
                 totalBpm += bpm
                 count++
-                val duration = minOf(next - time, MAX_SAMPLE_DURATION_MILLIS)
+                val duration = minOf(next - time, maxSampleDuration)
                 totals[bpm] = totals.getOrDefault(bpm, 0L) + duration
                 next = time
             }

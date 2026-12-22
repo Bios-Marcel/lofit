@@ -31,6 +31,7 @@ import androidx.lifecycle.MutableLiveData
 internal class WorkoutVoiceRuntime(val repository: LofitRepository) {
     val session =
         WorkoutVoiceSession({ repository.data }, repository::save, SystemClock::elapsedRealtime)
+    val heartRate = LiveHeartRate(repository::saveHeartRates)
     var foreground = false
     var foregroundTarget: WorkoutVoiceTarget? = null
     var onCommand: ((VoiceCommand, WorkoutVoiceTarget) -> Unit)? = null
@@ -91,6 +92,11 @@ class WorkoutVoiceService : Service() {
     internal lateinit var runtime: WorkoutVoiceRuntime
         private set
 
+    private lateinit var monitor: WorkoutHeartRateMonitor
+    private val currentBpm = MutableLiveData<Int?>()
+    internal val lockScreenBpm: LiveData<Int?>
+        get() = currentBpm
+
     private lateinit var voice: OfflineTimerVoice
     private lateinit var wakeLock: PowerManager.WakeLock
     private lateinit var sounds: SoundPool
@@ -127,6 +133,12 @@ class WorkoutVoiceService : Service() {
         super.onCreate()
         runtime = pending ?: WorkoutVoiceRuntime(LofitRepository(applicationContext))
         pending = null
+        monitor =
+            WorkoutHeartRateMonitor(
+                HeartRateGatt(this),
+                runtime.heartRate,
+                SystemClock::elapsedRealtime,
+            )
         current = this
         wakeLock =
             getSystemService(PowerManager::class.java)
@@ -291,7 +303,8 @@ class WorkoutVoiceService : Service() {
 
     internal fun refresh() {
         if (closed || !foregroundStarted) return
-        if (runtime.repository.data.activeWorkout == null) {
+        val workout = runtime.repository.data.activeWorkout
+        if (workout == null) {
             shutdown()
             stopSelf()
             return
@@ -310,6 +323,12 @@ class WorkoutVoiceService : Service() {
         if (voiceEligible()) voice.prepare() else voice.unload()
         voice.update(voiceTarget)
         val now = SystemClock.elapsedRealtime()
+        val sensor =
+            runtime.repository.data.heartRateSensor?.takeIf {
+                type and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0
+            }
+        monitor.update(sensor, workout.id, now)
+        if (currentBpm.value != runtime.heartRate.bpm) currentBpm.value = runtime.heartRate.bpm
         val timerRunning =
             runtime.session.restEndsAt > now || runtime.session.activeHoldPlannedSetId != null
         if (voiceTarget == null && !timerRunning) {
@@ -333,7 +352,14 @@ class WorkoutVoiceService : Service() {
 
     private fun serviceType(): Int =
         ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
-            if (voiceEligible()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+            (if (voiceEligible()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) or
+            (if (
+                runtime.repository.data.heartRateSensor != null &&
+                    checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
+                        PackageManager.PERMISSION_GRANTED
+            )
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            else 0)
 
     private fun notificationState() =
         runtime.session.notificationState(
@@ -415,6 +441,7 @@ class WorkoutVoiceService : Service() {
     private fun shutdown() {
         if (closed) return
         closed = true
+        monitor.close()
         controls.value = null
         handler.removeCallbacksAndMessages(null)
         voice.close()

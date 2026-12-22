@@ -6,8 +6,11 @@ internal class HistoryHealthUpdate(history: List<WorkoutSession>) {
             .filter { it.completedAt != null && !it.id.startsWith("demo-") }
             .sortedByDescending { it.completedAt }
 
-    val lastHeartRateTime = newestFirst.mapNotNull { it.heartRateProgress?.lastTime }.maxOrNull()
-    val heartRates = newestFirst.takeWhile {
+    // Sensor workouts are complete locally and must not advance the Health Connect cursor.
+    private val fromHealthConnect = newestFirst.filterNot { it.hasSensorHeartRate }
+    val lastHeartRateTime =
+        fromHealthConnect.mapNotNull { it.heartRateProgress?.lastTime }.maxOrNull()
+    val heartRates = fromHealthConnect.takeWhile {
         lastHeartRateTime == null || it.completedAt!! > lastHeartRateTime
     }
     val weights = newestFirst.takeWhile { it.bodyWeightKg == newestFirst.first().bodyWeightKg }

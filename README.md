@@ -144,6 +144,11 @@ without an account.
   use **Update health data** in History. Both add readings newer than the last
   saved workout sample and update averages and zone times for partial workouts.
   Access is optional and read-only.
+* **Bluetooth heart rate** — Wear your monitor and select **Settings → Integrations
+  → Heart rate monitor → Pair monitor**. Lofit reconnects during workouts and
+  shows live BPM above the rest timer and on the lock screen controls. A dash
+  means no recent reading. Workouts with monitor readings use them for averages
+  and zones instead of importing heart rate from Health Connect.
 * **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
   and graphs, time weighted holds automatically and view average pull weight.
 * **Hevy** — Export completed workouts and update previously exported

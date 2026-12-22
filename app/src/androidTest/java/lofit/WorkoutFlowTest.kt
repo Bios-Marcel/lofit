@@ -824,6 +824,57 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun cancellingHeartRateScanLeavesMonitorUnpaired() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+            )
+            .forEach {
+                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
+            }
+        org.junit.Assume.assumeTrue(
+            context
+                .getSystemService(android.bluetooth.BluetoothManager::class.java)
+                ?.adapter
+                ?.isEnabled == true
+        )
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openSettings()
+            onView(withText("Pair monitor")).perform(scrollTo(), click())
+            onView(withText("Pair heart rate monitor"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
+            onView(withText("Cancel")).inRoot(isDialog()).perform(click())
+            onView(withText("Pair monitor")).check(matches(isDisplayed()))
+            assertNull(LofitRepository(context).data.heartRateSensor)
+        }
+    }
+
+    @Test
+    fun heartRateMonitorIsManagedOnlyInSettings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.activeWorkout = WorkoutSession(name = "Workout")
+            data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Rest timer overlay"))
+                .check(matches(hasDescendant(withText("— bpm"))))
+            onView(withText("Pair monitor")).check(doesNotExist())
+            onView(withText("Forget monitor")).check(doesNotExist())
+            openSettings()
+            onView(withText("My strap")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Forget monitor")).perform(scrollTo(), click())
+            assertNull(LofitRepository(context).data.heartRateSensor)
+            onView(withText("Pair monitor")).perform(scrollTo()).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
     fun settings_groupsControlsUnderOrderedHeadings() {
         val sections =
             linkedMapOf(
@@ -836,7 +887,8 @@ class WorkoutFlowTest {
                         "Suggested workouts",
                         "Progression",
                     ),
-                "Integrations" to listOf("Crane scale", "Health Connect", "Hevy export"),
+                "Integrations" to
+                    listOf("Crane scale", "Heart rate monitor", "Health Connect", "Hevy export"),
                 "Data" to listOf("Backup and restore"),
                 "Advanced" to listOf("MCP server", "Debug mode"),
             )

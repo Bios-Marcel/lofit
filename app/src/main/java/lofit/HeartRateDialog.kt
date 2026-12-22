@@ -12,6 +12,7 @@ internal fun Activity.showHeartRateData(
     workout: WorkoutSession,
     data: AppData,
     reader: HealthConnectHeartRateReader,
+    sensorSamples: List<HeartRateReading>? = null,
 ) {
     val zone = ZoneId.systemDefault()
     val day = Instant.ofEpochMilli(workout.startedAt).atZone(zone).toLocalDate()
@@ -27,14 +28,14 @@ internal fun Activity.showHeartRateData(
             add("${formatWorkoutTime(millis / 1000)} · ${rate(bpm)}")
         }
     }
-    val demoSamples = demoHeartRateSamples(workout)?.workoutReadings()
+    val localSamples = sensorSamples ?: demoHeartRateSamples(workout)?.workoutReadings()
     val canRead =
         !workout.id.startsWith("demo-") &&
             data.bodyMetricsEnabled == true &&
             reader.canReadHeartRate
     val initial =
         when {
-            demoSamples != null -> emptyList()
+            localSamples != null -> emptyList()
             canRead -> listOf("Reading Health Connect…")
             else -> savedRows().ifEmpty { listOf("No saved heart rate data") }
         }
@@ -68,7 +69,7 @@ internal fun Activity.showHeartRateData(
         dialog.listView.adapter = adapter(readings)
     }
 
-    if (demoSamples != null) showReadings(demoSamples)
+    if (localSamples != null) showReadings(localSamples)
     else if (canRead)
         reader.readWorkoutSamples(workout) { result ->
             if (

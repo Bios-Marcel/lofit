@@ -19,6 +19,12 @@ internal class RestBar(
             setTextColor(ui.color(R.color.cream))
             setTypeface(typeface, Typeface.BOLD)
         }
+    private val heartRate =
+        TextView(context).apply {
+            textSize = 16f
+            setTextColor(ui.color(R.color.cream))
+            visibility = GONE
+        }
     private val subtractButton = ui.smallButton("−15", subtract)
     private val skipButton = ui.smallButton("Skip", skip)
 
@@ -29,7 +35,14 @@ internal class RestBar(
         setBackgroundColor(ui.color(R.color.coral_dark))
         contentDescription = "Rest timer overlay"
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        addView(time, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(
+            LinearLayout(context).apply {
+                orientation = VERTICAL
+                addView(heartRate)
+                addView(time)
+            },
+            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
+        )
         addView(subtractButton, LayoutParams(ui.dp(56), ui.dp(48)))
         addView(
             ui.smallButton("+15", add),
@@ -38,7 +51,11 @@ internal class RestBar(
         addView(skipButton, LayoutParams(ui.dp(64), ui.dp(48)).apply { marginStart = ui.dp(6) })
     }
 
-    fun bind(remaining: String?) {
+    fun bind(remaining: String?, paired: Boolean, bpm: Int?) {
+        heartRate.visibility = if (paired) VISIBLE else GONE
+        val rate =
+            if (paired) context.getString(R.string.live_heart_rate, bpm?.toString() ?: "—") else ""
+        if (heartRate.text != rate) heartRate.text = rate
         subtractButton.isEnabled = remaining != null
         skipButton.isEnabled = remaining != null
         val label = "Rest ${remaining ?: "00"}"

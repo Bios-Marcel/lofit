@@ -94,6 +94,16 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 start()
             }
+        val heartRate =
+            ui.titleText("").apply {
+                gravity = Gravity.CENTER
+                textSize = 24f
+                isVisible = false
+            }
+        service.lockScreenBpm.observe(this) { bpm ->
+            heartRate.isVisible = bpm != null
+            heartRate.text = bpm?.let { getString(R.string.live_heart_rate, it.toString()) }
+        }
         val editor = LockedSetEditor(this, ui, service, workout.id)
         fun controlButton(control: WorkoutControl, secondary: Boolean = false) =
             ui.actionButton(control.label, secondary = secondary) {
@@ -124,6 +134,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                     )
                     addView(holdTimer)
                     addView(elapsed)
+                    addView(heartRate)
                 }
             // Let the workout details take spare height so the rest timer stays by its buttons.
             body.addView(info, LinearLayout.LayoutParams(-1, -2, 1f))

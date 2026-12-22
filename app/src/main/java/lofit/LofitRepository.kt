@@ -29,12 +29,38 @@ class LofitRepository(private val context: Context) {
     private val saveHandler by lazy { Handler(Looper.getMainLooper()) }
     private var savePending = false
     private var stateWrite: Future<*>? = null
+    private var sensorWrite: Future<*>? = null
     private val deferredSave = Runnable { enqueueStateSave() }
 
     // Save exercises, routines, the active workout, and settings. Call
     // saveHistory()
     // separately whenever history changes so frequent saves do not encode or write it.
     fun save() = saveState()
+
+    internal fun saveHeartRates(workoutId: String, readings: List<HeartRateReading>) {
+        sensorWrite = writer.submit {
+            WorkoutStore(context).use { it.saveHeartRates(workoutId, readings) }
+        }
+    }
+
+    internal fun sensorSamples(workout: WorkoutSession): WorkoutHeartRateSamples {
+        sensorWrite?.get()
+        sensorWrite = null
+        return WorkoutStore(context).use { it.sensorSamples(workout) }
+    }
+
+    internal fun finishSensorHeartRate(workout: WorkoutSession) {
+        // finish() trims the start and end to logged sets. Rebuild across all intervals on resume.
+        val samples = sensorSamples(workout)
+        workout.hasSensorHeartRate = samples.hasSamples
+        if (samples.hasSamples) workout.appendHeartRates(samples.summary())
+    }
+
+    internal fun saveDiscardedWorkout(id: String) {
+        saveState {
+            delete("workout_heart_rates", "workout_id = ?", arrayOf(id))
+        }
+    }
 
     fun saveWorkoutChange() = saveState(encodeHistory(data.history))
 
@@ -80,6 +106,8 @@ class LofitRepository(private val context: Context) {
 
     private fun awaitStateWrite() {
         try {
+            sensorWrite?.get()
+            sensorWrite = null
             stateWrite?.get()
             stateWrite = null
         } catch (failure: ExecutionException) {
@@ -133,7 +161,12 @@ class LofitRepository(private val context: Context) {
     fun reset() {
         flushPendingSave()
         val fresh = AppData()
-        WorkoutStore(context).use { it.save(encode(fresh), JSONArray()) { clearBodyData() } }
+        WorkoutStore(context).use {
+            it.save(encode(fresh), JSONArray()) {
+                clearBodyData()
+                delete("workout_heart_rates", null, null)
+            }
+        }
         data = fresh
     }
 
@@ -280,6 +313,15 @@ class LofitRepository(private val context: Context) {
                     JSONObject().put("address", it.address).put("name", it.name)
                 } ?: JSONObject.NULL,
             )
+            data.heartRateSensor?.let {
+                put(
+                    "heartRateSensor",
+                    JSONObject()
+                        .put("address", it.address)
+                        .put("name", it.name)
+                        .put("bonded", it.bonded),
+                )
+            }
             put("bodyMetricsEnabled", data.bodyMetricsEnabled ?: JSONObject.NULL)
             data.birthDate?.let { put("birthDate", it.toString()) }
             put("biologicalGender", data.biologicalGender.name)
@@ -369,6 +411,7 @@ class LofitRepository(private val context: Context) {
             }
             put("bodyWeightKg", workout.bodyWeightKg?.let(::roundBodyWeight) ?: JSONObject.NULL)
             put("averageHeartRateBpm", workout.averageHeartRateBpm ?: JSONObject.NULL)
+            if (workout.hasSensorHeartRate) put("hasSensorHeartRate", true)
             workout.heartRateProgress?.let {
                 put(
                     "heartRateProgress",
@@ -517,6 +560,22 @@ class LofitRepository(private val context: Context) {
             mcpPort =
                 root.optInt("mcpPort", BuildConfig.MCP_PORT).takeIf { it in 1..65535 }
                     ?: BuildConfig.MCP_PORT,
+            heartRateSensor =
+                root.optJSONObject("heartRateSensor")?.let { sensor ->
+                    sensor
+                        .optString("address")
+                        .uppercase()
+                        .takeIf {
+                            it.matches(Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"))
+                        }
+                        ?.let {
+                            HeartRateSensor(
+                                it,
+                                sensor.optString("name", "Heart rate monitor"),
+                                sensor.optBoolean("bonded"),
+                            )
+                        }
+                },
             craneScale =
                 root.optJSONObject("craneScale")?.let { scale ->
                     scale
@@ -672,6 +731,7 @@ class LofitRepository(private val context: Context) {
             bodyWeightKg =
                 if (value.isNull("bodyWeightKg")) null
                 else roundBodyWeight(value.getDouble("bodyWeightKg")),
+            hasSensorHeartRate = value.optBoolean("hasSensorHeartRate"),
             // LEGACY: Older summaries have no sample timestamp or count.
             heartRateProgress =
                 value.optJSONObject("heartRateProgress")?.let {

@@ -20,6 +20,69 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun sensorBatchesSurviveRestartAndUseOnlyWorkoutIntervals() {
+        val sensor = HeartRateSensor("00:11:22:33:44:55", "Chest strap", true)
+        val active = WorkoutSession(name = "Intervals", startedAt = 1000)
+        val repo = LofitRepository(context)
+        repo.data.activeWorkout = active
+        repo.data.heartRateSensor = sensor
+        repo.save()
+        val live = LiveHeartRate(repo::saveHeartRates)
+        live.record(active.id, 100, 1100, 0)
+        live.record(active.id, 120, 1200, 100)
+        live.tick(10_000)
+        repo.flushPendingSave()
+        val restarted = LofitRepository(context)
+        assertEquals(sensor, restarted.data.heartRateSensor)
+        val workout = restarted.data.activeWorkout!!
+        workout.finish(1300)
+        workout.intervals.add(WorkoutInterval(2000, 2500))
+        restarted.saveHeartRates(
+            workout.id,
+            listOf(HeartRateReading(1500, 190), HeartRateReading(2100, 140)),
+        )
+        restarted.finishSensorHeartRate(workout)
+        restarted.data.activeWorkout = null
+        restarted.data.history.add(workout)
+        restarted.saveWorkoutChange()
+        val loaded = LofitRepository(context)
+        val saved = loaded.data.history.single()
+        assertTrue(saved.hasSensorHeartRate)
+        assertEquals(120.0, saved.averageHeartRateBpm!!, 0.0)
+        assertEquals(mapOf(100 to 100L, 120 to 100L, 140 to 400L), saved.heartRateMillisByBpm)
+        assertEquals(
+            listOf(100, 120, 140),
+            loaded.sensorSamples(saved).workoutReadings().map { it.bpm },
+        )
+        val update = HistoryHealthUpdate(loaded.data.history)
+        assertTrue(update.heartRates.isEmpty())
+        assertNull(update.lastHeartRateTime)
+        assertEquals(listOf(saved), update.weights)
+    }
+
+    @Test
+    fun upgradingVersionNineAddsSensorStorageAndDiscardClearsPendingWrites() {
+        val repo = LofitRepository(context)
+        val workout = WorkoutSession(name = "Discard", startedAt = 100)
+        repo.data.activeWorkout = workout
+        repo.save()
+        WorkoutStore(context).use {
+            it.writableDatabase.execSQL("DROP TABLE workout_heart_rates")
+            it.writableDatabase.version = 9
+        }
+        val upgraded = LofitRepository(context)
+        assertEquals(workout.id, upgraded.data.activeWorkout!!.id)
+        upgraded.saveHeartRates(workout.id, listOf(HeartRateReading(150, 88)))
+        workout.finish(200)
+        assertTrue(upgraded.sensorSamples(workout).hasSamples)
+        upgraded.saveHeartRates(workout.id, listOf(HeartRateReading(175, 99)))
+        upgraded.data.activeWorkout = null
+        upgraded.saveDiscardedWorkout(workout.id)
+        assertFalse(upgraded.sensorSamples(workout).hasSamples)
+        assertNull(LofitRepository(context).data.activeWorkout)
+    }
+
+    @Test
     fun workoutNotesPersistInActiveWorkoutAndHistoryAndDefaultEmptyForOlderData() {
         val repository = LofitRepository(context)
         val note = "Felt strong\nRest more next time"

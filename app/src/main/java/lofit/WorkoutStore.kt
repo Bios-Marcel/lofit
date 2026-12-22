@@ -37,6 +37,35 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
         }
     }
 
+    fun saveHeartRates(id: String, readings: List<HeartRateReading>) {
+        writableDatabase.transaction {
+            compileStatement(
+                    "INSERT OR REPLACE INTO workout_heart_rates (workout_id, time, bpm) VALUES (?, ?, ?)"
+                )
+                .use { insert ->
+                    insert.bindString(1, id)
+                    for (reading in readings) {
+                        insert.bindLong(2, reading.time)
+                        insert.bindLong(3, reading.bpm.toLong())
+                        insert.executeInsert()
+                    }
+                }
+        }
+    }
+
+    fun sensorSamples(workout: WorkoutSession): WorkoutHeartRateSamples {
+        val samples = WorkoutHeartRateSamples(workout.intervals, HEART_RATE_STALE_MS)
+        readableDatabase
+            .rawQuery(
+                "SELECT time, bpm FROM workout_heart_rates WHERE workout_id = ? ORDER BY time",
+                arrayOf(workout.id),
+            )
+            .use { rows ->
+                while (rows.moveToNext()) samples.add(rows.getLong(0), rows.getDouble(1))
+            }
+        return samples
+    }
+
     fun importLegacy(
         state: JSONObject,
         history: JSONArray,

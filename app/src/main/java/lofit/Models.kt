@@ -162,6 +162,7 @@ data class WorkoutSession(
     var lastSetLoggedTime: Long? = null,
     var heartRateMillisByBpm: Map<Int, Long> = emptyMap(),
     var heartRateProgress: HeartRateProgress? = null,
+    var hasSensorHeartRate: Boolean = false,
 ) {
     constructor(
         id: String = UUID.randomUUID().toString(),
@@ -428,6 +429,7 @@ data class AppData(
     var lockScreenControlsEnabled: Boolean = true,
     var progression: ProgressionSettings = ProgressionSettings(),
     var birthDate: LocalDate? = null,
+    var heartRateSensor: HeartRateSensor? = null,
 ) {
     fun resumeWorkout(
         workoutId: String,
