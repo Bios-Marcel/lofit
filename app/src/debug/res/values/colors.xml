@@ -3,4 +3,5 @@
     <!-- Override the shared accent resources for every debug screen. -->
     <color name="coral">#5E9FE8</color>
     <color name="coral_dark">#3E70B3</color>
+    <color name="launcher_accent">@color/coral</color>
 </resources>
