@@ -153,7 +153,7 @@ class WorkoutRecordFeedbackTest {
     }
 
     @Test
-    fun recordPopup_usesCelebrationSettingIndependentlyOfTimerSound() {
+    fun recordPopup_showsSilentlyWhenSoundCuesAreOff() {
         LofitRepository(context).apply {
             data.soundCuesEnabled = false
             save()
@@ -162,7 +162,8 @@ class WorkoutRecordFeedbackTest {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
             onView(withId(popupTextId))
                 .perform(waitUntilMatches(isDisplayed()))
-                .perform(waitUntil("record fanfare playing") { audioManager.isMusicActive })
+                .check(matches(withText("Bench press\n560 kg set volume")))
+            assertFalse("Muted record popup must stay silent", audioManager.isMusicActive)
             onView(withContentDescription("Dismiss record popup")).perform(click())
             awaitPopupGone()
             assertTotals("1/2 sets · 560 kg volume · 1 record")

@@ -5406,10 +5406,7 @@ class MainActivity : AppCompatActivity() {
             ?.defaultVibrator
             ?.takeIf { it.hasVibrator() }
             ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 100, 180), -1))
-        val soundEnabled =
-            if (soundId == recordCueId) repository.data.recordCelebrationsEnabled
-            else repository.data.soundCuesEnabled
-        if (!soundEnabled) return 0
+        if (!repository.data.soundCuesEnabled) return 0
         handler.removeCallbacks(releaseCueAudioFocus)
         cueAudioManager.requestAudioFocus(cueAudioFocusRequest)
         // LEGACY: Timer and checkmark sounds keep normal priority beside record fanfares.
