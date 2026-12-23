@@ -33,6 +33,35 @@ internal fun <T> List<T>.foodSearchResults(query: String, nameOf: (T) -> String)
         .asReversed()
 }
 
+private fun <T> List<T>.rankByRecency(
+    phrase: String,
+    lastUsedAt: Map<Long, Long>,
+    idOf: (T) -> Long,
+    nameOf: (T) -> String,
+): List<T> =
+    sortedWith(
+        compareByDescending<T> { lastUsedAt[idOf(it)] ?: Long.MIN_VALUE }
+            .thenByDescending { nameOf(it).contains(phrase, ignoreCase = true) }
+    )
+
+internal data class RoutineSearch(val query: String = "", val recentOnly: Boolean = true) {
+    fun results(routines: List<Routine>, lastUsedAt: Map<Long, Long>): Results {
+        val phrase = query.trim()
+        val search = SearchQuery(phrase)
+        fun matches(recent: Boolean) = routines.filter {
+            (!recent || it.id in lastUsedAt) && search.matches(it.name)
+        }
+
+        val filtered = matches(recentOnly)
+        val expanded =
+            recentOnly && filtered.isEmpty() && (phrase.isNotEmpty() || routines.isNotEmpty())
+        val rows = if (expanded) matches(false) else filtered
+        return Results(rows.rankByRecency(phrase, lastUsedAt, Routine::id, Routine::name), expanded)
+    }
+
+    data class Results(val routines: List<Routine>, val expanded: Boolean)
+}
+
 internal fun List<Exercise>.searchExercises(
     query: String,
     searchTerms: Map<Long, String>,
@@ -50,10 +79,7 @@ internal fun List<Exercise>.searchExercises(
                 searchTerms.getValue(exercise.id),
             )
         }
-        .sortedWith(
-            compareByDescending<Exercise> { lastUsedAt[it.id] ?: Long.MIN_VALUE }
-                .thenByDescending { it.name.contains(phrase, ignoreCase = true) }
-        )
+        .rankByRecency(phrase, lastUsedAt, Exercise::id, Exercise::name)
 }
 
 internal fun exerciseSearchTerms(exercise: Exercise): String =

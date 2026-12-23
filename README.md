@@ -25,6 +25,9 @@ without an account.
   One primary muscle earns full set credit. Multiple primary muscles earn 75%
   each. Secondary muscles earn 25% each.
   Swipe the muscle maps to see each muscle's share of the work.
+* **Find a routine** — **Recent** lists routines by their last completed
+  workout, newest first. If nothing matches, search includes all saved
+  routines. Choose **All** to browse them anytime.
 * **Previous results** — Start with the latest weights, reps, hold times and
   notes while keeping the routine's set count. Use tags to keep variants of
   the same exercise separate.

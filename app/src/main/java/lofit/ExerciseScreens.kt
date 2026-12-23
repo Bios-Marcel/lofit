@@ -64,7 +64,7 @@ internal class ExerciseScreens(
             )
             val search = ui.textField("Search name or muscle")
             val filters = ui.choiceGroup(listOf("Recent", "Custom", "All"), 0)
-            val results = ExerciseResultRows(activityContext)
+            val results = SearchResultRows(activityContext, Exercise::id)
             val expandedNote = ui.metaText("No matches in Recent. Searching all exercises.")
             val empty = ui.emptyText("No matching exercises.")
             val resultLabel = ui.metaText("")

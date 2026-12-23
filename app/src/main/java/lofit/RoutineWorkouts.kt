@@ -2,6 +2,14 @@ package lofit
 
 internal const val ESTIMATED_SECONDS_PER_REP = 5L
 
+internal fun AppData.routineLastUsedAt(): Map<Long, Long> = buildMap {
+    for (workout in history) {
+        val id = workout.sourceRoutine?.id ?: continue
+        val completedAt = workout.completedAt ?: continue
+        put(id, maxOf(get(id) ?: Long.MIN_VALUE, completedAt))
+    }
+}
+
 internal fun PlannedSet.activeSeconds(exercise: Exercise): Long =
     if (exercise.type.tracksDuration) holdSeconds.toLong() else ESTIMATED_SECONDS_PER_REP * reps
 

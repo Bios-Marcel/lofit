@@ -18,7 +18,7 @@ internal class RoutineScreens(
     private val redraw: () -> Unit,
     private val focusExercise: (Long) -> Unit,
     private val muscleMaps: (Routine) -> View,
-    private val onEdit: (Routine?, String) -> Unit,
+    private val onEdit: (Routine?, RoutineSearch) -> Unit,
     private val onStart: (Routine) -> Unit,
     private val onShare: (Routine) -> Unit,
     private val onOpenFile: () -> Unit,
@@ -32,12 +32,15 @@ internal class RoutineScreens(
 ) {
     private val selectedRounds = mutableMapOf<Long, Int>()
 
-    fun routinesScreen(searchQuery: String = ""): View =
-        ui.page("Routines", "Prescribe each movement before you train.") { body ->
-            val search = ui.textField("Search routines")
+    fun routinesScreen(initial: RoutineSearch = RoutineSearch()): View =
+        ui.page("Routines") { body ->
+            val search = ui.textField("Search routines").apply { setText(initial.query) }
+            val filters = ui.choiceGroup(listOf("Recent", "All"), if (initial.recentOnly) 0 else 1)
+            fun currentSearch() =
+                RoutineSearch(search.text.toString(), ui.selectedChoice(filters) == 0)
             body.addView(
                 ui.horizontalActions(
-                    ui.actionButton("Create routine") { onEdit(null, search.text.toString()) },
+                    ui.actionButton("Create routine") { onEdit(null, currentSearch()) },
                     ui.actionButton(
                         "Open ${WorkoutPlanFile.ROUTINE_EXTENSION} file",
                         secondary = true,
@@ -52,8 +55,9 @@ internal class RoutineScreens(
                         bottomMargin = ui.dp(16)
                     },
             )
+            body.addView(search)
             body.addView(
-                search,
+                filters,
                 LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -62,16 +66,27 @@ internal class RoutineScreens(
             )
             val appData = data()
             val exercisesById = appData.exercises.associateBy(Exercise::id)
+            val lastUsedAt = appData.routineLastUsedAt()
+            val expandedNote = ui.metaText("")
+            body.addView(expandedNote)
             val empty =
                 ui.emptyText(
                     if (appData.routines.isEmpty()) "No routines saved."
                     else "No matching routines."
                 )
             body.addView(empty)
-            empty.isVisible = appData.routines.isEmpty()
-            val cards =
-                appData.routines.map { routine ->
-                    val card = ui.card {
+            val cards = SearchResultRows(activityContext, Routine::id)
+            body.addView(cards)
+            fun updateResults() {
+                val selection = currentSearch()
+                val results = selection.results(appData.routines, lastUsedAt)
+                expandedNote.isVisible = results.expanded
+                expandedNote.text =
+                    if (selection.query.isBlank()) "No recent routines. Showing all routines."
+                    else "No matches in Recent. Searching all routines."
+                empty.isVisible = results.routines.isEmpty()
+                cards.update(results.routines) { routine ->
+                    ui.card {
                         addView(ui.titleText(routine.name))
                         addView(
                             ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById))
@@ -81,7 +96,7 @@ internal class RoutineScreens(
                             ui.horizontalActions(
                                 ui.actionButton("Start") { onStart(routine) },
                                 ui.actionButton("Edit", secondary = true) {
-                                    onEdit(routine, search.text.toString())
+                                    onEdit(routine, currentSearch())
                                 },
                                 ui.actionButton("Delete", secondary = true) {
                                     onDelete(routine.id)
@@ -89,15 +104,11 @@ internal class RoutineScreens(
                             )
                         )
                     }
-                    body.addView(card)
-                    routine.name to card
                 }
-            search.doAfterTextChanged { text ->
-                val query = SearchQuery(text.toString())
-                cards.forEach { (name, card) -> card.isVisible = query.matches(name) }
-                empty.isVisible = cards.none { (_, card) -> card.isVisible }
             }
-            if (searchQuery.isNotEmpty()) search.setText(searchQuery)
+            search.doAfterTextChanged { updateResults() }
+            filters.setOnCheckedChangeListener { _, _ -> updateResults() }
+            updateResults()
         }
 
     fun routineEditorScreen(draft: Routine?, originalId: Long?): View {

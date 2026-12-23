@@ -14,7 +14,7 @@ class ExerciseResultRowsTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
-            val rows = ExerciseResultRows(context)
+            val rows = SearchResultRows(context, Exercise::id)
             val exercises = DefaultData.exercises().take(3)
             var created = 0
             var clicked: Long? = null

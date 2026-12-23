@@ -143,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         data class RoutineEditor(
             val originalId: Long?,
             val returnScrollY: Int? = null,
-            val returnSearchQuery: String = "",
+            val returnSearch: RoutineSearch = RoutineSearch(),
         ) : Route()
 
         data class ExerciseEditor(val exerciseId: Long?) : Route()
@@ -1074,7 +1074,7 @@ class MainActivity : AppCompatActivity() {
         restoreScrollY: Int? = null,
         scrollToBottom: Boolean = false,
         focusExerciseId: Long? = null,
-        routineSearchQuery: String = "",
+        routineSearch: RoutineSearch = RoutineSearch(),
     ) {
         repository.flushPendingSave()
         refreshWorkoutSetStates = null
@@ -1156,7 +1156,7 @@ class MainActivity : AppCompatActivity() {
         }
         val view =
             when (val activeRoute = route) {
-                Route.Root -> rootScreen(routineSearchQuery)
+                Route.Root -> rootScreen(routineSearch)
                 is Route.ExercisePicker -> exercisePickerScreen(activeRoute)
                 is Route.RoutineEditor ->
                     routines.routineEditorScreen(routineDraft, activeRoute.originalId)
@@ -1208,12 +1208,12 @@ class MainActivity : AppCompatActivity() {
         updateWorkoutNotification()
     }
 
-    private fun rootScreen(routineSearchQuery: String): View =
+    private fun rootScreen(routineSearch: RoutineSearch): View =
         when (currentScreen) {
             Screen.HOME -> workoutHome()
             Screen.WORKOUT ->
                 repository.data.activeWorkout?.let(::activeWorkoutScreen) ?: workoutHome()
-            Screen.ROUTINES -> routines.routinesScreen(routineSearchQuery)
+            Screen.ROUTINES -> routines.routinesScreen(routineSearch)
             Screen.EXERCISES -> exerciseScreens.exercisesScreen()
             Screen.RECORDS -> records.recordsScreen()
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
@@ -2692,7 +2692,7 @@ class MainActivity : AppCompatActivity() {
                 addView(resultLabel)
             }
         val results =
-            ExerciseResultRows(this).apply {
+            SearchResultRows(this, Exercise::id).apply {
                 setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(12))
             }
         val empty = ui.emptyText("No matching exercises.")
@@ -3689,13 +3689,13 @@ class MainActivity : AppCompatActivity() {
                     .toMutableList()
         )
 
-    private fun openRoutineEditor(existing: Routine?, searchQuery: String) {
+    private fun openRoutineEditor(existing: Routine?, search: RoutineSearch) {
         routineDraft = existing?.editableCopy() ?: Routine(name = "")
         route =
             Route.RoutineEditor(
                 existing?.id,
                 (content.getChildAt(0) as? ScrollView)?.scrollY,
-                searchQuery,
+                search,
             )
         render()
     }
@@ -3710,9 +3710,14 @@ class MainActivity : AppCompatActivity() {
         }
         repository.save()
         routineDraft = null
+        val previousSearch = (route as? Route.RoutineEditor)?.returnSearch
+        val showRecent =
+            previousSearch?.recentOnly == true &&
+                originalId != null &&
+                originalId in repository.data.routineLastUsedAt()
         currentScreen = Screen.ROUTINES
         route = Route.Root
-        render()
+        render(routineSearch = RoutineSearch(recentOnly = showRecent))
     }
 
     private fun cancelRoutineEditor(originalId: Long?) {
@@ -4124,7 +4129,7 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
                 plan.saveRoutineIn(repository.data)
                 repository.save()
-                openScreen(Screen.ROUTINES)
+                openScreen(Screen.ROUTINES, RoutineSearch(recentOnly = false))
             },
             LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -4900,7 +4905,7 @@ class MainActivity : AppCompatActivity() {
         openScreen(Screen.WORKOUT)
     }
 
-    private fun openScreen(screen: Screen) {
+    private fun openScreen(screen: Screen, routineSearch: RoutineSearch = RoutineSearch()) {
         if (screen == Screen.HOME) {
             showHome()
             return
@@ -4921,7 +4926,7 @@ class MainActivity : AppCompatActivity() {
         if (screen == Screen.HISTORY) historyPage = 0
         route = Route.Root
         routineDraft = null
-        render()
+        render(routineSearch = routineSearch)
     }
 
     private fun showHome() {
@@ -4995,8 +5000,8 @@ class MainActivity : AppCompatActivity() {
                         previousRoute.homeScrollY.takeUnless { previousRoute.preview }
                     else -> null
                 },
-            routineSearchQuery =
-                (previousRoute as? Route.RoutineEditor)?.returnSearchQuery.orEmpty(),
+            routineSearch =
+                (previousRoute as? Route.RoutineEditor)?.returnSearch ?: RoutineSearch(),
         )
     }
 

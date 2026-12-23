@@ -5,16 +5,18 @@ import android.view.View
 import android.widget.LinearLayout
 
 /** Retain matching cards while filtering; keep at most the currently displayed rows. */
-internal class ExerciseResultRows(context: Context) : LinearLayout(context) {
+internal class SearchResultRows<T>(context: Context, private val idOf: (T) -> Long) :
+    LinearLayout(context) {
     private var rows = emptyMap<Long, View>()
 
     init {
         orientation = VERTICAL
     }
 
-    fun update(exercises: List<Exercise>, createRow: (Exercise) -> View) {
-        val next = exercises.associate { exercise ->
-            exercise.id to (rows[exercise.id] ?: createRow(exercise))
+    fun update(items: List<T>, createRow: (T) -> View) {
+        val next = items.associate { item ->
+            val id = idOf(item)
+            id to (rows[id] ?: createRow(item))
         }
         rows.forEach { (id, view) -> if (id !in next) removeView(view) }
         next.values.forEachIndexed { index, view ->

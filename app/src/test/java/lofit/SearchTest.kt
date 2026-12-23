@@ -5,6 +5,49 @@ import org.junit.Test
 
 class SearchTest {
     @Test
+    fun routineSearchUsesLatestCompletionByIdThenPhraseAndSavedOrder() {
+        val unused = Routine(name = "Upper Body A")
+        val older = Routine(name = "Upper Body B")
+        val newest = Routine(name = "Upper Full Body")
+        val partial = Routine(name = "Body Upper")
+        val other = Routine(name = "Upper Body C")
+        val routines = listOf(partial, unused, older, other, newest)
+        val data = AppData()
+        fun log(source: Routine?, time: Long) {
+            data.history.add(
+                WorkoutSession(
+                    name = unused.name,
+                    startedAt = 0,
+                    completedAt = time,
+                    sourceRoutine = source,
+                )
+            )
+        }
+        log(newest.copy(name = "Original"), 300)
+        log(older, 200)
+        log(newest, 100)
+        log(null, 400)
+        log(unused.copy(id = newId()), 500)
+        val lastUsed = data.routineLastUsedAt()
+        fun search(query: String, recentOnly: Boolean = true) =
+            RoutineSearch(query, recentOnly).results(routines, lastUsed).routines
+
+        assertEquals(listOf(newest, older), search(""))
+        assertEquals(listOf(newest, older), search("upper body"))
+        assertEquals(listOf(newest, older, partial, unused, other), search("", false))
+        assertEquals(listOf(newest, older, unused, other, partial), search(" UPPER body ", false))
+    }
+
+    @Test
+    fun routineSearchFallsBackWhenNoSavedRoutineHasBeenUsed() {
+        val routines = listOf(Routine(name = "Push"), Routine(name = "Pull"))
+        val results = RoutineSearch().results(routines, emptyMap())
+        assertTrue(results.expanded)
+        assertEquals(routines, results.routines)
+        assertFalse(RoutineSearch().results(emptyList(), emptyMap()).expanded)
+    }
+
+    @Test
     fun foodResultsPlaceBestMatchLastAndKeepPriorityForTies() {
         val names =
             listOf("Hot oat milk", "Oat milk B", "Milk with oats", "Oat milk A", "Oat milk", "Rice")

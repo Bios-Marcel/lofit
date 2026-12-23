@@ -298,25 +298,42 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun searchFiltersRoutinesByNameAndClearingRestoresThem() {
+    fun routineSearchExpandsOnlyWhenRecentHasNoMatches() {
         LofitRepository(context).apply {
-            data.routines.add(Routine(name = "Upper Body"))
+            data.routines.add(Routine(name = "Upper Body Strength"))
             save()
         }
         launch().use { scenario ->
             openRoutines(scenario)
             val search = onView(withHint("Search routines"))
             val strength = onView(withText("Strength"))
-            val upperBody = onView(withText("Upper Body"))
+            val upperBody = onView(withText("Upper Body Strength"))
+            val note = onView(withText("No matches in Recent. Searching all routines."))
+            val recent = onView(withText("Recent"))
+            recent.check(matches(isChecked()))
+            onView(withText("Custom")).check(doesNotExist())
+            strength.check(matches(isDisplayed()))
+            upperBody.check(doesNotExist())
             search.perform(replaceText("boD UPP"))
+            recent.check(matches(isChecked()))
+            note.check(matches(isDisplayed()))
             upperBody.check(matches(isDisplayed()))
-            strength.check(matches(withEffectiveVisibility(Visibility.GONE)))
+            strength.check(doesNotExist())
+            search.perform(replaceText("strength"))
+            note.check(matches(not(isDisplayed())))
+            strength.check(matches(isDisplayed()))
+            upperBody.check(doesNotExist())
+            onView(withText("All")).perform(scrollTo(), click())
+            upperBody.perform(scrollTo()).check(matches(isDisplayed()))
+            recent.perform(scrollTo(), click())
+            upperBody.check(doesNotExist())
             search.perform(replaceText("missing"))
+            note.check(matches(isDisplayed()))
             onView(withText("No matching routines.")).check(matches(isDisplayed()))
-            upperBody.check(matches(withEffectiveVisibility(Visibility.GONE)))
+            upperBody.check(doesNotExist())
             search.perform(replaceText(""))
             strength.perform(scrollTo()).check(matches(isDisplayed()))
-            upperBody.perform(scrollTo()).check(matches(isDisplayed()))
+            upperBody.check(doesNotExist())
         }
     }
 
@@ -325,6 +342,7 @@ class RoutineWorkoutFlowTest {
         seedScrollableRoutines()
         launch().use { scenario ->
             openRoutines(scenario)
+            onView(withText("All")).perform(scrollTo(), click())
             val edit = onView(allOf(withText("Edit"), inCard("Routine 10")))
             edit.perform(scrollTo())
             val scrollY = routinesScrollY()
@@ -335,6 +353,7 @@ class RoutineWorkoutFlowTest {
             pressBack()
 
             assertEquals(scrollY, routinesScrollY())
+            onView(withText("All")).check(matches(isChecked()))
             edit.check(matches(isDisplayed()))
         }
     }
@@ -432,6 +451,8 @@ class RoutineWorkoutFlowTest {
             onView(withContentDescription("Routine options")).perform(click())
             onView(withText("Auto-start cardio")).perform(click())
             onView(withText("Save routine")).perform(scrollTo(), click())
+            onView(withText("All")).check(matches(isChecked()))
+            onView(withText("Cardio plan")).perform(scrollTo()).check(matches(isDisplayed()))
             assertFalse(
                 LofitRepository(context)
                     .data
