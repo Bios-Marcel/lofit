@@ -12,7 +12,16 @@ class CalendarStatsTest {
 
     @Test
     fun cardioRequiresLoggedSetsAndKnownCardioExercises() {
-        val cardio = Exercise("cardio", "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
+        val cardio =
+            Exercise(
+                catalogId("cardio"),
+                "Run",
+                ExerciseType.TIMED,
+                false,
+                "Legs",
+                "",
+                cardio = true,
+            )
         val catalog = mapOf(cardio.id to cardio)
         val session = workout(today)
         assertFalse(session.hasCardio(catalog))
@@ -29,9 +38,10 @@ class CalendarStatsTest {
 
     @Test
     fun cardioIncludesMixedLoggedWorkoutsWithEitherTrackingType() {
-        val timed = Exercise("run", "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
-        val repetitions = timed.copy(id = "jumps", type = ExerciseType.REPETITIONS)
-        val strength = timed.copy(id = "squat", cardio = false)
+        val timed =
+            Exercise(catalogId("run"), "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
+        val repetitions = timed.copy(id = catalogId("jumps"), type = ExerciseType.REPETITIONS)
+        val strength = timed.copy(id = catalogId("squat"), cardio = false)
         val catalog = listOf(timed, repetitions, strength).associateBy { it.id }
         val session =
             workout(today)
@@ -63,8 +73,9 @@ class CalendarStatsTest {
 
     @Test
     fun rhythmsCountDistinctDaysByTrainingTypeAndAverageFourCompletedWeeks() {
-        val cardio = Exercise("run", "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
-        val strength = Exercise("plank", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val cardio =
+            Exercise(catalogId("run"), "Run", ExerciseType.TIMED, false, "Legs", "", cardio = true)
+        val strength = Exercise(catalogId("plank"), "Plank", ExerciseType.TIMED, false, "Core", "")
         fun session(daysAgo: Long, vararg logged: Exercise, completed: Boolean = true) =
             workout(today.minusDays(daysAgo), completed).apply {
                 logged.forEach { exercise ->
@@ -83,7 +94,7 @@ class CalendarStatsTest {
                 session(14, cardio, strength),
                 session(28, strength),
                 session(0, cardio, strength, completed = false),
-                session(0, strength.copy(id = "missing")).apply {
+                session(0, strength.copy(id = catalogId("missing"))).apply {
                     exercises.addAll(
                         listOf(cardio, strength).map { exercise ->
                             WorkoutExercise(
@@ -109,8 +120,17 @@ class CalendarStatsTest {
 
     @Test
     fun muscleCreditsWeightRecentWarmupsAndCountSecondaryAsQuarter() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "Triceps")
-        val plank = Exercise("plank", "Plank", ExerciseType.TIMED, false, "Core", "Shoulders")
+        val bench =
+            Exercise(
+                catalogId("bench"),
+                "Bench",
+                ExerciseType.REPETITIONS,
+                false,
+                "Chest",
+                "Triceps",
+            )
+        val plank =
+            Exercise(catalogId("plank"), "Plank", ExerciseType.TIMED, false, "Core", "Shoulders")
         val recent =
             workout(today.minusDays(6))
                 .copy(

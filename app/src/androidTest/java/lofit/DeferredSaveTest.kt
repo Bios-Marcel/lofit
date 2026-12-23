@@ -29,7 +29,7 @@ class DeferredSaveTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             plannedSets = mutableListOf(set),
                         )
                     ),

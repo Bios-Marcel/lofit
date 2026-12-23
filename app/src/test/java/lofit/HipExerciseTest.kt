@@ -15,12 +15,12 @@ class HipExerciseTest {
             weighted: Boolean = true,
             asymmetric: Boolean = true,
         ) {
-            val exercise = catalog.getValue(id)
+            val exercise = catalog.getValue(catalogId(id))
             assertTrue(id, muscle in MuscleTargets(exercise).primary)
             assertEquals(id, timed, exercise.type.tracksDuration)
             assertEquals(id, asymmetric, exercise.asymmetric)
             assertEquals(id, weighted, exercise.weighted)
-            assertEquals(id, weighted, id in ExerciseCatalog.bodyweightLoadIds)
+            assertEquals(id, weighted, catalogId(id) in ExerciseCatalog.bodyweightLoadIds)
             val unloaded =
                 LoggedSet(
                     type = SetType.NORMAL,
@@ -61,11 +61,14 @@ class HipExerciseTest {
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
         fun ids(query: String) =
             exercises.searchExercises(query, terms, emptyMap()).map { it.id }.toSet()
-        assertEquals(setOf("copenhagen-knee"), ids("short lever copenhagen timed"))
-        assertEquals(setOf("copenhagen-adduction-ankle"), ids("long lever copenhagen repetitions"))
-        assertEquals(setOf("star-hip-dip-elevated"), ids("star hip raises elevated"))
+        assertEquals(setOf(catalogId("copenhagen-knee")), ids("short lever copenhagen timed"))
         assertEquals(
-            setOf("adductor-bridge", "adductor-squeeze"),
+            setOf(catalogId("copenhagen-adduction-ankle")),
+            ids("long lever copenhagen repetitions"),
+        )
+        assertEquals(setOf(catalogId("star-hip-dip-elevated")), ids("star hip raises elevated"))
+        assertEquals(
+            setOf(catalogId("adductor-bridge"), catalogId("adductor-squeeze")),
             ids("bodyweight adductor squeeze"),
         )
         assertTrue(ids("weighted adductor squeeze").isEmpty())

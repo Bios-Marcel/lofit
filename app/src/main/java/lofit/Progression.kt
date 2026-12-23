@@ -42,7 +42,7 @@ enum class ProgressionKind(val label: String, val defaults: ProgressionRule) {
     }
 }
 
-data class ProgressionKey(val exerciseId: String, val tag: String?)
+data class ProgressionKey(val exerciseId: Long, val tag: String?)
 
 data class ProgressionOverride(
     val kind: ProgressionKind,

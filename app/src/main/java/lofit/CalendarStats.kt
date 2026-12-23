@@ -14,11 +14,11 @@ data class WeeklyRhythm(
     val previousFourWeekAverage: Double,
 )
 
-internal fun WorkoutSession.hasCardio(exercisesById: Map<String, Exercise>): Boolean =
+internal fun WorkoutSession.hasCardio(exercisesById: Map<Long, Exercise>): Boolean =
     hasLoggedTraining(exercisesById, cardio = true)
 
 private fun WorkoutSession.hasLoggedTraining(
-    exercisesById: Map<String, Exercise>,
+    exercisesById: Map<Long, Exercise>,
     cardio: Boolean,
 ): Boolean = exercises.any {
     it.sets.isNotEmpty() && exercisesById[it.exerciseId]?.cardio == cardio

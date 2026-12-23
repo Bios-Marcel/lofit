@@ -9,15 +9,14 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
-import java.util.UUID
 
 internal class ExerciseScreens(
     private val activityContext: Context,
     private val ui: LofitViews,
     private val data: () -> AppData,
     private val save: () -> Unit,
-    private val onEdit: (String?) -> Unit,
-    private val onDelete: (String) -> Unit,
+    private val onEdit: (Long?) -> Unit,
+    private val onDelete: (Long) -> Unit,
     private val onChoosePicture: () -> Unit,
     private val onDeletePicture: (String) -> Unit,
     private val onSaved: () -> Unit,
@@ -33,10 +32,10 @@ internal class ExerciseScreens(
         updatePicturePreview?.invoke()
     }
 
-    fun createDraft(exerciseId: String?): Bundle {
+    fun createDraft(exerciseId: Long?): Bundle {
         val existing = data().exercises.firstOrNull { it.id == exerciseId }
         return Bundle().apply {
-            putString("exerciseId", exerciseId)
+            exerciseId?.let { putLong("exerciseId", it) }
             putString("name", existing?.name.orEmpty())
             putString("primary", existing?.primaryMuscle.orEmpty())
             putString("secondary", existing?.secondaryMuscles.orEmpty())
@@ -140,7 +139,7 @@ internal class ExerciseScreens(
             updateResults("")
         }
 
-    fun exerciseEditorScreen(exerciseId: String?, draft: Bundle): View {
+    fun exerciseEditorScreen(exerciseId: Long?, draft: Bundle): View {
         val existing = data().exercises.firstOrNull { it.id == exerciseId }
         return ui.page(
             if (existing == null) "New exercise" else "Edit exercise",
@@ -221,7 +220,7 @@ internal class ExerciseScreens(
                     val movement =
                         (existing
                                 ?: Exercise(
-                                    "preview",
+                                    0L,
                                     "Exercise",
                                     ExerciseType.REPETITIONS,
                                     false,
@@ -350,7 +349,7 @@ internal class ExerciseScreens(
                     val movement =
                         existing
                             ?: Exercise(
-                                id = UUID.randomUUID().toString(),
+                                id = newId(),
                                 name = name.text.toString().trim(),
                                 type = ExerciseType.REPETITIONS,
                                 asymmetric = false,

@@ -11,11 +11,11 @@ internal class WorkoutVoiceSession(
         DONE,
     }
 
-    private data class CardioContinuation(val workoutId: String, val completed: VoiceTimerTarget)
+    private data class CardioContinuation(val workoutId: Long, val completed: VoiceTimerTarget)
 
     private var pendingCardio: CardioContinuation? = null
-    var activeHoldWorkoutExerciseId: String? = null
-    var activeHoldPlannedSetId: String? = null
+    var activeHoldWorkoutExerciseId: Long? = null
+    var activeHoldPlannedSetId: Long? = null
     var holdStartedAt = 0L
     var holdCuePlayed = false
     var restEndsAt = 0L
@@ -24,8 +24,8 @@ internal class WorkoutVoiceSession(
             if (value == 0L) pendingCardio = null
         }
 
-    var preferredExerciseId: String? = null
-    val selectedRounds = mutableMapOf<String, Int>()
+    var preferredExerciseId: Long? = null
+    val selectedRounds = mutableMapOf<Long, Int>()
     val liveMeasurement = LiveWorkoutMeasurement(data)
 
     val enabled: Boolean
@@ -74,7 +74,7 @@ internal class WorkoutVoiceSession(
     }
 
     /** Recheck the target on every edit. A timer or voice command can advance it mid-entry. */
-    fun currentSetForEdit(workoutId: String, setId: String): Pair<WorkoutExercise, PlannedSet>? {
+    fun currentSetForEdit(workoutId: Long, setId: Long): Pair<WorkoutExercise, PlannedSet>? {
         if (data().activeWorkout?.id != workoutId) return null
         val target = backgroundTarget(includeManual = true) ?: return null
         if (target.restEndsAt != null || target.done?.setId != setId) return null
@@ -83,10 +83,10 @@ internal class WorkoutVoiceSession(
         return item to set
     }
 
-    fun isRunning(setId: String): Boolean =
+    fun isRunning(setId: Long): Boolean =
         activeHoldPlannedSetId == setId || liveMeasurement.active?.set?.id == setId
 
-    fun editCurrentSet(workoutId: String, draft: PlannedSet): Boolean {
+    fun editCurrentSet(workoutId: Long, draft: PlannedSet): Boolean {
         val (item, set) = currentSetForEdit(workoutId, draft.id) ?: return false
         val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return false
         set.type = draft.type

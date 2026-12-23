@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ExerciseRecencyTest {
     private fun exercise(id: String) =
-        Exercise(id, id, ExerciseType.REPETITIONS, false, "Chest", "")
+        Exercise(catalogId(id), id, ExerciseType.REPETITIONS, false, "Chest", "")
 
     @Test
     fun retiredExercisesStayAvailableToHistoryButNotSelection() {
@@ -24,7 +24,7 @@ class ExerciseRecencyTest {
 
     private fun logged(id: String, vararg times: Long) =
         WorkoutExercise(
-            exerciseId = id,
+            exerciseId = catalogId(id),
             sets =
                 times
                     .map {
@@ -58,9 +58,18 @@ class ExerciseRecencyTest {
                     ),
             )
 
-        assertEquals(listOf("b", "a", "c"), data.exercisesByRecency().map { it.id })
-        assertEquals(listOf("b", "a"), data.exercisesByRecency(includeUnused = false).map { it.id })
-        assertEquals(listOf("a", "b", "c"), data.exercises.map { it.id })
+        assertEquals(
+            listOf(catalogId("b"), catalogId("a"), catalogId("c")),
+            data.exercisesByRecency().map { it.id },
+        )
+        assertEquals(
+            listOf(catalogId("b"), catalogId("a")),
+            data.exercisesByRecency(includeUnused = false).map { it.id },
+        )
+        assertEquals(
+            listOf(catalogId("a"), catalogId("b"), catalogId("c")),
+            data.exercises.map { it.id },
+        )
     }
 
     @Test
@@ -68,7 +77,12 @@ class ExerciseRecencyTest {
         val data =
             AppData(
                 exercises = mutableListOf(exercise("a"), exercise("b"), exercise("c")),
-                exerciseLastSelectedAt = mutableMapOf("c" to 300, "b" to 50, "deleted" to 900),
+                exerciseLastSelectedAt =
+                    mutableMapOf(
+                        catalogId("c") to 300,
+                        catalogId("b") to 50,
+                        catalogId("deleted") to 900,
+                    ),
                 activeWorkout =
                     WorkoutSession(name = "Active", exercises = mutableListOf(logged("b", 400))),
                 history =
@@ -81,21 +95,33 @@ class ExerciseRecencyTest {
                     ),
             )
 
-        assertEquals(listOf("c", "b", "a"), data.exercisesByRecency().map { it.id })
         assertEquals(
-            listOf("c", "b", "a"),
+            listOf(catalogId("c"), catalogId("b"), catalogId("a")),
+            data.exercisesByRecency().map { it.id },
+        )
+        assertEquals(
+            listOf(catalogId("c"), catalogId("b"), catalogId("a")),
             data.exercisesByRecency(includeUnused = false).map { it.id },
         )
-        assertEquals(mapOf("c" to 300L, "b" to 50L, "deleted" to 900L), data.exerciseLastSelectedAt)
+        assertEquals(
+            mapOf(catalogId("c") to 300L, catalogId("b") to 50L, catalogId("deleted") to 900L),
+            data.exerciseLastSelectedAt,
+        )
         val workout = data.activeWorkout!!
         workout.finish(400)
         data.recordExerciseRecency(workout)
         data.history.add(workout)
         data.activeWorkout = null
-        assertEquals(400L, data.exerciseLastSelectedAt["b"])
-        assertEquals(listOf("b", "c", "a"), data.exercisesByRecency().map { it.id })
-        data.exerciseLastSelectedAt["a"] = 500
-        assertEquals(listOf("a", "b", "c"), data.exercisesByRecency().map { it.id })
+        assertEquals(400L, data.exerciseLastSelectedAt[catalogId("b")])
+        assertEquals(
+            listOf(catalogId("b"), catalogId("c"), catalogId("a")),
+            data.exercisesByRecency().map { it.id },
+        )
+        data.exerciseLastSelectedAt[catalogId("a")] = 500
+        assertEquals(
+            listOf(catalogId("a"), catalogId("b"), catalogId("c")),
+            data.exercisesByRecency().map { it.id },
+        )
     }
 
     @Test
@@ -103,21 +129,25 @@ class ExerciseRecencyTest {
         val data =
             AppData(
                 exercises = mutableListOf(exercise("a"), exercise("b")),
-                exerciseLastSelectedAt = mutableMapOf("a" to 500),
+                exerciseLastSelectedAt = mutableMapOf(catalogId("a") to 500),
             )
         val workout =
             WorkoutSession(
                 name = "Active",
                 startedAt = 100,
-                exercises = mutableListOf(logged("a", 150), WorkoutExercise(exerciseId = "b")),
+                exercises =
+                    mutableListOf(logged("a", 150), WorkoutExercise(exerciseId = catalogId("b"))),
             )
         data.activeWorkout = workout
 
         data.recordExerciseRecency(workout)
-        assertEquals(mapOf("a" to 500L), data.exerciseLastSelectedAt)
+        assertEquals(mapOf(catalogId("a") to 500L), data.exerciseLastSelectedAt)
         workout.finish(400)
         data.recordExerciseRecency(workout)
-        assertEquals(mapOf("a" to 500L, "b" to 400L), data.exerciseLastSelectedAt)
+        assertEquals(
+            mapOf(catalogId("a") to 500L, catalogId("b") to 400L),
+            data.exerciseLastSelectedAt,
+        )
     }
 
     @Test
@@ -129,16 +159,22 @@ class ExerciseRecencyTest {
                 activeWorkout =
                     WorkoutSession(
                         name = "Unlogged",
-                        exercises = mutableListOf(WorkoutExercise(exerciseId = "b")),
+                        exercises = mutableListOf(WorkoutExercise(exerciseId = catalogId("b"))),
                     ),
             )
 
-        assertEquals(listOf("a", "b", "c", "d"), data.exercisesByRecency().map { it.id })
+        assertEquals(
+            listOf(catalogId("a"), catalogId("b"), catalogId("c"), catalogId("d")),
+            data.exercisesByRecency().map { it.id },
+        )
         assertEquals(
             emptyList<String>(),
             data.exercisesByRecency(includeUnused = false).map { it.id },
         )
-        data.exerciseLastSelectedAt.putAll(mapOf("d" to 200, "c" to 200))
-        assertEquals(listOf("c", "d", "a", "b"), data.exercisesByRecency().map { it.id })
+        data.exerciseLastSelectedAt.putAll(mapOf(catalogId("d") to 200, catalogId("c") to 200))
+        assertEquals(
+            listOf(catalogId("c"), catalogId("d"), catalogId("a"), catalogId("b")),
+            data.exercisesByRecency().map { it.id },
+        )
     }
 }

@@ -86,19 +86,58 @@ class WorkoutHeartRateTest {
     }
 
     @Test
-    fun graphKeepsSampleTimingAndBreaksAtSignalLossAndResumedIntervals() {
+    fun sensorRepeatsThroughSignalLossAndStopsAtEachIntervalEnd() {
+        val samples =
+            WorkoutHeartRateSamples(
+                listOf(WorkoutInterval(0, 64_000), WorkoutInterval(70_000, 74_000)),
+                repeatMissingSeconds = true,
+            )
+        samples.add(1000, 100.0)
+        samples.add(62_000, 130.0)
+        samples.add(65_000, 180.0)
+        samples.add(72_000, 120.0)
+
+        val readings = samples.workoutReadings()
+        assertEquals(65, readings.size)
+        assertEquals(HeartRateReading(61_000, 100), readings[60])
+        assertEquals(HeartRateReading(62_000, 130), readings[61])
+        assertEquals(HeartRateReading(73_000, 120), readings.last())
+        val points = samples.graphPoints()
+        assertEquals(readings.map { it.bpm }, points.map { it.bpm })
+        assertEquals(
+            listOf(1000L, 66_000L),
+            points.filter { it.startsSegment }.map { it.elapsedMillis },
+        )
+        val summary = samples.summary()
+        assertEquals(HeartRateProgress(73_000, 120, 65, 6600), summary.progress)
+        assertEquals(readings.map { it.bpm }.average(), summary.average!!, 0.0)
+        assertEquals(mapOf(100 to 61_000L, 130 to 2000L, 120 to 2000L), summary.millisByBpm)
+    }
+
+    @Test
+    fun sensorTimingJitterDoesNotInventExtraSamples() {
+        val samples =
+            WorkoutHeartRateSamples(listOf(WorkoutInterval(0, 4000)), repeatMissingSeconds = true)
+        samples.add(0, 71.0)
+        samples.add(1010, 72.0)
+        samples.add(2990, 71.0)
+        assertEquals(listOf(0L, 1010L, 2010L, 2990L), samples.workoutReadings().map { it.time })
+        assertEquals(71.5, samples.summary().average!!, 0.0)
+    }
+
+    @Test
+    fun healthConnectGraphBreaksAtLongGapsAndResumedIntervals() {
         val samples =
             WorkoutHeartRateSamples(
                 listOf(
-                    WorkoutInterval(1000, 11000),
-                    WorkoutInterval(30000, 33000),
-                    WorkoutInterval(34000, 35000),
-                ),
-                HEART_RATE_STALE_MS,
+                    WorkoutInterval(1000, 71000),
+                    WorkoutInterval(90000, 93000),
+                    WorkoutInterval(94000, 95000),
+                )
             )
-        samples.add(34000, 125.0)
-        samples.add(10900, 140.0)
-        samples.add(11000, 200.0)
+        samples.add(94000, 125.0)
+        samples.add(70900, 140.0)
+        samples.add(71000, 200.0)
         samples.add(1111, 100.0)
         samples.add(1345, 110.0)
         samples.add(1345, 120.0)
@@ -106,8 +145,8 @@ class WorkoutHeartRateTest {
             listOf(
                 HeartRatePoint(111, 100, true),
                 HeartRatePoint(345, 120, false),
-                HeartRatePoint(9900, 140, true),
-                HeartRatePoint(13000, 125, true),
+                HeartRatePoint(69900, 140, true),
+                HeartRatePoint(73000, 125, true),
             ),
             samples.graphPoints(),
         )
@@ -176,7 +215,7 @@ class WorkoutHeartRateTest {
         val newer = workout(300).apply { appendHeartRates(summary(80L to 120)) }
         val newest = workout(400).apply { averageHeartRateBpm = 130.0 }
         val demo =
-            workout(500).copy(id = "demo-zones-2").apply {
+            workout(500).copy(demoLabel = "demo-zones-2").apply {
                 appendHeartRates(summary(450L to 150))
             }
 

@@ -6,7 +6,7 @@ import org.junit.Test
 
 class WorkoutRecordsTest {
     private val bench =
-        Exercise("bench", "Bench Press", ExerciseType.REPETITIONS, false, "Chest", "")
+        Exercise(catalogId("bench"), "Bench Press", ExerciseType.REPETITIONS, false, "Chest", "")
     private val data =
         AppData(exercises = mutableListOf(bench)).apply {
             recordWorkout(
@@ -64,13 +64,14 @@ class WorkoutRecordsTest {
 
         val data = AppData(exercises = mutableListOf(bench))
         val baseline = session(10, set.copy(weightKg = 80.0, reps = 5, completedAt = 12))
-        val volume = set.copy(id = "volume", completedAt = 21)
-        val weight = set.copy(id = "weight", weightKg = 90.0, reps = 3, completedAt = 22)
-        val past = session(20, volume, weight, weight.copy(id = "tie", completedAt = 23))
-        val later = session(30, set.copy(id = "later", weightKg = 100.0, completedAt = 31))
+        val volume = set.copy(id = catalogId("volume"), completedAt = 21)
+        val weight = set.copy(id = catalogId("weight"), weightKg = 90.0, reps = 3, completedAt = 22)
+        val past = session(20, volume, weight, weight.copy(id = catalogId("tie"), completedAt = 23))
+        val later =
+            session(30, set.copy(id = catalogId("later"), weightKg = 100.0, completedAt = 31))
         listOf(baseline, past, later).forEach(data::recordWorkout)
 
-        assertEquals(emptySet<String>(), data.recordSetIds(baseline))
+        assertEquals(emptySet<Long>(), data.recordSetIds(baseline))
         assertEquals(setOf(volume.id, weight.id), data.recordSetIds(past))
     }
 
@@ -87,10 +88,10 @@ class WorkoutRecordsTest {
 
     @Test
     fun records_useHoldAndBodyweightRepetitionTypes() {
-        val hold = Exercise("hold", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val hold = Exercise(catalogId("hold"), "Plank", ExerciseType.TIMED, false, "Core", "")
         val reps =
             Exercise(
-                "reps",
+                catalogId("reps"),
                 "Push-up",
                 ExerciseType.REPETITIONS,
                 false,
@@ -154,7 +155,8 @@ class WorkoutRecordsTest {
         val records = data.workoutRecords(workout)
         assertTrue(notifications.update(workout.id, records).isEmpty())
         assertTrue(notifications.update(workout.id, records).isEmpty())
-        assertTrue(notifications.update("next", emptyList()).isEmpty())
-        assertEquals(records, notifications.update("next", records))
+        val next = newId()
+        assertTrue(notifications.update(next, emptyList()).isEmpty())
+        assertEquals(records, notifications.update(next, records))
     }
 }

@@ -130,32 +130,32 @@ class MainActivity : AppCompatActivity() {
         data class ExercisePicker(
             val target: PickerTarget,
             val returnScrollY: Int? = null,
-            val selectedIds: MutableSet<String> = linkedSetOf(),
-            val historyWorkoutId: String? = null,
+            val selectedIds: MutableSet<Long> = linkedSetOf(),
+            val historyWorkoutId: Long? = null,
             val historyReturnScrollY: Int = 0,
-            val anchorId: String? = null,
+            val anchorId: Long? = null,
             val anchorName: String? = null,
-            val anchorExerciseId: String? = null,
+            val anchorExerciseId: Long? = null,
             val placement: ExercisePlacement? = null,
             val routineEditor: RoutineEditor? = null,
         ) : Route()
 
         data class RoutineEditor(
-            val originalId: String?,
+            val originalId: Long?,
             val returnScrollY: Int? = null,
             val returnSearchQuery: String = "",
         ) : Route()
 
-        data class ExerciseEditor(val exerciseId: String?) : Route()
+        data class ExerciseEditor(val exerciseId: Long?) : Route()
 
         data class WorkoutHistory(
-            val workoutId: String,
+            val workoutId: Long,
             val returnScrollY: Int,
             val editing: Boolean = false,
         ) : Route()
 
         data class ExerciseTrend(
-            val exerciseId: String,
+            val exerciseId: Long,
             val returnRoute: Route,
             val returnScrollY: Int,
             val span: TrendSpan = TrendSpan.THREE_MONTHS,
@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity() {
 
         data class Confirm(
             val action: ConfirmAction,
-            val targetId: String? = null,
+            val targetId: Long? = null,
             val returnScrollY: Int? = null,
         ) : Route()
     }
@@ -384,12 +384,12 @@ class MainActivity : AppCompatActivity() {
     private var holdTimerText: TextView? = null
     private var holdTimerButton: ImageButton? = null
     private var holdDoneCheckBox: CheckBox? = null
-    private val progressionViews = mutableMapOf<String, ProgressionView>()
-    private val supersetCards = mutableMapOf<String, SupersetCard<WorkoutExercise>>()
-    private val voiceTimerCards = mutableMapOf<String, View>()
-    private val voiceDoneButtons = mutableMapOf<String, CheckBox>()
-    private val workoutSetRows = mutableMapOf<String, View>()
-    private val voiceTimerButtons = mutableMapOf<String, ImageButton>()
+    private val progressionViews = mutableMapOf<Long, ProgressionView>()
+    private val supersetCards = mutableMapOf<Long, SupersetCard<WorkoutExercise>>()
+    private val voiceTimerCards = mutableMapOf<Long, View>()
+    private val voiceDoneButtons = mutableMapOf<Long, CheckBox>()
+    private val workoutSetRows = mutableMapOf<Long, View>()
+    private val voiceTimerButtons = mutableMapOf<Long, ImageButton>()
     private var activityResumed = false
     private var voicePermissionAsked = false
     private lateinit var workoutVoice: WorkoutVoiceRuntime
@@ -406,13 +406,13 @@ class MainActivity : AppCompatActivity() {
             }
             updateTimerVoice()
         }
-    private var activeHoldWorkoutExerciseId: String?
+    private var activeHoldWorkoutExerciseId: Long?
         get() = workoutVoice.session.activeHoldWorkoutExerciseId
         set(value) {
             workoutVoice.session.activeHoldWorkoutExerciseId = value
         }
 
-    private var activeHoldPlannedSetId: String?
+    private var activeHoldPlannedSetId: Long?
         get() = workoutVoice.session.activeHoldPlannedSetId
         set(value) {
             workoutVoice.session.activeHoldPlannedSetId = value
@@ -485,7 +485,7 @@ class MainActivity : AppCompatActivity() {
     internal var liveMeasurementNow: () -> Long = SystemClock::elapsedRealtime
     private val liveGraphs = mutableListOf<LiveMeasurementGraphView>()
     private val liveStatusViews = mutableListOf<TextView>()
-    private val liveTimeViews = mutableMapOf<String, EditText>()
+    private val liveTimeViews = mutableMapOf<Long, EditText>()
     private var workoutForeground = false
     private var workoutScaleStatus: String? = "Waiting for scale…"
     private val workoutScaleReader by lazy {
@@ -651,7 +651,7 @@ class MainActivity : AppCompatActivity() {
         exerciseDraft = savedInstanceState?.getBundle("exerciseDraft")
         exerciseDraft?.let {
             currentScreen = Screen.EXERCISES
-            route = Route.ExerciseEditor(it.getString("exerciseId"))
+            route = Route.ExerciseEditor(it.getLong("exerciseId").takeUnless { id -> id == 0L })
         }
         if (savedInstanceState?.getBoolean("showLiveMeasurement") == true) {
             currentScreen = Screen.LIVE_MEASUREMENT
@@ -722,7 +722,8 @@ class MainActivity : AppCompatActivity() {
                 ?.getBundle("workoutScroll")
                 ?.takeIf {
                     currentScreen == Screen.WORKOUT &&
-                        it.getString("id") == repository.data.activeWorkout?.id
+                        it.getLong("id").takeUnless { it == 0L } ==
+                            repository.data.activeWorkout?.id
                 }
                 ?.getInt("y")
         render(restoreScrollY = restoredWorkoutScroll)
@@ -827,7 +828,7 @@ class MainActivity : AppCompatActivity() {
                 outState.putBundle(
                     "workoutScroll",
                     Bundle().apply {
-                        putString("id", workout.id)
+                        putLong("id", workout.id)
                         putInt("y", scroll.scrollY)
                     },
                 )
@@ -1066,7 +1067,7 @@ class MainActivity : AppCompatActivity() {
     private fun render(
         restoreScrollY: Int? = null,
         scrollToBottom: Boolean = false,
-        focusExerciseId: String? = null,
+        focusExerciseId: Long? = null,
         routineSearchQuery: String = "",
     ) {
         repository.flushPendingSave()
@@ -1596,14 +1597,14 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 val exerciseCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                val cardViews = mutableMapOf<String, View>()
+                val cardViews = mutableMapOf<Long, View>()
                 val reorder =
                     ExerciseReorderController(exerciseCards) { from, to ->
                         workout.exercises.moveBlock(from, to)
                         repository.save()
                         updateWorkoutNotification(force = true)
                     }
-                val doneStateUpdaters = mutableMapOf<String, (Set<String>) -> Unit>()
+                val doneStateUpdaters = mutableMapOf<Long, (Set<Long>) -> Unit>()
                 fun updateDoneStates() {
                     val records = repository.data.workoutRecords(workout)
                     val recordSetIds = records.mapTo(mutableSetOf()) { it.setId }
@@ -1798,7 +1799,7 @@ class MainActivity : AppCompatActivity() {
         exercise: Exercise,
         onRemove: () -> Unit,
         onReorderHandleReady: (View) -> Unit,
-        onDoneStateUpdaterReady: (String, (Set<String>) -> Unit) -> Unit,
+        onDoneStateUpdaterReady: (Long, (Set<Long>) -> Unit) -> Unit,
         onSetsChanged: () -> Unit,
         editingHistory: Boolean = false,
         group: SupersetCard<WorkoutExercise>? = null,
@@ -1930,7 +1931,7 @@ class MainActivity : AppCompatActivity() {
                         bottomMargin = ui.dp(8)
                     },
                 )
-            val updateRowValues = mutableMapOf<String, () -> Unit>()
+            val updateRowValues = mutableMapOf<Long, () -> Unit>()
             val progression =
                 if (!editingHistory && repository.data.progression.enabled) {
                     ProgressionView(this@MainActivity, ui, repository.data, item, exercise) {
@@ -2002,8 +2003,8 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                 }
-            val rowViews = mutableMapOf<String, View>()
-            val updateRowIndices = mutableMapOf<String, (Int) -> Unit>()
+            val rowViews = mutableMapOf<Long, View>()
+            val updateRowIndices = mutableMapOf<Long, (Int) -> Unit>()
             fun removeWorkoutSets(fromIndex: Int, allBelow: Boolean) {
                 val endIndex = if (allBelow) item.plannedSets.size else fromIndex + 1
                 val indices = fromIndex until endIndex
@@ -2248,7 +2249,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openExercisePicker(
         target: PickerTarget,
-        anchorId: String? = null,
+        anchorId: Long? = null,
         placement: ExercisePlacement? = null,
     ) {
         val history = route as? Route.WorkoutHistory
@@ -2330,7 +2331,7 @@ class MainActivity : AppCompatActivity() {
             WindowCompat.getInsetsController(window, search).hide(WindowInsetsCompat.Type.ime())
             search.clearFocus()
             val undo: () -> Unit
-            val focusId: String?
+            val focusId: Long?
             when (target) {
                 PickerTarget.WORKOUT,
                 PickerTarget.HISTORY -> {
@@ -2934,7 +2935,7 @@ class MainActivity : AppCompatActivity() {
                                 true
                             }
                         }
-                        val hevyWorkoutId = hevySettings.remoteWorkoutId(workout.id)
+                        val hevyWorkoutId = hevySettings.remoteWorkoutId(workout)
                         if (
                             workout.setCount() > 0 &&
                                 (hevyWorkoutId == null || hevySettings.apiKey.isNotBlank())
@@ -3090,8 +3091,8 @@ class MainActivity : AppCompatActivity() {
                     workout.moveExercise(from, to)
                 }
             val initialRecordSetIds = repository.data.recordSetIds(workout)
-            val doneStateUpdaters = mutableMapOf<String, (Set<String>) -> Unit>()
-            fun updateDoneStates(recordSetIds: Set<String>) {
+            val doneStateUpdaters = mutableMapOf<Long, (Set<Long>) -> Unit>()
+            fun updateDoneStates(recordSetIds: Set<Long>) {
                 doneStateUpdaters.values.forEach { it(recordSetIds) }
             }
             workout.exercises.forEach { item ->
@@ -3245,7 +3246,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private fun exerciseMuscleWorkload(exerciseSets: List<Pair<String, Double>>): MuscleWorkload =
+    private fun exerciseMuscleWorkload(exerciseSets: List<Pair<Long, Double>>): MuscleWorkload =
         MuscleWorkload(
             exerciseSets.mapNotNull { (exerciseId, sets) ->
                 exercise(exerciseId)?.let { it to sets }
@@ -3264,7 +3265,7 @@ class MainActivity : AppCompatActivity() {
             repository.data.biologicalGender,
         )
 
-    private fun openExerciseTrend(exerciseId: String) {
+    private fun openExerciseTrend(exerciseId: Long) {
         route =
             Route.ExerciseTrend(
                 exerciseId,
@@ -3344,7 +3345,7 @@ class MainActivity : AppCompatActivity() {
             body.addView(
                 ui.actionButton(buttonLabel) {
                     var finishedWorkout: WorkoutSession? = null
-                    var discardedId: String? = null
+                    var discardedId: Long? = null
                     when (confirm.action) {
                         ConfirmAction.FINISH_WORKOUT ->
                             repository.data.activeWorkout?.let { workout ->
@@ -3577,7 +3578,7 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
-    private fun saveRoutineDraft(originalId: String?) {
+    private fun saveRoutineDraft(originalId: Long?) {
         val draft = routineDraft ?: return
         if (originalId == null) {
             repository.data.routines.add(draft)
@@ -3592,7 +3593,7 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
-    private fun cancelRoutineEditor(originalId: String?) {
+    private fun cancelRoutineEditor(originalId: Long?) {
         val editing = originalId != null
         val original = repository.data.routines.firstOrNull { it.id == originalId }
         val needsConfirmation =
@@ -4055,7 +4056,7 @@ class MainActivity : AppCompatActivity() {
 
     private var locationRequest: ((String?) -> Unit)? = null
     private var locationSignal: android.os.CancellationSignal? = null
-    private var locationWorkoutId: String? = null
+    private var locationWorkoutId: Long? = null
     private val locationPermission =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             readWorkoutWifi()
@@ -4191,7 +4192,7 @@ class MainActivity : AppCompatActivity() {
                 val count = if (sets == 1) "1 set" else "$sets sets"
                 val muscle = movement?.primaryMuscle?.let(MuscleGroups::canonicalList)
                 ui.card {
-                    addView(ui.titleText(movement?.name ?: item.exerciseId))
+                    addView(ui.titleText(movement?.name ?: item.exerciseId.toString()))
                     addView(ui.metaText(listOfNotNull(muscle, count).joinToString(" · ")))
                 }
             },
@@ -4359,7 +4360,7 @@ class MainActivity : AppCompatActivity() {
         repository.saveHistory()
     }
 
-    private fun recordWorkoutPlace(workoutId: String, debugHistory: Boolean = false) {
+    private fun recordWorkoutPlace(workoutId: Long, debugHistory: Boolean = false) {
         fun target(): WorkoutSession? {
             if (restoringBackup) return null
             if (debugHistory && !repository.data.debugMode) return null
@@ -4402,7 +4403,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun withWorkoutWifi(workoutId: String? = null, callback: (String?) -> Unit) {
+    private fun withWorkoutWifi(workoutId: Long? = null, callback: (String?) -> Unit) {
         locationSignal?.cancel()
         locationWorkoutId = workoutId
         locationRequest = callback
@@ -4564,7 +4565,7 @@ class MainActivity : AppCompatActivity() {
         addView(header)
         if (
             !workout.hasSensorHeartRate &&
-                !(BuildConfig.DEBUG && workout.id.startsWith("demo-zones-"))
+                !(BuildConfig.DEBUG && workout.demoLabel?.startsWith("demo-zones-") == true)
         )
             return
 
@@ -4968,7 +4969,7 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    internal fun onTimerVoiceCommand(target: String) {
+    internal fun onTimerVoiceCommand(target: Long) {
         // LEGACY: Manual taps may replace a running timer; voice targets that timer until stopped.
         val current = visibleVoiceTimerTarget()
         if (current != null && current.setId == target && hasMicrophonePermission()) {
@@ -5321,7 +5322,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // LEGACY: Set completion only scrolls down when all following rows are clipped or hidden.
-    private fun revealNextWorkoutSet(completedSetId: String) {
+    private fun revealNextWorkoutSet(completedSetId: Long) {
         if (currentScreen != Screen.WORKOUT || route != Route.Root) return
         val scroll = content.getChildAt(0) as? ScrollView ?: return
         // Wait for the rest bar and any restored scroll position to settle before measuring rows.
@@ -5361,9 +5362,12 @@ class MainActivity : AppCompatActivity() {
     private fun completeNotificationSet(intent: Intent) {
         val ids = intent.data?.pathSegments ?: return
         if (ids.size != 3) return
-        val workout = repository.data.activeWorkout?.takeIf { it.id == ids[0] } ?: return
-        val item = workout.exercises.firstOrNull { it.id == ids[1] } ?: return
-        val plannedSet = item.plannedSets.firstOrNull { it.id == ids[2] } ?: return
+        val workoutId = ids[0].toLongOrNull() ?: return
+        val itemId = ids[1].toLongOrNull() ?: return
+        val setId = ids[2].toLongOrNull() ?: return
+        val workout = repository.data.activeWorkout?.takeIf { it.id == workoutId } ?: return
+        val item = workout.exercises.firstOrNull { it.id == itemId } ?: return
+        val plannedSet = item.plannedSets.firstOrNull { it.id == setId } ?: return
         if (loggedSetFor(item, plannedSet) != null) return
         val movement = exercise(item.exerciseId) ?: return
         completeWorkoutSet(item, plannedSet, movement, workout)
@@ -5542,7 +5546,7 @@ class MainActivity : AppCompatActivity() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun exercise(id: String): Exercise? =
+    private fun exercise(id: Long): Exercise? =
         repository.data.exercises.firstOrNull { it.id == id }
 
     private fun loggedSetFor(item: WorkoutExercise, plannedSet: PlannedSet): LoggedSet? =

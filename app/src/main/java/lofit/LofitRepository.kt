@@ -15,7 +15,7 @@ import org.json.JSONObject
 
 class LofitRepository(private val context: Context) {
     private companion object {
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
         const val OLDEST_SUPPORTED_SCHEMA = 5
         private val writer = Executors.newSingleThreadExecutor()
         private val importLock = Any()
@@ -37,7 +37,7 @@ class LofitRepository(private val context: Context) {
     // separately whenever history changes so frequent saves do not encode or write it.
     fun save() = saveState()
 
-    internal fun saveHeartRates(workoutId: String, readings: List<HeartRateReading>) {
+    internal fun saveHeartRates(workoutId: Long, readings: List<HeartRateReading>) {
         sensorWrite = writer.submit {
             WorkoutStore(context).use { it.saveHeartRates(workoutId, readings) }
         }
@@ -59,9 +59,9 @@ class LofitRepository(private val context: Context) {
         if (samples.hasSamples) workout.appendHeartRates(samples.summary())
     }
 
-    internal fun saveDiscardedWorkout(id: String) {
+    internal fun saveDiscardedWorkout(id: Long) {
         saveState {
-            delete("workout_heart_rates", "workout_id = ?", arrayOf(id))
+            execSQL("DELETE FROM workout_heart_rates WHERE workout_id = ?", arrayOf(id))
         }
     }
 
@@ -156,7 +156,7 @@ class LofitRepository(private val context: Context) {
         BodyStore(context).use { it.updateMeasurement(measurement) }
     }
 
-    fun deleteBodyMeasurement(id: String) {
+    fun deleteBodyMeasurement(id: Long) {
         BodyStore(context).use { it.deleteMeasurement(id) }
     }
 
@@ -180,6 +180,9 @@ class LofitRepository(private val context: Context) {
                 if (saved.state != null) {
                     val loaded = decodeSaved(saved.state, saved.history)
                     // The database wins if the app stopped after committing the import.
+                    if (exists(legacyState) || exists(legacyHistory)) {
+                        store.writableDatabase.execSQL("DROP TABLE IF EXISTS legacy_links")
+                    }
                     legacyState.delete()
                     legacyHistory.delete()
                     return loaded
@@ -196,6 +199,9 @@ class LofitRepository(private val context: Context) {
                     else encode(AppData())
                 validateSchema(root)
                 val history = JSONArray(legacyHistory.readFully().toString(Charsets.UTF_8))
+                val ids = LegacyIds(context).apply { readLinks(store.readableDatabase) }
+                ids.convert(root)
+                ids.convert(history)
                 val loaded = decodeSaved(root, history)
                 importLegacy(store, root, history, loaded)
                 legacyState.delete()
@@ -233,7 +239,7 @@ class LofitRepository(private val context: Context) {
                 .optJSONArray("bodyMeasurements")
                 ?.mapObjects { value ->
                     BodyMeasurement(
-                        id = value.getString("id"),
+                        id = value.getLong("id"),
                         bodyPart = BodyPart.valueOf(value.getString("bodyPart")),
                         side = Side.valueOf(value.getString("side")),
                         centimeters = value.getDouble("centimeters"),
@@ -253,6 +259,7 @@ class LofitRepository(private val context: Context) {
                 }
             },
         ) {
+            execSQL("DROP TABLE IF EXISTS legacy_links")
             importBodyData(
                 listOfNotNull(loaded.activeWorkout) + loaded.history,
                 cached,
@@ -277,17 +284,15 @@ class LofitRepository(private val context: Context) {
                 JSONObject().apply {
                     data.exerciseRecords.forEach { (exerciseId, records) ->
                         put(
-                            exerciseId,
+                            exerciseId.toString(),
                             JSONArray().apply {
                                 records.forEach { record ->
                                     put(
                                         JSONObject().apply {
                                             put("set", encodeLoggedSet(record.set))
-                                            put(
-                                                "volumeSet",
-                                                record.volumeSet?.let(::encodeLoggedSet)
-                                                    ?: JSONObject.NULL,
-                                            )
+                                            record.volumeSet?.let {
+                                                put("volumeSet", encodeLoggedSet(it))
+                                            }
                                             record.bodyweightRepsSet?.let {
                                                 put("bodyweightRepsSet", encodeLoggedSet(it))
                                             }
@@ -329,7 +334,10 @@ class LofitRepository(private val context: Context) {
             data.birthDate?.let { put("birthDate", it.toString()) }
             put("biologicalGender", data.biologicalGender.name)
             put("onboardingComplete", data.onboardingComplete)
-            put("exerciseLastSelectedAt", JSONObject(data.exerciseLastSelectedAt))
+            put(
+                "exerciseLastSelectedAt",
+                JSONObject(data.exerciseLastSelectedAt.mapKeys { it.key.toString() }),
+            )
         }
 
     private fun encodeHistory(history: List<WorkoutSession>) =
@@ -401,6 +409,7 @@ class LofitRepository(private val context: Context) {
     ): JSONObject =
         JSONObject().apply {
             put("id", workout.id)
+            workout.demoLabel?.let { put("demoLabel", it) }
             put("name", workout.name)
             put("note", workout.note)
             put("firstSetLoggedTime", workout.firstSetLoggedTime ?: JSONObject.NULL)
@@ -496,14 +505,14 @@ class LofitRepository(private val context: Context) {
 
     private fun encodeLoggedSet(set: LoggedSet) =
         JSONObject().apply {
-            put("id", set.id)
+            if (set.id != 0L) put("id", set.id)
             put("type", set.type.name)
-            put("weightKg", set.weightKg)
-            put("reps", set.reps)
-            put("holdSeconds", set.holdSeconds)
+            if (set.weightKg != 0.0) put("weightKg", set.weightKg)
+            if (set.reps != 0) put("reps", set.reps)
+            if (set.holdSeconds != 0) put("holdSeconds", set.holdSeconds)
             put("side", set.side.name)
-            put("completedAt", set.completedAt)
-            put("plannedSetId", set.plannedSetId ?: JSONObject.NULL)
+            if (set.completedAt != 0L) put("completedAt", set.completedAt)
+            set.plannedSetId?.takeIf { it != 0L }?.let { put("plannedSetId", it) }
         }
 
     private fun decode(root: JSONObject, history: MutableList<WorkoutSession>): AppData {
@@ -603,10 +612,12 @@ class LofitRepository(private val context: Context) {
             onboardingComplete = root.optBoolean("onboardingComplete", false),
             exerciseRecords = decodeRecords(root.optJSONObject("exerciseRecords"), exercises),
             exerciseLastSelectedAt =
-                mutableMapOf<String, Long>().apply {
+                mutableMapOf<Long, Long>().apply {
                     root.optJSONObject("exerciseLastSelectedAt")?.let { timestamps ->
-                        timestamps.keys().forEach { id ->
-                            if (exercises.any { it.id == id }) put(id, timestamps.getLong(id))
+                        val known = exercises.mapTo(mutableSetOf()) { it.id }
+                        timestamps.keys().forEach { key ->
+                            val id = key.toLong()
+                            if (id in known) put(id, timestamps.getLong(key))
                         }
                     }
                 },
@@ -616,14 +627,15 @@ class LofitRepository(private val context: Context) {
     private fun decodeRecords(
         value: JSONObject?,
         exercises: List<Exercise>,
-    ): MutableMap<String, MutableList<ExerciseRecord>> {
-        val records = mutableMapOf<String, MutableList<ExerciseRecord>>()
+    ): MutableMap<Long, MutableList<ExerciseRecord>> {
+        val records = mutableMapOf<Long, MutableList<ExerciseRecord>>()
         if (value == null) return records
         val exercisesById = exercises.associateBy { it.id }
-        value.keys().forEach { exerciseId ->
+        value.keys().forEach { key ->
+            val exerciseId = key.toLong()
             val exercise = exercisesById[exerciseId] ?: return@forEach
             val entries =
-                value.getJSONArray(exerciseId).mapObjects { entry ->
+                value.getJSONArray(key).mapObjects { entry ->
                     val set = decodeLoggedSet(entry.getJSONObject("set"))
                     ExerciseRecord(
                         exercise = exercise,
@@ -633,7 +645,8 @@ class LofitRepository(private val context: Context) {
                             entry.optJSONObject("bodyweightRepsSet")?.let(::decodeLoggedSet)
                                 // LEGACY: Seated leg raise used to track only a reps record.
                                 ?: set.takeIf {
-                                    exerciseId == "seated-leg-raise" && it.weightKg == 0.0
+                                    exerciseId == catalogId("seated-leg-raise") &&
+                                        it.weightKg == 0.0
                                 },
                     )
                 }
@@ -644,7 +657,7 @@ class LofitRepository(private val context: Context) {
 
     private fun decodeExercise(value: JSONObject) =
         Exercise(
-            id = value.getString("id"),
+            id = value.getLong("id"),
             name = value.getString("name"),
             type = ExerciseType.valueOf(value.getString("type")),
             asymmetric = value.getBoolean("asymmetric"),
@@ -664,7 +677,7 @@ class LofitRepository(private val context: Context) {
 
     private fun decodeRoutine(value: JSONObject) =
         Routine(
-            id = value.getString("id"),
+            id = value.getLong("id"),
             name = value.getString("name"),
             defaultRestSeconds = value.getInt("defaultRestSeconds"),
             // LEGACY: Plans saved before this switch keep automatic cardio transitions enabled.
@@ -674,14 +687,14 @@ class LofitRepository(private val context: Context) {
                     .getJSONArray("exercises")
                     .mapObjects { item ->
                         RoutineExercise(
-                            id = item.getString("id"),
+                            id = item.getLong("id"),
                             // LEGACY: Older routines inherit exercise and global settings.
                             progressionOverride =
                                 item.optJSONObject("progressionOverride")?.progressionOverride(),
                             note = item.optString("note", ""),
                             // LEGACY: Exercises saved before tags are untagged.
                             tag = item.optString("tag", "").trim().ifEmpty { null },
-                            exerciseId = item.getString("exerciseId"),
+                            exerciseId = item.getLong("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),
                             superset = item.readSuperset(),
                             pauseEverySecondSet = item.optBoolean("pauseEverySecondSet", false),
@@ -712,9 +725,10 @@ class LofitRepository(private val context: Context) {
             }
         }
 
-    private fun decodeWorkout(value: JSONObject) =
-        WorkoutSession(
-            id = value.getString("id"),
+    private fun decodeWorkout(value: JSONObject): WorkoutSession {
+        return WorkoutSession(
+            id = value.getLong("id"),
+            demoLabel = value.optString("demoLabel").takeIf { it.isNotBlank() },
             name = value.getString("name"),
             // LEGACY: Older workouts have no recorded start location.
             startLocation =
@@ -783,20 +797,20 @@ class LofitRepository(private val context: Context) {
                     .getJSONArray("exercises")
                     .mapObjects { item ->
                         WorkoutExercise(
-                            id = item.getString("id"),
+                            id = item.getLong("id"),
                             note = item.optString("note", ""),
                             // LEGACY: Older workouts saved carried notes as plain text.
                             noteCarriedForward = item.optBoolean("noteCarriedForward", false),
                             // LEGACY: Exercises saved before tags are untagged.
                             tag = item.optString("tag", "").trim().ifEmpty { null },
                             previousNote = item.optString("previousNote", ""),
-                            exerciseId = item.getString("exerciseId"),
+                            exerciseId = item.getLong("exerciseId"),
                             manualMeasurement = item.optBoolean("manualMeasurement", false),
                             superset = item.readSuperset(),
                             pauseEverySecondSet = item.optBoolean("pauseEverySecondSet", false),
                             sourceRoutineExerciseId =
                                 if (item.isNull("sourceRoutineExerciseId")) null
-                                else item.getString("sourceRoutineExerciseId"),
+                                else item.getLong("sourceRoutineExerciseId"),
                             restSecondsOverride =
                                 if (item.isNull("restSecondsOverride")) null
                                 else item.getInt("restSecondsOverride"),
@@ -810,17 +824,18 @@ class LofitRepository(private val context: Context) {
                     }
                     .toMutableList(),
         )
+    }
 
     private fun decodeLoggedSet(set: JSONObject) =
         LoggedSet(
-            id = set.getString("id"),
+            id = set.optLong("id", 0L),
             type = SetType.valueOf(set.getString("type")),
-            weightKg = set.getDouble("weightKg"),
-            reps = set.getInt("reps"),
-            holdSeconds = set.getInt("holdSeconds"),
+            weightKg = set.optDouble("weightKg", 0.0),
+            reps = set.optInt("reps", 0),
+            holdSeconds = set.optInt("holdSeconds", 0),
             side = Side.valueOf(set.getString("side")),
-            completedAt = set.getLong("completedAt"),
-            plannedSetId = if (set.isNull("plannedSetId")) null else set.getString("plannedSetId"),
+            completedAt = set.optLong("completedAt", 0L),
+            plannedSetId = set.optLong("plannedSetId", 0L).takeIf { it != 0L },
         )
 
     private fun encodePlannedSets(sets: List<PlannedSet>) =
@@ -845,7 +860,7 @@ class LofitRepository(private val context: Context) {
         value
             .mapObjects { set ->
                 PlannedSet(
-                    id = set.getString("id"),
+                    id = set.getLong("id"),
                     type = SetType.valueOf(set.getString("type")),
                     weightKg = set.getDouble("weightKg"),
                     reps = set.getInt("reps"),
@@ -987,7 +1002,7 @@ private fun decodeProgression(json: JSONObject) =
                 val entries = json.optJSONArray("overrides") ?: return@buildMap
                 for (index in 0 until entries.length()) {
                     val item = entries.optJSONObject(index) ?: continue
-                    val id = item.optString("exerciseId").takeIf { it.isNotBlank() } ?: continue
+                    val id = item.optLong("exerciseId").takeUnless { it == 0L } ?: continue
                     val tag = item.optString("tag", "").trim().ifEmpty { null }
                     put(ProgressionKey(id, tag), item.progressionOverride() ?: continue)
                 }

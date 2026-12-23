@@ -11,7 +11,8 @@ import org.junit.Test
 class ExerciseTrendTest {
     private val zone = ZoneId.of("Europe/Berlin")
     private val now = ZonedDateTime.of(2026, 10, 24, 12, 0, 0, 0, zone)
-    private val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+    private val bench =
+        Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
 
     private fun set(monthsAgo: Long, weight: Double, reps: Int = 5) =
         LoggedSet(
@@ -213,8 +214,8 @@ class ExerciseTrendTest {
 
     @Test
     fun bodyweightAndHolds_keepDailyHighAcrossDaylightSavingChange() {
-        val pushUp = bench.copy(id = "push-up", weighted = false)
-        val plank = bench.copy(id = "plank", type = ExerciseType.TIMED, weighted = false)
+        val pushUp = bench.copy(id = catalogId("push-up"), weighted = false)
+        val plank = bench.copy(id = catalogId("plank"), type = ExerciseType.TIMED, weighted = false)
         val midnight = now.plusDays(1).toLocalDate().atStartOfDay(zone)
         val times =
             listOf(
@@ -271,8 +272,8 @@ class ExerciseTrendTest {
 
     @Test
     fun bodyweightAndHolds_allowZeroWeightAndIgnoreUnusedReps() {
-        val pushUp = bench.copy(id = "push-up", weighted = false)
-        val plank = bench.copy(id = "plank", type = ExerciseType.TIMED, weighted = false)
+        val pushUp = bench.copy(id = catalogId("push-up"), weighted = false)
+        val plank = bench.copy(id = catalogId("plank"), type = ExerciseType.TIMED, weighted = false)
         val reps = set(0, 0.0, reps = 20)
         val hold = set(0, 0.0, reps = 0).copy(holdSeconds = 45)
         val data =
@@ -310,6 +311,11 @@ class ExerciseTrendTest {
     fun noValidSets_hasEmptySeries() {
         val trend = data(set(0, 0.0, reps = 0)).exerciseTrend(bench.id)
         assertTrue(trend.series.all { it.points.isEmpty() })
-        assertTrue(AppData(exercises = mutableListOf()).exerciseTrend("missing").series.isEmpty())
+        assertTrue(
+            AppData(exercises = mutableListOf())
+                .exerciseTrend(catalogId("missing"))
+                .series
+                .isEmpty()
+        )
     }
 }

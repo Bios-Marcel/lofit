@@ -131,9 +131,10 @@ without an account.
   your own last sets.
 * **Routine sharing** — In the routine editor, choose **⋮ → Share .routine file**.
   Open the file directly or from **Routines** to preview and save a copy.
-* **Backup and restore** — Save workouts, routines, records, measurements,
-  meals, settings and exercise and food pictures to a file of your choice.
-  Progress photos stay on the device and are excluded from backups.
+* **Backup and restore** — Save all app data in a ZIP, including progress photos
+  and Hevy credentials. Enter a password to encrypt file contents with AES-256.
+  ZIP filenames remain visible. A blank password saves an unencrypted ZIP.
+  Restore only backups you trust. Older LoFit backups still import.
 * **Health Connect** — Save body weight at the start of a workout and average
   heart rate across training intervals. Add a birth date during onboarding or
   in Settings to show heart rate zones beside the calendar heart. Each number

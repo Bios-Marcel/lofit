@@ -23,7 +23,7 @@ class McpExercisePicturesTest {
     private lateinit var repository: LofitRepository
     private lateinit var protocol: McpProtocol
     private var changes = 0
-    private val exerciseId = "custom-picture"
+    private val exerciseId = catalogId("custom-picture")
 
     @Before
     fun setup() {
@@ -143,7 +143,8 @@ class McpExercisePicturesTest {
     @Test
     fun replacingSharedPictureKeepsOtherExercisePicture() {
         val first = attach()
-        val other = repository.data.exercises.single { it.id == exerciseId }.copy(id = "other")
+        val other =
+            repository.data.exercises.single { it.id == exerciseId }.copy(id = catalogId("other"))
         repository.data.exercises.add(other)
         repository.save()
         attach(image(Color.BLUE))

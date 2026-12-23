@@ -25,9 +25,9 @@ class HealthConnectHeartRateReader(private val context: Context) {
                 PackageManager.PERMISSION_GRANTED
 
     internal fun readWorkouts(
-        workouts: Map<String, List<WorkoutInterval>>,
+        workouts: Map<Long, List<WorkoutInterval>>,
         afterTime: Long? = null,
-        callback: (Result<Map<String, HeartRateSummary>>) -> Unit,
+        callback: (Result<Map<Long, HeartRateSummary>>) -> Unit,
     ) = read(workouts, afterTime, WorkoutHeartRateSamples::summary, callback)
 
     internal fun readWorkoutSamples(
@@ -41,10 +41,10 @@ class HealthConnectHeartRateReader(private val context: Context) {
     }
 
     private fun <T> read(
-        workouts: Map<String, List<WorkoutInterval>>,
+        workouts: Map<Long, List<WorkoutInterval>>,
         afterTime: Long?,
         transform: (WorkoutHeartRateSamples) -> T,
-        callback: (Result<Map<String, T>>) -> Unit,
+        callback: (Result<Map<Long, T>>) -> Unit,
     ) {
         val manager = context.getSystemService(HealthConnectManager::class.java)
         if (manager == null || !canReadHeartRate) {
@@ -83,7 +83,7 @@ class HealthConnectHeartRateReader(private val context: Context) {
                 intervals.maxOf { it.endedAt!! } + HEART_RATE_NEARBY_WINDOW_MILLIS + 1
             )
 
-        fun finish(result: Result<Map<String, T>>) {
+        fun finish(result: Result<Map<Long, T>>) {
             context.mainExecutor.execute { callback(result) }
         }
         fun readPage(token: Long? = null) {

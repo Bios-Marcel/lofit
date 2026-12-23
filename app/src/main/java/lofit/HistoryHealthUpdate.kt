@@ -3,7 +3,7 @@ package lofit
 internal class HistoryHealthUpdate(history: List<WorkoutSession>) {
     private val newestFirst =
         history
-            .filter { it.completedAt != null && !it.id.startsWith("demo-") }
+            .filter { it.completedAt != null && it.demoLabel?.startsWith("demo-") != true }
             .sortedByDescending { it.completedAt }
 
     // Sensor workouts are complete locally and must not advance the Health Connect cursor.

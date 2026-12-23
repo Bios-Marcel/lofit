@@ -10,6 +10,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -19,19 +20,26 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import java.util.UUID
-import java.util.zip.ZipFile
+import net.lingala.zip4j.ZipFile
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BackupFlowTest {
-    @Test
-    fun settingsBackupAndRestoreRoundTripThroughTheDocumentPicker() {
+    @Test fun settingsBackupAndRestoreRoundTripThroughTheDocumentPicker() = roundTrip("")
+
+    @Test fun encryptedRoundTripThroughTheDocumentPicker() = roundTrip("test passphrase")
+
+    private fun roundTrip(password: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
         instrumentation.waitForIdleSync()
+        val prefs = "backup-flow-${UUID.randomUUID()}"
+        assertTrue(
+            context.getSharedPreferences(prefs, 0).edit().putString("secret", "at export").commit()
+        )
         val original = context.readRepositoryState()
         LofitRepository(context).apply {
             data.onboardingComplete = true
@@ -68,29 +76,51 @@ class BackupFlowTest {
                 }
                 onView(withText(R.string.nav_settings)).perform(click())
                 onView(withText("Create backup")).perform(scrollTo(), click())
+                if (password.isNotEmpty())
+                    onView(withHint("Password (optional)")).perform(replaceText(password))
+                onView(withText("Save")).perform(click())
                 onView(isRoot())
                     .perform(
-                        waitUntil("complete backup archive") {
-                            runCatching { ZipFile(file).use { it.getEntry("data.db") != null } }
+                        waitUntil("complete backup archive", 60_000) {
+                            runCatching {
+                                    ZipFile(file).use {
+                                        it.fileHeaders.any { entry ->
+                                            entry.fileName == "databases/data.db"
+                                        }
+                                    }
+                                }
                                 .getOrDefault(false)
                         }
                     )
                 onView(withContentDescription("Sound cues")).perform(scrollTo(), click())
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
 
+                assertTrue(
+                    context
+                        .getSharedPreferences(prefs, 0)
+                        .edit()
+                        .putString("secret", "changed")
+                        .commit()
+                )
                 onView(withText("Restore backup")).perform(scrollTo(), click())
                 onView(withText("Restore backup?")).check(matches(isDisplayed()))
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
+                if (password.isNotEmpty())
+                    onView(withHint("Password if encrypted")).perform(replaceText(password))
                 onView(withText("Restore")).perform(click())
                 onView(isRoot())
                     .perform(
-                        waitUntil("LoFit opens with its restored state") {
+                        waitUntil("LoFit opens with its restored state", 60_000) {
                             ActivityLifecycleMonitorRegistry.getInstance()
                                 .getActivitiesInStage(Stage.RESUMED)
                                 .any { it is MainActivity && it !== previous }
                         }
                     )
                 assertTrue(LofitRepository(context).data.soundCuesEnabled)
+                assertEquals(
+                    "at export",
+                    context.getSharedPreferences(prefs, 0).getString("secret", null),
+                )
             }
         } finally {
             instrumentation.removeMonitor(picker)
@@ -101,6 +131,7 @@ class BackupFlowTest {
                     .forEach { it.finish() }
             }
             instrumentation.waitForIdleSync()
+            context.deleteSharedPreferences(prefs)
             context.writeRepositoryState(original)
             directory.deleteRecursively()
         }

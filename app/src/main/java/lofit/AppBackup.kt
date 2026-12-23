@@ -4,21 +4,17 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import android.util.Xml
-import androidx.core.database.sqlite.transaction
 import java.io.Closeable
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
-import java.security.MessageDigest
-import java.util.zip.CRC32
-import java.util.zip.CheckedInputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-import org.json.JSONArray
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.io.outputstream.ZipOutputStream
+import net.lingala.zip4j.model.ZipParameters
+import net.lingala.zip4j.model.enums.AesKeyStrength
+import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 
@@ -32,81 +28,89 @@ internal class AppBackup(private val context: Context) {
                 LofitDatabase.LEGACY_FOOD_DATABASE,
                 LofitDatabase.LEGACY_WEIGHT_DATABASE,
             )
-        private val pictures = listOf("exercise-pictures", "ingredient-pictures")
+        private const val DATABASE = "databases/data.db"
+        private val dbFiles = setOf(DATABASE, "$DATABASE-wal", "$DATABASE-shm", "$DATABASE-journal")
+        private const val WORK = ".lofit-backup-"
         private val foodTables =
             listOf("ingredients", "recipes", "recipe_items", "meals", "meal_items")
-        private val dataTables =
-            foodTables +
-                listOf(
-                    "food_goals",
-                    "body_weights",
-                    "body_measurements",
-                    "workout_settings",
-                    "exercise_catalog",
-                    "workout_routines",
-                    "exercise_records",
-                    "exercise_recency",
-                    "active_workout",
-                    "workout_history",
-                    "workout_heart_rates",
-                )
     }
 
     class PreparedRestore
     internal constructor(
         internal val directory: File,
-        internal val database: File,
+        internal val fullDump: Boolean,
     ) : Closeable {
         override fun close() {
             directory.deleteRecursively()
         }
     }
 
-    fun write(output: OutputStream) {
-        val directory = temporaryDirectory()
+    fun write(output: OutputStream, password: CharArray = charArrayOf()) =
+        withArchive(password) { file -> file.inputStream().use { it.copyTo(output) } }
+
+    fun withArchive(password: CharArray, save: (File) -> Unit) {
+        val work = temporaryDirectory()
         try {
+            // Fold committed WAL pages into a standalone database. Everything else is copied
+            // byte for byte, including private photos, account preferences and caches.
             LofitRepository(context)
             FoodStore(context).use { it.goals() }
-            val snapshot = BackupContext(context, directory)
-            val database = snapshot.getDatabasePath(LofitDatabase.DATABASE_NAME)
+            val snapshot = File(work, "snapshot.db")
             LofitDatabase(context).use {
-                it.writableDatabase.execSQL("VACUUM INTO ?", arrayOf(database.path))
+                it.writableDatabase.execSQL("VACUUM INTO ?", arrayOf(snapshot.path))
             }
-            val files =
-                linkedMapOf(LofitDatabase.DATABASE_NAME to database).apply {
-                    putAll(snapshotPictures(snapshot))
-                }
-            val manifest =
-                JSONObject()
-                    .put("version", FORMAT_VERSION)
-                    .put("entries", JSONArray(files.keys.toList()))
-            ZipOutputStream(output.buffered()).use { archive ->
-                archive.putNextEntry(ZipEntry(MANIFEST))
-                archive.write(manifest.toString().toByteArray())
-                archive.closeEntry()
-                for ((name, file) in files) {
-                    archive.putNextEntry(ZipEntry(name))
+            val complete = File(work, "dump.zip")
+            ZipOutputStream(complete.outputStream().buffered(), password).use { archive ->
+                fun add(name: String, file: File) {
+                    val params =
+                        ZipParameters().apply {
+                            fileNameInZip = name
+                            if (password.isNotEmpty()) {
+                                isEncryptFiles = true
+                                encryptionMethod = EncryptionMethod.AES
+                                aesKeyStrength = AesKeyStrength.KEY_STRENGTH_256
+                            }
+                        }
+                    archive.putNextEntry(params)
                     file.inputStream().use { it.copyTo(archive) }
                     archive.closeEntry()
                 }
+                add(DATABASE, snapshot)
+                for (file in dataFiles(context.dataDir)) {
+                    val name = file.relativeTo(context.dataDir).invariantSeparatorsPath
+                    if (name !in dbFiles) add(name, file)
+                }
             }
+            save(complete)
         } finally {
-            directory.deleteRecursively()
+            work.deleteRecursively()
         }
     }
 
-    fun prepare(input: InputStream): PreparedRestore {
+    private fun dataFiles(root: File) =
+        root
+            .walkTopDown()
+            .onEnter {
+                !Files.isSymbolicLink(it.toPath()) &&
+                    !(it.parentFile == root && it.name.startsWith(WORK))
+            }
+            .onFail { _, error -> throw error }
+            .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
+
+    fun prepare(input: InputStream, password: CharArray = charArrayOf()): PreparedRestore {
         val directory = temporaryDirectory()
         try {
             val archive = File(directory, "input.zip")
             archive.outputStream().use { input.copyTo(it) }
-            val staging = BackupContext(context, directory)
-            extract(archive, staging, directory)
+            val staging = BackupContext(context, File(directory, "data"))
+            val fullDump = extract(archive, staging, password)
             validateSource(staging)
             // Use the startup migrations against the isolated backup, including the legacy JSON.
             LofitRepository(staging)
             FoodStore(staging).use {
-                it.initializeGoals(readLegacyGoals(File(directory, "food_goals.xml")))
+                it.initializeGoals(
+                    readLegacyGoals(File(staging.dataDir, "shared_prefs/food_goals.xml"))
+                )
                 it.ingredients()
                 it.recipes()
                 it.meals()
@@ -114,12 +118,12 @@ internal class AppBackup(private val context: Context) {
             BodyStore(staging).use { it.measurements() }
             val database = staging.getDatabasePath(LofitDatabase.DATABASE_NAME)
             inspect(database) { db ->
-                requireTables(db, dataTables)
+                requireTables(db, foodTables + listOf("workout_settings", "id_sequence"))
                 db.rawQuery("PRAGMA foreign_key_check", null).use {
                     check(!it.moveToFirst()) { "Backup has inconsistent data" }
                 }
             }
-            return PreparedRestore(directory, database)
+            return PreparedRestore(directory, fullDump)
         } catch (failure: Exception) {
             directory.deleteRecursively()
             throw failure
@@ -127,108 +131,118 @@ internal class AppBackup(private val context: Context) {
     }
 
     fun restore(backup: PreparedRestore) {
-        val added = mutableListOf<File>()
-        var committed = false
+        // BackupActions has stopped writers and closed the stores. Install the staged files
+        // on the same filesystem, with the validated database last. Keep originals for rollback.
+        val incoming = File(backup.directory, "data")
+        val previous = File(backup.directory, "previous")
+        val paths = dataFiles(incoming).mapTo(linkedSetOf()) { it.relativeTo(incoming).path }
+        if (backup.fullDump) {
+            dataFiles(context.dataDir).mapTo(paths) { it.relativeTo(context.dataDir).path }
+        }
+        paths.addAll(dbFiles)
+        paths.remove(DATABASE)
+        paths.add(DATABASE)
+        val changed = mutableListOf<String>()
         try {
-            for (folder in pictures) {
-                val source = File(backup.directory, "files/$folder")
-                source.listFiles()?.forEach { file ->
-                    installPicture(folder, file)?.let(added::add)
+            for (path in paths) {
+                val target = File(context.dataDir, path)
+                require(target.canonicalFile == File(context.dataDir.canonicalFile, path))
+                val source = File(incoming, path)
+                if (path == DATABASE) {
+                    // The last operation is one atomic replacement. A missing or unreadable
+                    // staged database leaves the original in place.
+                    target.parentFile!!.mkdirs()
+                    Files.move(
+                        source.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                    return
                 }
-            }
-            LofitDatabase(context).use { store ->
-                val db = store.writableDatabase
-                db.execSQL("ATTACH DATABASE ? AS restored", arrayOf(backup.database.path))
-                db.transaction {
-                    for (table in dataTables.asReversed()) delete(table, null, null)
-                    for (table in dataTables) {
-                        val columns =
-                            rawQuery("PRAGMA main.table_info($table)", null).use { rows ->
-                                buildList {
-                                    while (rows.moveToNext()) add("\"${rows.getString(1)}\"")
-                                }
-                                    .joinToString()
-                            }
-                        execSQL(
-                            "INSERT INTO main.$table ($columns) SELECT $columns FROM restored.$table ORDER BY rowid"
-                        )
-                    }
+                val old = File(previous, path)
+                if (target.exists()) {
+                    require(target.isFile)
+                    old.parentFile!!.mkdirs()
+                    Files.move(target.toPath(), old.toPath(), StandardCopyOption.ATOMIC_MOVE)
                 }
-                committed = true
+                changed.add(path)
+                invalidatePreferences(path)
+                if (source.isFile) {
+                    target.parentFile!!.mkdirs()
+                    Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                }
             }
         } catch (failure: Exception) {
-            if (!committed) added.forEach(File::delete)
+            for (path in changed.asReversed()) {
+                val target = File(context.dataDir, path)
+                val old = File(previous, path)
+                invalidatePreferences(path)
+                if (old.exists())
+                    Files.move(old.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                else target.delete()
+            }
             throw failure
         }
     }
 
-    private fun snapshotPictures(snapshot: Context): Map<String, File> {
-        val exercises = WorkoutStore(snapshot).use { it.read().state?.optJSONArray("exercises") }
-        val exerciseNames =
-            (0 until (exercises?.length() ?: 0)).mapNotNull { index ->
-                exercises?.getJSONObject(index)?.optString("imageFile", "")?.takeIf(::safeName)
-            }
-        val ingredientNames =
-            FoodStore(snapshot).use { it.ingredients().mapNotNull(Ingredient::image) }
-        return buildMap {
-            for ((folder, names) in pictures.zip(listOf(exerciseNames, ingredientNames))) {
-                for (name in names.filter(::safeName)) {
-                    val path = "$folder/$name"
-                    val picture = File(context.filesDir, path)
-                    if (picture.isFile) put(path, picture)
-                }
-            }
+    // Android caches SharedPreferences by path for the lifetime of the process.
+    // The old file has already been moved aside when this is called.
+    private fun invalidatePreferences(path: String) {
+        if (path.substringBeforeLast('/') == "shared_prefs" && path.endsWith(".xml")) {
+            context.deleteSharedPreferences(path.substringAfterLast('/').removeSuffix(".xml"))
         }
     }
 
-    private fun extract(archive: File, staging: BackupContext, directory: File) {
-        ZipFile(archive).use { zip ->
+    private fun extract(archive: File, staging: BackupContext, password: CharArray): Boolean {
+        ZipFile(archive, password).use { zip ->
             val extracted = mutableSetOf<String>()
-            val entries = zip.entries()
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
+            val manifest = File(archive.parentFile, MANIFEST)
+            for (entry in zip.fileHeaders) {
                 if (entry.isDirectory) continue
-                val name =
-                    entry.name
-                        .removePrefix("databases/")
-                        .removePrefix("files/")
-                        .removePrefix("shared_prefs/")
-                val file =
+                val name = entry.fileName
+                require(name.split('/').all(::safeName) && !name.startsWith(WORK)) {
+                    "Invalid backup path"
+                }
+                // LEGACY: Earlier exports stored the database and picture folders at the root.
+                val path =
                     when {
-                        name == MANIFEST || name == "food_goals.xml" -> File(directory, name)
-                        databases.any {
-                            name == it || name == "$it-wal" || name == "$it-journal"
-                        } -> staging.getDatabasePath(name)
-                        name in
-                            setOf(
-                                "lofit-data.json",
-                                "lofit-history.json",
-                                "lofit-data.json.bak",
-                                "lofit-history.json.bak",
-                            ) -> File(staging.filesDir, name)
-                        pictures.any { name.startsWith("$it/") } -> {
-                            require(safeName(name.substringAfter('/'))) {
-                                "Invalid backup picture name"
-                            }
-                            File(staging.filesDir, name)
-                        }
-                        else -> continue
+                        name in databases ||
+                            databases.any { name == "$it-wal" || name == "$it-journal" } ->
+                            "databases/$name"
+                        name.startsWith("exercise-pictures/") ||
+                            name.startsWith("ingredient-pictures/") ||
+                            name in
+                                setOf(
+                                    "lofit-data.json",
+                                    "lofit-history.json",
+                                    "lofit-data.json.bak",
+                                    "lofit-history.json.bak",
+                                ) -> "files/$name"
+                        name == "food_goals.xml" -> "shared_prefs/$name"
+                        else -> name
                     }
-                check(extracted.add(name)) { "Duplicate file in backup" }
-                check(entry.size >= 0 && entry.size <= directory.usableSpace) {
+                val file = if (name == MANIFEST) manifest else File(staging.dataDir, path)
+                require(extracted.add(name) && !file.exists()) { "Duplicate file in backup" }
+                check(entry.uncompressedSize in 0..staging.dataDir.usableSpace) {
                     "Not enough space to unpack the backup"
                 }
                 file.parentFile?.mkdirs()
-                val crc = CRC32()
-                val size =
-                    CheckedInputStream(zip.getInputStream(entry), crc).use { source ->
-                        file.outputStream().use { source.copyTo(it) }
+                zip.getInputStream(entry).use { source ->
+                    file.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var remaining = entry.uncompressedSize
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            remaining -= count
+                            check(remaining >= 0) { "Invalid backup size" }
+                            output.write(buffer, 0, count)
+                        }
+                        check(remaining == 0L) { "Incomplete backup file" }
                     }
-                check(size == entry.size && crc.value == entry.crc) {
-                    "Backup contains a damaged file"
                 }
             }
-            val manifest = File(directory, MANIFEST)
             if (manifest.isFile) {
                 val contents = JSONObject(manifest.readText())
                 require(contents.getInt("version") == FORMAT_VERSION) {
@@ -242,6 +256,7 @@ internal class AppBackup(private val context: Context) {
                     "Backup is incomplete"
                 }
             }
+            return DATABASE in extracted && !manifest.isFile
         }
     }
 
@@ -291,36 +306,6 @@ internal class AppBackup(private val context: Context) {
         check(tables.containsAll(names)) { "Backup database is missing LoFit tables" }
     }
 
-    private fun installPicture(folder: String, file: File): File? {
-        val directory = File(context.filesDir, folder).apply { mkdirs() }
-        val target = File(directory, file.name)
-        if (target.exists()) {
-            check(target.length() == file.length() && digest(target).contentEquals(digest(file))) {
-                "Backup contains a conflicting picture"
-            }
-            return null
-        }
-        val temp = File.createTempFile("restore-", ".tmp", directory)
-        try {
-            temp.outputStream().use { output ->
-                file.inputStream().use { it.copyTo(output) }
-                output.fd.sync()
-            }
-            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            return target
-        } finally {
-            temp.delete()
-        }
-    }
-
-    private fun digest(file: File): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256")
-        DigestInputStream(file.inputStream(), digest).use {
-            it.transferTo(OutputStream.nullOutputStream())
-        }
-        return digest.digest()
-    }
-
     // LEGACY: Manual archives can contain food goal preferences from before SQLite stored them.
     private fun readLegacyGoals(file: File): FoodGoals {
         if (!file.isFile) return FoodGoals(null, null)
@@ -357,9 +342,12 @@ internal class AppBackup(private val context: Context) {
             '\u0000' !in name
 
     private fun temporaryDirectory(): File =
-        Files.createTempDirectory(context.cacheDir.toPath(), "lofit-backup-").toFile()
+        Files.createTempDirectory(context.dataDir.toPath(), WORK).toFile()
 
-    private class BackupContext(base: Context, private val directory: File) : ContextWrapper(base) {
+    internal class BackupContext(base: Context, private val directory: File) :
+        ContextWrapper(base) {
+        override fun getDataDir(): File = directory.apply { mkdirs() }
+
         override fun getFilesDir(): File = File(directory, "files").apply { mkdirs() }
 
         override fun getDatabasePath(name: String): File =

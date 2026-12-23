@@ -1,13 +1,13 @@
 package lofit
 
 internal data class WorkoutRecord(
-    val exerciseId: String,
+    val exerciseId: Long,
     val exerciseName: String,
-    val setId: String,
+    val setId: Long,
     val metric: TrendMetric,
     val value: Double,
 ) {
-    val key: Pair<String, TrendMetric>
+    val key: Pair<Long, TrendMetric>
         get() = exerciseId to metric
 
     fun message(): String {
@@ -53,10 +53,10 @@ internal fun AppData.workoutRecords(workout: WorkoutSession): List<WorkoutRecord
 
 /** Remember announced values so redraws, ties and undo do not repeat celebrations. */
 internal class WorkoutRecordNotifications {
-    private var workoutId: String? = null
-    private val bestValues = mutableMapOf<Pair<String, TrendMetric>, Double>()
+    private var workoutId: Long? = null
+    private val bestValues = mutableMapOf<Pair<Long, TrendMetric>, Double>()
 
-    fun update(workoutId: String, records: List<WorkoutRecord>): List<WorkoutRecord> {
+    fun update(workoutId: Long, records: List<WorkoutRecord>): List<WorkoutRecord> {
         if (this.workoutId != workoutId) {
             this.workoutId = workoutId
             bestValues.clear()

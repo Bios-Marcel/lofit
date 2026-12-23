@@ -25,7 +25,7 @@ class BodyMeasurementGraphViewTest {
                 )
             val second =
                 first.copy(
-                    id = "second",
+                    id = newId(),
                     centimeters = 79.1,
                     measuredAt = first.measuredAt + 86400000,
                 )

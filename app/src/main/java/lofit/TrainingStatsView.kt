@@ -302,7 +302,7 @@ internal class TrainingStatsView(
         isInMonth: Boolean,
         today: LocalDate,
         workouts: List<WorkoutSession>,
-        cardioWorkoutIds: Set<String>,
+        cardioWorkoutIds: Set<Long>,
     ): View =
         FrameLayout(activityContext).apply {
             val trained = workouts.isNotEmpty()
@@ -434,8 +434,8 @@ internal class TrainingStatsView(
 
     private fun calendarWorkoutAdapter(
         workouts: List<WorkoutSession>,
-        cardioWorkoutIds: Set<String>,
-        zonesByWorkout: Map<String, List<Int>>,
+        cardioWorkoutIds: Set<Long>,
+        zonesByWorkout: Map<Long, List<Int>>,
     ): ArrayAdapter<String> {
         val timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT)
         val labels = workouts.map { "${it.name} · ${timeFormat.format(Date(it.startedAt))}" }

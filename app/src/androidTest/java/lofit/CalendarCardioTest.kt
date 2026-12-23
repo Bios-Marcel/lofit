@@ -35,7 +35,7 @@ class CalendarCardioTest {
     private val day = LocalDate.now().withDayOfMonth(10)
     private val cardio =
         Exercise(
-            "custom-cardio",
+            catalogId("custom-cardio"),
             "Run",
             ExerciseType.TIMED,
             false,
@@ -64,7 +64,7 @@ class CalendarCardioTest {
         name: String,
         date: LocalDate,
         hour: Int,
-        vararg exerciseIds: String,
+        vararg exerciseIds: Long,
     ): WorkoutSession {
         val start = date.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         return WorkoutSession(
@@ -136,8 +136,8 @@ class CalendarCardioTest {
     fun calendarMarksCardioAndMixedLoggedWorkoutsAndKeepsNavigation() {
         saveWorkouts(
             workout("Cardio session", day, 9, cardio.id),
-            workout("Strength session", day.plusDays(1), 9, "bench-press"),
-            workout("Mixed session", day.plusDays(2), 9, cardio.id, "bench-press"),
+            workout("Strength session", day.plusDays(1), 9, catalogId("bench-press")),
+            workout("Mixed session", day.plusDays(2), 9, cardio.id, catalogId("bench-press")),
             workout("Empty session", day.plusDays(3), 9),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -174,7 +174,7 @@ class CalendarCardioTest {
             save()
         }
         fun measured(name: String, hour: Int, bpm: Int) =
-            workout(name, day, hour, "bench-press").apply {
+            workout(name, day, hour, catalogId("bench-press")).apply {
                 intervals[0] = WorkoutInterval(startedAt, startedAt + 900_000)
                 heartRateMillisByBpm = mapOf(bpm to 300_000L, 150 to 180_000L)
             }
@@ -206,8 +206,8 @@ class CalendarCardioTest {
     fun sameDayPickerMarksCardioAndMixedWorkoutsWithoutMarkingStrengthWorkouts() {
         saveWorkouts(
             workout("Cardio morning", day, 9, cardio.id),
-            workout("Strength afternoon", day, 14, "bench-press"),
-            workout("Mixed evening", day, 18, cardio.id, "bench-press"),
+            workout("Strength afternoon", day, 14, catalogId("bench-press")),
+            workout("Mixed evening", day, 18, cardio.id, catalogId("bench-press")),
             workout("Cardio night", day, 21, cardio.id),
         )
         ActivityScenario.launch(MainActivity::class.java).use {

@@ -1,16 +1,16 @@
 package lofit
 
-internal data class VoiceTimerTarget(val exerciseId: String, val setId: String)
+internal data class VoiceTimerTarget(val exerciseId: Long, val setId: Long)
 
 /** A running set takes priority; otherwise choose the first visible unfinished eligible set. */
 internal fun voiceTimerTarget(
     workout: WorkoutSession?,
     exercises: List<Exercise>,
-    visibleExerciseIds: Set<String>,
+    visibleExerciseIds: Set<Long>,
     scaleAvailable: Boolean,
     active: VoiceTimerTarget? = null,
     timersOnly: Boolean = true,
-    selectedRounds: Map<String, Int> = emptyMap(),
+    selectedRounds: Map<Long, Int> = emptyMap(),
 ): VoiceTimerTarget? {
     for (block in workout?.exercises.orEmpty().exerciseBlocks()) {
         val (item, set) =

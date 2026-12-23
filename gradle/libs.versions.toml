@@ -12,8 +12,10 @@ viewPager = "1.0.0"
 vosk = "0.3.75"
 mlkitText = "16.0.1"
 camera = "1.6.2"
+zip4j = "2.12.0"
 
 [libraries]
+zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 mlkit-text = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitText" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

@@ -6,7 +6,8 @@ import org.junit.Test
 class WorkoutVoiceNotificationTest {
     private val data = AppData()
     private val set = PlannedSet(weightKg = 20.0)
-    private val item = WorkoutExercise(exerciseId = "bench-press", plannedSets = mutableListOf(set))
+    private val item =
+        WorkoutExercise(exerciseId = catalogId("bench-press"), plannedSets = mutableListOf(set))
     private val workout = WorkoutSession(name = "Workout", exercises = mutableListOf(item))
     private val session = WorkoutVoiceSession({ data }, {}, { 1000L })
     private val target = WorkoutVoiceTarget(done = VoiceTimerTarget(item.id, set.id))
@@ -50,7 +51,7 @@ class WorkoutVoiceNotificationTest {
         val first = session.notificationState(data, target, 2100)
         assertEquals(first, session.notificationState(data, target, 2200))
         assertNotEquals(first, session.notificationState(data, target, 3100))
-        val next = set.copy(id = "next")
+        val next = set.copy(id = catalogId("next"))
         item.plannedSets[0] = next
         val changed =
             session.notificationState(

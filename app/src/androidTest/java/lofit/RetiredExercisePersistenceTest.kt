@@ -21,7 +21,7 @@ class RetiredExercisePersistenceTest {
         val repository = LofitRepository(context)
         val obsolete =
             Exercise(
-                id = "obsolete-builtin",
+                id = catalogId("obsolete-builtin"),
                 name = "Old built-in movement",
                 type = ExerciseType.REPETITIONS,
                 asymmetric = true,
@@ -32,7 +32,7 @@ class RetiredExercisePersistenceTest {
             )
         val custom =
             obsolete.copy(
-                id = "custom-movement",
+                id = catalogId("custom-movement"),
                 name = "My movement",
                 custom = true,
                 imageResource = null,
@@ -125,7 +125,7 @@ class RetiredExercisePersistenceTest {
         val page = response.getJSONObject("result").getJSONObject("structuredContent")
         assertEquals(defaultIds.size + 1, page.getInt("total"))
         assertEquals(1, page.getJSONArray("exercises").length())
-        assertEquals(custom.id, page.getJSONArray("exercises").getJSONObject(0).getString("id"))
+        assertEquals(custom.id, page.getJSONArray("exercises").getJSONObject(0).getLong("id"))
 
         loaded.save()
         loaded.saveHistory()

@@ -2,7 +2,6 @@ package lofit
 
 import android.graphics.ImageDecoder
 import java.util.Base64
-import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -184,7 +183,7 @@ internal class McpProtocol(
                 items.opt(index) as? JSONObject
                     ?: throw IllegalArgumentException("exercises must contain objects")
             item.only("exerciseId", "restSecondsOverride", "note", "plannedSets")
-            val exerciseId = item.string("exerciseId", 200)
+            val exerciseId = item.exerciseKey()
             val exercise = repository.data.exercises.firstOrNull { it.id == exerciseId }
             require(exercise != null) {
                 "Unknown exerciseId: $exerciseId. Read get_exercises first."
@@ -265,7 +264,7 @@ internal class McpProtocol(
         }
         val type = args.enum("type", existing?.type ?: ExerciseType.REPETITIONS)
         return Exercise(
-            id = existing?.id ?: UUID.randomUUID().toString(),
+            id = existing?.id ?: newId(),
             name = name,
             type = type,
             asymmetric = args.boolean("asymmetric", existing?.asymmetric ?: false),
@@ -322,7 +321,7 @@ internal class McpProtocol(
             "cardio",
             "imageBase64",
         )
-        val id = args.string("exerciseId", 200)
+        val id = args.exerciseKey()
         val index = repository.data.exercises.indexOfFirst { it.id == id }
         require(index >= 0) { "Unknown exerciseId: $id. Read get_exercises first." }
         val existing = repository.data.exercises[index]
@@ -390,7 +389,7 @@ internal class McpProtocol(
         if (edit) {
             properties.put(
                 "exerciseId",
-                JSONObject().put("type", "string").put("minLength", 1).put("maxLength", 200),
+                JSONObject().put("type", "integer"),
             )
             properties.put(
                 "imageBase64",
@@ -496,7 +495,7 @@ internal class McpProtocol(
                         "exercises":{"type":"array","minItems":1,"maxItems":200,"items":{
                             "type":"object","additionalProperties":false,"required":["exerciseId"],
                             "properties":{
-                                "exerciseId":{"type":"string","minLength":1,"maxLength":200},
+                                "exerciseId":{"type":"integer"},
                                 "restSecondsOverride":{"type":["integer","null"],"minimum":0,"maximum":2147483647},
                                 "note":{"type":"string","maxLength":10000},
                                 "plannedSets":{"type":"array","minItems":1,"maxItems":100,"items":{
@@ -587,6 +586,15 @@ internal class McpProtocol(
 
     private fun textContent(text: String) =
         JSONArray().put(JSONObject().put("type", "text").put("text", text))
+
+    private fun JSONObject.exerciseKey(): Long =
+        when (val key = opt("exerciseId")) {
+            is Long -> key
+            is Int -> key.toLong()
+            // LEGACY: Older MCP clients send the exercise slug or the decimal ID as text.
+            is String -> key.toLongOrNull() ?: catalogId(key)
+            else -> throw IllegalArgumentException("Invalid exerciseId")
+        }
 
     private fun error(id: Any?, code: Int, message: String) =
         JSONObject()

@@ -63,7 +63,7 @@ class MuscleMapViewTest {
                     fun render(sets: Int, secondary: Boolean = false): Bitmap {
                         val exercise =
                             Exercise(
-                                id = "test",
+                                id = catalogId("test"),
                                 name = "Test",
                                 type = ExerciseType.REPETITIONS,
                                 asymmetric = false,

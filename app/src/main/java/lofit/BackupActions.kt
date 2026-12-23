@@ -1,14 +1,17 @@
 package lofit
 
 import android.net.Uri
+import android.text.InputType
 import android.util.Log
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import net.lingala.zip4j.exception.ZipException
 
 internal class BackupActions(
     private val activity: AppCompatActivity,
@@ -25,11 +28,11 @@ internal class BackupActions(
         activity.registerForActivityResult(
             ActivityResultContracts.CreateDocument("application/zip")
         ) {
-            it?.let(::write)
+            it?.let { uri -> confirm(uri, restore = false) }
         }
     private val openDocument =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-            it?.let(::confirmRestore)
+            it?.let { uri -> confirm(uri, restore = true) }
         }
 
     fun create() {
@@ -47,27 +50,57 @@ internal class BackupActions(
         worker.shutdown()
     }
 
-    private fun write(uri: Uri) {
+    private fun confirm(uri: Uri, restore: Boolean) {
+        val password =
+            EditText(activity).apply {
+                hint = if (restore) "Password if encrypted" else "Password (optional)"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                isSingleLine = true
+                isSaveEnabled = false
+            }
+        val inset = (24 * activity.resources.displayMetrics.density).toInt()
+        AlertDialog.Builder(activity)
+            .setTitle(if (restore) "Restore backup?" else "Create backup?")
+            .setMessage(
+                if (restore)
+                    "This replaces app data, including account credentials and progress photos. Only restore a ZIP you trust."
+                else
+                    "Includes all app data, including account credentials and progress photos. Leave the password blank for an unencrypted ZIP."
+            )
+            .setView(
+                FrameLayout(activity).apply {
+                    setPadding(inset, inset / 2, inset, 0)
+                    addView(password)
+                }
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (restore) "Restore" else "Save") { _, _ ->
+                val chars = CharArray(password.length()) { password.text[it] }
+                password.text.clear()
+                if (restore) prepare(uri, chars) else write(uri, chars)
+            }
+            .show()
+    }
+
+    private fun write(uri: Uri, password: CharArray) {
         begin("Creating backup…")
         try {
             flush()
         } catch (error: Exception) {
+            password.fill(Char.MIN_VALUE)
             finish("Backup failed", error)
             return
         }
         worker.execute {
             val result = runCatching {
-                val complete = File.createTempFile("lofit-export-", ".zip", activity.cacheDir)
-                try {
-                    complete.outputStream().use(backups::write)
+                backups.withArchive(password) { archive ->
                     checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { output
                         ->
-                        complete.inputStream().use { it.copyTo(output) }
+                        archive.inputStream().use { it.copyTo(output) }
                     }
-                } finally {
-                    complete.delete()
                 }
             }
+            password.fill(Char.MIN_VALUE)
             activity.runOnUiThread {
                 if (activity.isDestroyed || activity.isFinishing) return@runOnUiThread
                 result.fold({ finish("Backup saved") }, { finish("Backup failed", it) })
@@ -75,29 +108,26 @@ internal class BackupActions(
         }
     }
 
-    private fun confirmRestore(uri: Uri) {
-        AlertDialog.Builder(activity)
-            .setTitle("Restore backup?")
-            .setMessage(
-                "This replaces the current workouts, meals, goals, and body data with the selected backup."
-            )
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Restore") { _, _ -> prepare(uri) }
-            .show()
-    }
-
-    private fun prepare(uri: Uri) {
+    private fun prepare(uri: Uri, password: CharArray) {
         begin("Checking backup…")
         worker.execute {
             val result = runCatching {
-                checkNotNull(activity.contentResolver.openInputStream(uri)).use(backups::prepare)
+                checkNotNull(activity.contentResolver.openInputStream(uri)).use {
+                    backups.prepare(it, password)
+                }
             }
+            password.fill(Char.MIN_VALUE)
             activity.runOnUiThread {
                 if (activity.isDestroyed || activity.isFinishing) {
                     result.getOrNull()?.close()
                     return@runOnUiThread
                 }
-                result.fold(::apply, { finish("Restore failed", it) })
+                result.fold(::apply) { error ->
+                    val message =
+                        if (error is ZipException) "Check the password and backup file"
+                        else "Restore failed"
+                    finish(message, error)
+                }
             }
         }
     }

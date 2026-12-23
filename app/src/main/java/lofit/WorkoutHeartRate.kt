@@ -96,7 +96,7 @@ internal data class HeartRatePoint(
 
 internal class WorkoutHeartRateSamples(
     intervals: List<WorkoutInterval>,
-    private val maxSampleDuration: Long = MAX_SAMPLE_DURATION_MILLIS,
+    private val repeatMissingSeconds: Boolean = false,
 ) {
     private val intervals = intervals.filter { it.endedAt != null && it.startedAt < it.endedAt }
     private val start = this.intervals.minOfOrNull { it.startedAt }
@@ -134,16 +134,37 @@ internal class WorkoutHeartRateSamples(
             to >= start - HEART_RATE_NEARBY_WINDOW_MILLIS &&
             from <= end + HEART_RATE_NEARBY_WINDOW_MILLIS
 
-    fun workoutReadings(): List<HeartRateReading> = readings.flatMap { interval ->
-        interval.map { (time, bpm) -> HeartRateReading(time, bpm) }
+    // Bluetooth batches store only BPM changes. Round to the nearest second so a late
+    // packet (e.g. 1,005 ms apart) doesn't introduce an extra reading.
+    private fun sampleCount(duration: Long): Long =
+        if (repeatMissingSeconds) maxOf(1L, (duration + 500) / 1000) else 1L
+
+    private inline fun forEachReading(index: Int, visit: (Long, Int) -> Unit) {
+        val entries = readings[index].entries.iterator()
+        if (!entries.hasNext()) return
+        var current = entries.next()
+        while (true) {
+            val next = if (entries.hasNext()) entries.next() else null
+            val end = next?.key ?: intervals[index].endedAt!!
+            for (second in 0L until sampleCount(end - current.key)) {
+                visit(current.key + second * 1000, current.value)
+            }
+            current = next ?: break
+        }
+    }
+
+    fun workoutReadings(): List<HeartRateReading> = buildList {
+        for (index in intervals.indices) {
+            forEachReading(index) { time, bpm -> add(HeartRateReading(time, bpm)) }
+        }
     }
 
     fun graphPoints(): List<HeartRatePoint> = buildList {
         var elapsed = 0L
         for ((index, interval) in intervals.withIndex()) {
             var previous: Long? = null
-            for ((time, bpm) in readings[index]) {
-                val startsSegment = previous == null || time - previous > maxSampleDuration
+            forEachReading(index) { time, bpm ->
+                val startsSegment = previous?.let { time - it > MAX_SAMPLE_DURATION_MILLIS } ?: true
                 add(HeartRatePoint(elapsed + (time - interval.startedAt), bpm, startsSegment))
                 previous = time
             }
@@ -159,13 +180,17 @@ internal class WorkoutHeartRateSamples(
         var count = 0L
         for ((index, interval) in intervals.withIndex()) {
             var next = interval.endedAt!!
-            // Hold each reading until the next sample or interval end, limiting sensor gaps.
+            // Count inferred readings without allocating a row per second on workout finish.
             for ((time, bpm) in readings[index].descendingMap()) {
                 if (firstTime == null || time < firstTime) firstTime = time
-                if (last == null || time > last.time) last = HeartRateReading(time, bpm)
-                totalBpm += bpm
-                count++
-                val duration = minOf(next - time, maxSampleDuration)
+                val span = next - time
+                val samples = sampleCount(span)
+                val lastTime = time + (samples - 1) * 1000
+                if (last == null || lastTime > last.time) last = HeartRateReading(lastTime, bpm)
+                totalBpm += bpm * samples
+                count += samples
+                val duration =
+                    if (repeatMissingSeconds) span else minOf(span, MAX_SAMPLE_DURATION_MILLIS)
                 totals[bpm] = totals.getOrDefault(bpm, 0L) + duration
                 next = time
             }

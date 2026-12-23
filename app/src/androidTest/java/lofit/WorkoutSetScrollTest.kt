@@ -52,12 +52,15 @@ class WorkoutSetScrollTest {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
-            val exercise = data.exercises.first { it.id == if (timed) "plank" else "bench-press" }
+            val exercise =
+                data.exercises.first { it.id == catalogId(if (timed) "plank" else "bench-press") }
             val movement =
                 if (cardio) {
-                    exercise.copy(id = "scroll-cardio", custom = true, cardio = true).also {
-                        data.exercises.add(it)
-                    }
+                    exercise
+                        .copy(id = catalogId("scroll-cardio"), custom = true, cardio = true)
+                        .also {
+                            data.exercises.add(it)
+                        }
                 } else exercise
             val sets = MutableList(count) { PlannedSet(holdSeconds = 1) }
             if (cardio) {
@@ -313,7 +316,10 @@ class WorkoutSetScrollTest {
     fun completion_revealsFirstRowOfNextExercise() {
         seed(count = 10)
         val next =
-            WorkoutExercise(exerciseId = "plank", plannedSets = MutableList(3) { PlannedSet() })
+            WorkoutExercise(
+                exerciseId = catalogId("plank"),
+                plannedSets = MutableList(3) { PlannedSet() },
+            )
         LofitRepository(context).apply {
             data.activeWorkout!!.exercises.add(next)
             save()

@@ -6,7 +6,7 @@ import android.widget.LinearLayout
 
 /** Retain matching cards while filtering; keep at most the currently displayed rows. */
 internal class ExerciseResultRows(context: Context) : LinearLayout(context) {
-    private var rows = emptyMap<String, View>()
+    private var rows = emptyMap<Long, View>()
 
     init {
         orientation = VERTICAL

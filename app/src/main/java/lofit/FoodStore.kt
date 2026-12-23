@@ -7,7 +7,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Rect
 import androidx.core.database.getDoubleOrNull
 import androidx.core.database.getIntOrNull
-import androidx.core.database.sqlite.transaction
 import java.time.LocalDate
 
 internal class FoodStore(context: Context) : LofitDatabase(context) {
@@ -15,6 +14,9 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
     private val goalPreferences by lazy {
         context.getSharedPreferences("food_goals", Context.MODE_PRIVATE)
     }
+
+    // Drafts can outlive the process in Android saved state.
+    fun reserveDraftId(): Long = writableDatabase.writeData { newId() }
 
     fun goals(): FoodGoals {
         savedGoals()?.let {
@@ -75,7 +77,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
     fun ingredients(): List<Ingredient> =
         rows("SELECT * FROM ingredients ORDER BY name COLLATE NOCASE, id") {
             Ingredient(
-                getString(0),
+                getLong(0),
                 getString(1),
                 getString(2),
                 amounts(),
@@ -98,42 +100,44 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
                 put("crop", ingredient.crop?.flattenToString())
                 put("default_portion_grams", ingredient.defaultPortionGrams)
             }
-        writableDatabase.transaction {
-            if (update("ingredients", values, "id = ?", arrayOf(ingredient.id)) == 0)
+        writableDatabase.writeData {
+            if (updateById("ingredients", ingredient.id, values) == 0)
                 insertOrThrow("ingredients", null, values)
         }
     }
 
-    fun deleteIngredient(id: String): String? = writableDatabase.transaction {
+    fun deleteIngredient(id: Long): String? = writableDatabase.writeData {
         val args = arrayOf(id)
         val image =
-            rows("SELECT image FROM ingredients WHERE id = ?", id) { getString(0) }.singleOrNull()
-        delete("recipe_items", "ingredient = ?", args)
-        delete("ingredients", "id = ?", args)
+            rows("SELECT image FROM ingredients WHERE id = ?", id.toString()) { getString(0) }
+                .singleOrNull()
+        execSQL("DELETE FROM recipe_items WHERE ingredient = ?", args)
+        execSQL("DELETE FROM ingredients WHERE id = ?", args)
         image
     }
 
     fun recipes(): List<FoodRecipe> {
         val items =
             rows("SELECT recipe, ingredient, grams FROM recipe_items ORDER BY rowid") {
-                    getString(0) to RecipeItem(getString(1), getDouble(2))
+                    getLong(0) to RecipeItem(getLong(1), getDouble(2))
                 }
                 .groupBy({ it.first }, { it.second })
         return rows("SELECT id, name FROM recipes ORDER BY name COLLATE NOCASE, id") {
-            FoodRecipe(getString(0), getString(1), items[getString(0)].orEmpty())
+            val id = getLong(0)
+            FoodRecipe(id, getString(1), items[id].orEmpty())
         }
     }
 
     fun save(recipe: FoodRecipe) {
-        writableDatabase.transaction {
+        writableDatabase.writeData {
             val values =
                 ContentValues().apply {
                     put("id", recipe.id)
                     put("name", recipe.name)
                 }
-            if (update("recipes", values, "id = ?", arrayOf(recipe.id)) == 0)
+            if (updateById("recipes", recipe.id, values) == 0)
                 insertOrThrow("recipes", null, values)
-            delete("recipe_items", "recipe = ?", arrayOf(recipe.id))
+            execSQL("DELETE FROM recipe_items WHERE recipe = ?", arrayOf(recipe.id))
             recipe.items.forEach {
                 execSQL(
                     "INSERT INTO recipe_items(recipe, ingredient, grams) VALUES (?, ?, ?)",
@@ -143,8 +147,8 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
         }
     }
 
-    fun deleteRecipe(id: String) {
-        writableDatabase.delete("recipes", "id = ?", arrayOf(id))
+    fun deleteRecipe(id: Long) {
+        writableDatabase.execSQL("DELETE FROM recipes WHERE id = ?", arrayOf(id))
     }
 
     fun mealChoices(): List<MealChoice> =
@@ -169,7 +173,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
                 .trimIndent()
         ) {
             MealChoice(
-                getString(0),
+                getLong(0),
                 getString(1),
                 getString(2)?.let(LocalDate::parse),
                 getInt(3) != 0,
@@ -177,7 +181,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
         }
 
     fun log(meal: CookedMeal) {
-        writableDatabase.transaction {
+        writableDatabase.writeData {
             val values =
                 ContentValues().apply {
                     put("id", meal.id)
@@ -190,25 +194,25 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
                 }
             // A restored editor can finish saving the same meal again.
             if (insertWithOnConflict("meals", null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1L)
-                return@transaction
+                return@writeData
             insertMealItems(meal.id, meal.items)
         }
     }
 
-    fun updateMeal(id: String, name: String, day: LocalDate, items: List<CookedItem>): Boolean =
-        writableDatabase.transaction {
+    fun updateMeal(id: Long, name: String, day: LocalDate, items: List<CookedItem>): Boolean =
+        writableDatabase.writeData {
             val values =
                 ContentValues().apply {
                     put("name", name)
                     put("day", day.toString())
                 }
-            if (update("meals", values, "id = ?", arrayOf(id)) == 0) return@transaction false
-            delete("meal_items", "meal = ?", arrayOf(id))
+            if (updateById("meals", id, values) == 0) return@writeData false
+            execSQL("DELETE FROM meal_items WHERE meal = ?", arrayOf(id))
             insertMealItems(id, items)
             true
         }
 
-    private fun SQLiteDatabase.insertMealItems(id: String, items: List<CookedItem>) {
+    private fun SQLiteDatabase.insertMealItems(id: Long, items: List<CookedItem>) {
         items.forEach { item ->
             insertOrThrow(
                 "meal_items",
@@ -223,8 +227,8 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
         }
     }
 
-    fun meals(id: String? = null): List<CookedMeal> =
-        mealRows(if (id == null) "" else "WHERE id = ?", *listOfNotNull(id).toTypedArray())
+    fun meals(id: Long? = null): List<CookedMeal> =
+        if (id == null) mealRows("") else mealRows("WHERE id = ?", id.toString())
 
     fun mealsBetween(firstDay: LocalDate, lastDay: LocalDate): List<CookedMeal> =
         mealRows("WHERE day BETWEEN ? AND ?", firstDay.toString(), lastDay.toString())
@@ -240,7 +244,7 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
             if (mealFilter.isEmpty()) "" else "WHERE meal IN (SELECT id FROM meals $mealFilter)"
         val items =
             rows("SELECT * FROM meal_items $itemFilter ORDER BY rowid", *args) {
-                    getString(0) to
+                    getLong(0) to
                         CookedItem(
                             getString(1),
                             mealAmounts(),
@@ -252,21 +256,22 @@ internal class FoodStore(context: Context) : LofitDatabase(context) {
             "SELECT id, name, day, recipe_id, item_id, single_item, free_entry FROM meals $mealFilter ORDER BY day DESC, rowid DESC",
             *args,
         ) {
+            val id = getLong(0)
             CookedMeal(
-                getString(0),
+                id,
                 getString(1),
                 LocalDate.parse(getString(2)),
-                items[getString(0)].orEmpty(),
-                getString(3),
-                getString(4),
+                items[id].orEmpty(),
+                if (isNull(3)) null else getLong(3),
+                if (isNull(4)) null else getLong(4),
                 getInt(5) != 0,
                 getInt(6) != 0,
             )
         }
     }
 
-    fun deleteMeal(id: String) {
-        writableDatabase.delete("meals", "id = ?", arrayOf(id))
+    fun deleteMeal(id: Long) {
+        writableDatabase.execSQL("DELETE FROM meals WHERE id = ?", arrayOf(id))
     }
 
     fun dailyTotals(

@@ -4,9 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceTimerTargetTest {
-    private val timed = Exercise("timed", "Hold", ExerciseType.TIMED, false, "Core", "")
-    private val reps = Exercise("reps", "Reps", ExerciseType.REPETITIONS, false, "Core", "")
-    private val scale = timed.copy(id = "scale", weighted = true, liveMeasurement = true)
+    private val timed = Exercise(catalogId("timed"), "Hold", ExerciseType.TIMED, false, "Core", "")
+    private val reps =
+        Exercise(catalogId("reps"), "Reps", ExerciseType.REPETITIONS, false, "Core", "")
+    private val scale = timed.copy(id = catalogId("scale"), weighted = true, liveMeasurement = true)
     private val exercises = listOf(timed, reps, scale)
 
     private fun item(exercise: Exercise = timed) =
@@ -17,7 +18,7 @@ class VoiceTimerTargetTest {
 
     private fun target(
         items: List<WorkoutExercise>,
-        visible: Set<String> = items.map { it.id }.toSet(),
+        visible: Set<Long> = items.map { it.id }.toSet(),
         active: VoiceTimerTarget? = null,
         scaleAvailable: Boolean = true,
     ) =
@@ -125,7 +126,7 @@ class VoiceTimerTargetTest {
     @Test
     fun missingWorkoutOrExerciseIsIneligible() {
         assertNull(voiceTimerTarget(null, exercises, emptySet(), true))
-        assertNull(target(listOf(item().copy(exerciseId = "removed"))))
+        assertNull(target(listOf(item().copy(exerciseId = catalogId("removed")))))
     }
 
     @Test
@@ -167,6 +168,11 @@ class VoiceTimerTargetTest {
                 active = VoiceTimerTarget(running.id, running.plannedSets[0].id),
             )
         )
-        assertNull(target(listOf(item()), active = VoiceTimerTarget("removed", "removed")))
+        assertNull(
+            target(
+                listOf(item()),
+                active = VoiceTimerTarget(catalogId("removed"), catalogId("removed")),
+            )
+        )
     }
 }

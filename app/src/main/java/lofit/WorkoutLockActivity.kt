@@ -30,7 +30,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
     companion object {
         private const val WORKOUT = "workoutId"
 
-        fun intent(context: Context, workoutId: String?, fromNotification: Boolean = false) =
+        fun intent(context: Context, workoutId: Long?, fromNotification: Boolean = false) =
             Intent(context, WorkoutLockActivity::class.java)
                 .putExtra(WORKOUT, workoutId)
                 .setAction(if (fromNotification) ACTION_OPEN_WORKOUT else null)
@@ -57,7 +57,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         if (
             service == null ||
                 workout == null ||
-                workout.id != intent.getStringExtra(WORKOUT) ||
+                workout.id != intent.getLongExtra(WORKOUT, 0L).takeUnless { it == 0L } ||
                 workout.completedAt != null ||
                 !service.runtime.repository.data.lockScreenControlsEnabled ||
                 (intent.action == ACTION_OPEN_WORKOUT && !keyguard.isKeyguardLocked)

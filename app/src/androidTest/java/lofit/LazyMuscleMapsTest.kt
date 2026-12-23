@@ -27,7 +27,7 @@ class LazyMuscleMapsTest {
         MuscleWorkload(
             listOf(
                 Exercise(
-                    id = muscle,
+                    id = catalogId(muscle),
                     name = muscle,
                     type = ExerciseType.REPETITIONS,
                     asymmetric = false,

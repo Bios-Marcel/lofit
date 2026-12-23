@@ -15,7 +15,7 @@ class WorkoutPlanFileTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val movement =
         Exercise(
-            "hold",
+            catalogId("hold"),
             "Partner hold",
             ExerciseType.TIMED,
             true,

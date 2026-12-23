@@ -27,11 +27,11 @@ internal class LiveWorkoutMeasurement(private val data: () -> AppData) {
     var active: Pull? = null
         private set
 
-    private var workoutId: String? = null
+    private var workoutId: Long? = null
     private var waitingForRelease = false
-    private val traces = mutableMapOf<String, LiveMeasurementSeries>()
+    private val traces = mutableMapOf<Long, LiveMeasurementSeries>()
 
-    fun seriesFor(itemId: String): LiveMeasurementSeries =
+    fun seriesFor(itemId: Long): LiveMeasurementSeries =
         traces.getOrPut(itemId) { LiveMeasurementSeries() }
 
     fun reconcile() {

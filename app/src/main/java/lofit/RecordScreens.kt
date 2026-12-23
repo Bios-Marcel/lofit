@@ -7,7 +7,7 @@ internal class RecordScreens(
     private val activityContext: Context,
     private val ui: LofitViews,
     private val data: () -> AppData,
-    private val onOpenTrend: (String) -> Unit,
+    private val onOpenTrend: (Long) -> Unit,
 ) {
     fun recordsScreen(): View =
         ui.page("Records", "Your best logged set for each exercise.") { body ->
@@ -65,7 +65,7 @@ internal class RecordScreens(
         }
 
     fun exerciseTrendScreen(
-        exerciseId: String,
+        exerciseId: Long,
         span: TrendSpan,
         onSpanChange: (TrendSpan) -> Unit,
     ): View {

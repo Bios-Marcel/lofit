@@ -18,12 +18,12 @@ internal class WorkoutHeartRateMonitor(
     private val elapsedTime: () -> Long,
 ) {
     private var selected: HeartRateSensor? = null
-    private var activeId: String? = null
+    private var activeId: Long? = null
     private var retryAt = 0L
     private var silentAt = 0L
     private var connecting = false
 
-    fun update(sensor: HeartRateSensor?, workoutId: String, now: Long) {
+    fun update(sensor: HeartRateSensor?, workoutId: Long, now: Long) {
         live.tick(now)
         if (sensor != selected || workoutId != activeId) {
             close()

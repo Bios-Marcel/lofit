@@ -445,7 +445,7 @@ class HealthConnectHeartRateReaderTest {
                 override fun checkSelfPermission(permission: String): Int =
                     PackageManager.PERMISSION_DENIED
             }
-        var result: Result<Map<String, HeartRateSummary>>? = null
+        var result: Result<Map<Long, HeartRateSummary>>? = null
         HealthConnectHeartRateReader(denied).readWorkouts(emptyMap()) { result = it }
         assertTrue(result!!.isFailure)
     }
@@ -460,7 +460,7 @@ class HealthConnectHeartRateReaderTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8)
@@ -561,9 +561,10 @@ class HealthConnectHeartRateReaderTest {
     private fun read(intervals: List<WorkoutInterval>): Result<Double?> {
         val latch = CountDownLatch(1)
         var result: Result<Double?>? = null
-        HealthConnectHeartRateReader(context).readWorkouts(mapOf("workout" to intervals)) { response
+        val workoutId = newId()
+        HealthConnectHeartRateReader(context).readWorkouts(mapOf(workoutId to intervals)) { response
             ->
-            result = response.map { it["workout"]?.average }
+            result = response.map { it[workoutId]?.average }
             latch.countDown()
         }
         assertTrue("Heart rate read timed out", latch.await(10, TimeUnit.SECONDS))

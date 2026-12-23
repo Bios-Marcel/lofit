@@ -38,7 +38,7 @@ class LiveWorkoutMeasurementFlowTest {
     private var scaleTimeMillis = 0L
     private val movement =
         Exercise(
-            "live-test",
+            catalogId("live-test"),
             "Scale Pull",
             ExerciseType.TIMED,
             false,
@@ -291,7 +291,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     private fun seedLongExercises() {
         LofitRepository(context).apply {
-            val next = movement.copy(id = "next-live-test", name = "Next Pull")
+            val next = movement.copy(id = catalogId("next-live-test"), name = "Next Pull")
             data.exercises.add(next)
             data.activeWorkout!!.exercises.apply {
                 single().plannedSets.apply {

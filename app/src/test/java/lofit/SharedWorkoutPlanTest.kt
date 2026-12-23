@@ -12,7 +12,7 @@ import org.junit.Test
 class SharedWorkoutPlanTest {
     private val movement =
         Exercise(
-            "remote-id",
+            catalogId("remote-id"),
             "Partner hold",
             ExerciseType.TIMED,
             true,
@@ -190,10 +190,10 @@ class SharedWorkoutPlanTest {
     @Test
     fun start_reusesEquivalentLocalMovementAndMakesFreshSets() {
         val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(workout(), listOf(movement)))
-        val data = AppData(exercises = mutableListOf(movement.copy(id = "local-id")))
+        val data = AppData(exercises = mutableListOf(movement.copy(id = catalogId("local-id"))))
         val received = plan.startIn(data)
         assertEquals(1, data.exercises.size)
-        assertEquals("local-id", received.exercises.single().exerciseId)
+        assertEquals(catalogId("local-id"), received.exercises.single().exerciseId)
         assertNotEquals(
             plan.routine.exercises.single().plannedSets.first().id,
             received.exercises.single().plannedSets.first().id,
@@ -206,7 +206,7 @@ class SharedWorkoutPlanTest {
         val tagged = source.exercises.single().apply { tag = "Wide" }
         source.exercises.add(tagged.copy(tag = "Narrow"))
         val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(source, listOf(movement)))
-        val local = movement.copy(id = "local-id")
+        val local = movement.copy(id = catalogId("local-id"))
         val data = AppData(exercises = mutableListOf(local))
         data.history.add(
             WorkoutSession(
@@ -251,7 +251,7 @@ class SharedWorkoutPlanTest {
     @Test
     fun assistedPlanReusesCatalogExerciseAndKeepsNegativeLoad() {
         val data = AppData()
-        val pullUp = data.exercises.single { it.id == "pull-up" }
+        val pullUp = data.exercises.single { it.id == catalogId("pull-up") }
         val source =
             WorkoutSession(
                 name = "Pull day",
@@ -284,8 +284,12 @@ class SharedWorkoutPlanTest {
         assertFalse(data.exercises.single { it.id == movement.id }.cardio)
         assertEquals(cardio.copy(id = imported.id), imported)
 
-        val matching = AppData(exercises = mutableListOf(cardio.copy(id = "local-cardio")))
-        assertEquals("local-cardio", plan.startIn(matching).exercises.single().exerciseId)
+        val matching =
+            AppData(exercises = mutableListOf(cardio.copy(id = catalogId("local-cardio"))))
+        assertEquals(
+            catalogId("local-cardio"),
+            plan.startIn(matching).exercises.single().exerciseId,
+        )
         assertEquals(1, matching.exercises.size)
 
         val old = JSONObject(payload.toString(Charsets.UTF_8))
@@ -299,7 +303,7 @@ class SharedWorkoutPlanTest {
     @Test
     fun multiplePrimariesSurviveSharingAndMatchInAnyOrder() {
         val remote = movement.copy(primaryMuscle = "Core, Chest")
-        val local = remote.copy(id = "local-id", primaryMuscle = "Chest, Core")
+        val local = remote.copy(id = catalogId("local-id"), primaryMuscle = "Chest, Core")
         val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(workout(), listOf(remote)))
         assertEquals(remote, plan.exercises.single())
         val data = AppData(exercises = mutableListOf(local))
@@ -376,7 +380,7 @@ class SharedWorkoutPlanTest {
     fun sharedPlanPreservesModifierAndManualChoiceWithoutReusingAnOrdinaryExercise() {
         val exercise =
             Exercise(
-                "live",
+                catalogId("live"),
                 "Scale pull",
                 ExerciseType.TIMED,
                 false,

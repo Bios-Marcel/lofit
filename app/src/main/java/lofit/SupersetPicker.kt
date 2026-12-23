@@ -20,7 +20,7 @@ internal class SupersetPicker<T : ExercisePlan>(
     private val plans: MutableList<T>,
     private val anchor: T,
     private val libraryPlan: (Exercise) -> T,
-    private val onCreated: (String) -> Unit,
+    private val onCreated: (Long) -> Unit,
 ) {
     private val catalog = data.exercises.associateBy { it.id }
     private val dialog = BottomSheetDialog(context)

@@ -10,7 +10,7 @@ import org.junit.Test
 class WorkoutPlanFileCodecTest {
     private val movement =
         Exercise(
-            "hold",
+            catalogId("hold"),
             "Partner hold",
             ExerciseType.TIMED,
             true,
@@ -87,8 +87,8 @@ class WorkoutPlanFileCodecTest {
                         )
                     ),
             )
-        val local = movement.copy(id = "local")
-        val other = movement.copy(id = "other", name = "New hold")
+        val local = movement.copy(id = catalogId("local"))
+        val other = movement.copy(id = catalogId("other"), name = "New hold")
         val source =
             Routine(
                 name = "Partner routine",
@@ -115,7 +115,12 @@ class WorkoutPlanFileCodecTest {
         assertFalse(saved.autoStartCardio)
         val first = saved.exercises.first()
         assertEquals(
-            row.copy(id = first.id, exerciseId = local.id, plannedSets = first.plannedSets),
+            row.copy(
+                id = first.id,
+                exerciseId = local.id,
+                plannedSets = first.plannedSets,
+                superset = first.superset,
+            ),
             first,
         )
         val set = first.plannedSets.single()
@@ -128,7 +133,10 @@ class WorkoutPlanFileCodecTest {
         set.holdSeconds = 99
         assertEquals(25, copy.exercises.first().plannedSets.single().holdSeconds)
         val second = saved.exercises.last()
-        assertEquals(group, second.superset)
+        assertEquals(first.superset, second.superset)
+        assertEquals(group.restSeconds, second.superset!!.restSeconds)
+        assertNotEquals(group.id, second.superset!!.id)
+        assertNotEquals(first.superset, copy.exercises.first().superset)
         assertNotEquals(other.id, second.exerciseId)
         assertEquals(other.copy(id = second.exerciseId), data.exercises.last())
     }

@@ -1,14 +1,13 @@
 package lofit
 
-import java.util.UUID
 import org.json.JSONObject
 
 /** The group ID belongs to the prescription, not to the catalog movement or a logged set. */
-data class Superset(val id: String = UUID.randomUUID().toString(), val restSeconds: Int)
+data class Superset(val id: Long = newId(), val restSeconds: Int)
 
 interface ExercisePlan {
-    val id: String
-    val exerciseId: String
+    val id: Long
+    val exerciseId: Long
     val tag: String?
     val plannedSets: MutableList<PlannedSet>
     var superset: Superset?
@@ -24,8 +23,7 @@ internal fun JSONObject.putSuperset(value: Superset?) {
 internal fun JSONObject.readSuperset(): Superset? {
     // LEGACY: Exercises without a group use their original individual rest settings.
     if (isNull("supersetId")) return null
-    val id = getString("supersetId")
-    require(id.isNotBlank() && id.length <= 128)
+    val id = getLong("supersetId")
     return Superset(id, getInt("roundRest").also { require(it in 0..3600) })
 }
 
@@ -62,7 +60,7 @@ internal fun <T : ExercisePlan> MutableList<T>.pairExercises(
     partner: T,
     swap: Boolean,
     restSeconds: Int,
-    exercise: (String) -> Exercise,
+    exercise: (Long) -> Exercise,
 ) {
     require(anchor !== partner && contains(anchor))
     val count = maxOf(1, anchor.plannedSets.size, partner.plannedSets.size)
@@ -98,7 +96,7 @@ internal fun List<ExercisePlan>.nextRound(): Int? =
     (0 until roundCount).firstOrNull { !roundComplete(it) }
 
 internal fun List<WorkoutExercise>.nextPending(
-    selections: Map<String, Int> = emptyMap()
+    selections: Map<Long, Int> = emptyMap()
 ): Pair<WorkoutExercise, PlannedSet>? {
     val index =
         selections[first().id]?.takeIf { size == 2 && !roundComplete(it) }

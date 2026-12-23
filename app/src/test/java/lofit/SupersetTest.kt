@@ -4,9 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SupersetTest {
-    private val a = Exercise("a", "Press", ExerciseType.REPETITIONS, false, "Chest", "")
+    private val a = Exercise(catalogId("a"), "Press", ExerciseType.REPETITIONS, false, "Chest", "")
     private val b =
-        Exercise("b", "Hold", ExerciseType.TIMED, false, "Core", "", minimumHoldSeconds = 20)
+        Exercise(
+            catalogId("b"),
+            "Hold",
+            ExerciseType.TIMED,
+            false,
+            "Core",
+            "",
+            minimumHoldSeconds = 20,
+        )
     private val catalog = listOf(a, b).associateBy { it.id }
     private val first =
         WorkoutExercise(
@@ -94,15 +102,20 @@ class SupersetTest {
         assertEquals(200L, source.estimatedWorkoutSeconds(catalog))
         val shared = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(workout, data.exercises))
         val local = AppData(exercises = mutableListOf(a, b))
+        val imported = shared.startIn(local)
         for (copy in
             listOf(
                 workout.freshWorkout(),
                 data.workoutFromRoutine(source),
-                shared.startIn(local),
+                imported,
             )) {
             val block = copy.exercises.exerciseBlocks().single()
             assertEquals(2, block.size)
-            assertEquals(first.superset, block.first().superset)
+            val group = checkNotNull(block.first().superset)
+            assertEquals(group, block.last().superset)
+            assertEquals(first.superset!!.restSeconds, group.restSeconds)
+            if (copy === imported) assertNotEquals(first.superset!!.id, group.id)
+            else assertEquals(first.superset, group)
             assertEquals(listOf(20, 15), block.map { it.restSecondsOverride })
             assertNotEquals(first.plannedSets.first().id, block.first().plannedSets.first().id)
         }

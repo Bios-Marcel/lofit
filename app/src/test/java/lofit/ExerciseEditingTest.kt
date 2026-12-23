@@ -45,7 +45,7 @@ class ExerciseEditingTest {
 
     private val exercise =
         Exercise(
-            id = "single-side",
+            id = catalogId("single-side"),
             name = "Single side",
             type = ExerciseType.TIMED,
             asymmetric = true,

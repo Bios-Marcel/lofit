@@ -30,20 +30,20 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
         history: JSONArray? = null,
         additionalWrites: SQLiteDatabase.() -> Unit = {},
     ) {
-        writableDatabase.transaction {
+        writableDatabase.writeData {
             state?.let { writeState(it) }
             history?.let { writeList("workout_history", it) }
             additionalWrites()
         }
     }
 
-    fun saveHeartRates(id: String, readings: List<HeartRateReading>) {
-        writableDatabase.transaction {
+    fun saveHeartRates(id: Long, readings: List<HeartRateReading>) {
+        writableDatabase.writeData {
             compileStatement(
                     "INSERT OR REPLACE INTO workout_heart_rates (workout_id, time, bpm) VALUES (?, ?, ?)"
                 )
                 .use { insert ->
-                    insert.bindString(1, id)
+                    insert.bindLong(1, id)
                     for (reading in readings) {
                         insert.bindLong(2, reading.time)
                         insert.bindLong(3, reading.bpm.toLong())
@@ -54,14 +54,18 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
     }
 
     fun sensorSamples(workout: WorkoutSession): WorkoutHeartRateSamples {
-        val samples = WorkoutHeartRateSamples(workout.intervals, HEART_RATE_STALE_MS)
+        val samples = WorkoutHeartRateSamples(workout.intervals, repeatMissingSeconds = true)
         readableDatabase
             .rawQuery(
                 "SELECT time, bpm FROM workout_heart_rates WHERE workout_id = ? ORDER BY time",
-                arrayOf(workout.id),
+                arrayOf(workout.id.toString()),
             )
             .use { rows ->
-                while (rows.moveToNext()) samples.add(rows.getLong(0), rows.getDouble(1))
+                while (rows.moveToNext()) {
+                    // finish() can trim the start into a run of identical readings. In time
+                    // order, only the last value at or before that boundary survives.
+                    samples.add(maxOf(workout.startedAt, rows.getLong(0)), rows.getDouble(1))
+                }
             }
         return samples
     }
@@ -174,7 +178,7 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
             for (id in records.keys()) {
                 execSQL(
                     "INSERT INTO exercise_records (exercise_id, payload) VALUES (?, ?)",
-                    arrayOf(id, records.getJSONArray(id).toString()),
+                    arrayOf<Any>(id.toLong(), records.getJSONArray(id).toString()),
                 )
             }
         }
@@ -183,7 +187,7 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
             for (id in recency.keys()) {
                 execSQL(
                     "INSERT INTO exercise_recency (exercise_id, selected_at) VALUES (?, ?)",
-                    arrayOf<Any>(id, recency.getLong(id)),
+                    arrayOf<Any>(id.toLong(), recency.getLong(id)),
                 )
             }
         }

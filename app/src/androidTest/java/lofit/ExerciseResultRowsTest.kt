@@ -17,7 +17,7 @@ class ExerciseResultRowsTest {
             val rows = ExerciseResultRows(context)
             val exercises = DefaultData.exercises().take(3)
             var created = 0
-            var clicked: String? = null
+            var clicked: Long? = null
             val create: (Exercise) -> TextView = { exercise ->
                 created++
                 TextView(context).apply {

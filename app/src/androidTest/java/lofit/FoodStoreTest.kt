@@ -6,14 +6,13 @@ import android.graphics.Rect
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.LocalDate
-import java.util.UUID
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
 class FoodStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val file = File(context.cacheDir, "food-test-${UUID.randomUUID()}.db")
+    private val file = File(context.cacheDir, "food-test-${newId()}.db")
     private val isolated =
         object : ContextWrapper(context) {
             override fun getDatabasePath(name: String): File =
@@ -28,7 +27,13 @@ class FoodStoreTest {
 
     @Test
     fun savedIngredientCanBeReframedAcrossReloads() {
-        val rice = Ingredient("rice", "Rice", "rice.webp", FoodMetric.inputs.associateWith { 1.0 })
+        val rice =
+            Ingredient(
+                1L,
+                "Rice",
+                "rice.webp",
+                FoodMetric.inputs.associateWith { 1.0 },
+            )
         val region = Rect(7, 9, 39, 41)
         FoodStore(isolated).use { store -> store.save(rice) }
         FoodStore(isolated).use { store ->
@@ -70,25 +75,38 @@ class FoodStoreTest {
     fun versionFiveMealsKeepSingleItemModeWhenSourceIsDeleted() {
         val day = LocalDate.of(2026, 3, 31)
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
-            db.execSQL("CREATE TABLE ingredients (id TEXT PRIMARY KEY)")
+            val columns = FoodMetric.inputs.joinToString { "${it.name} REAL NOT NULL DEFAULT 0" }
+            db.execSQL(
+                "CREATE TABLE ingredients (id TEXT PRIMARY KEY, name TEXT, image TEXT, $columns, crop TEXT, default_portion_grams REAL)"
+            )
+            db.execSQL("CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT)")
+            db.execSQL("INSERT INTO recipes VALUES ('bowl', 'Bowl')")
             db.execSQL(
                 "CREATE TABLE meals (id TEXT PRIMARY KEY, name TEXT NOT NULL, day TEXT NOT NULL, recipe_id TEXT, item_id TEXT REFERENCES ingredients(id) ON DELETE SET NULL)"
             )
-            db.execSQL("CREATE TABLE meal_items (meal TEXT, name TEXT)")
-            db.execSQL("INSERT INTO ingredients VALUES ('rice')")
+            db.execSQL("CREATE TABLE meal_items (meal TEXT, name TEXT, $columns)")
+            db.execSQL("INSERT INTO ingredients (id,name) VALUES ('rice','Rice')")
             db.execSQL("INSERT INTO meals VALUES ('lunch', 'Rice', '$day', NULL, 'rice')")
             db.execSQL("INSERT INTO meals VALUES ('dinner', 'Bowl', '$day', 'bowl', NULL)")
             db.version = 5
         }
         FoodStore(isolated).use { store ->
-            store.writableDatabase.delete("ingredients", "id = ?", arrayOf("rice"))
+            val lunch = store.meals().single { it.name == "Rice" }.id
+            val dinner = store.meals().single { it.name == "Bowl" }.id
+            store.deleteIngredient(store.ingredients().single().id)
             assertEquals(
-                CookedMeal("lunch", "Rice", day, emptyList(), singleItem = true),
-                store.meals("lunch").single(),
+                CookedMeal(lunch, "Rice", day, emptyList(), singleItem = true),
+                store.meals(lunch).single(),
             )
             assertEquals(
-                CookedMeal("dinner", "Bowl", day, emptyList(), recipeId = "bowl"),
-                store.meals("dinner").single(),
+                CookedMeal(
+                    dinner,
+                    "Bowl",
+                    day,
+                    emptyList(),
+                    recipeId = store.recipes().single().id,
+                ),
+                store.meals(dinner).single(),
             )
         }
     }
@@ -114,7 +132,7 @@ class FoodStoreTest {
         val manualAmounts = FoodMetric.inputs.associateWith { 0.0 } + (calories to 300.0)
         val manualMeal =
             CookedMeal(
-                "dinner",
+                newId(),
                 "Dinner",
                 day,
                 listOf(CookedItem("Dinner", manualAmounts)),
@@ -122,14 +140,19 @@ class FoodStoreTest {
             )
         FoodStore(isolated).use { store ->
             assertEquals(
-                CookedMeal("lunch", "Lunch", day, listOf(CookedItem("Rice", legacyAmounts))),
+                CookedMeal(
+                    store.meals().single().id,
+                    "Lunch",
+                    day,
+                    listOf(CookedItem("Rice", legacyAmounts)),
+                ),
                 store.meals().single(),
             )
             assertEquals(legacyAmounts, store.dailyTotals(day))
             store.log(manualMeal)
         }
         FoodStore(isolated).use { store ->
-            assertEquals(manualMeal, store.meals("dinner").single())
+            assertEquals(manualMeal, store.meals(manualMeal.id).single())
             val totals = store.dailyTotals(day)!!
             assertEquals(490.0, calories.valueIn(totals), 0.0)
             assertEquals(listOf(legacyAmounts, manualAmounts).foodTotals(), totals)
@@ -139,10 +162,10 @@ class FoodStoreTest {
     @Test
     fun versionEightMealsKeepTheirWeightAsOnePortion() {
         val day = LocalDate.of(2026, 3, 31)
-        val rice = Ingredient("rice", "Rice", null, FoodMetric.inputs.associateWith { 10.0 })
+        val rice = Ingredient(1L, "Rice", null, FoodMetric.inputs.associateWith { 10.0 })
         val meal =
             CookedMeal(
-                "lunch",
+                5L,
                 rice.name,
                 day,
                 listOf(CookedItem(rice.name, rice.portion(50.0))),
@@ -165,14 +188,22 @@ class FoodStoreTest {
     @Test
     fun mealRecencyFollowsRecipeIdAndLatestMealDate() {
         val today = LocalDate.of(2026, 3, 31)
-        val soup = FoodRecipe("soup", "Soup", emptyList())
-        val bowl = FoodRecipe("bowl", "Bowl", emptyList())
+        val soup = FoodRecipe(2L, "Soup", emptyList())
+        val bowl = FoodRecipe(3L, "Bowl", emptyList())
         FoodStore(isolated).use { store ->
             store.save(soup)
             store.save(bowl)
-            store.log(CookedMeal("lunch", soup.name, today, emptyList(), soup.id))
-            store.log(CookedMeal("dinner", bowl.name, today, emptyList(), bowl.id))
-            store.log(CookedMeal("earlier", soup.name, today.minusDays(1), emptyList(), soup.id))
+            store.log(CookedMeal(5L, soup.name, today, emptyList(), soup.id))
+            store.log(CookedMeal(6L, bowl.name, today, emptyList(), bowl.id))
+            store.log(
+                CookedMeal(
+                    4L,
+                    soup.name,
+                    today.minusDays(1),
+                    emptyList(),
+                    soup.id,
+                )
+            )
             store.save(soup.copy(name = "Tomato soup"))
             assertEquals(
                 listOf(
@@ -181,7 +212,7 @@ class FoodStoreTest {
                 ),
                 store.mealChoices(),
             )
-            store.deleteMeal("lunch")
+            store.deleteMeal(5L)
             assertEquals(today.minusDays(1), store.mealChoices().last().lastLogged)
         }
     }
@@ -190,7 +221,7 @@ class FoodStoreTest {
     fun sumsCookedQuantitiesByDayAndFiltersSpanAcrossReloads() {
         val today = LocalDate.of(2026, 3, 31)
         val start = today.minusMonths(1)
-        fun meal(id: String, date: LocalDate, quantity: Double) =
+        fun meal(id: Long, date: LocalDate, quantity: Double) =
             CookedMeal(
                 id,
                 "Bowl",
@@ -198,13 +229,13 @@ class FoodStoreTest {
                 listOf(CookedItem("Rice", FoodMetric.inputs.associateWith { quantity })),
             )
         FoodStore(isolated).use {
-            it.log(meal("old", start.minusDays(1), 50.0))
-            it.log(meal("boundary", start, 10.0))
+            it.log(meal(1L, start.minusDays(1), 50.0))
+            it.log(meal(2L, start, 10.0))
             for (daysAgo in listOf(6L, 7L, 13L, 14L)) {
-                it.log(meal("day-$daysAgo", today.minusDays(daysAgo), 10.0))
+                it.log(meal(10L + daysAgo, today.minusDays(daysAgo), 10.0))
             }
-            repeat(2) { _ -> it.log(meal("lunch", today, 30.0)) }
-            it.log(meal("dinner", today, 20.0))
+            repeat(2) { _ -> it.log(meal(5L, today, 30.0)) }
+            it.log(meal(6L, today, 20.0))
         }
         FoodStore(isolated).use {
             val month = it.dailyTotals(FoodSpan.MONTH, today)
@@ -222,7 +253,7 @@ class FoodStoreTest {
             )
             assertTrue(month.getValue(today).values.all { amount -> amount == 50.0 })
             assertEquals(7, it.dailyTotals(FoodSpan.ALL, today).size)
-            it.deleteMeal("dinner")
+            it.deleteMeal(6L)
             assertEquals(
                 30.0,
                 it.dailyTotals(FoodSpan.MONTH, today).getValue(today).getValue(FoodMetric.CARBS),

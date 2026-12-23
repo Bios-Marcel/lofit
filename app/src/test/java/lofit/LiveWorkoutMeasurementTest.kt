@@ -6,7 +6,7 @@ import org.junit.Test
 class LiveWorkoutMeasurementTest {
     private val movement =
         Exercise(
-            "live",
+            catalogId("live"),
             "Live pull",
             ExerciseType.TIMED,
             false,
@@ -220,7 +220,7 @@ class LiveWorkoutMeasurementTest {
     fun eachPullAdvancesExactlyOneSetThenNextExercise() {
         val next =
             item.copy(
-                id = "next",
+                id = catalogId("next"),
                 plannedSets = mutableListOf(PlannedSet(holdSeconds = 1)),
                 sets = mutableListOf(),
             )
@@ -252,7 +252,7 @@ class LiveWorkoutMeasurementTest {
         assertTrue(measurement.seriesFor(item.id).samples.isEmpty())
         val later =
             item.copy(
-                id = "later",
+                id = catalogId("later"),
                 manualMeasurement = false,
                 plannedSets = mutableListOf(PlannedSet(holdSeconds = 1)),
                 sets = mutableListOf(),

@@ -37,7 +37,7 @@ class ExerciseLibraryFilterTest {
             listOf("Recent curl", "Unused curl").forEach { name ->
                 data.exercises.add(
                     Exercise(
-                        name,
+                        catalogId(name),
                         name,
                         ExerciseType.REPETITIONS,
                         false,
@@ -47,7 +47,7 @@ class ExerciseLibraryFilterTest {
                     )
                 )
             }
-            data.exerciseLastSelectedAt["Recent curl"] = 30
+            data.exerciseLastSelectedAt[catalogId("Recent curl")] = 30
             data.history.add(
                 WorkoutSession(
                     name = "Past",
@@ -55,7 +55,7 @@ class ExerciseLibraryFilterTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -158,7 +158,7 @@ class ExerciseLibraryFilterTest {
             listOf("Cycle" to "Chest", "Walk" to "").forEach { (name, primary) ->
                 data.exercises.add(
                     Exercise(
-                        name,
+                        catalogId(name),
                         name,
                         ExerciseType.TIMED,
                         false,

@@ -14,8 +14,17 @@ class SuggestedWorkoutTest {
         val day = 86400000L
         val now = 40 * day
         val bike =
-            Exercise("bike", "Bike", ExerciseType.TIMED, false, "Quadriceps", "", cardio = true)
-        val squat = Exercise("squat", "Squat", ExerciseType.REPETITIONS, false, "Quadriceps", "")
+            Exercise(
+                catalogId("bike"),
+                "Bike",
+                ExerciseType.TIMED,
+                false,
+                "Quadriceps",
+                "",
+                cardio = true,
+            )
+        val squat =
+            Exercise(catalogId("squat"), "Squat", ExerciseType.REPETITIONS, false, "Quadriceps", "")
         val data = AppData(exercises = mutableListOf(bike, squat))
         fun log(exercise: Exercise, daysAgo: Int) {
             val time = now - daysAgo * day
@@ -49,7 +58,9 @@ class SuggestedWorkoutTest {
         val here = WorkoutLocation(0.0, 0.0)
         val data = AppData(exercises = mutableListOf())
         fun log(group: String, wifi: String?, point: WorkoutLocation?) {
-            data.exercises.add(Exercise(group, group, ExerciseType.REPETITIONS, false, group, ""))
+            data.exercises.add(
+                Exercise(catalogId(group), group, ExerciseType.REPETITIONS, false, group, "")
+            )
             val time = now - 7L * 86400000
             val set = LoggedSet(type = SetType.NORMAL, weightKg = 5.0, completedAt = time)
             data.history.add(
@@ -58,7 +69,10 @@ class SuggestedWorkoutTest {
                         startedAt = time,
                         exercises =
                             mutableListOf(
-                                WorkoutExercise(exerciseId = group, sets = mutableListOf(set))
+                                WorkoutExercise(
+                                    exerciseId = catalogId(group),
+                                    sets = mutableListOf(set),
+                                )
                             ),
                     )
                     .apply {
@@ -74,10 +88,13 @@ class SuggestedWorkoutTest {
         val wifiWorkout = data.suggestWorkout("Gym", now = now)!!
         assertEquals("Gym", wifiWorkout.wifiName)
         assertNull(wifiWorkout.location)
-        assertEquals(listOf("Chest"), wifiWorkout.defaultExercises().map { it.exerciseId })
+        assertEquals(
+            listOf(catalogId("Chest")),
+            wifiWorkout.defaultExercises().map { it.exerciseId },
+        )
         assertNull(data.suggestWorkout("Unknown gym", now = now))
         assertEquals(
-            listOf("Glutes"),
+            listOf(catalogId("Glutes")),
             data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.exerciseId },
         )
     }
@@ -91,7 +108,9 @@ class SuggestedWorkoutTest {
         val here = WorkoutLocation(0.0, 0.0)
         val data = AppData(exercises = mutableListOf())
         fun log(group: String, time: Long) {
-            data.exercises.add(Exercise(group, group, ExerciseType.REPETITIONS, false, group, ""))
+            data.exercises.add(
+                Exercise(catalogId(group), group, ExerciseType.REPETITIONS, false, group, "")
+            )
             val set = LoggedSet(type = SetType.NORMAL, weightKg = 5.0, completedAt = time)
             data.history.add(
                 WorkoutSession(
@@ -99,7 +118,10 @@ class SuggestedWorkoutTest {
                         startedAt = time - 1000,
                         exercises =
                             mutableListOf(
-                                WorkoutExercise(exerciseId = group, sets = mutableListOf(set))
+                                WorkoutExercise(
+                                    exerciseId = catalogId(group),
+                                    sets = mutableListOf(set),
+                                )
                             ),
                     )
                     .apply {
@@ -115,13 +137,13 @@ class SuggestedWorkoutTest {
 
         fun checkBoth(vararg groups: String) {
             assertEquals(
-                groups.toList(),
+                groups.map(::catalogId),
                 data.suggestWorkout("Gym", now = now)?.defaultExercises().orEmpty().map {
                     it.exerciseId
                 },
             )
             assertEquals(
-                groups.toList(),
+                groups.map(::catalogId),
                 data.suggestWorkout(null, here, now)?.defaultExercises().orEmpty().map {
                     it.exerciseId
                 },
@@ -152,7 +174,14 @@ class SuggestedWorkoutTest {
             location: WorkoutLocation,
         ) {
             data.exercises.add(
-                Exercise(primary, primary, ExerciseType.REPETITIONS, false, primary, secondary)
+                Exercise(
+                    catalogId(primary),
+                    primary,
+                    ExerciseType.REPETITIONS,
+                    false,
+                    primary,
+                    secondary,
+                )
             )
             val time = now - daysAgo * day
             val sets =
@@ -165,7 +194,9 @@ class SuggestedWorkoutTest {
                         startedAt = time,
                         completedAt = time,
                         exercises =
-                            mutableListOf(WorkoutExercise(exerciseId = primary, sets = sets)),
+                            mutableListOf(
+                                WorkoutExercise(exerciseId = catalogId(primary), sets = sets)
+                            ),
                     )
                     .apply { startLocation = location }
             )
@@ -177,9 +208,9 @@ class SuggestedWorkoutTest {
             data.suggestWorkout(null, here, now)!!.defaultExercises().map {
                 it.exerciseId to it.plannedSets.size
             }
-        assertEquals(listOf("Quadriceps" to 30), plan())
+        assertEquals(listOf(catalogId("Quadriceps") to 30), plan())
         data.history.last().exercises.single().sets.removeAt(0)
-        assertEquals(listOf("Quadriceps" to 29), plan())
+        assertEquals(listOf(catalogId("Quadriceps") to 29), plan())
     }
 
     @Test
@@ -190,7 +221,9 @@ class SuggestedWorkoutTest {
         val data = AppData(exercises = mutableListOf())
         fun log(group: String, count: Int, daysAgo: Int) {
             val time = now - daysAgo * day
-            data.exercises.add(Exercise(group, group, ExerciseType.REPETITIONS, false, group, ""))
+            data.exercises.add(
+                Exercise(catalogId(group), group, ExerciseType.REPETITIONS, false, group, "")
+            )
             val sets =
                 MutableList(count) {
                     LoggedSet(type = SetType.NORMAL, weightKg = 5.0, completedAt = time)
@@ -200,7 +233,10 @@ class SuggestedWorkoutTest {
                         name = group,
                         startedAt = time,
                         completedAt = time,
-                        exercises = mutableListOf(WorkoutExercise(exerciseId = group, sets = sets)),
+                        exercises =
+                            mutableListOf(
+                                WorkoutExercise(exerciseId = catalogId(group), sets = sets)
+                            ),
                     )
                     .apply { startLocation = here }
             )
@@ -208,7 +244,7 @@ class SuggestedWorkoutTest {
         log("Biceps", 2, 3)
         log("Quadriceps", 3, 21)
         assertEquals(
-            listOf("Quadriceps", "Biceps"),
+            listOf(catalogId("Quadriceps"), catalogId("Biceps")),
             data.suggestWorkout(null, here, now)!!.defaultExercises().map { it.exerciseId },
         )
     }
@@ -221,7 +257,7 @@ class SuggestedWorkoutTest {
             listOf("Chest", "Shoulders", "Glutes", "Grip")
                 .map {
                     Exercise(
-                        it,
+                        catalogId(it),
                         it,
                         ExerciseType.REPETITIONS,
                         false,
@@ -234,7 +270,7 @@ class SuggestedWorkoutTest {
         fun log(group: String, longitude: Double, time: Long, count: Int) {
             val entry =
                 WorkoutExercise(
-                    exerciseId = group,
+                    exerciseId = catalogId(group),
                     sets =
                         MutableList(count) {
                             LoggedSet(type = SetType.NORMAL, weightKg = 5.0, completedAt = time)
@@ -259,7 +295,10 @@ class SuggestedWorkoutTest {
         log("Glutes", 0.001, threeDaysAgo, 2)
         log("Grip", 0.001, threeDaysAgo, 3)
         val plan = data.suggestWorkout(null, here, now)!!.defaultExercises()
-        assertEquals(listOf("Chest", "Glutes", "Shoulders"), plan.map { it.exerciseId })
+        assertEquals(
+            listOf(catalogId("Chest"), catalogId("Glutes"), catalogId("Shoulders")),
+            plan.map { it.exerciseId },
+        )
         assertEquals(listOf(12, 12, 6), plan.map { it.plannedSets.size })
         data.suggestedWorkoutSets = 15
         assertEquals(
@@ -280,7 +319,7 @@ class SuggestedWorkoutTest {
         val data = AppData(exercises = mutableListOf(), suggestedWorkoutSets = 3)
         fun log(id: String, primary: String, count: Int, daysAgo: Int) {
             data.exercises.add(
-                Exercise(id, id, ExerciseType.REPETITIONS, false, primary, "Triceps")
+                Exercise(catalogId(id), id, ExerciseType.REPETITIONS, false, primary, "Triceps")
             )
             val time = now - daysAgo * day
             data.history.add(
@@ -290,7 +329,7 @@ class SuggestedWorkoutTest {
                         exercises =
                             mutableListOf(
                                 WorkoutExercise(
-                                    exerciseId = id,
+                                    exerciseId = catalogId(id),
                                     sets =
                                         MutableList(count) {
                                             LoggedSet(
@@ -313,13 +352,13 @@ class SuggestedWorkoutTest {
         assertEquals(listOf("Chest", "Shoulders"), suggestion.availableMuscles)
         assertEquals(setOf("Chest"), suggestion.suggestedMuscles)
         assertEquals(
-            listOf("Bench press" to 2, "Overhead press" to 1),
+            listOf(catalogId("Bench press") to 2, catalogId("Overhead press") to 1),
             suggestion.exercisesFor(setOf("Chest", "Shoulders")).map {
                 it.exerciseId to it.plannedSets.size
             },
         )
         assertEquals(
-            listOf("Overhead press"),
+            listOf(catalogId("Overhead press")),
             suggestion.exercisesFor(setOf("Shoulders")).map { it.exerciseId },
         )
     }
@@ -330,7 +369,8 @@ class SuggestedWorkoutTest {
         val now = 40 * day
         val data = AppData()
         val set = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, completedAt = now - 7 * day)
-        val entry = WorkoutExercise(exerciseId = "cossack-squat", sets = mutableListOf(set))
+        val entry =
+            WorkoutExercise(exerciseId = catalogId("cossack-squat"), sets = mutableListOf(set))
         data.history.add(
             WorkoutSession(
                 name = "Legs",
@@ -343,7 +383,10 @@ class SuggestedWorkoutTest {
         assertEquals(listOf("Adductors", "Quadriceps"), plan.availableMuscles)
         assertEquals(setOf("Quadriceps", "Adductors"), plan.suggestedMuscles)
         for (selection in listOf(setOf("Adductors"), setOf("Quadriceps"), plan.suggestedMuscles)) {
-            assertEquals("cossack-squat", plan.exercisesFor(selection).single().exerciseId)
+            assertEquals(
+                catalogId("cossack-squat"),
+                plan.exercisesFor(selection).single().exerciseId,
+            )
         }
         data.suggestedWorkoutSets = 1
         assertEquals(1, data.suggestWorkout("Gym", now = now)!!.defaultExercises().size)
@@ -351,7 +394,7 @@ class SuggestedWorkoutTest {
         // Despite being more recent, each Cossack primary has less credit than the bench press.
         val bench =
             WorkoutExercise(
-                exerciseId = "bench-press",
+                exerciseId = catalogId("bench-press"),
                 sets = mutableListOf(set.copy(completedAt = now - 10 * day)),
             )
         data.history.single().exercises.add(bench)

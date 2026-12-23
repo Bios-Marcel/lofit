@@ -35,8 +35,8 @@ internal fun <T> List<T>.foodSearchResults(query: String, nameOf: (T) -> String)
 
 internal fun List<Exercise>.searchExercises(
     query: String,
-    searchTerms: Map<String, String>,
-    lastUsedAt: Map<String, Long>,
+    searchTerms: Map<Long, String>,
+    lastUsedAt: Map<Long, Long>,
 ): List<Exercise> {
     val phrase = query.trim()
     if (phrase.isEmpty()) return this
@@ -60,18 +60,33 @@ internal fun exerciseSearchTerms(exercise: Exercise): String =
     listOf(
             exercise.type.label,
             "Pushups".takeIf { exercise.name.contains("push-up", ignoreCase = true) },
-            "Scapular".takeIf { exercise.id == "serratus-push-up" },
-            "Seated leg outer thigh".takeIf { exercise.id == "hip-abduction-machine" },
-            "Seated leg inner thigh".takeIf { exercise.id == "hip-adduction-machine" },
+            "Scapular".takeIf { exercise.id == catalogId("serratus-push-up") },
+            "Seated leg outer thigh".takeIf { exercise.id == catalogId("hip-abduction-machine") },
+            "Seated leg inner thigh".takeIf { exercise.id == catalogId("hip-adduction-machine") },
             "Side lunge"
                 .takeIf {
-                    exercise.id == "lateral-lunge" || exercise.id == "sliding-lateral-lunge"
+                    exercise.id == catalogId("lateral-lunge") ||
+                        exercise.id == catalogId("sliding-lateral-lunge")
                 },
             "Short lever"
-                .takeIf { exercise.id.startsWith("copenhagen-") && exercise.id.endsWith("-knee") },
+                .takeIf {
+                    exercise.id == catalogId("copenhagen-knee") ||
+                        exercise.id == catalogId("copenhagen-adduction-knee")
+                },
             "Long lever"
-                .takeIf { exercise.id.startsWith("copenhagen-") && exercise.id.endsWith("-ankle") },
-            "Star hip raises".takeIf { exercise.id.startsWith("star-hip-dip-") },
+                .takeIf {
+                    exercise.id == catalogId("copenhagen-ankle") ||
+                        exercise.id == catalogId("copenhagen-adduction-ankle")
+                },
+            "Star hip raises"
+                .takeIf {
+                    exercise.id in
+                        listOf(
+                            catalogId("star-hip-dip-knee"),
+                            catalogId("star-hip-dip-foot"),
+                            catalogId("star-hip-dip-elevated"),
+                        )
+                },
             "Bodyweight"
                 .takeIf { !exercise.weighted || exercise.id in ExerciseCatalog.bodyweightLoadIds },
             "Cardio".takeIf { exercise.cardio },

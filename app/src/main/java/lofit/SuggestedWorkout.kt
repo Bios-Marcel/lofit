@@ -129,7 +129,7 @@ internal fun AppData.suggestWorkout(
     val recovering = mutableSetOf<String>()
     val credits = mutableMapOf<String, Double>()
     val nearby = linkedMapOf<Exercise, WorkoutExercise>()
-    val targets = mutableMapOf<String, MuscleTargets>()
+    val targets = mutableMapOf<Long, MuscleTargets>()
     for (session in history.sortedByDescending { it.startedAt }) {
         val local =
             if (location != null) session.startLocation?.within100Meters(location) == true

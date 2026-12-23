@@ -35,7 +35,7 @@ class SearchTest {
         val exercises = ExerciseCatalog.exercises()
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
         fun checkMachine(id: String, muscle: String, vararg queries: String) {
-            val machine = exercises.single { it.id == id }
+            val machine = exercises.single { it.id == catalogId(id) }
             assertEquals(ExerciseType.REPETITIONS, machine.type)
             assertTrue(machine.weighted)
             assertFalse(machine.asymmetric)
@@ -68,25 +68,27 @@ class SearchTest {
     fun serratusPushUpIsSearchableByEitherName() {
         val exercises = ExerciseCatalog.exercises()
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
-        val exercise = exercises.single { it.id == "serratus-push-up" }
+        val exercise = exercises.single { it.id == catalogId("serratus-push-up") }
         assertEquals(ExerciseType.REPETITIONS, exercise.type)
         assertFalse(exercise.weighted)
         for (query in listOf("serratus pushups", "scapular push-up")) {
             assertEquals(listOf(exercise), exercises.searchExercises(query, terms, emptyMap()))
         }
         assertTrue(
-            exercises.searchExercises("pushups", terms, emptyMap()).any { it.id == "push-up" }
+            exercises.searchExercises("pushups", terms, emptyMap()).any {
+                it.id == catalogId("push-up")
+            }
         )
     }
 
     @Test
     fun exerciseSearchRanksByRecencyThenWholeNameSubstring() {
-        val hang = "dead-hang"
-        val romanianDeadlift = "dumbbell-romanian-deadlift"
-        val deadlift = "deadlift"
+        val hang = catalogId("dead-hang")
+        val romanianDeadlift = catalogId("dumbbell-romanian-deadlift")
+        val deadlift = catalogId("deadlift")
         val exercises =
             ExerciseCatalog.exercises().filter {
-                it.id in setOf(romanianDeadlift, deadlift, hang, "barbell-squat")
+                it.id in setOf(romanianDeadlift, deadlift, hang, catalogId("barbell-squat"))
             }
         val searchTerms = exercises.associate { it.id to exerciseSearchTerms(it) }
 

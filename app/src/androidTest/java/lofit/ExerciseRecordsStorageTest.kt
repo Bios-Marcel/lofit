@@ -21,7 +21,7 @@ class ExerciseRecordsStorageTest {
         val repository = LofitRepository(context)
         val custom =
             Exercise(
-                id = "custom-reps",
+                id = catalogId("custom-reps"),
                 name = "Custom reps",
                 type = ExerciseType.REPETITIONS,
                 asymmetric = true,
@@ -37,7 +37,7 @@ class ExerciseRecordsStorageTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(
@@ -62,7 +62,7 @@ class ExerciseRecordsStorageTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(
@@ -93,7 +93,7 @@ class ExerciseRecordsStorageTest {
         val loaded = LofitRepository(context)
         assertTrue(loaded.data.history.isEmpty())
         assertEquals(repository.data.exerciseRecords, loaded.data.exerciseRecords)
-        val benchRecords = loaded.data.exerciseRecords.getValue("bench-press")
+        val benchRecords = loaded.data.exerciseRecords.getValue(catalogId("bench-press"))
         assertEquals(listOf(60.0, 80.0, 80.0), benchRecords.map { it.set.weightKg })
         assertEquals(listOf(480.0, 480.0, 500.0), benchRecords.map { it.volumeSet!!.volume() })
         assertSame(
@@ -101,7 +101,7 @@ class ExerciseRecordsStorageTest {
             loaded.data.exerciseRecords.getValue(custom.id).last().exercise,
         )
         assertNull(loaded.data.exerciseRecords.getValue(custom.id).last().volumeSet)
-        assertNull(loaded.data.exerciseRecords.getValue("plank").last().volumeSet)
+        assertNull(loaded.data.exerciseRecords.getValue(catalogId("plank")).last().volumeSet)
 
         loaded.data.recordWorkout(
             WorkoutSession(
@@ -109,7 +109,7 @@ class ExerciseRecordsStorageTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(
@@ -125,10 +125,10 @@ class ExerciseRecordsStorageTest {
         )
         loaded.save()
         val next = LofitRepository(context)
-        assertEquals(4, next.data.exerciseRecords.getValue("bench-press").size)
+        assertEquals(4, next.data.exerciseRecords.getValue(catalogId("bench-press")).size)
         assertEquals(
             90.0,
-            next.data.exerciseRecords.getValue("bench-press").last().set.weightKg,
+            next.data.exerciseRecords.getValue(catalogId("bench-press")).last().set.weightKg,
             0.0,
         )
         assertEquals(3, next.data.exerciseRecords.size)
@@ -146,7 +146,7 @@ class ExerciseRecordsStorageTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 120.0, reps = 10)
@@ -165,7 +165,9 @@ class ExerciseRecordsStorageTest {
         assertEquals(1, loaded.data.history.size)
         assertTrue(loaded.data.exerciseRecords.isEmpty())
         assertTrue(loaded.data.oneRepMaxes().isEmpty())
-        assertTrue(loaded.data.exerciseTrend("bench-press").series.all { it.points.isEmpty() })
+        assertTrue(
+            loaded.data.exerciseTrend(catalogId("bench-press")).series.all { it.points.isEmpty() }
+        )
         loaded.save()
         assertTrue(LofitRepository(context).data.exerciseRecords.isEmpty())
 
@@ -175,7 +177,7 @@ class ExerciseRecordsStorageTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 40.0, reps = 5)
@@ -190,7 +192,7 @@ class ExerciseRecordsStorageTest {
             LofitRepository(context)
                 .data
                 .exerciseRecords
-                .getValue("bench-press")
+                .getValue(catalogId("bench-press"))
                 .single()
                 .set
                 .weightKg,

@@ -34,7 +34,6 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.time.LocalDate
-import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -43,8 +42,10 @@ internal class FoodEditorActivity : AppCompatActivity() {
     private val isFreeMeal
         get() = section == FoodSection.FREE_MEAL
 
-    private val mealItemId by lazy { intent.getStringExtra("mealItemId") }
-    private val loggedMealId by lazy { intent.getStringExtra("loggedMealId") }
+    private val mealItemId by lazy { intent.getLongExtra("mealItemId", 0L).takeUnless { it == 0L } }
+    private val loggedMealId by lazy {
+        intent.getLongExtra("loggedMealId", 0L).takeUnless { it == 0L }
+    }
     private val store by lazy { FoodStore(this) }
     private val ingredients by lazy { store.ingredients().associateBy { it.id } }
     private val pictures by lazy { ingredientPictures(this) }
@@ -126,11 +127,11 @@ internal class FoodEditorActivity : AppCompatActivity() {
             return store.meals(id).singleOrNull()?.let(::mealDraft)
         }
         return Bundle().apply {
-            val sourceId = intent.getStringExtra("id")
-            putString(
+            val sourceId = intent.getLongExtra("id", 0L).takeUnless { it == 0L }
+            putLong(
                 "id",
-                if (section == FoodSection.MEALS || isFreeMeal) UUID.randomUUID().toString()
-                else sourceId ?: UUID.randomUUID().toString(),
+                if (section == FoodSection.MEALS || isFreeMeal) store.reserveDraftId()
+                else sourceId ?: store.reserveDraftId(),
             )
             if (section == FoodSection.INGREDIENTS) {
                 ingredients[sourceId]?.let { item ->
@@ -163,15 +164,15 @@ internal class FoodEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun row(id: String, grams: String) =
+    private fun row(id: Long, grams: String) =
         Bundle().apply {
-            putString("ingredient", id)
+            putLong("ingredient", id)
             putString("grams", grams)
         }
 
     private fun mealDraft(meal: CookedMeal) =
         Bundle().apply {
-            putString("id", meal.id)
+            putLong("id", meal.id)
             putString("name", meal.name)
             putString("day", meal.day.toString())
             if (meal.freeEntry) {
@@ -187,7 +188,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
             } else {
                 putBoolean("singleItem", meal.singleItem)
                 if (meal.singleItem) {
-                    putString("sourceItemId", meal.itemId)
+                    meal.itemId?.let { putLong("sourceItemId", it) }
                     val source = meal.itemId?.let { ingredients[it] }
                     putDouble("portionGrams", source?.portionGrams ?: meal.items.single().gramsEach)
                 }
@@ -209,12 +210,14 @@ internal class FoodEditorActivity : AppCompatActivity() {
     private fun Bundle.totalGrams(): Double? = getString("grams")?.foodNumber()?.takeIf { it > 0 }
 
     private fun Bundle.itemName() =
-        getString("loggedName") ?: ingredients.getValue(getString("ingredient")!!).name
+        getString("loggedName") ?: ingredients.getValue(getLong("ingredient")).name
 
     private fun Bundle.portion(grams: Double): FoodAmounts {
-        getString("ingredient")?.let {
-            return ingredients.getValue(it).portion(grams)
-        }
+        getLong("ingredient")
+            .takeUnless { it == 0L }
+            ?.let {
+                return ingredients.getValue(it).portion(grams)
+            }
         val scale = grams / getDouble(FoodMetric.WEIGHT.name)
         return FoodMetric.inputs.associateWith { metric ->
             if (metric == FoodMetric.WEIGHT) grams else getDouble(metric.name) * scale
@@ -437,7 +440,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         }
                         store.save(
                             Ingredient(
-                                draft.getString("id")!!,
+                                draft.getLong("id"),
                                 title,
                                 image,
                                 amounts,
@@ -453,19 +456,22 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     .apply { isEnabled = !pending },
                 ui.foodSpacing(),
             )
-            intent.getStringExtra("id")?.let { id ->
-                body.addView(
-                    ui.actionButton("Delete item", secondary = true) {
-                        confirmDelete(
-                            "Delete item?",
-                            "The item will also be removed from any recipes that use it.",
-                        ) {
-                            store.deleteIngredient(id)?.let(pictures::delete)
-                        }
-                    },
-                    ui.foodSpacing(),
-                )
-            }
+            intent
+                .getLongExtra("id", 0L)
+                .takeUnless { it == 0L }
+                ?.let { id ->
+                    body.addView(
+                        ui.actionButton("Delete item", secondary = true) {
+                            confirmDelete(
+                                "Delete item?",
+                                "The item will also be removed from any recipes that use it.",
+                            ) {
+                                store.deleteIngredient(id)?.let(pictures::delete)
+                            }
+                        },
+                        ui.foodSpacing(),
+                    )
+                }
         }
 
     private fun showImageOptions(hasImage: Boolean) {
@@ -920,7 +926,11 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         return@actionButton
                     }
                     val title = name.text.toString().trim().ifEmpty { "Free meal" }
-                    saveMeal(draft.getString("id")!!, title, listOf(CookedItem(title, amounts)))
+                    saveMeal(
+                        draft.getLong("id"),
+                        title,
+                        listOf(CookedItem(title, amounts)),
+                    )
                     saved()
                 },
                 ui.foodSpacing(),
@@ -928,7 +938,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveMeal(id: String, name: String, items: List<CookedItem>) {
+    private fun saveMeal(id: Long, name: String, items: List<CookedItem>) {
         val day = LocalDate.parse(draft.getString("day"))
         if (loggedMealId != null) {
             if (!store.updateMeal(id, name, day, items)) toast("Meal no longer exists")
@@ -939,7 +949,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                     name,
                     day,
                     items,
-                    recipeId = intent.getStringExtra("id"),
+                    recipeId = intent.getLongExtra("id", 0L).takeUnless { it == 0L },
                     itemId = mealItemId,
                     freeEntry = isFreeMeal,
                 )
@@ -985,7 +995,9 @@ internal class FoodEditorActivity : AppCompatActivity() {
     }
 
     private fun Bundle.itemThumbnail(): View {
-        val id = getString("ingredient") ?: draft.getString("sourceItemId")
+        val id =
+            getLong("ingredient").takeUnless { it == 0L }
+                ?: draft.getLong("sourceItemId").takeUnless { it == 0L }
         // Logged recipe rows retain the name and nutrition, but no ingredient ID.
         val source =
             if (id != null) ingredients[id]
@@ -1121,7 +1133,7 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         }
                         grams
                     }
-                    val id = draft.getString("id")!!
+                    val id = draft.getLong("id")
                     if (cooking) {
                         val items = rows.mapIndexed { index, item ->
                             CookedItem(
@@ -1133,7 +1145,10 @@ internal class FoodEditorActivity : AppCompatActivity() {
                         saveMeal(id, foodName, items)
                     } else {
                         val items = rows.mapIndexed { index, item ->
-                            RecipeItem(item.getString("ingredient")!!, weightsInGrams[index])
+                            RecipeItem(
+                                item.getLong("ingredient"),
+                                weightsInGrams[index],
+                            )
                         }
                         store.save(FoodRecipe(id, foodName, items))
                     }
@@ -1142,14 +1157,17 @@ internal class FoodEditorActivity : AppCompatActivity() {
                 ui.foodSpacing(),
             )
             if (!cooking) {
-                intent.getStringExtra("id")?.let { id ->
-                    body.addView(
-                        ui.actionButton("Delete recipe", secondary = true) {
-                            confirmDelete("Delete recipe?") { store.deleteRecipe(id) }
-                        },
-                        ui.foodSpacing(),
-                    )
-                }
+                intent
+                    .getLongExtra("id", 0L)
+                    .takeUnless { it == 0L }
+                    ?.let { id ->
+                        body.addView(
+                            ui.actionButton("Delete recipe", secondary = true) {
+                                confirmDelete("Delete recipe?") { store.deleteRecipe(id) }
+                            },
+                            ui.foodSpacing(),
+                        )
+                    }
             }
         }
     }

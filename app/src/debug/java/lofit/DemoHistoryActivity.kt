@@ -15,12 +15,12 @@ class DemoHistoryActivity : Activity() {
         val repository = LofitRepository(this)
         val history = repository.data.history
         if (intent.getBooleanExtra("zones", false)) {
-            history.removeAll { it.id.startsWith("demo-zones-") }
+            history.removeAll { it.demoLabel?.startsWith("demo-zones-") == true }
             for (demo in zoneWorkouts(history, repository.data.birthDate)) {
                 history.add(history.indexOfLast { it.startedAt < demo.startedAt } + 1, demo)
             }
         } else {
-            history.removeAll { it.id.startsWith("demo-calendar-") }
+            history.removeAll { it.demoLabel?.startsWith("demo-calendar-") == true }
             history.addAll(demoWorkouts())
         }
         repository.saveHistory()
@@ -79,8 +79,9 @@ class DemoHistoryActivity : Activity() {
                                 "plank" to 0.0,
                             )
                     }
+                val key = "demo-calendar-$date"
                 WorkoutSession(
-                    id = "demo-calendar-$date",
+                    demoLabel = key,
                     name = "Demo · ${if (day % 3 == 1) "Lower" else "Upper"}",
                     startedAt = startedAt,
                     completedAt = startedAt + 45 * 60_000L,
@@ -88,7 +89,7 @@ class DemoHistoryActivity : Activity() {
                         movements
                             .mapIndexed { index, (id, weight) ->
                                 WorkoutExercise(
-                                    exerciseId = id,
+                                    exerciseId = catalogId(id),
                                     sets =
                                         MutableList(3) { setIndex ->
                                             LoggedSet(

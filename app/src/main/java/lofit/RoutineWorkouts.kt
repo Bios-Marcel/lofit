@@ -1,13 +1,11 @@
 package lofit
 
-import java.util.UUID
-
 internal const val ESTIMATED_SECONDS_PER_REP = 5L
 
 internal fun PlannedSet.activeSeconds(exercise: Exercise): Long =
     if (exercise.type.tracksDuration) holdSeconds.toLong() else ESTIMATED_SECONDS_PER_REP * reps
 
-internal fun Routine.estimatedWorkoutSeconds(exercisesById: Map<String, Exercise>): Long {
+internal fun Routine.estimatedWorkoutSeconds(exercisesById: Map<Long, Exercise>): Long {
     var totalSeconds = 0L
     var hasFollowingSet = false
     for (block in exercises.exerciseBlocks().asReversed()) {
@@ -115,7 +113,7 @@ fun WorkoutSession.captureRoutineBaseline(): Routine? =
     )
 
 internal fun PlannedSet.freshCopy() =
-    copy(id = UUID.randomUUID().toString(), actualHoldSeconds = null, previousHoldSeconds = null)
+    copy(id = newId(), actualHoldSeconds = null, previousHoldSeconds = null)
 
 private fun List<PlannedSet>.prescription() = map {
     listOf(it.type, it.weightKg, it.reps, it.holdSeconds, it.side)

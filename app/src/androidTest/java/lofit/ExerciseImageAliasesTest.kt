@@ -30,7 +30,7 @@ class ExerciseImageAliasesTest {
     fun mergedExercisesKeepResourceNamesAndGender() {
         val catalog = ExerciseCatalog.exercises().associateBy { it.id }
         for (id in listOf("push-up", "plank")) {
-            val exercise = catalog.getValue(id)
+            val exercise = catalog.getValue(catalogId(id))
             val name = if (id.endsWith("push-up")) "exercise_push_up" else "exercise_plank"
             val maleSource =
                 if (id.endsWith("push-up")) R.drawable.exercise_db_005
@@ -53,7 +53,7 @@ class ExerciseImageAliasesTest {
     fun newWeightedBodyweightExercisesHaveBothIllustrations() {
         val catalog = ExerciseCatalog.exercises().associateBy { it.id }
         for (id in listOf("single-leg-calf-raise", "alternating-seated-leg-raise")) {
-            val exercise = catalog.getValue(id)
+            val exercise = catalog.getValue(catalogId(id))
             assertTrue(exercise.weighted)
             val name = "exercise_${id.replace('-', '_')}"
             val male = requireNotNull(pictures.bundledResource(exercise, BiologicalGender.MALE))
@@ -65,7 +65,7 @@ class ExerciseImageAliasesTest {
 
     @Test
     fun sharingOnlyFemalePicturePreservesMalePictureForNamedAndNumericReferences() {
-        val exercise = ExerciseCatalog.exercises().single { it.id == "dumbbell-raise" }
+        val exercise = ExerciseCatalog.exercises().single { it.id == catalogId("dumbbell-raise") }
         val numericReference =
             exercise.copy(imageName = null, imageResource = R.drawable.exercise_db_305)
         for (reference in listOf(exercise, numericReference)) {

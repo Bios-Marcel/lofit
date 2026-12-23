@@ -233,8 +233,8 @@ class WorkoutVoiceService : Service() {
                 ?.let {
                     handleControl(
                         it,
-                        intent.getStringExtra("workoutId"),
-                        intent.getStringExtra("setId"),
+                        intent.getLongExtra("workoutId", 0L).takeUnless { it == 0L },
+                        intent.getLongExtra("setId", 0L).takeUnless { it == 0L },
                         intent.getLongExtra("restEndsAt", -1L).takeIf { end -> end > 0L },
                     )
                 }
@@ -243,7 +243,7 @@ class WorkoutVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    internal fun editCurrentSet(workoutId: String, draft: PlannedSet) {
+    internal fun editCurrentSet(workoutId: Long, draft: PlannedSet) {
         if (closed || !runtime.session.editCurrentSet(workoutId, draft)) return
         runtime.repository.saveDeferred()
         runtime.revision++
@@ -252,8 +252,8 @@ class WorkoutVoiceService : Service() {
 
     internal fun handleControl(
         control: WorkoutControl,
-        workoutId: String?,
-        setId: String?,
+        workoutId: Long?,
+        setId: Long?,
         restEndsAt: Long?,
     ) {
         val workout = runtime.repository.data.activeWorkout ?: return

@@ -44,9 +44,9 @@ class SupersetFlowTest {
                     name = "Upper body",
                     exercises =
                         mutableListOf(
-                            RoutineExercise(exerciseId = "bench-press"),
+                            RoutineExercise(exerciseId = catalogId("bench-press")),
                             RoutineExercise(
-                                exerciseId = "pull-up",
+                                exerciseId = catalogId("pull-up"),
                                 plannedSets = mutableListOf(PlannedSet(reps = 6)),
                             ),
                         ),
@@ -118,7 +118,7 @@ class SupersetFlowTest {
             create()
             val items = LofitRepository(context).data.activeWorkout!!.exercises
             assertEquals(
-                listOf("goblet-squat", "bench-press", "pull-up"),
+                listOf("goblet-squat", "bench-press", "pull-up").map(::catalogId),
                 items.map { it.exerciseId },
             )
             assertNull(items.last().superset)
@@ -139,7 +139,7 @@ class SupersetFlowTest {
             onView(withContentDescription("Superset options")).perform(scrollTo(), click())
             onView(withText("Unlink exercises")).perform(click())
             val items = LofitRepository(context).data.activeWorkout!!.exercises
-            assertEquals("pull-up", items.first().exerciseId)
+            assertEquals(catalogId("pull-up"), items.first().exerciseId)
             assertTrue(items.all { it.superset == null && it.plannedSets.size == 4 })
             assertEquals(1, items.last().sets.size)
         }
@@ -152,7 +152,7 @@ class SupersetFlowTest {
             val items = data.activeWorkout!!.exercises
             items[1] =
                 items[1].copy(
-                    exerciseId = "plank",
+                    exerciseId = catalogId("plank"),
                     plannedSets = MutableList(3) { PlannedSet(holdSeconds = 1) },
                 )
             save()
@@ -181,7 +181,10 @@ class SupersetFlowTest {
             onView(withContentDescription("Close superset")).perform(scrollTo(), click())
             onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
             val items = LofitRepository(context).data.activeWorkout!!.exercises
-            assertEquals(listOf("bench-press", "pull-up"), items.map { it.exerciseId })
+            assertEquals(
+                listOf(catalogId("bench-press"), catalogId("pull-up")),
+                items.map { it.exerciseId },
+            )
             assertEquals(listOf(3, 1), items.map { it.plannedSets.size })
             assertTrue(items.all { it.superset == null })
         }

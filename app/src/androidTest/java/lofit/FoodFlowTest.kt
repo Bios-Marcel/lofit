@@ -47,7 +47,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
-import java.util.UUID
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.startsWith
@@ -62,12 +61,12 @@ class FoodFlowTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = FoodStore(context)
     private var original: org.json.JSONObject? = null
-    private val suffix = UUID.randomUUID().toString().take(8)
+    private val suffix = newId().toString()
     private val porridge = "Porridge $suffix"
     private val yogurt = "Yogurt $suffix"
     private val oats =
         Ingredient(
-            "oats-$suffix",
+            newId(),
             "Oats $suffix",
             null,
             FoodMetric.inputs.associateWith {
@@ -80,7 +79,7 @@ class FoodFlowTest {
                 }
             },
         )
-    private val rice = oats.copy(id = "rice-$suffix", name = "Rice $suffix")
+    private val rice = oats.copy(id = newId(), name = "Rice $suffix")
 
     @Before
     fun setup() {
@@ -109,9 +108,15 @@ class FoodFlowTest {
             .mapNotNull { it.image }
             .forEach { ingredientPictures(context).delete(it) }
         val db = store.writableDatabase
-        db.delete("meals", "name = ? OR item_id = ?", arrayOf(porridge, oats.id))
-        db.delete("recipes", "name = ? OR id = ?", arrayOf(porridge, "apple-$suffix"))
-        db.delete("ingredients", "id IN (?, ?) OR name = ?", arrayOf(oats.id, rice.id, yogurt))
+        db.execSQL(
+            "DELETE FROM meals WHERE name = ? OR item_id = ?",
+            arrayOf<Any>(porridge, oats.id),
+        )
+        db.delete("recipes", "name IN (?, ?)", arrayOf(porridge, "Apple bowl $suffix"))
+        db.execSQL(
+            "DELETE FROM ingredients WHERE id IN (?, ?) OR name = ?",
+            arrayOf<Any>(oats.id, rice.id, yogurt),
+        )
         store.close()
     }
 
@@ -162,7 +167,7 @@ class FoodFlowTest {
         store.save(rice.copy(product = rice.product + (FoodMetric.PRICE to 6.0)))
         store.save(
             FoodRecipe(
-                "porridge-$suffix",
+                newId(),
                 porridge,
                 listOf(RecipeItem(oats.id, 100.0), RecipeItem(rice.id, 200.0)),
             )
@@ -577,12 +582,9 @@ class FoodFlowTest {
     @Test
     fun loggingOpensOnTodayAndShowsOlderMealsOnDemand() {
         val today = LocalDate.now()
-        val recent =
-            CookedMeal("recent-$suffix", "Recent meal $suffix", today.minusDays(6), emptyList())
-        val older =
-            CookedMeal("older-$suffix", "Older meal $suffix", today.minusDays(7), emptyList())
-        val oldest =
-            CookedMeal("oldest-$suffix", "Oldest meal $suffix", today.minusDays(30), emptyList())
+        val recent = CookedMeal(newId(), "Recent meal $suffix", today.minusDays(6), emptyList())
+        val older = CookedMeal(newId(), "Older meal $suffix", today.minusDays(7), emptyList())
+        val oldest = CookedMeal(newId(), "Oldest meal $suffix", today.minusDays(30), emptyList())
         val meals = listOf(recent, older, oldest)
         meals.forEach(store::log)
         try {
@@ -642,7 +644,7 @@ class FoodFlowTest {
     fun itemSearchKeepsBestMatchAtBottomWithKeyboardOpen() {
         val others =
             List(16) {
-                oats.copy(id = "variant-$suffix-$it", name = "Another ${oats.name} $it")
+                oats.copy(id = newId(), name = "Another ${oats.name} $it")
             }
         try {
             others.forEach { store.save(it) }
@@ -707,14 +709,11 @@ class FoodFlowTest {
 
     @Test
     fun mealPickerShowsRecentlyLoggedRecipeAndSearchesUnusedRecipes() {
-        val recent = FoodRecipe("porridge-$suffix", porridge, listOf(RecipeItem(oats.id, 200.0)))
-        val unused =
-            FoodRecipe("apple-$suffix", "Apple bowl $suffix", listOf(RecipeItem(rice.id, 90.0)))
+        val recent = FoodRecipe(newId(), porridge, listOf(RecipeItem(oats.id, 200.0)))
+        val unused = FoodRecipe(newId(), "Apple bowl $suffix", listOf(RecipeItem(rice.id, 90.0)))
         store.save(recent)
         store.save(unused)
-        store.log(
-            CookedMeal("picker-$suffix", recent.name, LocalDate.now(), emptyList(), recent.id)
-        )
+        store.log(CookedMeal(newId(), recent.name, LocalDate.now(), emptyList(), recent.id))
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openFood(scenario)
@@ -875,14 +874,14 @@ class FoodFlowTest {
         val day = LocalDate.now()
         val recipe =
             FoodRecipe(
-                "porridge-$suffix",
+                newId(),
                 porridge,
                 listOf(RecipeItem(oats.id, 50.0), RecipeItem(rice.id, 90.0)),
             )
         val cookedOats = CookedItem(oats.name, oats.portion(50.0))
         val itemMeal =
             CookedMeal(
-                "item-$suffix",
+                newId(),
                 "Breakfast $suffix",
                 day,
                 listOf(cookedOats),
@@ -890,7 +889,7 @@ class FoodFlowTest {
             )
         val recipeMeal =
             CookedMeal(
-                "recipe-$suffix",
+                newId(),
                 "Lunch $suffix",
                 day,
                 listOf(cookedOats, CookedItem(rice.name, rice.portion(90.0))),
@@ -953,12 +952,12 @@ class FoodFlowTest {
         val oldDay = today.minusDays(1)
         val oldDayTotals = store.dailyTotals(oldDay)
         val todayTotals = store.dailyTotals(today)
-        val template = FoodRecipe("recipe-$suffix", porridge, listOf(RecipeItem(rice.id, 90.0)))
+        val template = FoodRecipe(newId(), porridge, listOf(RecipeItem(rice.id, 90.0)))
         store.save(template)
         val topping = CookedItem("Old topping", oats.portion(25.0))
         val original =
             CookedMeal(
-                "lunch-$suffix",
+                newId(),
                 "Old meal $suffix",
                 oldDay,
                 listOf(topping, CookedItem("Old base", rice.portion(125.0))),
@@ -1076,7 +1075,7 @@ class FoodFlowTest {
     @Test
     fun dailyTotalsShowEveryMetricAndPersistGoalsAndLimits() {
         val originalGoals = store.goals()
-        val weightWorkoutId = "food-goal-$suffix"
+        val weightWorkoutId = newId()
         val today = LocalDate.now()
         val loggedDays = store.meals().mapTo(mutableSetOf()) { it.day }
         val day =
@@ -1093,7 +1092,7 @@ class FoodFlowTest {
                 oats.portion(100.0) + mapOf(FoodMetric.PROTEIN to 50.0, FoodMetric.SALT to 4.0)
             store.log(
                 CookedMeal(
-                    "goal-meal-$suffix",
+                    newId(),
                     porridge,
                     day,
                     listOf(CookedItem(oats.name, amounts)),
@@ -1189,9 +1188,8 @@ class FoodFlowTest {
             }
         } finally {
             BodyStore(context).use {
-                it.writableDatabase.delete(
-                    "body_weights",
-                    "workout_id = ?",
+                it.writableDatabase.execSQL(
+                    "DELETE FROM body_weights WHERE workout_id = ?",
                     arrayOf(weightWorkoutId),
                 )
             }
@@ -1215,8 +1213,7 @@ class FoodFlowTest {
                     else -> 0.0
                 }
             }
-        val meal =
-            CookedMeal("balance-$suffix", porridge, day, listOf(CookedItem(oats.name, amounts)))
+        val meal = CookedMeal(newId(), porridge, day, listOf(CookedItem(oats.name, amounts)))
         store.log(meal)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -1243,7 +1240,7 @@ class FoodFlowTest {
         saveOatsWithPhoto(40.0)
         val template =
             FoodRecipe(
-                "porridge-$suffix",
+                newId(),
                 porridge,
                 listOf(RecipeItem(oats.id, 200.0), RecipeItem(rice.id, 100.0)),
             )

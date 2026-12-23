@@ -98,7 +98,7 @@ internal data class FoodGoals(
 }
 
 internal data class Ingredient(
-    val id: String,
+    val id: Long,
     val name: String,
     val image: String?,
     val product: FoodAmounts,
@@ -119,12 +119,12 @@ internal data class Ingredient(
         }
 }
 
-internal data class RecipeItem(val ingredientId: String, val grams: Double)
+internal data class RecipeItem(val ingredientId: Long, val grams: Double)
 
-internal data class FoodRecipe(val id: String, val name: String, val items: List<RecipeItem>)
+internal data class FoodRecipe(val id: Long, val name: String, val items: List<RecipeItem>)
 
 internal data class MealChoice(
-    val id: String,
+    val id: Long,
     val name: String,
     val lastLogged: LocalDate?,
     val isItem: Boolean,
@@ -142,12 +142,12 @@ internal data class CookedItem(val name: String, val amounts: FoodAmounts, val c
 }
 
 internal data class CookedMeal(
-    val id: String,
+    val id: Long,
     val name: String,
     val day: LocalDate,
     val items: List<CookedItem>,
-    val recipeId: String? = null,
-    val itemId: String? = null,
+    val recipeId: Long? = null,
+    val itemId: Long? = null,
     val singleItem: Boolean = itemId != null,
     val freeEntry: Boolean = false,
 )

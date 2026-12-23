@@ -6,7 +6,7 @@ import org.junit.Test
 class WorkoutVolumeTest {
     private val weightedHold =
         Exercise(
-            id = "weighted-hold",
+            id = catalogId("weighted-hold"),
             name = "Weighted hold",
             type = ExerciseType.TIMED,
             asymmetric = false,
@@ -23,7 +23,7 @@ class WorkoutVolumeTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 20.0, reps = 10),
@@ -49,7 +49,7 @@ class WorkoutVolumeTest {
                             plannedSets = mutableListOf(PlannedSet(weightKg = 50.0)),
                         ),
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(

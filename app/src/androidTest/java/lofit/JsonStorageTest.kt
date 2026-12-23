@@ -48,8 +48,11 @@ class JsonStorageTest {
         assertFalse(stateFile.exists())
         assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
-        assertEquals("custom.webp", loaded.data.exercises.single { it.id == "custom" }.imageFile)
-        assertEquals(123L, loaded.data.exerciseLastSelectedAt["custom"])
+        assertEquals(
+            "custom.webp",
+            loaded.data.exercises.single { it.id == catalogId("custom") }.imageFile,
+        )
+        assertEquals(123L, loaded.data.exerciseLastSelectedAt[catalogId("custom")])
         assertFalse(loaded.data.exerciseRecords.isEmpty())
         assertEquals(72.25, loaded.data.history.single().bodyWeightKg!!, 0.0)
 
@@ -64,6 +67,32 @@ class JsonStorageTest {
         assertFalse(stateFile.exists())
         assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
+    }
+
+    @Test
+    fun legacyImportTrimsLoggedSetsBeforeWritingToSqlite() {
+        fun logged(workout: JSONObject) =
+            workout.getJSONArray("exercises").getJSONObject(0).getJSONArray("sets").getJSONObject(0)
+        fun record(state: JSONObject) =
+            state
+                .getJSONObject("exerciseRecords")
+                .getJSONArray(catalogId("custom").toString())
+                .getJSONObject(0)
+
+        val state = JSONObject(sampleJson()).put("schemaVersion", 6)
+        val history = context.readRepositoryHistory()
+        val expected = LofitRepository(context).data
+        logged(state.getJSONObject("activeWorkout")).put("reps", 0)
+        logged(history.getJSONObject(0)).put("reps", 0)
+        record(state).put("bodyweightRepsSet", JSONObject.NULL).getJSONObject("set").put("reps", 0)
+        context.seedLegacyRepository(state.toString(), history.toString())
+
+        assertEquals(expected, LofitRepository(context).data)
+        val saved = checkNotNull(context.readRepositoryState())
+        assertFalse(logged(saved.getJSONObject("activeWorkout")).has("reps"))
+        assertFalse(logged(context.readRepositoryHistory().getJSONObject(0)).has("reps"))
+        assertFalse(record(saved).getJSONObject("set").has("reps"))
+        assertFalse(record(saved).has("bodyweightRepsSet"))
     }
 
     @Test
@@ -229,7 +258,7 @@ class JsonStorageTest {
     fun invalidOrFutureJsonPreservesBothSourcesAndIgnoresXml() {
         val xml = seedXml(sampleJson())
         val history = context.readRepositoryHistory().toString()
-        listOf("broken JSON", """{"schemaVersion":7}""").forEach { raw ->
+        listOf("broken JSON", """{"schemaVersion":8}""").forEach { raw ->
             context.seedLegacyRepository(raw, history)
 
             assertThrows(Exception::class.java) { LofitRepository(context) }
@@ -310,7 +339,7 @@ class JsonStorageTest {
         val repository = LofitRepository(context)
         val exercise =
             Exercise(
-                "custom",
+                catalogId("custom"),
                 "Hold 🏋 & <test>",
                 ExerciseType.TIMED,
                 true,
@@ -367,7 +396,10 @@ class JsonStorageTest {
             routines.add(routine)
             history.add(workout)
             activeWorkout =
-                workout.copy(id = "active", intervals = mutableListOf(WorkoutInterval(300)))
+                workout.copy(
+                    id = newId(),
+                    intervals = mutableListOf(WorkoutInterval(300)),
+                )
             recordWorkout(workout)
             exerciseLastSelectedAt[exercise.id] = 123
             soundCuesEnabled = false

@@ -4,8 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkoutVoiceSessionTest {
-    private val reps = Exercise("reps", "Squat", ExerciseType.REPETITIONS, false, "Legs", "")
-    private val timed = Exercise("timed", "Plank", ExerciseType.TIMED, false, "Core", "")
+    private val reps =
+        Exercise(catalogId("reps"), "Squat", ExerciseType.REPETITIONS, false, "Legs", "")
+    private val timed = Exercise(catalogId("timed"), "Plank", ExerciseType.TIMED, false, "Core", "")
     private val first =
         WorkoutExercise(
             exerciseId = reps.id,
@@ -54,7 +55,7 @@ class WorkoutVoiceSessionTest {
         workout.voiceCommandsEnabled = false
         val draft = first.plannedSets.first().copy(weightKg = 57.5, reps = 9)
         val later = first.plannedSets.last().copy(reps = 12)
-        assertFalse(session.editCurrentSet("other", draft))
+        assertFalse(session.editCurrentSet(newId(), draft))
         assertFalse(session.editCurrentSet(workout.id, later))
         assertTrue(session.editCurrentSet(workout.id, draft))
         assertTrue(first.sets.isEmpty())
@@ -134,7 +135,7 @@ class WorkoutVoiceSessionTest {
     private fun addFollowingCardio(): WorkoutExercise {
         timed.cardio = true
         hold.restSecondsOverride = 0
-        val nextExercise = timed.copy(id = "next-cardio", name = "Next cardio")
+        val nextExercise = timed.copy(id = catalogId("next-cardio"), name = "Next cardio")
         data.exercises.add(nextExercise)
         val next =
             WorkoutExercise(
@@ -275,7 +276,7 @@ class WorkoutVoiceSessionTest {
     @Test
     fun replacingWorkoutDuringRestCancelsQueuedStart() {
         val next = finishCardioWithRest()
-        data.activeWorkout = data.activeWorkout!!.copy(id = "replacement-workout")
+        data.activeWorkout = data.activeWorkout!!.copy(id = newId())
         now += 5000
         assertTrue(session.tick())
         assertNull(session.activeHoldPlannedSetId)

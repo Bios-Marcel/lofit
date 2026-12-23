@@ -78,7 +78,7 @@ internal fun Context.clearRepositoryTestData() {
 }
 
 // Storage tests must not clear the installed app's workouts or migration backups.
-internal class RepositoryTestContext(private val suite: String) :
+internal open class RepositoryTestContext(private val suite: String) :
     ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
     override fun getFilesDir(): File =
         File(baseContext.cacheDir, "repository-tests/$suite").apply { mkdirs() }
@@ -87,6 +87,9 @@ internal class RepositoryTestContext(private val suite: String) :
 
     override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
         super.getSharedPreferences("repository-test-$suite-$name", mode)
+
+    override fun deleteSharedPreferences(name: String): Boolean =
+        super.deleteSharedPreferences("repository-test-$suite-$name")
 
     val legacyXmlFile: File
         get() =

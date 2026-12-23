@@ -41,7 +41,7 @@ class WeightFormattingTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     set,
@@ -49,7 +49,7 @@ class WeightFormattingTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "squat",
+                            exerciseId = catalogId("squat"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 0.2, reps = 1)

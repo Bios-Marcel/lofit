@@ -16,28 +16,32 @@ internal fun heartRateBpm(value: ByteArray): Int? {
     return bpm.takeIf { it > 0 }
 }
 
-internal const val HEART_RATE_STALE_MS = 6_000L
+private const val HEART_RATE_STALE_MS = 6_000L
+private const val BATCH_SIZE = 15
+private const val BATCH_DURATION_MS = 15_000L
 
 /** Called on the workout thread. Use elapsed time for deadlines and wall time for history. */
-internal class LiveHeartRate(private val save: (String, List<HeartRateReading>) -> Unit) {
-    private val pending = mutableListOf<HeartRateReading>()
-    private var workoutId: String? = null
+internal class LiveHeartRate(private val save: (Long, List<HeartRateReading>) -> Unit) {
+    private val pending = ArrayList<HeartRateReading>(BATCH_SIZE)
+    private var readingCount = 0
+    private var workoutId: Long? = null
     private var flushAt = 0L
     private var staleAt = 0L
     var bpm: Int? = null
         private set
 
-    fun record(id: String, value: Int?, time: Long, elapsed: Long) {
+    fun record(id: Long, value: Int?, time: Long, elapsed: Long) {
         if (id != workoutId) {
             disconnect()
             workoutId = id
         }
+        if (pending.isNotEmpty() && elapsed >= flushAt) flush()
         bpm = value
         if (value == null) return
         staleAt = elapsed + HEART_RATE_STALE_MS
-        if (pending.isEmpty()) flushAt = elapsed + 10_000
-        pending.add(HeartRateReading(time, value))
-        if (pending.size >= 10) flush()
+        if (pending.isEmpty()) flushAt = elapsed + BATCH_DURATION_MS
+        if (pending.lastOrNull()?.bpm != value) pending.add(HeartRateReading(time, value))
+        if (++readingCount >= BATCH_SIZE) flush()
     }
 
     fun tick(elapsed: Long) {
@@ -49,6 +53,7 @@ internal class LiveHeartRate(private val save: (String, List<HeartRateReading>) 
         if (pending.isEmpty()) return
         save(requireNotNull(workoutId), pending.toList())
         pending.clear()
+        readingCount = 0
     }
 
     fun disconnect() {

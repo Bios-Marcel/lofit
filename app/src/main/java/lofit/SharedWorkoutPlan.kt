@@ -2,7 +2,6 @@ package lofit
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import org.json.JSONArray
@@ -14,38 +13,40 @@ data class SharedWorkoutPlan(
     val exercises: List<Exercise>,
     val isRoutine: Boolean = false,
 ) {
-    private fun mapMovements(data: AppData): Map<String, String> {
+    private fun mapMovements(data: AppData): Map<Long, Long> {
         val referenced = routine.exercises.map { it.exerciseId }.toSet()
         return exercises
             .filter { it.id in referenced }
             .associate { remote ->
                 val local =
                     data.exercises.firstOrNull { candidate -> sameMovement(candidate, remote) }
-                        ?: remote
-                            .copy(id = UUID.randomUUID().toString(), custom = true)
-                            .also(data.exercises::add)
+                        ?: remote.copy(id = newId(), custom = true).also(data.exercises::add)
                 remote.id to local.id
             }
     }
 
+    private fun Superset.localCopy(groups: MutableMap<Long, Long>) =
+        copy(id = groups.getOrPut(id) { newId() })
+
     fun saveRoutineIn(data: AppData) {
         val mapped = mapMovements(data)
+        val groups = mutableMapOf<Long, Long>()
         val rows =
             routine.exercises.map { item ->
                 item.copy(
-                    id = UUID.randomUUID().toString(),
+                    id = newId(),
+                    superset = item.superset?.localCopy(groups),
                     exerciseId = mapped.getValue(item.exerciseId),
                     plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
                 )
             }
-        data.routines.add(
-            routine.copy(id = UUID.randomUUID().toString(), exercises = rows.toMutableList())
-        )
+        data.routines.add(routine.copy(id = newId(), exercises = rows.toMutableList()))
     }
 
     fun startIn(data: AppData, useLastKnownSets: Boolean = false): WorkoutSession {
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
         val mapped = mapMovements(data)
+        val groups = mutableMapOf<Long, Long>()
         return WorkoutSession(
             name = routine.name,
             defaultRestSeconds = routine.defaultRestSeconds,
@@ -61,7 +62,7 @@ data class SharedWorkoutPlan(
                             note = item.note,
                             tag = item.tag,
                             manualMeasurement = item.manualMeasurement,
-                            superset = item.superset,
+                            superset = item.superset?.localCopy(groups),
                             pauseEverySecondSet = item.pauseEverySecondSet,
                             restSecondsOverride = item.restSecondsOverride,
                             // LEGACY: Keep the shared prescription when no history sets are used.
@@ -194,6 +195,8 @@ data class SharedWorkoutPlan(
             require(bytes.size in 1..MAX_BYTES)
             val root = JSONObject(bytes.toString(Charsets.UTF_8))
             require(root.getInt("version") == 1) { "Unsupported workout plan version" }
+            // LEGACY: Remap string movement references and superset groups from old plans.
+            LegacyIds().convert(root)
             // LEGACY: Original .workout files and Bluetooth plans have no kind.
             val isRoutine =
                 when (root.optString("kind", "workout")) {
@@ -204,7 +207,7 @@ data class SharedWorkoutPlan(
             val movements =
                 root.getJSONArray("movements").objects(200).map { e ->
                     Exercise(
-                        id = e.text("id"),
+                        id = e.getLong("id"),
                         name = e.text("name"),
                         type = ExerciseType.valueOf(e.getString("type")),
                         asymmetric = e.getBoolean("asymmetric"),
@@ -236,7 +239,7 @@ data class SharedWorkoutPlan(
                             .getJSONArray("exercises")
                             .objects(200)
                             .map { e ->
-                                val movement = e.text("movement")
+                                val movement = e.getLong("movement")
                                 require(movements.any { it.id == movement })
                                 RoutineExercise(
                                     exerciseId = movement,

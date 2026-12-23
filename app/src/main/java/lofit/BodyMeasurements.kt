@@ -1,7 +1,5 @@
 package lofit
 
-import java.util.UUID
-
 enum class BodyPart(
     val label: String,
     val paired: Boolean = false,
@@ -36,7 +34,7 @@ enum class BodyPart(
 }
 
 data class BodyMeasurement(
-    val id: String = UUID.randomUUID().toString(),
+    val id: Long = newId(),
     val bodyPart: BodyPart,
     val side: Side = Side.BOTH,
     val centimeters: Double,

@@ -4,7 +4,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CardioDurationTest {
-    private val run = Exercise("run", "Run", ExerciseType.TIMED, false, "", "", cardio = true)
+    private val run =
+        Exercise(catalogId("run"), "Run", ExerciseType.TIMED, false, "", "", cardio = true)
     private val catalog = mapOf(run.id to run)
 
     private fun row(vararg seconds: Int) =
@@ -40,7 +41,7 @@ class CardioDurationTest {
             row(15, 45)
                 .copy(
                     restSecondsOverride = 90,
-                    sourceRoutineExerciseId = "original",
+                    sourceRoutineExerciseId = catalogId("original"),
                     note = "Steady",
                 )
         first.plannedSets.first().actualHoldSeconds = 15

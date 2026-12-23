@@ -17,7 +17,7 @@ class FoodTest {
                 FoodMetric.SALT to 0.25,
                 FoodMetric.FIBER to 8.0,
             )
-        val ingredient = Ingredient("oats", "Oats", null, label)
+        val ingredient = Ingredient(newId(), "Oats", null, label)
         val amounts = listOf(ingredient.portion(25.0), ingredient.portion(100.0)).foodTotals()
         assertEquals(314.0, FoodMetric.CALORIES.valueIn(label), 0.0)
         assertEquals(392.5, FoodMetric.CALORIES.valueIn(amounts), 0.0)

@@ -241,9 +241,9 @@ internal class FoodScreens(
 
     private fun edit(
         section: FoodSection,
-        id: String? = null,
-        mealItemId: String? = null,
-        loggedMealId: String? = null,
+        id: Long? = null,
+        mealItemId: Long? = null,
+        loggedMealId: Long? = null,
     ) {
         launchEditor(
             Intent(context, FoodEditorActivity::class.java).apply {

@@ -22,9 +22,10 @@ internal fun zoneDemoWorkout(
         val center = (maximum * (zone + 4.5) / 10).roundToInt()
         List(BAND_WIDTH) { center + it - BAND_WIDTH / 2 }
     }
+    val key = "demo-zones-${zones.joinToString("-")}"
     val workout =
         WorkoutSession(
-            id = "demo-zones-${zones.joinToString("-")}",
+            demoLabel = key,
             name = "Demo · Zone ${zones.joinToString(" + ")}",
             startedAt = start,
             completedAt = start + BLOCK_MILLIS * zones.size,
@@ -37,7 +38,7 @@ internal fun zoneDemoWorkout(
 
 // Replay the same deterministic sweeps from the original rates even after a profile edit.
 internal fun demoHeartRateSamples(workout: WorkoutSession): WorkoutHeartRateSamples? {
-    if (!workout.id.startsWith("demo-zones-")) return null
+    if (workout.demoLabel?.startsWith("demo-zones-") != true) return null
     val rates = workout.heartRateMillisByBpm.keys.sorted()
     if (rates.isEmpty() || rates.size % BAND_WIDTH != 0) return null
     return simulateReadings(workout, rates.chunked(BAND_WIDTH))

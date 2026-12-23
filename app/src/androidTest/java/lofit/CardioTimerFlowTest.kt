@@ -55,8 +55,16 @@ class CardioTimerFlowTest {
             data.bodyMetricsEnabled = false
             data.mcpEnabled = false
             val run =
-                Exercise("cardio-run", "Run", ExerciseType.TIMED, false, "", "", cardio = true)
-            val cycle = run.copy(id = "cardio-cycle", name = "Cycle")
+                Exercise(
+                    catalogId("cardio-run"),
+                    "Run",
+                    ExerciseType.TIMED,
+                    false,
+                    "",
+                    "",
+                    cardio = true,
+                )
+            val cycle = run.copy(id = catalogId("cardio-cycle"), name = "Cycle")
             data.exercises.addAll(listOf(run, cycle))
             data.activeWorkout =
                 WorkoutSession(
@@ -135,7 +143,7 @@ class CardioTimerFlowTest {
                 .check(matches(withText("0/5 sets · 0 kg volume · 0 records")))
             val items = LofitRepository(context).data.activeWorkout!!.exercises
             assertEquals(
-                listOf("cardio-run", "cardio-cycle", "cardio-run"),
+                listOf("cardio-run", "cardio-cycle", "cardio-run").map(::catalogId),
                 items.map { it.exerciseId },
             )
             assertEquals(
@@ -149,7 +157,7 @@ class CardioTimerFlowTest {
     fun mixedWorkoutHidesSetDuration() {
         seed()
         LofitRepository(context).apply {
-            data.exercises.first { it.id == "cardio-cycle" }.cardio = false
+            data.exercises.first { it.id == catalogId("cardio-cycle") }.cardio = false
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {

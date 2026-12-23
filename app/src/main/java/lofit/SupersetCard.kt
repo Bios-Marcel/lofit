@@ -21,11 +21,11 @@ internal class SupersetCard<T : ExercisePlan>(
     private val ui: LofitViews,
     private val plans: MutableList<T>,
     private val pair: List<T>,
-    private val exercise: (String) -> Exercise,
+    private val exercise: (Long) -> Exercise,
     private val save: () -> Unit,
     private val redraw: () -> Unit,
-    private val selections: MutableMap<String, Int>,
-    private val isRunning: (String) -> Boolean = { false },
+    private val selections: MutableMap<Long, Int>,
+    private val isRunning: (Long) -> Boolean = { false },
     private val onSelection: () -> Unit = {},
 ) {
     private val rows = mutableListOf<Pair<Int, View>>()

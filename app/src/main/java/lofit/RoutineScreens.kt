@@ -16,21 +16,21 @@ internal class RoutineScreens(
     private val sets: PlannedSetViews,
     private val data: () -> AppData,
     private val redraw: () -> Unit,
-    private val focusExercise: (String) -> Unit,
+    private val focusExercise: (Long) -> Unit,
     private val muscleMaps: (Routine) -> View,
     private val onEdit: (Routine?, String) -> Unit,
     private val onStart: (Routine) -> Unit,
     private val onShare: (Routine) -> Unit,
     private val onOpenFile: () -> Unit,
-    private val onDelete: (String) -> Unit,
+    private val onDelete: (Long) -> Unit,
     private val onAddExercise: () -> Unit,
-    private val onSelectExercise: (String, ExercisePlacement) -> Unit,
+    private val onSelectExercise: (Long, ExercisePlacement) -> Unit,
     private val onProgression: (Exercise, RoutineExercise) -> Unit,
     private val onTagChange: (RoutineExercise, String?) -> Unit,
-    private val onSave: (String?) -> Unit,
-    private val onCancel: (String?) -> Unit,
+    private val onSave: (Long?) -> Unit,
+    private val onCancel: (Long?) -> Unit,
 ) {
-    private val selectedRounds = mutableMapOf<String, Int>()
+    private val selectedRounds = mutableMapOf<Long, Int>()
 
     fun routinesScreen(searchQuery: String = ""): View =
         ui.page("Routines", "Prescribe each movement before you train.") { body ->
@@ -100,7 +100,7 @@ internal class RoutineScreens(
             if (searchQuery.isNotEmpty()) search.setText(searchQuery)
         }
 
-    fun routineEditorScreen(draft: Routine?, originalId: String?): View {
+    fun routineEditorScreen(draft: Routine?, originalId: Long?): View {
         if (draft == null) return routinesScreen()
         return ui.page(
             if (originalId == null) "New routine" else "Edit routine",
@@ -121,7 +121,7 @@ internal class RoutineScreens(
             body.addView(ui.sectionTitle("Exercises"))
             val exerciseCards =
                 LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
-            val cardViews = mutableMapOf<String, View>()
+            val cardViews = mutableMapOf<Long, View>()
             val reorder =
                 ExerciseReorderController(exerciseCards) { from, to ->
                     draft.exercises.moveBlock(from, to)
@@ -220,9 +220,9 @@ internal class RoutineScreens(
                             LinearLayout(activityContext).apply {
                                 orientation = LinearLayout.VERTICAL
                             }
-                        val rowViews = mutableMapOf<String, View>()
-                        val updateRowIndices = mutableMapOf<String, (Int) -> Unit>()
-                        val updateRowValues = mutableMapOf<String, () -> Unit>()
+                        val rowViews = mutableMapOf<Long, View>()
+                        val updateRowIndices = mutableMapOf<Long, (Int) -> Unit>()
+                        val updateRowValues = mutableMapOf<Long, () -> Unit>()
                         fun removeRoutineSets(fromIndex: Int, allBelow: Boolean) {
                             val endIndex = if (allBelow) item.plannedSets.size else fromIndex + 1
                             val removedSets = item.plannedSets.subList(fromIndex, endIndex).toList()

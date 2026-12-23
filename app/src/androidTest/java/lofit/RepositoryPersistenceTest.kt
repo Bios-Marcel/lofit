@@ -30,7 +30,7 @@ class RepositoryPersistenceTest {
         val live = LiveHeartRate(repo::saveHeartRates)
         live.record(active.id, 100, 1100, 0)
         live.record(active.id, 120, 1200, 100)
-        live.tick(10_000)
+        live.tick(15_000)
         repo.flushPendingSave()
         val restarted = LofitRepository(context)
         assertEquals(sensor, restarted.data.heartRateSensor)
@@ -58,6 +58,59 @@ class RepositoryPersistenceTest {
         assertTrue(update.heartRates.isEmpty())
         assertNull(update.lastHeartRateTime)
         assertEquals(listOf(saved), update.weights)
+    }
+
+    @Test
+    fun consecutiveEqualReadingsShareARowWithinEachBatchAndRestoreEverySample() {
+        val repo = LofitRepository(context)
+        val workout = WorkoutSession(name = "Steady", startedAt = 1000, completedAt = 17_000)
+        val live = LiveHeartRate(repo::saveHeartRates)
+        val expected =
+            List(16) { index ->
+                HeartRateReading(1000L + index * 1000, if (index == 5) 130 else 100)
+            }
+        expected.forEach { live.record(workout.id, it.bpm, it.time, it.time - 1000) }
+        live.disconnect()
+        repo.flushPendingSave()
+        WorkoutStore(context).use { store ->
+            store.readableDatabase
+                .rawQuery("SELECT * FROM workout_heart_rates ORDER BY time", null)
+                .use { rows ->
+                    assertEquals(listOf("workout_id", "time", "bpm"), rows.columnNames.toList())
+                    val stored = buildList {
+                        while (rows.moveToNext()) add(
+                            HeartRateReading(rows.getLong(1), rows.getInt(2))
+                        )
+                    }
+                    assertEquals(
+                        listOf(expected[0], expected[5], expected[6], expected[15]),
+                        stored,
+                    )
+                }
+        }
+        val samples = LofitRepository(context).sensorSamples(workout)
+        assertEquals(expected, samples.workoutReadings())
+        assertEquals(1, samples.graphPoints().count { it.startsSegment })
+        assertEquals(101.875, samples.summary().average!!, 0.0)
+        assertEquals(mapOf(100 to 15_000L, 130 to 1000L), samples.summary().millisByBpm)
+    }
+
+    @Test
+    fun trimmingWorkoutStartKeepsTheBpmAlreadyInEffect() {
+        val workout = WorkoutSession(name = "Trimmed", startedAt = 5000, completedAt = 9000)
+        WorkoutStore(context).use { store ->
+            store.saveHeartRates(
+                workout.id,
+                listOf(
+                    HeartRateReading(1000, 71),
+                    HeartRateReading(2000, 62),
+                    HeartRateReading(8000, 71),
+                ),
+            )
+            val readings = store.sensorSamples(workout).workoutReadings()
+            assertEquals(5000L, readings.first().time)
+            assertEquals(listOf(62, 62, 62, 71), readings.map { it.bpm })
+        }
     }
 
     @Test
@@ -110,15 +163,80 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun recordsAndWorkoutsOmitEmptyLoggedSetFieldsAndRestoreDefaults() {
+        val repo = LofitRepository(context)
+        val exercise = repo.data.exercises.single { it.id == catalogId("bench-press") }
+        val plan = PlannedSet(reps = 0, holdSeconds = 0)
+        val bodyweight = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 9, completedAt = 0)
+        val timed =
+            LoggedSet(
+                type = SetType.WARMUP,
+                weightKg = -2.5,
+                holdSeconds = 12,
+                side = Side.LEFT,
+                completedAt = 100,
+                plannedSetId = plan.id,
+            )
+        val item =
+            WorkoutExercise(
+                exerciseId = exercise.id,
+                plannedSets = mutableListOf(plan),
+                sets = mutableListOf(bodyweight, timed),
+            )
+        repo.data.activeWorkout = WorkoutSession(name = "Active", exercises = mutableListOf(item))
+        repo.data.history.add(
+            WorkoutSession(
+                name = "Done",
+                startedAt = 0,
+                completedAt = 200,
+                exercises = mutableListOf(item),
+            )
+        )
+        repo.data.exerciseRecords[exercise.id] =
+            mutableListOf(
+                ExerciseRecord(exercise, bodyweight, null),
+                ExerciseRecord(exercise, timed, timed, bodyweight),
+            )
+        repo.saveWorkoutChange()
+
+        val state = checkNotNull(context.readRepositoryState())
+        val records = state.getJSONObject("exerciseRecords").getJSONArray(exercise.id.toString())
+        val first = records.getJSONObject(0)
+        val second = records.getJSONObject(1)
+        assertEquals(setOf("set"), first.keys().asSequence().toSet())
+        val reps = first.getJSONObject("set")
+        val hold = second.getJSONObject("set")
+        assertEquals(setOf("id", "type", "side", "reps"), reps.keys().asSequence().toSet())
+        assertFalse(hold.has("reps"))
+        assertEquals(hold.toString(), second.getJSONObject("volumeSet").toString())
+        assertEquals(reps.toString(), second.getJSONObject("bodyweightRepsSet").toString())
+        for (workout in
+            listOf(
+                state.getJSONObject("activeWorkout"),
+                context.readRepositoryHistory().getJSONObject(0),
+            )) {
+            val saved = workout.getJSONArray("exercises").getJSONObject(0)
+            assertEquals(reps.toString(), saved.getJSONArray("sets").getJSONObject(0).toString())
+            assertEquals(hold.toString(), saved.getJSONArray("sets").getJSONObject(1).toString())
+            assertEquals(0, saved.getJSONArray("plannedSets").getJSONObject(0).getInt("reps"))
+        }
+
+        val restored = LofitRepository(context).data
+        assertEquals(item.sets, restored.activeWorkout!!.exercises.single().sets)
+        assertEquals(item.sets, restored.history.single().exercises.single().sets)
+        assertEquals(repo.data.exerciseRecords, restored.exerciseRecords)
+    }
+
+    @Test
     fun activeWorkoutRecoversSetTimesFromOlderData() {
         val repository = LofitRepository(context)
-        val item = WorkoutExercise(exerciseId = "bench-press")
+        val item = WorkoutExercise(exerciseId = catalogId("bench-press"))
         val workout =
             WorkoutSession(name = "Strength", startedAt = 100_000, exercises = mutableListOf(item))
         val first =
             LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8, completedAt = 300_000)
         workout.addLoggedSet(item, first)
-        workout.addLoggedSet(item, first.copy(id = "second", completedAt = 400_000))
+        workout.addLoggedSet(item, first.copy(id = catalogId("second"), completedAt = 400_000))
         repository.data.activeWorkout = workout
         repository.save()
 
@@ -139,7 +257,7 @@ class RepositoryPersistenceTest {
     @Test
     fun firstTimedSetDurationSurvivesReloadAndSetRemoval() {
         val repository = LofitRepository(context)
-        val item = WorkoutExercise(exerciseId = "plank")
+        val item = WorkoutExercise(exerciseId = catalogId("plank"))
         val workout =
             WorkoutSession(name = "Plank", startedAt = 100_000, exercises = mutableListOf(item))
         workout.addLoggedSet(
@@ -173,7 +291,7 @@ class RepositoryPersistenceTest {
         val exercise =
             repository.data.exercises
                 .first()
-                .copy(id = "custom-cardio", custom = true, cardio = true)
+                .copy(id = catalogId("custom-cardio"), custom = true, cardio = true)
         repository.data.exercises.add(exercise)
         repository.save()
         val loaded = LofitRepository(context)
@@ -232,7 +350,8 @@ class RepositoryPersistenceTest {
     @Test
     fun pairedRestPersistsAndDefaultsOffForOldPlans() {
         val repository = LofitRepository(context)
-        val item = WorkoutExercise(exerciseId = "pistol-squat", pauseEverySecondSet = true)
+        val item =
+            WorkoutExercise(exerciseId = catalogId("pistol-squat"), pauseEverySecondSet = true)
         val workout = WorkoutSession(name = "Legs", exercises = mutableListOf(item))
         repository.data.activeWorkout = workout
         repository.data.routines.add(workout.toRoutine())
@@ -263,7 +382,7 @@ class RepositoryPersistenceTest {
         val repository = LofitRepository(context)
         val item =
             WorkoutExercise(
-                exerciseId = "pistol-squat",
+                exerciseId = catalogId("pistol-squat"),
                 manualMeasurement = true,
                 pauseEverySecondSet = true,
             )
@@ -507,13 +626,20 @@ class RepositoryPersistenceTest {
         }
 
         val migrated = LofitRepository(context)
-        assertEquals(6, JSONObject(stored()).getInt("schemaVersion"))
+        assertEquals(7, JSONObject(stored()).getInt("schemaVersion"))
         assertFalse(context.legacyRepositoryStateFile.exists())
         assertFalse(context.legacyRepositoryHistoryFile.exists())
         assertFalse(JSONObject(stored()).has("latestBodyWeight"))
         assertFalse(JSONObject(stored()).has("bodyMeasurements"))
         assertEquals(
-            listOf(BodyMeasurement("waist", BodyPart.WAIST, centimeters = 81.25, measuredAt = 250)),
+            listOf(
+                BodyMeasurement(
+                    migrated.bodyMeasurements().single().id,
+                    BodyPart.WAIST,
+                    centimeters = 81.25,
+                    measuredAt = 250,
+                )
+            ),
             migrated.bodyMeasurements(),
         )
         assertEquals(71.5, migrated.data.activeWorkout!!.bodyWeightKg!!, 0.0)
@@ -631,14 +757,14 @@ class RepositoryPersistenceTest {
     @Test
     fun startup_currentSchemaDoesNotRepairOrRewriteData() {
         val repository = LofitRepository(context)
-        val plan = PlannedSet(id = "p", holdSeconds = 45)
+        val plan = PlannedSet(id = catalogId("p"), holdSeconds = 45)
         repository.data.history.add(
             WorkoutSession(
                 name = "Current",
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             plannedSets = mutableListOf(plan),
                             sets =
                                 mutableListOf(
@@ -668,7 +794,7 @@ class RepositoryPersistenceTest {
 
     @Test
     fun startup_badJsonAndNewerSchemaNeverBecomeEmptyData() {
-        listOf("broken JSON", """{"schemaVersion":7,"exercises":[]}""").forEach { raw ->
+        listOf("broken JSON", """{"schemaVersion":8,"exercises":[]}""").forEach { raw ->
             context.seedLegacyRepository(raw, "[]")
             assertThrows(Exception::class.java) { LofitRepository(context) }
             assertEquals(raw, context.legacyRepositoryStateFile.readText())
@@ -681,7 +807,7 @@ class RepositoryPersistenceTest {
         val repository = LofitRepository(context)
         repository.data.exercises.add(
             Exercise(
-                id = "custom",
+                id = catalogId("custom"),
                 name = "Custom",
                 type = ExerciseType.TIMED,
                 asymmetric = false,

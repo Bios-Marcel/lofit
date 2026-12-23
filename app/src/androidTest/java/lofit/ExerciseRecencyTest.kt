@@ -37,7 +37,7 @@ class ExerciseRecencyTest {
             data.bodyMetricsEnabled = false
             data.exercises.add(
                 Exercise(
-                    "recent-custom",
+                    catalogId("recent-custom"),
                     "Recent curl",
                     ExerciseType.REPETITIONS,
                     false,
@@ -53,7 +53,7 @@ class ExerciseRecencyTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -65,7 +65,7 @@ class ExerciseRecencyTest {
                                     ),
                             ),
                             WorkoutExercise(
-                                exerciseId = "recent-custom",
+                                exerciseId = catalogId("recent-custom"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -134,7 +134,7 @@ class ExerciseRecencyTest {
             onView(withText("Save routine")).perform(scrollTo(), click())
             scenario.recreate()
             assertEquals(
-                listOf("bench-press", "recent-custom"),
+                listOf("bench-press", "recent-custom").map(::catalogId),
                 LofitRepository(context).data.exercisesByRecency().take(2).map { it.id },
             )
 
@@ -152,8 +152,8 @@ class ExerciseRecencyTest {
             onView(withText("Finish and save")).perform(click())
             val data = LofitRepository(context).data
             val completedAt = data.history.single { it.name == "Open workout" }.completedAt!!
-            assertEquals(completedAt, data.exerciseLastSelectedAt["recent-custom"])
-            assertEquals("recent-custom", data.exercisesByRecency().first().id)
+            assertEquals(completedAt, data.exerciseLastSelectedAt[catalogId("recent-custom")])
+            assertEquals(catalogId("recent-custom"), data.exercisesByRecency().first().id)
         }
     }
 
@@ -187,7 +187,7 @@ class ExerciseRecencyTest {
             onView(withContentDescription("Add selected exercises")).perform(click())
 
             assertEquals(
-                listOf("recent-custom", "bench-press"),
+                listOf("recent-custom", "bench-press").map(::catalogId),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { exercise ->
                     exercise.exerciseId
                 },
@@ -288,7 +288,7 @@ class ExerciseRecencyTest {
             }
             onView(withContentDescription("Add selected exercises")).perform(click())
             assertEquals(
-                listOf("bench-press"),
+                listOf("bench-press").map(::catalogId),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { exercise ->
                     exercise.exerciseId
                 },
@@ -315,7 +315,7 @@ class ExerciseRecencyTest {
             onView(withContentDescription("Search exercises")).perform(replaceText("Recent curl"))
             onView(withContentDescription("Add Recent curl")).perform(scrollTo(), click())
             assertEquals(
-                listOf("recent-custom"),
+                listOf("recent-custom").map(::catalogId),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { exercise ->
                     exercise.exerciseId
                 },
@@ -343,7 +343,7 @@ class ExerciseRecencyTest {
 
             val exercises = LofitRepository(context).data.routines.single().exercises
             assertEquals(
-                listOf("bench-press", "plank"),
+                listOf("bench-press", "plank").map(::catalogId),
                 exercises.map { exercise -> exercise.exerciseId },
             )
             val (benchPress, plank) = exercises
@@ -364,12 +364,15 @@ class ExerciseRecencyTest {
         val loaded = LofitRepository(context)
         assertTrue(loaded.data.exerciseLastSelectedAt.isEmpty())
         assertEquals(
-            listOf("bench-press", "recent-custom"),
+            listOf("bench-press", "recent-custom").map(::catalogId),
             loaded.data.exercisesByRecency().take(2).map { it.id },
         )
-        loaded.data.exerciseLastSelectedAt["recent-custom"] = 100
+        loaded.data.exerciseLastSelectedAt[catalogId("recent-custom")] = 100
         loaded.save()
-        assertEquals(100L, LofitRepository(context).data.exerciseLastSelectedAt["recent-custom"])
+        assertEquals(
+            100L,
+            LofitRepository(context).data.exerciseLastSelectedAt[catalogId("recent-custom")],
+        )
         loaded.reset()
         assertTrue(LofitRepository(context).data.exerciseLastSelectedAt.isEmpty())
     }

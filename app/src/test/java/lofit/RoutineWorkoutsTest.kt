@@ -10,7 +10,7 @@ class RoutineWorkoutsTest {
             exercises =
                 mutableListOf(
                     RoutineExercise(
-                        exerciseId = "bench",
+                        exerciseId = catalogId("bench"),
                         plannedSets =
                             MutableList(3) {
                                 PlannedSet(
@@ -36,7 +36,7 @@ class RoutineWorkoutsTest {
                         exercises =
                             mutableListOf(
                                 WorkoutExercise(
-                                    exerciseId = "bench",
+                                    exerciseId = catalogId("bench"),
                                     restSecondsOverride = 45,
                                     sets =
                                         mutableListOf(
@@ -61,8 +61,9 @@ class RoutineWorkoutsTest {
 
     @Test
     fun estimatedWorkoutTimeIncludesPlannedWorkAndRestBetweenSets() {
-        val reps = Exercise("bench", "Bench", ExerciseType.REPETITIONS, true, "Chest", "")
-        val timed = Exercise("plank", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val reps =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, true, "Chest", "")
+        val timed = Exercise(catalogId("plank"), "Plank", ExerciseType.TIMED, false, "Core", "")
         val routine =
             routine().apply {
                 defaultRestSeconds = 90
@@ -147,7 +148,7 @@ class RoutineWorkoutsTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench",
+                            exerciseId = catalogId("bench"),
                             note = note,
                             sets =
                                 MutableList(count) {
@@ -166,7 +167,7 @@ class RoutineWorkoutsTest {
             )
         )
         val started = data.workoutFromRoutine(saved).exercises.single()
-        val added = data.lastKnownExercise("bench", copyRest = true)!!
+        val added = data.lastKnownExercise(catalogId("bench"), copyRest = true)!!
         val sets = started.plannedSets
         assertEquals(List(3) { 120.0 }, sets.map { it.weightKg })
         assertEquals(List(3) { 7 }, sets.map { it.reps })
@@ -174,7 +175,10 @@ class RoutineWorkoutsTest {
         assertEquals("Open workout cue", added.previousNote)
         assertEquals(90, added.restSecondsOverride)
         assertEquals(5, added.plannedSets.size)
-        assertEquals(List(5) { 120.0 }, data.lastKnownSets("bench")!!.map { it.weightKg })
+        assertEquals(
+            List(5) { 120.0 },
+            data.lastKnownSets(catalogId("bench"))!!.map { it.weightKg },
+        )
     }
 
     @Test
@@ -182,7 +186,7 @@ class RoutineWorkoutsTest {
         val saved = routine()
         saved.exercises.add(
             RoutineExercise(
-                exerciseId = "plank",
+                exerciseId = catalogId("plank"),
                 plannedSets = mutableListOf(PlannedSet(holdSeconds = 30)),
             )
         )
@@ -198,7 +202,7 @@ class RoutineWorkoutsTest {
                             exercises =
                                 mutableListOf(
                                     WorkoutExercise(
-                                        exerciseId = "bench",
+                                        exerciseId = catalogId("bench"),
                                         sets =
                                             mutableListOf(
                                                 LoggedSet(
@@ -208,7 +212,7 @@ class RoutineWorkoutsTest {
                                                 )
                                             ),
                                     ),
-                                    WorkoutExercise(exerciseId = "plank"),
+                                    WorkoutExercise(exerciseId = catalogId("plank")),
                                 ),
                         ),
                         WorkoutSession(
@@ -217,7 +221,7 @@ class RoutineWorkoutsTest {
                             exercises =
                                 mutableListOf(
                                     WorkoutExercise(
-                                        exerciseId = "bench",
+                                        exerciseId = catalogId("bench"),
                                         sets =
                                             mutableListOf(
                                                 LoggedSet(
@@ -228,7 +232,7 @@ class RoutineWorkoutsTest {
                                             ),
                                     ),
                                     WorkoutExercise(
-                                        exerciseId = "plank",
+                                        exerciseId = catalogId("plank"),
                                         sets =
                                             mutableListOf(
                                                 LoggedSet(
@@ -278,8 +282,8 @@ class RoutineWorkoutsTest {
         data.history.add(data.history[0].copy(sourceRoutine = Routine(name = saved.name)))
         val sets = data.workoutFromRoutine(saved).exercises.single().plannedSets
         assertEquals(
-            saved.exercises.single().plannedSets.map { it.copy(id = "") },
-            sets.map { it.copy(id = "") },
+            saved.exercises.single().plannedSets.map { it.copy(id = catalogId("")) },
+            sets.map { it.copy(id = catalogId("")) },
         )
         assertNotEquals(saved.exercises.single().plannedSets.first().id, sets.first().id)
         assertNull(data.workoutFromRoutine(saved).routineChanges(data.routines))
@@ -319,7 +323,7 @@ class RoutineWorkoutsTest {
     @Test
     fun emptyWorkoutCopiesLoggedSetsWithoutRestOverride() {
         val data = data(routine())
-        val item = data.lastKnownExercise("bench")!!
+        val item = data.lastKnownExercise(catalogId("bench"))!!
         assertNull(item.restSecondsOverride)
         assertEquals(2, item.plannedSets.size)
         assertEquals(listOf(SetType.WARMUP, SetType.FAILURE), item.plannedSets.map { it.type })
@@ -337,7 +341,7 @@ class RoutineWorkoutsTest {
         val data = data(routine())
         data.history.single().defaultRestSeconds = 75
         data.history.single().exercises.single().restSecondsOverride = null
-        assertNull(data.lastKnownExercise("bench")!!.restSecondsOverride)
+        assertNull(data.lastKnownExercise(catalogId("bench"))!!.restSecondsOverride)
     }
 
     @Test
@@ -346,7 +350,7 @@ class RoutineWorkoutsTest {
         data.history[0] = data.history[0].copy(sourceRoutine = null)
         for (rest in listOf(45, 0, null)) {
             data.history.single().exercises.single().restSecondsOverride = rest
-            assertNull(data.lastKnownExercise("bench")!!.restSecondsOverride)
+            assertNull(data.lastKnownExercise(catalogId("bench"))!!.restSecondsOverride)
         }
     }
 
@@ -354,10 +358,16 @@ class RoutineWorkoutsTest {
     fun routineExerciseCopiesPreviousEffectiveRest() {
         val saved = routine()
         val data = data(saved)
-        assertEquals(45, data.lastKnownExercise("bench", copyRest = true)!!.restSecondsOverride)
+        assertEquals(
+            45,
+            data.lastKnownExercise(catalogId("bench"), copyRest = true)!!.restSecondsOverride,
+        )
         data.history.single().defaultRestSeconds = 75
         data.history.single().exercises.single().restSecondsOverride = null
-        assertEquals(75, data.lastKnownExercise("bench", copyRest = true)!!.restSecondsOverride)
+        assertEquals(
+            75,
+            data.lastKnownExercise(catalogId("bench"), copyRest = true)!!.restSecondsOverride,
+        )
     }
 
     @Test
@@ -373,7 +383,7 @@ class RoutineWorkoutsTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench",
+                            exerciseId = catalogId("bench"),
                             note = "Pause at the bottom",
                             sets =
                                 mutableListOf(
@@ -383,8 +393,11 @@ class RoutineWorkoutsTest {
                     ),
             )
         data.history.add(previous)
-        assertEquals("", data.lastKnownExercise("bench")!!.note)
-        assertEquals("Pause at the bottom", data.lastKnownExercise("bench")!!.previousNote)
+        assertEquals("", data.lastKnownExercise(catalogId("bench"))!!.note)
+        assertEquals(
+            "Pause at the bottom",
+            data.lastKnownExercise(catalogId("bench"))!!.previousNote,
+        )
         val workout = data.workoutFromRoutine(saved)
         assertEquals("", workout.exercises.single().note)
         assertEquals("Pause at the bottom", workout.exercises.single().previousNote)
@@ -409,7 +422,7 @@ class RoutineWorkoutsTest {
         changes.apply(updateSets = true, includeAdded = false)
         assertEquals("New cue\nSlow descent", saved.exercises.single().note)
         assertEquals("New cue\nSlow descent", workout.toRoutine().exercises.single().note)
-        val added = WorkoutExercise(exerciseId = "plank", note = "Brace core")
+        val added = WorkoutExercise(exerciseId = catalogId("plank"), note = "Brace core")
         workout.exercises.add(added)
         workout.routineChanges(data.routines)!!.apply(updateSets = false, includeAdded = true)
         assertEquals("Brace core", saved.exercises.last().note)
@@ -420,7 +433,7 @@ class RoutineWorkoutsTest {
         val saved = routine()
         saved.exercises.add(
             RoutineExercise(
-                exerciseId = "bench",
+                exerciseId = catalogId("bench"),
                 plannedSets = mutableListOf(PlannedSet(weightKg = 30.0)),
             )
         )
@@ -429,7 +442,7 @@ class RoutineWorkoutsTest {
         workout.exercises.first().plannedSets.add(PlannedSet(weightKg = 85.0, reps = 7))
         val added =
             WorkoutExercise(
-                exerciseId = "plank",
+                exerciseId = catalogId("plank"),
                 restSecondsOverride = 15,
                 plannedSets = mutableListOf(PlannedSet(holdSeconds = 45, actualHoldSeconds = 12)),
             )
@@ -440,7 +453,7 @@ class RoutineWorkoutsTest {
         changes.apply(updateSets = false, includeAdded = true)
         assertEquals(3, saved.exercises.first().plannedSets.size)
         assertEquals(30.0, saved.exercises[1].plannedSets.single().weightKg, 0.0)
-        assertEquals("plank", saved.exercises.last().exerciseId)
+        assertEquals(catalogId("plank"), saved.exercises.last().exerciseId)
         assertEquals(45, saved.exercises.last().plannedSets.single().holdSeconds)
         assertNull(saved.exercises.last().plannedSets.single().actualHoldSeconds)
         assertEquals(saved.exercises.last().id, added.sourceRoutineExerciseId)

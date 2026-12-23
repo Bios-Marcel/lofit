@@ -3,7 +3,6 @@ package lofit
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.core.database.sqlite.transaction
 
 internal class BodyStore(context: Context) : LofitDatabase(context) {
     fun latestWeight(): BodyWeightMeasurement? =
@@ -17,8 +16,8 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
                 else null
             }
 
-    fun saveWeight(workoutId: String, reading: BodyWeightMeasurement) {
-        writableDatabase.saveBodyWeight(workoutId, reading)
+    fun saveWeight(workoutId: Long, reading: BodyWeightMeasurement) {
+        writableDatabase.writeData { saveBodyWeight(workoutId, reading) }
     }
 
     fun weightsBetween(start: Long, endExclusive: Long): List<BodyWeightMeasurement> =
@@ -46,7 +45,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
                     while (rows.moveToNext()) {
                         add(
                             BodyMeasurement(
-                                id = rows.getString(0),
+                                id = rows.getLong(0),
                                 bodyPart = BodyPart.valueOf(rows.getString(1)),
                                 side = Side.valueOf(rows.getString(2)),
                                 centimeters = rows.getDouble(3),
@@ -58,7 +57,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
             }
 
     fun saveMeasurements(measurements: List<BodyMeasurement>) {
-        writableDatabase.transaction {
+        writableDatabase.writeData {
             for (measurement in measurements) {
                 insertOrThrow("body_measurements", null, measurement.values())
             }
@@ -66,16 +65,11 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
     }
 
     fun updateMeasurement(measurement: BodyMeasurement) {
-        writableDatabase.update(
-            "body_measurements",
-            measurement.values(),
-            "id = ?",
-            arrayOf(measurement.id),
-        )
+        writableDatabase.updateById("body_measurements", measurement.id, measurement.values())
     }
 
-    fun deleteMeasurement(id: String) {
-        writableDatabase.delete("body_measurements", "id = ?", arrayOf(id))
+    fun deleteMeasurement(id: Long) {
+        writableDatabase.execSQL("DELETE FROM body_measurements WHERE id = ?", arrayOf(id))
     }
 }
 
@@ -84,7 +78,7 @@ internal fun SQLiteDatabase.clearBodyData() {
     delete("body_measurements", null, null)
 }
 
-internal fun SQLiteDatabase.saveBodyWeight(workoutId: String, reading: BodyWeightMeasurement) {
+internal fun SQLiteDatabase.saveBodyWeight(workoutId: Long, reading: BodyWeightMeasurement) {
     val rowId =
         insertWithOnConflict(
             "body_weights",

@@ -67,7 +67,7 @@ internal fun Exercise.recordMetrics(): List<TrendMetric> =
     }
 
 fun AppData.exerciseTrend(
-    exerciseId: String,
+    exerciseId: Long,
     span: TrendSpan = TrendSpan.THREE_MONTHS,
     now: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),

@@ -56,7 +56,7 @@ class BodyMeasurementPersistenceTest {
     fun existingFoodWeightAndVersionSixMeasurementsConsolidateInOneUpgrade() {
         val meal =
             CookedMeal(
-                "lunch",
+                newId(),
                 "Rice",
                 LocalDate.of(2026, 3, 31),
                 listOf(CookedItem("Rice", FoodMetric.inputs.associateWith { 10.0 })),
@@ -98,16 +98,23 @@ class BodyMeasurementPersistenceTest {
         context.legacyRepositoryHistoryFile.writeText("[]")
 
         val loaded = LofitRepository(context)
-        val wrist = BodyMeasurement("legacy", BodyPart.WRIST, Side.LEFT, 17.4, 200)
+        val wrist =
+            BodyMeasurement(
+                loaded.bodyMeasurements().single().id,
+                BodyPart.WRIST,
+                Side.LEFT,
+                17.4,
+                200,
+            )
         assertEquals(listOf(wrist), loaded.bodyMeasurements())
         assertEquals(BodyWeightMeasurement(400, 74.2), loaded.latestBodyWeight())
         val migrated = checkNotNull(context.readRepositoryState())
-        assertEquals(6, migrated.getInt("schemaVersion"))
+        assertEquals(7, migrated.getInt("schemaVersion"))
         assertFalse(migrated.has("bodyMeasurements"))
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(10, store.readableDatabase.version)
+            assertEquals(11, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

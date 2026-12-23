@@ -38,7 +38,7 @@ class WorkoutBluetoothTest {
     private fun fixture(): Pair<WorkoutSession, Exercise> {
         val movement =
             Exercise(
-                "shared-hold",
+                catalogId("shared-hold"),
                 "Partner hold",
                 ExerciseType.TIMED,
                 true,

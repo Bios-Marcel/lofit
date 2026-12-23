@@ -1,11 +1,11 @@
 package lofit
 
-import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,18 +16,32 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppBackupTest {
-    private val source = RepositoryTestContext("backup-source")
-    private val target = RepositoryTestContext("backup-target")
+    private class DumpContext(private val folder: String) : RepositoryTestContext(folder) {
+        override fun getDataDir() =
+            File(baseContext.cacheDir, "repository-tests/$folder").apply { mkdirs() }
+
+        override fun getFilesDir() = File(dataDir, "files").apply { mkdirs() }
+
+        override fun getDatabasePath(name: String) =
+            File(File(dataDir, "databases").apply { mkdirs() }, name)
+
+        override fun getNoBackupFilesDir() = File(dataDir, "no_backup").apply { mkdirs() }
+
+        override fun getCacheDir() = File(dataDir, "cache").apply { mkdirs() }
+    }
+
+    private val source = DumpContext("backup-source")
+    private val target = DumpContext("backup-target")
     private val day = LocalDate.of(2026, 12, 8)
     private val amounts = FoodMetric.inputs.associateWith { 10.0 }
     private val photo = byteArrayOf(1, 2, 3, 4)
-    private val waist =
-        BodyMeasurement("waist", BodyPart.WAIST, centimeters = 81.5, measuredAt = 500)
+    private val waist = BodyMeasurement(7L, BodyPart.WAIST, centimeters = 81.5, measuredAt = 500)
     private val savedGoal = FoodGoals(2100, 130, 4.5, 40.0)
 
     @Before
     fun clear() {
         for (context in listOf(source, target)) {
+            context.dataDir.deleteRecursively()
             context.clearRepositoryTestData()
             context.getSharedPreferences("food_goals", 0).edit().clear().commit()
             File(context.filesDir, "exercise-pictures").deleteRecursively()
@@ -39,26 +53,65 @@ class AppBackupTest {
     fun backupRestoresWorkoutFoodAndBodyDataGoalsAndPhotos() {
         seedSource()
         seedTarget()
-        val credentials = HevySettings(target).apply { apiKey = "device-local-test-key" }
+        val samples = listOf(HeartRateReading(110, 125), HeartRateReading(120, 139))
+        LofitRepository(source).apply {
+            val workout = data.history.single()
+            saveHeartRates(workout.id, samples)
+            finishSensorHeartRate(workout)
+            saveHistory()
+        }
         val export = ByteArrayOutputStream()
+        File(source.filesDir, "exercise-pictures/extra.webp").writeBytes(photo)
+        FoodStore(source).use {
+            it.writableDatabase.execSQL("CREATE TABLE extra_data(value INTEGER)")
+            it.writableDatabase.execSQL("INSERT INTO extra_data VALUES(123)")
+        }
+        File(target.filesDir, "not-in-source").writeText("old")
         AppBackup(source).write(export)
+        ZipInputStream(export.toByteArray().inputStream()).use { zip ->
+            val names = generateSequence { zip.nextEntry?.name }.toSet()
+            assertTrue(
+                names.containsAll(
+                    setOf(
+                        "databases/data.db",
+                        "files/exercise-pictures/exercise.webp",
+                        "files/exercise-pictures/extra.webp",
+                        "files/ingredient-pictures/ingredient.webp",
+                    )
+                )
+            )
+            assertFalse("lofit-backup.json" in names)
+        }
         val backups = AppBackup(target)
 
         backups.prepare(export.toByteArray().inputStream()).use(backups::restore)
 
         val restored = LofitRepository(target)
         assertEquals("Active", restored.data.activeWorkout!!.name)
+        assertFalse(File(target.filesDir, "not-in-source").exists())
+        FoodStore(target).use {
+            assertEquals(
+                123L,
+                it.readableDatabase.compileStatement("SELECT value FROM extra_data").use {
+                    it.simpleQueryForLong()
+                },
+            )
+        }
         assertEquals("Completed", restored.data.history.single().name)
         assertEquals(72.5, restored.data.history.single().bodyWeightKg!!, 0.0)
+        assertEquals(
+            samples,
+            restored.sensorSamples(restored.data.history.single()).workoutReadings(),
+        )
         assertEquals("Routine", restored.data.routines.single().name)
         assertEquals(
             "exercise.webp",
-            restored.data.exercises.single { it.id == "custom" }.imageFile,
+            restored.data.exercises.single { it.id == catalogId("custom") }.imageFile,
         )
         assertEquals(BodyWeightMeasurement(100, 72.5), restored.latestBodyWeight())
         assertEquals(listOf(waist), restored.bodyMeasurements())
         FoodStore(target).use {
-            assertEquals("backup-meal", it.meals().single().id)
+            assertEquals(8L, it.meals().single().id)
             assertEquals(2, it.meals().single().items.single().count)
             assertEquals(savedGoal, it.goals())
             assertEquals("ingredient.webp", it.ingredients().single().image)
@@ -71,7 +124,58 @@ class AppBackupTest {
             photo,
             File(target.filesDir, "ingredient-pictures/ingredient.webp").readBytes(),
         )
-        assertEquals("device-local-test-key", credentials.apiKey)
+        assertArrayEquals(photo, File(target.filesDir, "exercise-pictures/extra.webp").readBytes())
+    }
+
+    @Test
+    fun passwordProtectsEveryFileAndWrongPasswordKeepsCurrentData() {
+        seedSource()
+        seedTarget()
+        val files =
+            listOf(
+                "no_backup/progress-photos/FRONT/1.webp",
+                "shared_prefs/hevy-export.xml",
+                "cache/example",
+                "files/unknown/future.bin",
+            )
+        files.forEach { path ->
+            File(source.dataDir, path).apply {
+                parentFile!!.mkdirs()
+                writeBytes(photo)
+            }
+        }
+        val export = ByteArrayOutputStream()
+        val password = "test passphrase".toCharArray()
+        AppBackup(source).write(export, password)
+        val zip = File(target.cacheDir, "test.zip").apply { writeBytes(export.toByteArray()) }
+        net.lingala.zip4j.ZipFile(zip).use { archive ->
+            assertTrue(
+                archive.fileHeaders.all {
+                    it.isEncrypted &&
+                        it.encryptionMethod == net.lingala.zip4j.model.enums.EncryptionMethod.AES
+                }
+            )
+        }
+        val backups = AppBackup(target)
+        for (invalid in listOf(charArrayOf(), "wrong".toCharArray())) {
+            assertThrows(java.io.IOException::class.java) {
+                backups.prepare(zip.inputStream(), invalid).close()
+            }
+            assertEquals("Existing", LofitRepository(target).data.routines.single().name)
+            assertFalse(File(target.dataDir, files.first()).exists())
+        }
+        zip.inputStream().use { backups.prepare(it, password) }.use(backups::restore)
+        files.forEach { path -> assertArrayEquals(photo, File(target.dataDir, path).readBytes()) }
+        assertEquals("Completed", LofitRepository(target).data.history.single().name)
+    }
+
+    @Test
+    fun rejectsEscapingArchivePaths() {
+        val raw = zip("files/../../escape" to photo)
+        assertThrows(IllegalArgumentException::class.java) {
+            AppBackup(target).prepare(raw.inputStream()).close()
+        }
+        assertFalse(File(target.dataDir, "escape").exists())
     }
 
     @Test
@@ -119,14 +223,38 @@ class AppBackupTest {
         assertEquals("Completed", restored.data.history.single().name)
         assertEquals("Active", restored.data.activeWorkout!!.name)
         assertEquals(BodyWeightMeasurement(200, 72.25), restored.latestBodyWeight())
-        assertEquals(listOf(waist), restored.bodyMeasurements())
-        assertEquals(6, contextSchema())
+        assertEquals(
+            waist.copy(id = restored.bodyMeasurements().single().id),
+            restored.bodyMeasurements().single(),
+        )
+        assertEquals(7, contextSchema())
         assertFalse(target.legacyRepositoryStateFile.exists())
         assertFalse(target.legacyRepositoryHistoryFile.exists())
         FoodStore(target).use {
-            assertEquals("backup-meal", it.meals().single().id)
+            assertEquals(8L, it.meals().single().id)
             assertEquals(savedGoal, it.goals())
         }
+    }
+
+    @Test
+    fun previousManifestFormatStillChecksCompleteness() {
+        seedSource()
+        val database = source.getDatabasePath(LofitDatabase.DATABASE_NAME).readBytes()
+        val manifest =
+            """{"version":1,"entries":["data.db","exercise-pictures/exercise.webp"]}"""
+                .toByteArray()
+        val files = arrayOf("lofit-backup.json" to manifest, "data.db" to database)
+        val backups = AppBackup(target)
+        assertThrows(IllegalArgumentException::class.java) {
+            backups.prepare(zip(*files).inputStream()).close()
+        }
+        val archive = zip(*files, "exercise-pictures/exercise.webp" to photo)
+        backups.prepare(archive.inputStream()).use(backups::restore)
+        assertEquals("Completed", LofitRepository(target).data.history.single().name)
+        assertArrayEquals(
+            photo,
+            File(target.filesDir, "exercise-pictures/exercise.webp").readBytes(),
+        )
     }
 
     @Test
@@ -136,7 +264,7 @@ class AppBackupTest {
         val backups = AppBackup(target)
         val invalid =
             zip(
-                "lofit-data.json" to """{"schemaVersion":7}""".toByteArray(),
+                "lofit-data.json" to """{"schemaVersion":8}""".toByteArray(),
                 "lofit-history.json" to "[]".toByteArray(),
             )
         assertThrows(IllegalStateException::class.java) { backups.prepare(invalid.inputStream()) }
@@ -145,14 +273,14 @@ class AppBackupTest {
         AppBackup(source).write(export)
 
         backups.prepare(export.toByteArray().inputStream()).use { prepared ->
-            target.blockRepositoryWrites("workout_history").use {
-                assertThrows(SQLiteConstraintException::class.java) { backups.restore(prepared) }
-            }
+            // Simulate a failed final move after the other files have been installed.
+            assertTrue(File(prepared.directory, "data/databases/data.db").delete())
+            assertThrows(java.io.IOException::class.java) { backups.restore(prepared) }
         }
 
         assertEquals("Existing", LofitRepository(target).data.routines.single().name)
         FoodStore(target).use {
-            assertEquals("current-meal", it.meals().single().id)
+            assertEquals(9L, it.meals().single().id)
             assertEquals(FoodGoals(1800, 90), it.goals())
         }
         assertFalse(File(target.filesDir, "exercise-pictures/exercise.webp").exists())
@@ -166,7 +294,7 @@ class AppBackupTest {
         repository.data.routines.add(Routine(name = "Routine"))
         repository.data.exercises.add(
             Exercise(
-                "custom",
+                catalogId("custom"),
                 "Custom",
                 ExerciseType.REPETITIONS,
                 false,
@@ -188,14 +316,14 @@ class AppBackupTest {
             .putString("sugar_limit", "40")
             .commit()
         FoodStore(source).use {
-            it.save(Ingredient("rice", "Rice", "ingredient.webp", amounts))
+            it.save(Ingredient(1L, "Rice", "ingredient.webp", amounts))
             it.log(
                 CookedMeal(
-                    "backup-meal",
+                    8L,
                     "Rice",
                     day,
                     listOf(CookedItem("Rice", amounts, count = 2)),
-                    itemId = "rice",
+                    itemId = 1L,
                 )
             )
         }
@@ -213,7 +341,7 @@ class AppBackupTest {
             save()
         }
         FoodStore(target).use {
-            it.log(CookedMeal("current-meal", "Current meal", day, emptyList()))
+            it.log(CookedMeal(9L, "Current meal", day, emptyList()))
             it.saveGoals(FoodGoals(1800, 90))
         }
     }

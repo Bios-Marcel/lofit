@@ -61,7 +61,7 @@ class LockedWorkoutVoiceTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "barbell-squat",
+                                exerciseId = catalogId("barbell-squat"),
                                 plannedSets =
                                     mutableListOf(
                                         PlannedSet(weightKg = 50.0, reps = 8),
@@ -394,7 +394,7 @@ class LockedWorkoutVoiceTest {
                 clear()
                 add(
                     WorkoutExercise(
-                        exerciseId = "plank",
+                        exerciseId = catalogId("plank"),
                         plannedSets = mutableListOf(PlannedSet(holdSeconds = 30)),
                     )
                 )
@@ -457,7 +457,7 @@ class LockedWorkoutVoiceTest {
                 clear()
                 add(
                     WorkoutExercise(
-                        exerciseId = "plank",
+                        exerciseId = catalogId("plank"),
                         plannedSets = mutableListOf(PlannedSet(holdSeconds = 1)),
                     )
                 )

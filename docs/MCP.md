@@ -50,6 +50,9 @@ and `2025-11-25`. It has no sessions or SSE stream. Send `initialize`, then
 | `create_exercise` | Save a custom exercise with a generated ID. Requires `name`; `primaryMuscle` is optional when `cardio` is true. |
 | `edit_exercise` | Update a custom exercise by `exerciseId`; omitted fields stay unchanged. |
 
+In `get_history`, omitted logged-set measurements (`weightKg`, `reps`, `holdSeconds`)
+mean zero. An omitted `plannedSetId` means the set has no linked plan.
+
 Exercise writes support `name`, `type` (`REPETITIONS` or `TIMED`), `primaryMuscle`,
 `secondaryMuscles`, `weighted`, `asymmetric`, `cardio`,
 `minimumHoldSeconds`, and `liveMeasurement`. Both muscle fields accept comma-separated
@@ -78,7 +81,10 @@ Weights use kilograms; timestamps use Unix milliseconds. Requests are limited
 to 8 MiB, including base64 picture data. Routine names, exercise IDs, numbers,
 set types and sides are validated before the routine is saved.
 
-Example `tools/call` parameters, using an ID from `get_exercises`:
+LoFit IDs are integers. Refresh cached IDs with `get_exercises` after upgrading
+or restoring a backup. JSON-RPC request IDs still accept strings or numbers.
+
+This `tools/call` example uses the bench press ID from `get_exercises`.
 
 ```json
 {
@@ -87,7 +93,7 @@ Example `tools/call` parameters, using an ID from `get_exercises`:
     "name": "Strength",
     "defaultRestSeconds": 120,
     "exercises": [{
-      "exerciseId": "bench-press",
+      "exerciseId": -313779815,
       "note": "Slow descent",
       "plannedSets": [{"type": "NORMAL", "weightKg": 40, "reps": 8}]
     }]

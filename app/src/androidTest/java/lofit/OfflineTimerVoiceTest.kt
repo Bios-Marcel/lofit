@@ -73,9 +73,13 @@ class OfflineTimerVoiceTest {
                 {},
                 { model },
             )
-        val first = WorkoutVoiceTarget(done = VoiceTimerTarget("exercise", "first"))
+        val first =
+            WorkoutVoiceTarget(done = VoiceTimerTarget(catalogId("exercise"), catalogId("first")))
         val second =
-            WorkoutVoiceTarget(done = VoiceTimerTarget("exercise", "second"), restEndsAt = 123L)
+            WorkoutVoiceTarget(
+                done = VoiceTimerTarget(catalogId("exercise"), catalogId("second")),
+                restEndsAt = 123L,
+            )
         try {
             instrumentation.runOnMainSync { voice.update(first) }
             commands.add(VoiceCommand.DONE)
@@ -170,7 +174,11 @@ class OfflineTimerVoiceTest {
         val voice = OfflineTimerVoice(context, { _, _ -> }, { errors.incrementAndGet() }, { model })
         try {
             instrumentation.runOnMainSync {
-                voice.update(WorkoutVoiceTarget(done = VoiceTimerTarget("exercise", "set")))
+                voice.update(
+                    WorkoutVoiceTarget(
+                        done = VoiceTimerTarget(catalogId("exercise"), catalogId("set"))
+                    )
+                )
             }
             await(model.audio)
             instrumentation.runOnMainSync { voice.unload() }

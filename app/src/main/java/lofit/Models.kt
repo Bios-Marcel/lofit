@@ -3,7 +3,6 @@ package lofit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.UUID
 
 enum class ExerciseType(val label: String) {
     REPETITIONS("Repetitions"),
@@ -26,7 +25,7 @@ enum class Side(val label: String, val marker: String) {
 }
 
 data class Exercise(
-    val id: String,
+    val id: Long,
     var name: String,
     var type: ExerciseType,
     var asymmetric: Boolean,
@@ -57,14 +56,14 @@ data class Exercise(
 }
 
 data class LoggedSet(
-    val id: String = UUID.randomUUID().toString(),
+    val id: Long = newId(),
     var type: SetType,
     var weightKg: Double,
     var reps: Int = 0,
     var holdSeconds: Int = 0,
     var side: Side = Side.BOTH,
     val completedAt: Long = System.currentTimeMillis(),
-    var plannedSetId: String? = null,
+    var plannedSetId: Long? = null,
 ) {
     init {
         require(weightKg.isFinite()) { "Weight must be finite" }
@@ -82,7 +81,7 @@ data class LoggedSet(
 }
 
 data class PlannedSet(
-    val id: String = UUID.randomUUID().toString(),
+    val id: Long = newId(),
     var type: SetType = SetType.NORMAL,
     var weightKg: Double = 0.0,
     var reps: Int = 8,
@@ -108,12 +107,12 @@ data class PlannedSet(
 }
 
 data class WorkoutExercise(
-    override val id: String = UUID.randomUUID().toString(),
-    override val exerciseId: String,
+    override val id: Long = newId(),
+    override val exerciseId: Long,
     var restSecondsOverride: Int? = null,
     val sets: MutableList<LoggedSet> = mutableListOf(),
     override val plannedSets: MutableList<PlannedSet> = mutableListOf(),
-    var sourceRoutineExerciseId: String? = null,
+    var sourceRoutineExerciseId: Long? = null,
     var note: String = "",
     var previousNote: String = "",
     var manualMeasurement: Boolean = false,
@@ -144,7 +143,7 @@ data class WorkoutInterval(
 data class WorkoutLocation(val latitude: Double, val longitude: Double)
 
 data class WorkoutSession(
-    val id: String = UUID.randomUUID().toString(),
+    val id: Long = newId(),
     var name: String,
     val intervals: MutableList<WorkoutInterval>,
     var defaultRestSeconds: Int = 120,
@@ -163,9 +162,11 @@ data class WorkoutSession(
     var heartRateMillisByBpm: Map<Int, Long> = emptyMap(),
     var heartRateProgress: HeartRateProgress? = null,
     var hasSensorHeartRate: Boolean = false,
+    // LEGACY: Older debug builds identified demo workouts by a name prefix.
+    val demoLabel: String? = null,
 ) {
     constructor(
-        id: String = UUID.randomUUID().toString(),
+        id: Long = newId(),
         name: String,
         startedAt: Long = System.currentTimeMillis(),
         completedAt: Long? = null,
@@ -177,6 +178,7 @@ data class WorkoutSession(
         autoStartCardio: Boolean = true,
         voiceCommandsEnabled: Boolean = false,
         note: String = "",
+        demoLabel: String? = null,
     ) : this(
         id,
         name,
@@ -189,6 +191,7 @@ data class WorkoutSession(
         autoStartCardio,
         voiceCommandsEnabled,
         note,
+        demoLabel = demoLabel,
     )
 
     init {
@@ -355,7 +358,7 @@ internal fun WorkoutExercise.freshPlannedSets(
 }
 
 data class Routine(
-    val id: String = UUID.randomUUID().toString(),
+    val id: Long = newId(),
     var name: String,
     var defaultRestSeconds: Int = 120,
     val exercises: MutableList<RoutineExercise> = mutableListOf(),
@@ -363,8 +366,8 @@ data class Routine(
 )
 
 data class RoutineExercise(
-    override val id: String = UUID.randomUUID().toString(),
-    override val exerciseId: String,
+    override val id: Long = newId(),
+    override val exerciseId: Long,
     var restSecondsOverride: Int? = null,
     override val plannedSets: MutableList<PlannedSet> = MutableList(3) { PlannedSet() },
     var note: String = "",
@@ -402,7 +405,7 @@ enum class BiologicalGender(val label: String) {
     FEMALE("Female"),
 }
 
-internal fun WorkoutSession.lastLoggedExercise(exerciseId: String, tag: String?) =
+internal fun WorkoutSession.lastLoggedExercise(exerciseId: Long, tag: String?) =
     exercises.lastOrNull {
         it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
     }
@@ -416,8 +419,8 @@ data class AppData(
     var bodyMetricsEnabled: Boolean? = null,
     var biologicalGender: BiologicalGender = BiologicalGender.MALE,
     var onboardingComplete: Boolean = false,
-    val exerciseRecords: MutableMap<String, MutableList<ExerciseRecord>> = mutableMapOf(),
-    val exerciseLastSelectedAt: MutableMap<String, Long> = mutableMapOf(),
+    val exerciseRecords: MutableMap<Long, MutableList<ExerciseRecord>> = mutableMapOf(),
+    val exerciseLastSelectedAt: MutableMap<Long, Long> = mutableMapOf(),
     var mcpEnabled: Boolean = false,
     var mcpPort: Int = BuildConfig.MCP_PORT,
     var craneScale: CraneScaleDevice? = null,
@@ -432,7 +435,7 @@ data class AppData(
     var heartRateSensor: HeartRateSensor? = null,
 ) {
     fun resumeWorkout(
-        workoutId: String,
+        workoutId: Long,
         resumedAt: Long = System.currentTimeMillis(),
     ): WorkoutSession? {
         if (activeWorkout != null) return null
@@ -454,7 +457,7 @@ data class AppData(
     }
 
     fun lastKnownSets(
-        exerciseId: String,
+        exerciseId: Long,
         tag: String? = null,
         includePreviousHold: Boolean = true,
     ): MutableList<PlannedSet>? =
@@ -469,7 +472,7 @@ data class AppData(
         freshPlannedSets(exercises.firstOrNull { it.id == exerciseId }?.type?.tracksDuration)
 
     private fun latestHistoryExercise(
-        exerciseId: String,
+        exerciseId: Long,
         tag: String?,
     ): Pair<WorkoutSession, WorkoutExercise>? =
         history
@@ -481,7 +484,7 @@ data class AppData(
             .maxByOrNull { (workout, _) -> workout.completedAt ?: workout.startedAt }
 
     fun lastKnownExercise(
-        exerciseId: String,
+        exerciseId: Long,
         tag: String? = null,
         copyRest: Boolean = false,
     ): WorkoutExercise? {
@@ -513,13 +516,13 @@ data class AppData(
             .mapNotNull { it.lastOrNull() }
             .sortedBy { it.exercise.name.lowercase() }
 
-    fun recordSetIds(workout: WorkoutSession): Set<String> {
+    fun recordSetIds(workout: WorkoutSession): Set<Long> {
         // LEGACY: Set crowns stay deduplicated when one set earns multiple record types.
         return workoutRecords(workout).mapTo(mutableSetOf()) { it.setId }
     }
 }
 
-internal fun MutableMap<String, MutableList<ExerciseRecord>>.appendExerciseRecords(
+internal fun MutableMap<Long, MutableList<ExerciseRecord>>.appendExerciseRecords(
     exercise: Exercise,
     sets: List<LoggedSet>,
 ) {

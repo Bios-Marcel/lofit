@@ -6,7 +6,7 @@ object ExerciseCatalog {
         val exercises =
             listOf(
                     Exercise(
-                        "barbell-squat",
+                        catalogId("barbell-squat"),
                         "Barbell Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -16,7 +16,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_squat,
                     ),
                     Exercise(
-                        "goblet-squat",
+                        catalogId("goblet-squat"),
                         "Goblet squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -25,7 +25,7 @@ object ExerciseCatalog {
                         imageName = "exercise_goblet_squat",
                     ),
                     Exercise(
-                        "dumbbell-bulgarian-split-squat",
+                        catalogId("dumbbell-bulgarian-split-squat"),
                         "Dumbbell Bulgarian split squat",
                         ExerciseType.REPETITIONS,
                         true,
@@ -34,7 +34,7 @@ object ExerciseCatalog {
                         imageName = "exercise_dumbbell_bulgarian_split_squat",
                     ),
                     Exercise(
-                        "pistol-squat",
+                        catalogId("pistol-squat"),
                         "Pistol squat",
                         ExerciseType.REPETITIONS,
                         true,
@@ -45,7 +45,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "cossack-squat",
+                        catalogId("cossack-squat"),
                         "Cossack squat",
                         ExerciseType.REPETITIONS,
                         true,
@@ -56,7 +56,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "hip-abduction-machine",
+                        catalogId("hip-abduction-machine"),
                         "Hip Abduction (Machine)",
                         ExerciseType.REPETITIONS,
                         false,
@@ -65,7 +65,7 @@ object ExerciseCatalog {
                         imageName = "exercise_hip_abduction_machine",
                     ),
                     Exercise(
-                        "hip-adduction-machine",
+                        catalogId("hip-adduction-machine"),
                         "Hip Adduction (Machine)",
                         ExerciseType.REPETITIONS,
                         false,
@@ -74,7 +74,7 @@ object ExerciseCatalog {
                         imageName = "exercise_hip_adduction_machine",
                     ),
                     Exercise(
-                        "back-extension",
+                        catalogId("back-extension"),
                         "Back extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -85,7 +85,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "back-extension-hold",
+                        catalogId("back-extension-hold"),
                         "Back extension hold",
                         ExerciseType.TIMED,
                         false,
@@ -96,7 +96,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "jefferson-curl",
+                        catalogId("jefferson-curl"),
                         "Jefferson curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -107,7 +107,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "bench-press",
+                        catalogId("bench-press"),
                         "Bench press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -117,7 +117,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_bench,
                     ),
                     Exercise(
-                        "incline-dumbbell-bench-press",
+                        catalogId("incline-dumbbell-bench-press"),
                         "Incline Dumbbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -127,7 +127,7 @@ object ExerciseCatalog {
                         imageName = "exercise_incline_dumbbell_bench_press",
                     ),
                     Exercise(
-                        "push-up",
+                        catalogId("push-up"),
                         "Push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -137,7 +137,7 @@ object ExerciseCatalog {
                         imageName = "exercise_push_up",
                     ),
                     Exercise(
-                        "serratus-push-up",
+                        catalogId("serratus-push-up"),
                         "Serratus push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -147,7 +147,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "close-grip-push-up",
+                        catalogId("close-grip-push-up"),
                         "Close-grip push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -157,7 +157,7 @@ object ExerciseCatalog {
                         imageName = "exercise_close_grip_push_up",
                     ),
                     Exercise(
-                        "cable-tricep-extension",
+                        catalogId("cable-tricep-extension"),
                         "Cable Tricep Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -167,7 +167,7 @@ object ExerciseCatalog {
                         imageName = "exercise_cable_tricep_extension",
                     ),
                     Exercise(
-                        "wide-grip-push-up",
+                        catalogId("wide-grip-push-up"),
                         "Wide-grip push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -177,7 +177,7 @@ object ExerciseCatalog {
                         imageName = "exercise_wide_grip_push_up",
                     ),
                     Exercise(
-                        "diamond-push-up",
+                        catalogId("diamond-push-up"),
                         "Diamond push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -187,7 +187,7 @@ object ExerciseCatalog {
                         imageName = "exercise_diamond_push_up",
                     ),
                     Exercise(
-                        "knee-push-up",
+                        catalogId("knee-push-up"),
                         "Knee push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -197,7 +197,7 @@ object ExerciseCatalog {
                         imageName = "exercise_knee_push_up",
                     ),
                     Exercise(
-                        "decline-push-up",
+                        catalogId("decline-push-up"),
                         "Decline push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -207,7 +207,7 @@ object ExerciseCatalog {
                         imageName = "exercise_decline_push_up",
                     ),
                     Exercise(
-                        "wall-push-up",
+                        catalogId("wall-push-up"),
                         "Wall push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -217,7 +217,7 @@ object ExerciseCatalog {
                         imageName = "exercise_wall_push_up",
                     ),
                     Exercise(
-                        "pike-push-up",
+                        catalogId("pike-push-up"),
                         "Pike push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -227,7 +227,7 @@ object ExerciseCatalog {
                         imageName = "exercise_pike_push_up",
                     ),
                     Exercise(
-                        "archer-push-up",
+                        catalogId("archer-push-up"),
                         "Archer push-up",
                         ExerciseType.REPETITIONS,
                         true,
@@ -237,7 +237,7 @@ object ExerciseCatalog {
                         imageName = "exercise_archer_push_up",
                     ),
                     Exercise(
-                        "one-arm-push-up",
+                        catalogId("one-arm-push-up"),
                         "One-arm push-up",
                         ExerciseType.REPETITIONS,
                         true,
@@ -247,7 +247,7 @@ object ExerciseCatalog {
                         imageName = "exercise_one_arm_push_up",
                     ),
                     Exercise(
-                        "clap-push-up",
+                        catalogId("clap-push-up"),
                         "Clap push-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -257,7 +257,7 @@ object ExerciseCatalog {
                         imageName = "exercise_clap_push_up",
                     ),
                     Exercise(
-                        "spiderman-push-up",
+                        catalogId("spiderman-push-up"),
                         "Spiderman push-up",
                         ExerciseType.REPETITIONS,
                         true,
@@ -267,7 +267,7 @@ object ExerciseCatalog {
                         imageName = "exercise_spiderman_push_up",
                     ),
                     Exercise(
-                        "deadlift",
+                        catalogId("deadlift"),
                         "Deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -277,7 +277,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_deadlift,
                     ),
                     Exercise(
-                        "dumbbell-romanian-deadlift",
+                        catalogId("dumbbell-romanian-deadlift"),
                         "Dumbbell Romanian deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -286,7 +286,7 @@ object ExerciseCatalog {
                         imageName = "exercise_dumbbell_romanian_deadlift",
                     ),
                     Exercise(
-                        "nordic-hamstring-curl",
+                        catalogId("nordic-hamstring-curl"),
                         "Nordic hamstring curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -296,7 +296,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "pull-up",
+                        catalogId("pull-up"),
                         "Pull-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -306,7 +306,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_pullup,
                     ),
                     Exercise(
-                        "australian-pull-up",
+                        catalogId("australian-pull-up"),
                         "Australian pull-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -316,7 +316,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "scapular-pull-up",
+                        catalogId("scapular-pull-up"),
                         "Scapular pull-up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -326,7 +326,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "overhead-press",
+                        catalogId("overhead-press"),
                         "Overhead press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -336,7 +336,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_press,
                     ),
                     Exercise(
-                        "plank",
+                        catalogId("plank"),
                         "Plank",
                         ExerciseType.TIMED,
                         false,
@@ -346,7 +346,7 @@ object ExerciseCatalog {
                         imageResource = R.drawable.exercise_plank,
                     ),
                     Exercise(
-                        "bird-dog",
+                        catalogId("bird-dog"),
                         "Bird dog",
                         ExerciseType.REPETITIONS,
                         true,
@@ -356,7 +356,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "burpee",
+                        catalogId("burpee"),
                         "Burpee",
                         ExerciseType.REPETITIONS,
                         false,
@@ -366,7 +366,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "mountain-climber",
+                        catalogId("mountain-climber"),
                         "Mountain climber",
                         ExerciseType.REPETITIONS,
                         false,
@@ -376,7 +376,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "leg-raise",
+                        catalogId("leg-raise"),
                         "Leg raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -387,7 +387,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "seated-leg-raise",
+                        catalogId("seated-leg-raise"),
                         "Seated leg raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -398,7 +398,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "alternating-seated-leg-raise",
+                        catalogId("alternating-seated-leg-raise"),
                         "Alternating seated leg raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -409,7 +409,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "farmer-carry",
+                        catalogId("farmer-carry"),
                         "Farmer carry",
                         ExerciseType.TIMED,
                         true,
@@ -420,7 +420,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "wall-sit",
+                        catalogId("wall-sit"),
                         "Wall sit",
                         ExerciseType.TIMED,
                         false,
@@ -430,7 +430,7 @@ object ExerciseCatalog {
                         imageName = "exercise_wall_sit",
                     ),
                     Exercise(
-                        "hollow-body-hold",
+                        catalogId("hollow-body-hold"),
                         "Hollow body hold",
                         ExerciseType.TIMED,
                         false,
@@ -440,7 +440,7 @@ object ExerciseCatalog {
                         imageName = "exercise_hollow_body_hold",
                     ),
                     Exercise(
-                        "dead-hang",
+                        catalogId("dead-hang"),
                         "Dead hang",
                         ExerciseType.TIMED,
                         false,
@@ -450,7 +450,7 @@ object ExerciseCatalog {
                         imageName = "exercise_dead_hang",
                     ),
                     Exercise(
-                        "l-sit-hold",
+                        catalogId("l-sit-hold"),
                         "L-sit hold",
                         ExerciseType.TIMED,
                         false,
@@ -460,7 +460,7 @@ object ExerciseCatalog {
                         imageName = "exercise_l_sit_hold",
                     ),
                     Exercise(
-                        "glute-bridge-hold",
+                        catalogId("glute-bridge-hold"),
                         "Glute bridge hold",
                         ExerciseType.TIMED,
                         false,
@@ -470,7 +470,7 @@ object ExerciseCatalog {
                         imageName = "exercise_glute_bridge_hold",
                     ),
                     Exercise(
-                        "single-leg-glute-bridge",
+                        catalogId("single-leg-glute-bridge"),
                         "Single-leg glute bridge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -480,7 +480,7 @@ object ExerciseCatalog {
                         weighted = false,
                     ),
                     Exercise(
-                        "split-squat-hold",
+                        catalogId("split-squat-hold"),
                         "Split squat hold",
                         ExerciseType.TIMED,
                         true,
@@ -490,7 +490,7 @@ object ExerciseCatalog {
                         imageName = "exercise_split_squat_hold",
                     ),
                     Exercise(
-                        "calf-raise-hold",
+                        catalogId("calf-raise-hold"),
                         "Calf raise hold",
                         ExerciseType.TIMED,
                         false,
@@ -500,7 +500,7 @@ object ExerciseCatalog {
                         imageName = "exercise_calf_raise_hold",
                     ),
                     Exercise(
-                        "single-leg-calf-raise",
+                        catalogId("single-leg-calf-raise"),
                         "Single-leg calf raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -511,7 +511,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "horse-stance",
+                        catalogId("horse-stance"),
                         "Horse stance",
                         ExerciseType.TIMED,
                         false,
@@ -521,7 +521,7 @@ object ExerciseCatalog {
                         imageName = "exercise_horse_stance",
                     ),
                     Exercise(
-                        "dumbbell-y-raise",
+                        catalogId("dumbbell-y-raise"),
                         "Dumbbell Y-Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -532,7 +532,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "incline-dumbbell-y-raise",
+                        catalogId("incline-dumbbell-y-raise"),
                         "Dumbbell Y-Raise (Incline Bench)",
                         ExerciseType.REPETITIONS,
                         false,
@@ -543,7 +543,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "dumbbell-lateral-raises",
+                        catalogId("dumbbell-lateral-raises"),
                         "Dumbbell lateral raises",
                         ExerciseType.REPETITIONS,
                         false,
@@ -554,7 +554,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "dumbbell-lateral-raise-hold",
+                        catalogId("dumbbell-lateral-raise-hold"),
                         "Dumbbell lateral raise hold",
                         ExerciseType.TIMED,
                         false,
@@ -565,7 +565,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "dumbbell-rear-delt-fly-hold",
+                        catalogId("dumbbell-rear-delt-fly-hold"),
                         "Dumbbell rear delt fly hold",
                         ExerciseType.TIMED,
                         false,
@@ -576,7 +576,7 @@ object ExerciseCatalog {
                         weighted = true,
                     ),
                     Exercise(
-                        "band-shoulder-external-rotation",
+                        catalogId("band-shoulder-external-rotation"),
                         "Band Shoulder External Rotation",
                         ExerciseType.REPETITIONS,
                         true,
@@ -586,7 +586,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_external_rotation",
                     ),
                     Exercise(
-                        "band-shoulder-internal-rotation",
+                        catalogId("band-shoulder-internal-rotation"),
                         "Band Shoulder Internal Rotation",
                         ExerciseType.REPETITIONS,
                         true,
@@ -596,7 +596,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_internal_rotation",
                     ),
                     Exercise(
-                        "band-shoulder-external-rotation-90",
+                        catalogId("band-shoulder-external-rotation-90"),
                         "Band Shoulder External Rotation at 90°",
                         ExerciseType.REPETITIONS,
                         true,
@@ -606,7 +606,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_external_rotation_90",
                     ),
                     Exercise(
-                        "band-shoulder-internal-rotation-90",
+                        catalogId("band-shoulder-internal-rotation-90"),
                         "Band Shoulder Internal Rotation at 90°",
                         ExerciseType.REPETITIONS,
                         true,
@@ -616,7 +616,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_internal_rotation_90",
                     ),
                     Exercise(
-                        "band-shoulder-external-rotation-hold",
+                        catalogId("band-shoulder-external-rotation-hold"),
                         "Band Shoulder External Rotation Hold",
                         ExerciseType.TIMED,
                         true,
@@ -626,7 +626,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_external_rotation",
                     ),
                     Exercise(
-                        "band-shoulder-internal-rotation-hold",
+                        catalogId("band-shoulder-internal-rotation-hold"),
                         "Band Shoulder Internal Rotation Hold",
                         ExerciseType.TIMED,
                         true,
@@ -636,7 +636,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_internal_rotation",
                     ),
                     Exercise(
-                        "band-shoulder-external-rotation-90-hold",
+                        catalogId("band-shoulder-external-rotation-90-hold"),
                         "Band Shoulder External Rotation Hold at 90°",
                         ExerciseType.TIMED,
                         true,
@@ -646,7 +646,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_external_rotation_90",
                     ),
                     Exercise(
-                        "band-shoulder-internal-rotation-90-hold",
+                        catalogId("band-shoulder-internal-rotation-90-hold"),
                         "Band Shoulder Internal Rotation Hold at 90°",
                         ExerciseType.TIMED,
                         true,
@@ -656,7 +656,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_shoulder_internal_rotation_90",
                     ),
                     Exercise(
-                        "band-external-rotation-walkout",
+                        catalogId("band-external-rotation-walkout"),
                         "Band External Rotation Walkout",
                         ExerciseType.TIMED,
                         true,
@@ -666,7 +666,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_external_rotation_walkout",
                     ),
                     Exercise(
-                        "band-internal-rotation-walkout",
+                        catalogId("band-internal-rotation-walkout"),
                         "Band Internal Rotation Walkout",
                         ExerciseType.TIMED,
                         true,
@@ -676,7 +676,7 @@ object ExerciseCatalog {
                         imageName = "exercise_band_internal_rotation_walkout",
                     ),
                     Exercise(
-                        "cable-external-rotation-90",
+                        catalogId("cable-external-rotation-90"),
                         "Cable Shoulder External Rotation at 90°",
                         ExerciseType.REPETITIONS,
                         true,
@@ -686,7 +686,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_168",
                     ),
                     Exercise(
-                        "cable-internal-rotation-90",
+                        catalogId("cable-internal-rotation-90"),
                         "Cable Shoulder Internal Rotation at 90°",
                         ExerciseType.REPETITIONS,
                         true,
@@ -696,7 +696,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_144",
                     ),
                     Exercise(
-                        "isometric-chest-squeezes",
+                        catalogId("isometric-chest-squeezes"),
                         "Isometric Chest Squeezes",
                         ExerciseType.TIMED,
                         false,
@@ -706,7 +706,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_001",
                     ),
                     Exercise(
-                        "isometric-neck-exercise-front-and-back",
+                        catalogId("isometric-neck-exercise-front-and-back"),
                         "Isometric Neck Exercise - Front And Back",
                         ExerciseType.TIMED,
                         false,
@@ -716,7 +716,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_002",
                     ),
                     Exercise(
-                        "isometric-neck-exercise-sides",
+                        catalogId("isometric-neck-exercise-sides"),
                         "Isometric Neck Exercise - Sides",
                         ExerciseType.TIMED,
                         false,
@@ -726,7 +726,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_003",
                     ),
                     Exercise(
-                        "isometric-wipers",
+                        catalogId("isometric-wipers"),
                         "Isometric Wipers",
                         ExerciseType.TIMED,
                         false,
@@ -736,7 +736,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_004",
                     ),
                     Exercise(
-                        "push-up-to-side-plank",
+                        catalogId("push-up-to-side-plank"),
                         "Push Up to Side Plank",
                         ExerciseType.TIMED,
                         false,
@@ -746,7 +746,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_005",
                     ),
                     Exercise(
-                        "side-bridge",
+                        catalogId("side-bridge"),
                         "Side Bridge",
                         ExerciseType.TIMED,
                         false,
@@ -756,7 +756,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_006",
                     ),
                     Exercise(
-                        "alternate-hammer-curl",
+                        catalogId("alternate-hammer-curl"),
                         "Alternate Hammer Curl",
                         ExerciseType.REPETITIONS,
                         true,
@@ -766,7 +766,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_007",
                     ),
                     Exercise(
-                        "alternate-heel-touchers",
+                        catalogId("alternate-heel-touchers"),
                         "Alternate Heel Touchers",
                         ExerciseType.REPETITIONS,
                         true,
@@ -776,7 +776,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_008",
                     ),
                     Exercise(
-                        "alternate-incline-dumbbell-curl",
+                        catalogId("alternate-incline-dumbbell-curl"),
                         "Alternate Incline Dumbbell Curl",
                         ExerciseType.REPETITIONS,
                         true,
@@ -786,7 +786,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_009",
                     ),
                     Exercise(
-                        "alternate-leg-diagonal-bound",
+                        catalogId("alternate-leg-diagonal-bound"),
                         "Alternate Leg Diagonal Bound",
                         ExerciseType.REPETITIONS,
                         true,
@@ -796,7 +796,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_010",
                     ),
                     Exercise(
-                        "alternating-cable-shoulder-press",
+                        catalogId("alternating-cable-shoulder-press"),
                         "Alternating Cable Shoulder Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -806,7 +806,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_011",
                     ),
                     Exercise(
-                        "alternating-deltoid-raise",
+                        catalogId("alternating-deltoid-raise"),
                         "Alternating Deltoid Raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -816,7 +816,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_012",
                     ),
                     Exercise(
-                        "alternating-floor-press",
+                        catalogId("alternating-floor-press"),
                         "Alternating Floor Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -826,7 +826,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_013",
                     ),
                     Exercise(
-                        "alternating-hang-clean",
+                        catalogId("alternating-hang-clean"),
                         "Alternating Hang Clean",
                         ExerciseType.REPETITIONS,
                         true,
@@ -836,7 +836,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_014",
                     ),
                     Exercise(
-                        "alternating-kettlebell-press",
+                        catalogId("alternating-kettlebell-press"),
                         "Alternating Kettlebell Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -846,7 +846,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_015",
                     ),
                     Exercise(
-                        "alternating-kettlebell-row",
+                        catalogId("alternating-kettlebell-row"),
                         "Alternating Kettlebell Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -856,7 +856,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_016",
                     ),
                     Exercise(
-                        "alternating-renegade-row",
+                        catalogId("alternating-renegade-row"),
                         "Alternating Renegade Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -866,7 +866,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_017",
                     ),
                     Exercise(
-                        "barbell-lunge",
+                        catalogId("barbell-lunge"),
                         "Barbell Lunge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -876,7 +876,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_018",
                     ),
                     Exercise(
-                        "barbell-side-split-squat",
+                        catalogId("barbell-side-split-squat"),
                         "Barbell Side Split Squat",
                         ExerciseType.REPETITIONS,
                         true,
@@ -886,7 +886,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_019",
                     ),
                     Exercise(
-                        "barbell-step-ups",
+                        catalogId("barbell-step-ups"),
                         "Barbell Step Ups",
                         ExerciseType.REPETITIONS,
                         true,
@@ -896,7 +896,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_020",
                     ),
                     Exercise(
-                        "barbell-walking-lunge",
+                        catalogId("barbell-walking-lunge"),
                         "Barbell Walking Lunge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -906,7 +906,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_021",
                     ),
                     Exercise(
-                        "bodyweight-walking-lunge",
+                        catalogId("bodyweight-walking-lunge"),
                         "Bodyweight Walking Lunge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -916,7 +916,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_023",
                     ),
                     Exercise(
-                        "cable-one-arm-tricep-extension",
+                        catalogId("cable-one-arm-tricep-extension"),
                         "Cable One Arm Tricep Extension",
                         ExerciseType.REPETITIONS,
                         true,
@@ -926,7 +926,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_024",
                     ),
                     Exercise(
-                        "crossover-reverse-lunge",
+                        catalogId("crossover-reverse-lunge"),
                         "Crossover Reverse Lunge",
                         ExerciseType.TIMED,
                         true,
@@ -936,7 +936,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_025",
                     ),
                     Exercise(
-                        "double-kettlebell-alternating-hang-clean",
+                        catalogId("double-kettlebell-alternating-hang-clean"),
                         "Double Kettlebell Alternating Hang Clean",
                         ExerciseType.REPETITIONS,
                         true,
@@ -946,7 +946,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_026",
                     ),
                     Exercise(
-                        "dumbbell-alternate-bicep-curl",
+                        catalogId("dumbbell-alternate-bicep-curl"),
                         "Dumbbell Alternate Bicep Curl",
                         ExerciseType.REPETITIONS,
                         true,
@@ -956,7 +956,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_027",
                     ),
                     Exercise(
-                        "dumbbell-lunges",
+                        catalogId("dumbbell-lunges"),
                         "Dumbbell Lunges",
                         ExerciseType.REPETITIONS,
                         true,
@@ -966,7 +966,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_028",
                     ),
                     Exercise(
-                        "dumbbell-lying-one-arm-rear-lateral-raise",
+                        catalogId("dumbbell-lying-one-arm-rear-lateral-raise"),
                         "Dumbbell Lying One-Arm Rear Lateral Raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -976,7 +976,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_029",
                     ),
                     Exercise(
-                        "dumbbell-one-arm-shoulder-press",
+                        catalogId("dumbbell-one-arm-shoulder-press"),
                         "Dumbbell One-Arm Shoulder Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -986,7 +986,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_030",
                     ),
                     Exercise(
-                        "dumbbell-one-arm-triceps-extension",
+                        catalogId("dumbbell-one-arm-triceps-extension"),
                         "Dumbbell One-Arm Triceps Extension",
                         ExerciseType.REPETITIONS,
                         true,
@@ -996,7 +996,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_031",
                     ),
                     Exercise(
-                        "barbell-upright-row",
+                        catalogId("barbell-upright-row"),
                         "Barbell Upright Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -1006,7 +1006,7 @@ object ExerciseCatalog {
                         imageName = "exercise_barbell_upright_row",
                     ),
                     Exercise(
-                        "dumbbell-upright-row",
+                        catalogId("dumbbell-upright-row"),
                         "Dumbbell Upright Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -1016,7 +1016,7 @@ object ExerciseCatalog {
                         imageName = "exercise_dumbbell_upright_row",
                     ),
                     Exercise(
-                        "cable-upright-row",
+                        catalogId("cable-upright-row"),
                         "Cable Upright Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -1026,7 +1026,7 @@ object ExerciseCatalog {
                         imageName = "exercise_cable_upright_row",
                     ),
                     Exercise(
-                        "dumbbell-one-arm-upright-row",
+                        catalogId("dumbbell-one-arm-upright-row"),
                         "Dumbbell One-Arm Upright Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1036,7 +1036,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_032",
                     ),
                     Exercise(
-                        "dumbbell-rear-lunge",
+                        catalogId("dumbbell-rear-lunge"),
                         "Dumbbell Rear Lunge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1046,7 +1046,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_033",
                     ),
                     Exercise(
-                        "dumbbell-seated-one-leg-calf-raise",
+                        catalogId("dumbbell-seated-one-leg-calf-raise"),
                         "Dumbbell Seated One-Leg Calf Raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1056,7 +1056,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_034",
                     ),
                     Exercise(
-                        "dumbbell-step-ups",
+                        catalogId("dumbbell-step-ups"),
                         "Dumbbell Step Ups",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1066,7 +1066,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_035",
                     ),
                     Exercise(
-                        "elevated-back-lunge",
+                        catalogId("elevated-back-lunge"),
                         "Elevated Back Lunge",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1076,7 +1076,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_036",
                     ),
                     Exercise(
-                        "extended-range-one-arm-kettlebell-floor-press",
+                        catalogId("extended-range-one-arm-kettlebell-floor-press"),
                         "Extended Range One-Arm Kettlebell Floor Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1086,7 +1086,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_037",
                     ),
                     Exercise(
-                        "kettlebell-one-legged-deadlift",
+                        catalogId("kettlebell-one-legged-deadlift"),
                         "Kettlebell One-Legged Deadlift",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1096,7 +1096,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_038",
                     ),
                     Exercise(
-                        "kettlebell-turkish-get-up-lunge-style",
+                        catalogId("kettlebell-turkish-get-up-lunge-style"),
                         "Kettlebell Turkish Get-Up (Lunge style)",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1106,7 +1106,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_039",
                     ),
                     Exercise(
-                        "kneeling-cable-crunch-with-alternating-oblique-twists",
+                        catalogId("kneeling-cable-crunch-with-alternating-oblique-twists"),
                         "Kneeling Cable Crunch With Alternating Oblique Twists",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1116,7 +1116,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_040",
                     ),
                     Exercise(
-                        "kneeling-single-arm-high-pulley-row",
+                        catalogId("kneeling-single-arm-high-pulley-row"),
                         "Kneeling Single-Arm High Pulley Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1126,7 +1126,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_041",
                     ),
                     Exercise(
-                        "lunge-pass-through",
+                        catalogId("lunge-pass-through"),
                         "Lunge Pass Through",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1136,7 +1136,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_042",
                     ),
                     Exercise(
-                        "lunge-sprint",
+                        catalogId("lunge-sprint"),
                         "Lunge Sprint",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1146,7 +1146,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_043",
                     ),
                     Exercise(
-                        "lying-one-arm-lateral-raise",
+                        catalogId("lying-one-arm-lateral-raise"),
                         "Lying One-Arm Lateral Raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1156,7 +1156,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_044",
                     ),
                     Exercise(
-                        "one-arm-dumbbell-row",
+                        catalogId("one-arm-dumbbell-row"),
                         "One-Arm Dumbbell Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1166,7 +1166,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_045",
                     ),
                     Exercise(
-                        "one-arm-flat-bench-dumbbell-flye",
+                        catalogId("one-arm-flat-bench-dumbbell-flye"),
                         "One-Arm Flat Bench Dumbbell Flye",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1176,7 +1176,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_046",
                     ),
                     Exercise(
-                        "one-arm-high-pulley-cable-side-bends",
+                        catalogId("one-arm-high-pulley-cable-side-bends"),
                         "One-Arm High-Pulley Cable Side Bends",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1186,7 +1186,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_047",
                     ),
                     Exercise(
-                        "one-arm-incline-lateral-raise",
+                        catalogId("one-arm-incline-lateral-raise"),
                         "One-Arm Incline Lateral Raise",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1196,7 +1196,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_048",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-clean",
+                        catalogId("one-arm-kettlebell-clean"),
                         "One-Arm Kettlebell Clean",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1206,7 +1206,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_049",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-clean-and-jerk",
+                        catalogId("one-arm-kettlebell-clean-and-jerk"),
                         "One-Arm Kettlebell Clean and Jerk",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1216,7 +1216,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_050",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-floor-press",
+                        catalogId("one-arm-kettlebell-floor-press"),
                         "One-Arm Kettlebell Floor Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1226,7 +1226,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_051",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-jerk",
+                        catalogId("one-arm-kettlebell-jerk"),
                         "One-Arm Kettlebell Jerk",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1236,7 +1236,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_052",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-military-press-to-the-side",
+                        catalogId("one-arm-kettlebell-military-press-to-the-side"),
                         "One-Arm Kettlebell Military Press To The Side",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1246,7 +1246,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_053",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-para-press",
+                        catalogId("one-arm-kettlebell-para-press"),
                         "One-Arm Kettlebell Para Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1256,7 +1256,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_054",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-push-press",
+                        catalogId("one-arm-kettlebell-push-press"),
                         "One-Arm Kettlebell Push Press",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1266,7 +1266,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_055",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-row",
+                        catalogId("one-arm-kettlebell-row"),
                         "One-Arm Kettlebell Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1276,7 +1276,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_056",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-snatch",
+                        catalogId("one-arm-kettlebell-snatch"),
                         "One-Arm Kettlebell Snatch",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1286,7 +1286,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_057",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-split-jerk",
+                        catalogId("one-arm-kettlebell-split-jerk"),
                         "One-Arm Kettlebell Split Jerk",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1296,7 +1296,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_058",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-split-snatch",
+                        catalogId("one-arm-kettlebell-split-snatch"),
                         "One-Arm Kettlebell Split Snatch",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1306,7 +1306,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_059",
                     ),
                     Exercise(
-                        "one-arm-kettlebell-swings",
+                        catalogId("one-arm-kettlebell-swings"),
                         "One-Arm Kettlebell Swings",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1316,7 +1316,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_060",
                     ),
                     Exercise(
-                        "one-arm-long-bar-row",
+                        catalogId("one-arm-long-bar-row"),
                         "One-Arm Long Bar Row",
                         ExerciseType.REPETITIONS,
                         true,
@@ -1326,7 +1326,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_061",
                     ),
                     Exercise(
-                        "90-90-hamstring",
+                        catalogId("90-90-hamstring"),
                         "90/90 Hamstring",
                         ExerciseType.TIMED,
                         false,
@@ -1336,7 +1336,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_062",
                     ),
                     Exercise(
-                        "adductor",
+                        catalogId("adductor"),
                         "Adductor",
                         ExerciseType.TIMED,
                         false,
@@ -1346,7 +1346,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_063",
                     ),
                     Exercise(
-                        "adductor-groin",
+                        catalogId("adductor-groin"),
                         "Adductor/Groin",
                         ExerciseType.TIMED,
                         false,
@@ -1356,7 +1356,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_064",
                     ),
                     Exercise(
-                        "ankle-circles",
+                        catalogId("ankle-circles"),
                         "Ankle Circles",
                         ExerciseType.TIMED,
                         false,
@@ -1366,7 +1366,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_066",
                     ),
                     Exercise(
-                        "ankle-on-the-knee",
+                        catalogId("ankle-on-the-knee"),
                         "Ankle On The Knee",
                         ExerciseType.TIMED,
                         false,
@@ -1376,7 +1376,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_067",
                     ),
                     Exercise(
-                        "anterior-tibialis-smr",
+                        catalogId("anterior-tibialis-smr"),
                         "Anterior Tibialis-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1386,7 +1386,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_068",
                     ),
                     Exercise(
-                        "arm-circles",
+                        catalogId("arm-circles"),
                         "Arm Circles",
                         ExerciseType.TIMED,
                         false,
@@ -1396,7 +1396,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_069",
                     ),
                     Exercise(
-                        "behind-head-chest-stretch",
+                        catalogId("behind-head-chest-stretch"),
                         "Behind Head Chest Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1406,7 +1406,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_070",
                     ),
                     Exercise(
-                        "brachialis-smr",
+                        catalogId("brachialis-smr"),
                         "Brachialis-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1416,7 +1416,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_071",
                     ),
                     Exercise(
-                        "calf-stretch-elbows-against-wall",
+                        catalogId("calf-stretch-elbows-against-wall"),
                         "Calf Stretch Elbows Against Wall",
                         ExerciseType.TIMED,
                         false,
@@ -1426,7 +1426,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_072",
                     ),
                     Exercise(
-                        "calf-stretch-hands-against-wall",
+                        catalogId("calf-stretch-hands-against-wall"),
                         "Calf Stretch Hands Against Wall",
                         ExerciseType.TIMED,
                         false,
@@ -1436,7 +1436,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_073",
                     ),
                     Exercise(
-                        "calves-smr",
+                        catalogId("calves-smr"),
                         "Calves-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1446,7 +1446,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_074",
                     ),
                     Exercise(
-                        "cat-stretch",
+                        catalogId("cat-stretch"),
                         "Cat Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1456,7 +1456,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_075",
                     ),
                     Exercise(
-                        "chair-leg-extended-stretch",
+                        catalogId("chair-leg-extended-stretch"),
                         "Chair Leg Extended Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1466,7 +1466,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_076",
                     ),
                     Exercise(
-                        "chair-lower-back-stretch",
+                        catalogId("chair-lower-back-stretch"),
                         "Chair Lower Back Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1476,7 +1476,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_077",
                     ),
                     Exercise(
-                        "chair-upper-body-stretch",
+                        catalogId("chair-upper-body-stretch"),
                         "Chair Upper Body Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1486,7 +1486,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_078",
                     ),
                     Exercise(
-                        "chest-and-front-of-shoulder-stretch",
+                        catalogId("chest-and-front-of-shoulder-stretch"),
                         "Chest And Front Of Shoulder Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1496,7 +1496,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_079",
                     ),
                     Exercise(
-                        "chest-stretch-on-stability-ball",
+                        catalogId("chest-stretch-on-stability-ball"),
                         "Chest Stretch on Stability Ball",
                         ExerciseType.TIMED,
                         false,
@@ -1506,7 +1506,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_080",
                     ),
                     Exercise(
-                        "childs-pose",
+                        catalogId("childs-pose"),
                         "Child's Pose",
                         ExerciseType.TIMED,
                         false,
@@ -1516,7 +1516,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_081",
                     ),
                     Exercise(
-                        "chin-to-chest-stretch",
+                        catalogId("chin-to-chest-stretch"),
                         "Chin To Chest Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1526,7 +1526,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_082",
                     ),
                     Exercise(
-                        "dancers-stretch",
+                        catalogId("dancers-stretch"),
                         "Dancer's Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1536,7 +1536,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_083",
                     ),
                     Exercise(
-                        "dynamic-back-stretch",
+                        catalogId("dynamic-back-stretch"),
                         "Dynamic Back Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1546,7 +1546,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_084",
                     ),
                     Exercise(
-                        "dynamic-chest-stretch",
+                        catalogId("dynamic-chest-stretch"),
                         "Dynamic Chest Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1556,7 +1556,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_085",
                     ),
                     Exercise(
-                        "elbow-circles",
+                        catalogId("elbow-circles"),
                         "Elbow Circles",
                         ExerciseType.TIMED,
                         false,
@@ -1566,7 +1566,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_086",
                     ),
                     Exercise(
-                        "elbows-back",
+                        catalogId("elbows-back"),
                         "Elbows Back",
                         ExerciseType.TIMED,
                         false,
@@ -1576,7 +1576,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_087",
                     ),
                     Exercise(
-                        "foot-smr",
+                        catalogId("foot-smr"),
                         "Foot-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1586,7 +1586,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_088",
                     ),
                     Exercise(
-                        "frog-hops",
+                        catalogId("frog-hops"),
                         "Frog Hops",
                         ExerciseType.TIMED,
                         false,
@@ -1596,7 +1596,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_089",
                     ),
                     Exercise(
-                        "front-leg-raises",
+                        catalogId("front-leg-raises"),
                         "Front Leg Raises",
                         ExerciseType.TIMED,
                         false,
@@ -1606,7 +1606,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_090",
                     ),
                     Exercise(
-                        "groin-and-back-stretch",
+                        catalogId("groin-and-back-stretch"),
                         "Groin and Back Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1616,7 +1616,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_091",
                     ),
                     Exercise(
-                        "groiners",
+                        catalogId("groiners"),
                         "Groiners",
                         ExerciseType.TIMED,
                         false,
@@ -1626,7 +1626,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_092",
                     ),
                     Exercise(
-                        "hamstring-smr",
+                        catalogId("hamstring-smr"),
                         "Hamstring-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1636,7 +1636,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_093",
                     ),
                     Exercise(
-                        "hamstring-stretch",
+                        catalogId("hamstring-stretch"),
                         "Hamstring Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1646,7 +1646,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_094",
                     ),
                     Exercise(
-                        "hip-circles-prone",
+                        catalogId("hip-circles-prone"),
                         "Hip Circles (prone)",
                         ExerciseType.TIMED,
                         false,
@@ -1656,7 +1656,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_095",
                     ),
                     Exercise(
-                        "hug-a-ball",
+                        catalogId("hug-a-ball"),
                         "Hug A Ball",
                         ExerciseType.TIMED,
                         false,
@@ -1666,7 +1666,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_096",
                     ),
                     Exercise(
-                        "hug-knees-to-chest",
+                        catalogId("hug-knees-to-chest"),
                         "Hug Knees To Chest",
                         ExerciseType.TIMED,
                         false,
@@ -1676,7 +1676,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_097",
                     ),
                     Exercise(
-                        "it-band-and-glute-stretch",
+                        catalogId("it-band-and-glute-stretch"),
                         "IT Band and Glute Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1686,7 +1686,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_098",
                     ),
                     Exercise(
-                        "iliotibial-tract-smr",
+                        catalogId("iliotibial-tract-smr"),
                         "Iliotibial Tract-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1696,7 +1696,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_099",
                     ),
                     Exercise(
-                        "inchworm",
+                        catalogId("inchworm"),
                         "Inchworm",
                         ExerciseType.TIMED,
                         false,
@@ -1706,7 +1706,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_100",
                     ),
                     Exercise(
-                        "intermediate-groin-stretch",
+                        catalogId("intermediate-groin-stretch"),
                         "Intermediate Groin Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1716,7 +1716,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_101",
                     ),
                     Exercise(
-                        "intermediate-hip-flexor-and-quad-stretch",
+                        catalogId("intermediate-hip-flexor-and-quad-stretch"),
                         "Intermediate Hip Flexor and Quad Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1726,7 +1726,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_102",
                     ),
                     Exercise(
-                        "iron-crosses-stretch",
+                        catalogId("iron-crosses-stretch"),
                         "Iron Crosses (stretch)",
                         ExerciseType.TIMED,
                         false,
@@ -1736,7 +1736,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_103",
                     ),
                     Exercise(
-                        "knee-across-the-body",
+                        catalogId("knee-across-the-body"),
                         "Knee Across The Body",
                         ExerciseType.TIMED,
                         false,
@@ -1746,7 +1746,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_104",
                     ),
                     Exercise(
-                        "knee-circles",
+                        catalogId("knee-circles"),
                         "Knee Circles",
                         ExerciseType.TIMED,
                         false,
@@ -1756,7 +1756,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_105",
                     ),
                     Exercise(
-                        "kneeling-forearm-stretch",
+                        catalogId("kneeling-forearm-stretch"),
                         "Kneeling Forearm Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1766,7 +1766,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_106",
                     ),
                     Exercise(
-                        "kneeling-hip-flexor",
+                        catalogId("kneeling-hip-flexor"),
                         "Kneeling Hip Flexor",
                         ExerciseType.TIMED,
                         false,
@@ -1776,7 +1776,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_107",
                     ),
                     Exercise(
-                        "latissimus-dorsi-smr",
+                        catalogId("latissimus-dorsi-smr"),
                         "Latissimus Dorsi-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1786,7 +1786,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_108",
                     ),
                     Exercise(
-                        "leg-up-hamstring-stretch",
+                        catalogId("leg-up-hamstring-stretch"),
                         "Leg-Up Hamstring Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1796,7 +1796,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_109",
                     ),
                     Exercise(
-                        "lower-back-smr",
+                        catalogId("lower-back-smr"),
                         "Lower Back-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1806,7 +1806,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_111",
                     ),
                     Exercise(
-                        "lower-back-curl",
+                        catalogId("lower-back-curl"),
                         "Lower Back Curl",
                         ExerciseType.TIMED,
                         false,
@@ -1816,7 +1816,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_112",
                     ),
                     Exercise(
-                        "lying-bent-leg-groin",
+                        catalogId("lying-bent-leg-groin"),
                         "Lying Bent Leg Groin",
                         ExerciseType.TIMED,
                         false,
@@ -1826,7 +1826,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_113",
                     ),
                     Exercise(
-                        "lying-crossover",
+                        catalogId("lying-crossover"),
                         "Lying Crossover",
                         ExerciseType.TIMED,
                         false,
@@ -1836,7 +1836,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_114",
                     ),
                     Exercise(
-                        "lying-glute",
+                        catalogId("lying-glute"),
                         "Lying Glute",
                         ExerciseType.TIMED,
                         false,
@@ -1846,7 +1846,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_115",
                     ),
                     Exercise(
-                        "lying-hamstring",
+                        catalogId("lying-hamstring"),
                         "Lying Hamstring",
                         ExerciseType.TIMED,
                         false,
@@ -1856,7 +1856,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_116",
                     ),
                     Exercise(
-                        "lying-prone-quadriceps",
+                        catalogId("lying-prone-quadriceps"),
                         "Lying Prone Quadriceps",
                         ExerciseType.TIMED,
                         false,
@@ -1866,7 +1866,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_117",
                     ),
                     Exercise(
-                        "middle-back-stretch",
+                        catalogId("middle-back-stretch"),
                         "Middle Back Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1876,7 +1876,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_118",
                     ),
                     Exercise(
-                        "neck-smr",
+                        catalogId("neck-smr"),
                         "Neck-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1886,7 +1886,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_119",
                     ),
                     Exercise(
-                        "on-your-back-quad-stretch",
+                        catalogId("on-your-back-quad-stretch"),
                         "On-Your-Back Quad Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1896,7 +1896,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_120",
                     ),
                     Exercise(
-                        "on-your-side-quad-stretch",
+                        catalogId("on-your-side-quad-stretch"),
                         "On Your Side Quad Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1906,7 +1906,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_121",
                     ),
                     Exercise(
-                        "one-arm-against-wall",
+                        catalogId("one-arm-against-wall"),
                         "One Arm Against Wall",
                         ExerciseType.TIMED,
                         true,
@@ -1916,7 +1916,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_122",
                     ),
                     Exercise(
-                        "one-half-locust",
+                        catalogId("one-half-locust"),
                         "One Half Locust",
                         ExerciseType.TIMED,
                         false,
@@ -1926,7 +1926,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_123",
                     ),
                     Exercise(
-                        "one-handed-hang",
+                        catalogId("one-handed-hang"),
                         "One Handed Hang",
                         ExerciseType.TIMED,
                         false,
@@ -1936,7 +1936,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_124",
                     ),
                     Exercise(
-                        "one-knee-to-chest",
+                        catalogId("one-knee-to-chest"),
                         "One Knee To Chest",
                         ExerciseType.TIMED,
                         false,
@@ -1946,7 +1946,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_125",
                     ),
                     Exercise(
-                        "overhead-lat",
+                        catalogId("overhead-lat"),
                         "Overhead Lat",
                         ExerciseType.TIMED,
                         false,
@@ -1956,7 +1956,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_126",
                     ),
                     Exercise(
-                        "overhead-stretch",
+                        catalogId("overhead-stretch"),
                         "Overhead Stretch",
                         ExerciseType.TIMED,
                         false,
@@ -1966,7 +1966,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_127",
                     ),
                     Exercise(
-                        "overhead-triceps",
+                        catalogId("overhead-triceps"),
                         "Overhead Triceps",
                         ExerciseType.TIMED,
                         false,
@@ -1976,7 +1976,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_128",
                     ),
                     Exercise(
-                        "pelvic-tilt-into-bridge",
+                        catalogId("pelvic-tilt-into-bridge"),
                         "Pelvic Tilt Into Bridge",
                         ExerciseType.TIMED,
                         false,
@@ -1986,7 +1986,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_129",
                     ),
                     Exercise(
-                        "peroneals-smr",
+                        catalogId("peroneals-smr"),
                         "Peroneals-SMR",
                         ExerciseType.TIMED,
                         false,
@@ -1996,7 +1996,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_130",
                     ),
                     Exercise(
-                        "ab-crunch-machine",
+                        catalogId("ab-crunch-machine"),
                         "Ab Crunch Machine",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2006,7 +2006,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_131",
                     ),
                     Exercise(
-                        "bent-over-low-pulley-side-lateral",
+                        catalogId("bent-over-low-pulley-side-lateral"),
                         "Bent Over Low-Pulley Side Lateral",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2016,7 +2016,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_132",
                     ),
                     Exercise(
-                        "bicycling-stationary",
+                        catalogId("bicycling-stationary"),
                         "Bicycling, Stationary",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2026,7 +2026,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_133",
                     ),
                     Exercise(
-                        "bosu-ball-cable-crunch-with-side-bends",
+                        catalogId("bosu-ball-cable-crunch-with-side-bends"),
                         "Bosu Ball Cable Crunch With Side Bends",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2036,7 +2036,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_134",
                     ),
                     Exercise(
-                        "butterfly",
+                        catalogId("butterfly"),
                         "Butterfly",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2046,7 +2046,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_135",
                     ),
                     Exercise(
-                        "cable-chest-press",
+                        catalogId("cable-chest-press"),
                         "Cable Chest Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2056,7 +2056,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_136",
                     ),
                     Exercise(
-                        "cable-crossover",
+                        catalogId("cable-crossover"),
                         "Cable Crossover",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2066,7 +2066,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_137",
                     ),
                     Exercise(
-                        "cable-crunch",
+                        catalogId("cable-crunch"),
                         "Cable Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2076,7 +2076,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_138",
                     ),
                     Exercise(
-                        "cable-deadlifts",
+                        catalogId("cable-deadlifts"),
                         "Cable Deadlifts",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2086,7 +2086,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_139",
                     ),
                     Exercise(
-                        "cable-hammer-curls-rope-attachment",
+                        catalogId("cable-hammer-curls-rope-attachment"),
                         "Cable Hammer Curls - Rope Attachment",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2096,7 +2096,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_140",
                     ),
                     Exercise(
-                        "cable-hip-adduction",
+                        catalogId("cable-hip-adduction"),
                         "Cable Hip Adduction",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2106,7 +2106,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_141",
                     ),
                     Exercise(
-                        "cable-incline-pushdown",
+                        catalogId("cable-incline-pushdown"),
                         "Cable Incline Pushdown",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2116,7 +2116,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_142",
                     ),
                     Exercise(
-                        "cable-incline-triceps-extension",
+                        catalogId("cable-incline-triceps-extension"),
                         "Cable Incline Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2126,7 +2126,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_143",
                     ),
                     Exercise(
-                        "cable-internal-rotation",
+                        catalogId("cable-internal-rotation"),
                         "Cable Internal Rotation",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2136,7 +2136,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_144",
                     ),
                     Exercise(
-                        "cable-iron-cross",
+                        catalogId("cable-iron-cross"),
                         "Cable Iron Cross",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2146,7 +2146,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_145",
                     ),
                     Exercise(
-                        "cable-judo-flip",
+                        catalogId("cable-judo-flip"),
                         "Cable Judo Flip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2156,7 +2156,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_146",
                     ),
                     Exercise(
-                        "cable-lying-triceps-extension",
+                        catalogId("cable-lying-triceps-extension"),
                         "Cable Lying Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2166,7 +2166,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_147",
                     ),
                     Exercise(
-                        "cable-preacher-curl",
+                        catalogId("cable-preacher-curl"),
                         "Cable Preacher Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2176,7 +2176,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_148",
                     ),
                     Exercise(
-                        "cable-rear-delt-fly",
+                        catalogId("cable-rear-delt-fly"),
                         "Cable Rear Delt Fly",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2186,7 +2186,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_149",
                     ),
                     Exercise(
-                        "cable-reverse-crunch",
+                        catalogId("cable-reverse-crunch"),
                         "Cable Reverse Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2196,7 +2196,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_150",
                     ),
                     Exercise(
-                        "cable-rope-overhead-triceps-extension",
+                        catalogId("cable-rope-overhead-triceps-extension"),
                         "Cable Rope Overhead Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2206,7 +2206,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_151",
                     ),
                     Exercise(
-                        "cable-rope-rear-delt-rows",
+                        catalogId("cable-rope-rear-delt-rows"),
                         "Cable Rope Rear-Delt Rows",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2216,7 +2216,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_152",
                     ),
                     Exercise(
-                        "cable-russian-twists",
+                        catalogId("cable-russian-twists"),
                         "Cable Russian Twists",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2226,7 +2226,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_153",
                     ),
                     Exercise(
-                        "cable-seated-crunch",
+                        catalogId("cable-seated-crunch"),
                         "Cable Seated Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2236,7 +2236,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_154",
                     ),
                     Exercise(
-                        "cable-seated-lateral-raise",
+                        catalogId("cable-seated-lateral-raise"),
                         "Cable Seated Lateral Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2246,7 +2246,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_155",
                     ),
                     Exercise(
-                        "cable-shoulder-press",
+                        catalogId("cable-shoulder-press"),
                         "Cable Shoulder Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2256,7 +2256,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_156",
                     ),
                     Exercise(
-                        "cable-shrugs",
+                        catalogId("cable-shrugs"),
                         "Cable Shrugs",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2266,7 +2266,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_157",
                     ),
                     Exercise(
-                        "cable-wrist-curl",
+                        catalogId("cable-wrist-curl"),
                         "Cable Wrist Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2276,7 +2276,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_158",
                     ),
                     Exercise(
-                        "calf-machine-shoulder-shrug",
+                        catalogId("calf-machine-shoulder-shrug"),
                         "Calf-Machine Shoulder Shrug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2286,7 +2286,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_159",
                     ),
                     Exercise(
-                        "calf-press",
+                        catalogId("calf-press"),
                         "Calf Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2296,7 +2296,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_160",
                     ),
                     Exercise(
-                        "calf-press-on-the-leg-press-machine",
+                        catalogId("calf-press-on-the-leg-press-machine"),
                         "Calf Press On The Leg Press Machine",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2306,7 +2306,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_161",
                     ),
                     Exercise(
-                        "chair-squat",
+                        catalogId("chair-squat"),
                         "Chair Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2316,7 +2316,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_162",
                     ),
                     Exercise(
-                        "close-grip-front-lat-pulldown",
+                        catalogId("close-grip-front-lat-pulldown"),
                         "Close-Grip Front Lat Pulldown",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2326,7 +2326,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_163",
                     ),
                     Exercise(
-                        "decline-smith-press",
+                        catalogId("decline-smith-press"),
                         "Decline Smith Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2336,7 +2336,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_164",
                     ),
                     Exercise(
-                        "dip-machine",
+                        catalogId("dip-machine"),
                         "Dip Machine",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2346,7 +2346,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_165",
                     ),
                     Exercise(
-                        "elevated-cable-rows",
+                        catalogId("elevated-cable-rows"),
                         "Elevated Cable Rows",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2356,7 +2356,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_166",
                     ),
                     Exercise(
-                        "elliptical-trainer",
+                        catalogId("elliptical-trainer"),
                         "Elliptical Trainer",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2366,7 +2366,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_167",
                     ),
                     Exercise(
-                        "external-rotation-with-cable",
+                        catalogId("external-rotation-with-cable"),
                         "External Rotation with Cable",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2376,7 +2376,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_168",
                     ),
                     Exercise(
-                        "face-pull",
+                        catalogId("face-pull"),
                         "Face Pull",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2386,7 +2386,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_169",
                     ),
                     Exercise(
-                        "flat-bench-cable-flyes",
+                        catalogId("flat-bench-cable-flyes"),
                         "Flat Bench Cable Flyes",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2396,7 +2396,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_170",
                     ),
                     Exercise(
-                        "front-cable-raise",
+                        catalogId("front-cable-raise"),
                         "Front Cable Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2406,7 +2406,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_171",
                     ),
                     Exercise(
-                        "full-range-of-motion-lat-pulldown",
+                        catalogId("full-range-of-motion-lat-pulldown"),
                         "Full Range-Of-Motion Lat Pulldown",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2416,7 +2416,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_172",
                     ),
                     Exercise(
-                        "glute-ham-raise",
+                        catalogId("glute-ham-raise"),
                         "Glute Ham Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2426,7 +2426,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_173",
                     ),
                     Exercise(
-                        "hack-squat",
+                        catalogId("hack-squat"),
                         "Hack Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2436,7 +2436,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_174",
                     ),
                     Exercise(
-                        "high-cable-curls",
+                        catalogId("high-cable-curls"),
                         "High Cable Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2446,7 +2446,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_175",
                     ),
                     Exercise(
-                        "incline-cable-chest-press",
+                        catalogId("incline-cable-chest-press"),
                         "Incline Cable Chest Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2456,7 +2456,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_176",
                     ),
                     Exercise(
-                        "incline-cable-flye",
+                        catalogId("incline-cable-flye"),
                         "Incline Cable Flye",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2466,7 +2466,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_177",
                     ),
                     Exercise(
-                        "jogging-treadmill",
+                        catalogId("jogging-treadmill"),
                         "Jogging, Treadmill",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2476,7 +2476,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_178",
                     ),
                     Exercise(
-                        "kneeling-cable-triceps-extension",
+                        catalogId("kneeling-cable-triceps-extension"),
                         "Kneeling Cable Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2486,7 +2486,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_179",
                     ),
                     Exercise(
-                        "kneeling-high-pulley-row",
+                        catalogId("kneeling-high-pulley-row"),
                         "Kneeling High Pulley Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2496,7 +2496,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_180",
                     ),
                     Exercise(
-                        "leg-extensions",
+                        catalogId("leg-extensions"),
                         "Leg Extensions",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2506,7 +2506,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_181",
                     ),
                     Exercise(
-                        "leg-press",
+                        catalogId("leg-press"),
                         "Leg Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2516,7 +2516,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_182",
                     ),
                     Exercise(
-                        "leverage-chest-press",
+                        catalogId("leverage-chest-press"),
                         "Leverage Chest Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2526,7 +2526,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_183",
                     ),
                     Exercise(
-                        "leverage-deadlift",
+                        catalogId("leverage-deadlift"),
                         "Leverage Deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2536,7 +2536,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_184",
                     ),
                     Exercise(
-                        "leverage-decline-chest-press",
+                        catalogId("leverage-decline-chest-press"),
                         "Leverage Decline Chest Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2546,7 +2546,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_185",
                     ),
                     Exercise(
-                        "leverage-high-row",
+                        catalogId("leverage-high-row"),
                         "Leverage High Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2556,7 +2556,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_186",
                     ),
                     Exercise(
-                        "leverage-incline-chest-press",
+                        catalogId("leverage-incline-chest-press"),
                         "Leverage Incline Chest Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2566,7 +2566,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_187",
                     ),
                     Exercise(
-                        "leverage-iso-row",
+                        catalogId("leverage-iso-row"),
                         "Leverage Iso Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2576,7 +2576,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_188",
                     ),
                     Exercise(
-                        "leverage-shoulder-press",
+                        catalogId("leverage-shoulder-press"),
                         "Leverage Shoulder Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2586,7 +2586,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_189",
                     ),
                     Exercise(
-                        "leverage-shrug",
+                        catalogId("leverage-shrug"),
                         "Leverage Shrug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2596,7 +2596,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_190",
                     ),
                     Exercise(
-                        "low-cable-crossover",
+                        catalogId("low-cable-crossover"),
                         "Low Cable Crossover",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2606,7 +2606,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_191",
                     ),
                     Exercise(
-                        "low-cable-triceps-extension",
+                        catalogId("low-cable-triceps-extension"),
                         "Low Cable Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2616,7 +2616,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_192",
                     ),
                     Exercise(
-                        "low-pulley-row-to-neck",
+                        catalogId("low-pulley-row-to-neck"),
                         "Low Pulley Row To Neck",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2626,7 +2626,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_193",
                     ),
                     Exercise(
-                        "lying-cable-curl",
+                        catalogId("lying-cable-curl"),
                         "Lying Cable Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2636,7 +2636,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_194",
                     ),
                     Exercise(
-                        "lying-close-grip-bar-curl-on-high-pulley",
+                        catalogId("lying-close-grip-bar-curl-on-high-pulley"),
                         "Lying Close-Grip Bar Curl On High Pulley",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2646,7 +2646,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_195",
                     ),
                     Exercise(
-                        "lying-leg-curls",
+                        catalogId("lying-leg-curls"),
                         "Lying Leg Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2656,7 +2656,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_196",
                     ),
                     Exercise(
-                        "lying-machine-squat",
+                        catalogId("lying-machine-squat"),
                         "Lying Machine Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2666,7 +2666,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_197",
                     ),
                     Exercise(
-                        "lying-t-bar-row",
+                        catalogId("lying-t-bar-row"),
                         "Lying T-Bar Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2676,7 +2676,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_198",
                     ),
                     Exercise(
-                        "machine-bench-press",
+                        catalogId("machine-bench-press"),
                         "Machine Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2686,7 +2686,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_199",
                     ),
                     Exercise(
-                        "machine-bicep-curl",
+                        catalogId("machine-bicep-curl"),
                         "Machine Bicep Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2696,7 +2696,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_200",
                     ),
                     Exercise(
-                        "machine-preacher-curls",
+                        catalogId("machine-preacher-curls"),
                         "Machine Preacher Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2706,7 +2706,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_201",
                     ),
                     Exercise(
-                        "machine-shoulder-military-press",
+                        catalogId("machine-shoulder-military-press"),
                         "Machine Shoulder (Military) Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2716,7 +2716,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_202",
                     ),
                     Exercise(
-                        "machine-triceps-extension",
+                        catalogId("machine-triceps-extension"),
                         "Machine Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2726,7 +2726,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_203",
                     ),
                     Exercise(
-                        "narrow-stance-hack-squats",
+                        catalogId("narrow-stance-hack-squats"),
                         "Narrow Stance Hack Squats",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2736,7 +2736,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_204",
                     ),
                     Exercise(
-                        "narrow-stance-leg-press",
+                        catalogId("narrow-stance-leg-press"),
                         "Narrow Stance Leg Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2746,7 +2746,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_205",
                     ),
                     Exercise(
-                        "one-legged-cable-kickback",
+                        catalogId("one-legged-cable-kickback"),
                         "One-Legged Cable Kickback",
                         ExerciseType.REPETITIONS,
                         true,
@@ -2756,7 +2756,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_206",
                     ),
                     Exercise(
-                        "one-arm-lat-pulldown",
+                        catalogId("one-arm-lat-pulldown"),
                         "One Arm Lat Pulldown",
                         ExerciseType.REPETITIONS,
                         true,
@@ -2766,7 +2766,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_207",
                     ),
                     Exercise(
-                        "overhead-cable-curl",
+                        catalogId("overhead-cable-curl"),
                         "Overhead Cable Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2776,7 +2776,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_208",
                     ),
                     Exercise(
-                        "pallof-press",
+                        catalogId("pallof-press"),
                         "Pallof Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2786,7 +2786,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_209",
                     ),
                     Exercise(
-                        "pallof-press-with-rotation",
+                        catalogId("pallof-press-with-rotation"),
                         "Pallof Press With Rotation",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2796,7 +2796,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_210",
                     ),
                     Exercise(
-                        "pull-through",
+                        catalogId("pull-through"),
                         "Pull Through",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2806,7 +2806,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_211",
                     ),
                     Exercise(
-                        "recumbent-bike",
+                        catalogId("recumbent-bike"),
                         "Recumbent Bike",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2816,7 +2816,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_212",
                     ),
                     Exercise(
-                        "reverse-cable-curl",
+                        catalogId("reverse-cable-curl"),
                         "Reverse Cable Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2826,7 +2826,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_213",
                     ),
                     Exercise(
-                        "reverse-grip-triceps-pushdown",
+                        catalogId("reverse-grip-triceps-pushdown"),
                         "Reverse Grip Triceps Pushdown",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2836,7 +2836,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_214",
                     ),
                     Exercise(
-                        "reverse-hyperextension",
+                        catalogId("reverse-hyperextension"),
                         "Reverse Hyperextension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2846,7 +2846,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_215",
                     ),
                     Exercise(
-                        "reverse-machine-flyes",
+                        catalogId("reverse-machine-flyes"),
                         "Reverse Machine Flyes",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2856,7 +2856,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_216",
                     ),
                     Exercise(
-                        "advanced-kettlebell-windmill",
+                        catalogId("advanced-kettlebell-windmill"),
                         "Advanced Kettlebell Windmill",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2866,7 +2866,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_218",
                     ),
                     Exercise(
-                        "anti-gravity-press",
+                        catalogId("anti-gravity-press"),
                         "Anti-Gravity Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2876,7 +2876,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_219",
                     ),
                     Exercise(
-                        "arnold-dumbbell-press",
+                        catalogId("arnold-dumbbell-press"),
                         "Arnold Dumbbell Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2886,7 +2886,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_220",
                     ),
                     Exercise(
-                        "around-the-worlds",
+                        catalogId("around-the-worlds"),
                         "Around The Worlds",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2896,7 +2896,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_221",
                     ),
                     Exercise(
-                        "barbell-ab-rollout",
+                        catalogId("barbell-ab-rollout"),
                         "Barbell Ab Rollout",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2906,7 +2906,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_222",
                     ),
                     Exercise(
-                        "barbell-ab-rollout-on-knees",
+                        catalogId("barbell-ab-rollout-on-knees"),
                         "Barbell Ab Rollout - On Knees",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2916,7 +2916,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_223",
                     ),
                     Exercise(
-                        "barbell-bench-press-medium-grip",
+                        catalogId("barbell-bench-press-medium-grip"),
                         "Barbell Bench Press - Medium Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2926,7 +2926,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_224",
                     ),
                     Exercise(
-                        "barbell-curl",
+                        catalogId("barbell-curl"),
                         "Barbell Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2936,7 +2936,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_225",
                     ),
                     Exercise(
-                        "barbell-curls-lying-against-an-incline",
+                        catalogId("barbell-curls-lying-against-an-incline"),
                         "Barbell Curls Lying Against An Incline",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2946,7 +2946,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_226",
                     ),
                     Exercise(
-                        "barbell-glute-bridge",
+                        catalogId("barbell-glute-bridge"),
                         "Barbell Glute Bridge",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2956,7 +2956,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_229",
                     ),
                     Exercise(
-                        "barbell-guillotine-bench-press",
+                        catalogId("barbell-guillotine-bench-press"),
                         "Barbell Guillotine Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2966,7 +2966,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_230",
                     ),
                     Exercise(
-                        "barbell-hack-squat",
+                        catalogId("barbell-hack-squat"),
                         "Barbell Hack Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2976,7 +2976,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_231",
                     ),
                     Exercise(
-                        "barbell-hip-thrust",
+                        catalogId("barbell-hip-thrust"),
                         "Barbell Hip Thrust",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2986,7 +2986,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_232",
                     ),
                     Exercise(
-                        "barbell-incline-bench-press-medium-grip",
+                        catalogId("barbell-incline-bench-press-medium-grip"),
                         "Barbell Incline Bench Press - Medium Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -2996,7 +2996,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_233",
                     ),
                     Exercise(
-                        "barbell-incline-shoulder-raise",
+                        catalogId("barbell-incline-shoulder-raise"),
                         "Barbell Incline Shoulder Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3006,7 +3006,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_234",
                     ),
                     Exercise(
-                        "barbell-rear-delt-row",
+                        catalogId("barbell-rear-delt-row"),
                         "Barbell Rear Delt Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3016,7 +3016,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_235",
                     ),
                     Exercise(
-                        "barbell-rollout-from-bench",
+                        catalogId("barbell-rollout-from-bench"),
                         "Barbell Rollout from Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3026,7 +3026,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_236",
                     ),
                     Exercise(
-                        "barbell-seated-calf-raise",
+                        catalogId("barbell-seated-calf-raise"),
                         "Barbell Seated Calf Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3036,7 +3036,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_237",
                     ),
                     Exercise(
-                        "barbell-shoulder-press",
+                        catalogId("barbell-shoulder-press"),
                         "Barbell Shoulder Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3046,7 +3046,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_238",
                     ),
                     Exercise(
-                        "barbell-shrug",
+                        catalogId("barbell-shrug"),
                         "Barbell Shrug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3056,7 +3056,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_239",
                     ),
                     Exercise(
-                        "barbell-shrug-behind-the-back",
+                        catalogId("barbell-shrug-behind-the-back"),
                         "Barbell Shrug Behind The Back",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3066,7 +3066,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_240",
                     ),
                     Exercise(
-                        "barbell-side-bend",
+                        catalogId("barbell-side-bend"),
                         "Barbell Side Bend",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3076,7 +3076,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_241",
                     ),
                     Exercise(
-                        "barbell-squat-to-a-bench",
+                        catalogId("barbell-squat-to-a-bench"),
                         "Barbell Squat To A Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3086,7 +3086,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_243",
                     ),
                     Exercise(
-                        "bent-arm-barbell-pullover",
+                        catalogId("bent-arm-barbell-pullover"),
                         "Bent-Arm Barbell Pullover",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3096,7 +3096,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_246",
                     ),
                     Exercise(
-                        "bent-arm-dumbbell-pullover",
+                        catalogId("bent-arm-dumbbell-pullover"),
                         "Bent-Arm Dumbbell Pullover",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3106,7 +3106,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_247",
                     ),
                     Exercise(
-                        "bent-over-barbell-row",
+                        catalogId("bent-over-barbell-row"),
                         "Bent Over Barbell Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3116,7 +3116,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_248",
                     ),
                     Exercise(
-                        "bent-over-dumbbell-rear-delt-raise-with-head-on-bench",
+                        catalogId("bent-over-dumbbell-rear-delt-raise-with-head-on-bench"),
                         "Bent Over Dumbbell Rear Delt Raise With Head On Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3126,7 +3126,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_249",
                     ),
                     Exercise(
-                        "bent-over-two-arm-long-bar-row",
+                        catalogId("bent-over-two-arm-long-bar-row"),
                         "Bent Over Two-Arm Long Bar Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3136,7 +3136,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_250",
                     ),
                     Exercise(
-                        "bent-over-two-dumbbell-row",
+                        catalogId("bent-over-two-dumbbell-row"),
                         "Bent Over Two-Dumbbell Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3146,7 +3146,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_251",
                     ),
                     Exercise(
-                        "bent-over-two-dumbbell-row-with-palms-in",
+                        catalogId("bent-over-two-dumbbell-row-with-palms-in"),
                         "Bent Over Two-Dumbbell Row With Palms In",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3156,7 +3156,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_252",
                     ),
                     Exercise(
-                        "bent-press",
+                        catalogId("bent-press"),
                         "Bent Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3166,7 +3166,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_253",
                     ),
                     Exercise(
-                        "board-press",
+                        catalogId("board-press"),
                         "Board Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3176,7 +3176,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_254",
                     ),
                     Exercise(
-                        "bodyweight-flyes",
+                        catalogId("bodyweight-flyes"),
                         "Bodyweight Flyes",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3186,7 +3186,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_255",
                     ),
                     Exercise(
-                        "bottoms-up-clean-from-the-hang-position",
+                        catalogId("bottoms-up-clean-from-the-hang-position"),
                         "Bottoms-Up Clean From The Hang Position",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3196,7 +3196,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_256",
                     ),
                     Exercise(
-                        "box-squat",
+                        catalogId("box-squat"),
                         "Box Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3206,7 +3206,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_257",
                     ),
                     Exercise(
-                        "box-squat-with-bands",
+                        catalogId("box-squat-with-bands"),
                         "Box Squat with Bands",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3216,7 +3216,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_258",
                     ),
                     Exercise(
-                        "bradford-rocky-presses",
+                        catalogId("bradford-rocky-presses"),
                         "Bradford/Rocky Presses",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3226,7 +3226,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_260",
                     ),
                     Exercise(
-                        "calf-raise-on-a-dumbbell",
+                        catalogId("calf-raise-on-a-dumbbell"),
                         "Calf Raise On A Dumbbell",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3236,7 +3236,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_261",
                     ),
                     Exercise(
-                        "car-drivers",
+                        catalogId("car-drivers"),
                         "Car Drivers",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3246,7 +3246,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_262",
                     ),
                     Exercise(
-                        "clean",
+                        catalogId("clean"),
                         "Clean",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3256,7 +3256,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_263",
                     ),
                     Exercise(
-                        "clean-deadlift",
+                        catalogId("clean-deadlift"),
                         "Clean Deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3266,7 +3266,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_264",
                     ),
                     Exercise(
-                        "clean-pull",
+                        catalogId("clean-pull"),
                         "Clean Pull",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3276,7 +3276,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_265",
                     ),
                     Exercise(
-                        "clean-shrug",
+                        catalogId("clean-shrug"),
                         "Clean Shrug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3286,7 +3286,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_266",
                     ),
                     Exercise(
-                        "clean-and-jerk",
+                        catalogId("clean-and-jerk"),
                         "Clean and Jerk",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3296,7 +3296,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_267",
                     ),
                     Exercise(
-                        "clean-and-press",
+                        catalogId("clean-and-press"),
                         "Clean and Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3306,7 +3306,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_268",
                     ),
                     Exercise(
-                        "clean-from-blocks",
+                        catalogId("clean-from-blocks"),
                         "Clean from Blocks",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3316,7 +3316,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_269",
                     ),
                     Exercise(
-                        "close-grip-barbell-bench-press",
+                        catalogId("close-grip-barbell-bench-press"),
                         "Close-Grip Barbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3326,7 +3326,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_270",
                     ),
                     Exercise(
-                        "close-grip-dumbbell-press",
+                        catalogId("close-grip-dumbbell-press"),
                         "Close-Grip Dumbbell Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3336,7 +3336,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_271",
                     ),
                     Exercise(
-                        "close-grip-ez-bar-curl-with-band",
+                        catalogId("close-grip-ez-bar-curl-with-band"),
                         "Close-Grip EZ-Bar Curl with Band",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3346,7 +3346,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_272",
                     ),
                     Exercise(
-                        "close-grip-ez-bar-press",
+                        catalogId("close-grip-ez-bar-press"),
                         "Close-Grip EZ-Bar Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3356,7 +3356,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_273",
                     ),
                     Exercise(
-                        "close-grip-ez-bar-curl",
+                        catalogId("close-grip-ez-bar-curl"),
                         "Close-Grip EZ Bar Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3366,7 +3366,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_274",
                     ),
                     Exercise(
-                        "close-grip-standing-barbell-curl",
+                        catalogId("close-grip-standing-barbell-curl"),
                         "Close-Grip Standing Barbell Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3376,7 +3376,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_275",
                     ),
                     Exercise(
-                        "concentration-curls",
+                        catalogId("concentration-curls"),
                         "Concentration Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3386,7 +3386,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_276",
                     ),
                     Exercise(
-                        "cross-body-hammer-curl",
+                        catalogId("cross-body-hammer-curl"),
                         "Cross Body Hammer Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3396,7 +3396,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_277",
                     ),
                     Exercise(
-                        "cuban-press",
+                        catalogId("cuban-press"),
                         "Cuban Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3406,7 +3406,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_278",
                     ),
                     Exercise(
-                        "deadlift-with-bands",
+                        catalogId("deadlift-with-bands"),
                         "Deadlift with Bands",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3416,7 +3416,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_279",
                     ),
                     Exercise(
-                        "decline-barbell-bench-press",
+                        catalogId("decline-barbell-bench-press"),
                         "Decline Barbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3426,7 +3426,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_281",
                     ),
                     Exercise(
-                        "decline-close-grip-bench-to-skull-crusher",
+                        catalogId("decline-close-grip-bench-to-skull-crusher"),
                         "Decline Close-Grip Bench To Skull Crusher",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3436,7 +3436,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_282",
                     ),
                     Exercise(
-                        "decline-dumbbell-bench-press",
+                        catalogId("decline-dumbbell-bench-press"),
                         "Decline Dumbbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3446,7 +3446,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_283",
                     ),
                     Exercise(
-                        "decline-dumbbell-flyes",
+                        catalogId("decline-dumbbell-flyes"),
                         "Decline Dumbbell Flyes",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3456,7 +3456,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_284",
                     ),
                     Exercise(
-                        "decline-dumbbell-triceps-extension",
+                        catalogId("decline-dumbbell-triceps-extension"),
                         "Decline Dumbbell Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3466,7 +3466,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_285",
                     ),
                     Exercise(
-                        "decline-ez-bar-triceps-extension",
+                        catalogId("decline-ez-bar-triceps-extension"),
                         "Decline EZ Bar Triceps Extension",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3476,7 +3476,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_286",
                     ),
                     Exercise(
-                        "deficit-deadlift",
+                        catalogId("deficit-deadlift"),
                         "Deficit Deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3486,7 +3486,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_287",
                     ),
                     Exercise(
-                        "double-kettlebell-jerk",
+                        catalogId("double-kettlebell-jerk"),
                         "Double Kettlebell Jerk",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3496,7 +3496,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_288",
                     ),
                     Exercise(
-                        "double-kettlebell-push-press",
+                        catalogId("double-kettlebell-push-press"),
                         "Double Kettlebell Push Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3506,7 +3506,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_289",
                     ),
                     Exercise(
-                        "double-kettlebell-snatch",
+                        catalogId("double-kettlebell-snatch"),
                         "Double Kettlebell Snatch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3516,7 +3516,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_290",
                     ),
                     Exercise(
-                        "double-kettlebell-windmill",
+                        catalogId("double-kettlebell-windmill"),
                         "Double Kettlebell Windmill",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3526,7 +3526,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_291",
                     ),
                     Exercise(
-                        "drag-curl",
+                        catalogId("drag-curl"),
                         "Drag Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3536,7 +3536,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_292",
                     ),
                     Exercise(
-                        "dumbbell-bench-press",
+                        catalogId("dumbbell-bench-press"),
                         "Dumbbell Bench Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3546,7 +3546,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_293",
                     ),
                     Exercise(
-                        "dumbbell-bench-press-with-neutral-grip",
+                        catalogId("dumbbell-bench-press-with-neutral-grip"),
                         "Dumbbell Bench Press with Neutral Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3556,7 +3556,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_294",
                     ),
                     Exercise(
-                        "dumbbell-bicep-curl",
+                        catalogId("dumbbell-bicep-curl"),
                         "Dumbbell Bicep Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3566,7 +3566,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_295",
                     ),
                     Exercise(
-                        "dumbbell-clean",
+                        catalogId("dumbbell-clean"),
                         "Dumbbell Clean",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3576,7 +3576,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_296",
                     ),
                     Exercise(
-                        "dumbbell-floor-press",
+                        catalogId("dumbbell-floor-press"),
                         "Dumbbell Floor Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3586,7 +3586,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_297",
                     ),
                     Exercise(
-                        "dumbbell-flyes",
+                        catalogId("dumbbell-flyes"),
                         "Dumbbell Flyes",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3596,7 +3596,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_298",
                     ),
                     Exercise(
-                        "dumbbell-incline-row",
+                        catalogId("dumbbell-incline-row"),
                         "Dumbbell Incline Row",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3606,7 +3606,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_299",
                     ),
                     Exercise(
-                        "dumbbell-incline-shoulder-raise",
+                        catalogId("dumbbell-incline-shoulder-raise"),
                         "Dumbbell Incline Shoulder Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3616,7 +3616,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_300",
                     ),
                     Exercise(
-                        "dumbbell-lying-pronation",
+                        catalogId("dumbbell-lying-pronation"),
                         "Dumbbell Lying Pronation",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3626,7 +3626,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_301",
                     ),
                     Exercise(
-                        "dumbbell-lying-rear-lateral-raise",
+                        catalogId("dumbbell-lying-rear-lateral-raise"),
                         "Dumbbell Lying Rear Lateral Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3636,7 +3636,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_302",
                     ),
                     Exercise(
-                        "dumbbell-lying-supination",
+                        catalogId("dumbbell-lying-supination"),
                         "Dumbbell Lying Supination",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3646,7 +3646,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_303",
                     ),
                     Exercise(
-                        "dumbbell-prone-incline-curl",
+                        catalogId("dumbbell-prone-incline-curl"),
                         "Dumbbell Prone Incline Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3656,7 +3656,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_304",
                     ),
                     Exercise(
-                        "dumbbell-raise",
+                        catalogId("dumbbell-raise"),
                         "Dumbbell Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3666,7 +3666,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_305",
                     ),
                     Exercise(
-                        "dumbbell-scaption",
+                        catalogId("dumbbell-scaption"),
                         "Dumbbell Scaption",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3676,7 +3676,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_306",
                     ),
                     Exercise(
-                        "dumbbell-seated-box-jump",
+                        catalogId("dumbbell-seated-box-jump"),
                         "Dumbbell Seated Box Jump",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3686,7 +3686,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_307",
                     ),
                     Exercise(
-                        "dumbbell-shoulder-press",
+                        catalogId("dumbbell-shoulder-press"),
                         "Dumbbell Shoulder Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3696,7 +3696,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_308",
                     ),
                     Exercise(
-                        "dumbbell-shrug",
+                        catalogId("dumbbell-shrug"),
                         "Dumbbell Shrug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3706,7 +3706,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_309",
                     ),
                     Exercise(
-                        "dumbbell-side-bend",
+                        catalogId("dumbbell-side-bend"),
                         "Dumbbell Side Bend",
                         ExerciseType.REPETITIONS,
                         true,
@@ -3716,7 +3716,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_310",
                     ),
                     Exercise(
-                        "dumbbell-squat",
+                        catalogId("dumbbell-squat"),
                         "Dumbbell Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3726,7 +3726,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_311",
                     ),
                     Exercise(
-                        "dumbbell-squat-to-a-bench",
+                        catalogId("dumbbell-squat-to-a-bench"),
                         "Dumbbell Squat To A Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3736,7 +3736,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_312",
                     ),
                     Exercise(
-                        "dumbbell-tricep-extension-pronated-grip",
+                        catalogId("dumbbell-tricep-extension-pronated-grip"),
                         "Dumbbell Tricep Extension -Pronated Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3746,7 +3746,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_313",
                     ),
                     Exercise(
-                        "ez-bar-curl",
+                        catalogId("ez-bar-curl"),
                         "EZ-Bar Curl",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3756,7 +3756,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_314",
                     ),
                     Exercise(
-                        "ez-bar-skullcrusher",
+                        catalogId("ez-bar-skullcrusher"),
                         "EZ-Bar Skullcrusher",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3766,7 +3766,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_315",
                     ),
                     Exercise(
-                        "external-rotation",
+                        catalogId("external-rotation"),
                         "External Rotation",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3776,7 +3776,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_316",
                     ),
                     Exercise(
-                        "finger-curls",
+                        catalogId("finger-curls"),
                         "Finger Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3786,7 +3786,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_317",
                     ),
                     Exercise(
-                        "flexor-incline-dumbbell-curls",
+                        catalogId("flexor-incline-dumbbell-curls"),
                         "Flexor Incline Dumbbell Curls",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3796,7 +3796,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_318",
                     ),
                     Exercise(
-                        "floor-press",
+                        catalogId("floor-press"),
                         "Floor Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3806,7 +3806,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_319",
                     ),
                     Exercise(
-                        "frankenstein-squat",
+                        catalogId("frankenstein-squat"),
                         "Frankenstein Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3816,7 +3816,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_321",
                     ),
                     Exercise(
-                        "front-barbell-squat",
+                        catalogId("front-barbell-squat"),
                         "Front Barbell Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3826,7 +3826,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_322",
                     ),
                     Exercise(
-                        "front-barbell-squat-to-a-bench",
+                        catalogId("front-barbell-squat-to-a-bench"),
                         "Front Barbell Squat To A Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3836,7 +3836,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_323",
                     ),
                     Exercise(
-                        "front-dumbbell-raise",
+                        catalogId("front-dumbbell-raise"),
                         "Front Dumbbell Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3846,7 +3846,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_324",
                     ),
                     Exercise(
-                        "front-incline-dumbbell-raise",
+                        catalogId("front-incline-dumbbell-raise"),
                         "Front Incline Dumbbell Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3856,7 +3856,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_325",
                     ),
                     Exercise(
-                        "front-raise-and-pullover",
+                        catalogId("front-raise-and-pullover"),
                         "Front Raise And Pullover",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3866,7 +3866,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_326",
                     ),
                     Exercise(
-                        "front-squat-clean-grip",
+                        catalogId("front-squat-clean-grip"),
                         "Front Squat (Clean Grip)",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3876,7 +3876,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_327",
                     ),
                     Exercise(
-                        "front-squats-with-two-kettlebells",
+                        catalogId("front-squats-with-two-kettlebells"),
                         "Front Squats With Two Kettlebells",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3886,7 +3886,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_328",
                     ),
                     Exercise(
-                        "3-4-sit-up",
+                        catalogId("3-4-sit-up"),
                         "3/4 Sit-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3896,7 +3896,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_329",
                     ),
                     Exercise(
-                        "air-bike",
+                        catalogId("air-bike"),
                         "Air Bike",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3906,7 +3906,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_330",
                     ),
                     Exercise(
-                        "bench-dips",
+                        catalogId("bench-dips"),
                         "Bench Dips",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3916,7 +3916,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_331",
                     ),
                     Exercise(
-                        "bench-jump",
+                        catalogId("bench-jump"),
                         "Bench Jump",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3926,7 +3926,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_332",
                     ),
                     Exercise(
-                        "bent-knee-hip-raise",
+                        catalogId("bent-knee-hip-raise"),
                         "Bent-Knee Hip Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3936,7 +3936,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_333",
                     ),
                     Exercise(
-                        "body-up",
+                        catalogId("body-up"),
                         "Body-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3946,7 +3946,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_334",
                     ),
                     Exercise(
-                        "body-tricep-press",
+                        catalogId("body-tricep-press"),
                         "Body Tricep Press",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3956,7 +3956,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_335",
                     ),
                     Exercise(
-                        "bodyweight-squat",
+                        catalogId("bodyweight-squat"),
                         "Bodyweight Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3966,7 +3966,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_336",
                     ),
                     Exercise(
-                        "bottoms-up",
+                        catalogId("bottoms-up"),
                         "Bottoms Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3976,7 +3976,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_337",
                     ),
                     Exercise(
-                        "butt-ups",
+                        catalogId("butt-ups"),
                         "Butt-Ups",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3986,7 +3986,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_338",
                     ),
                     Exercise(
-                        "butt-lift-bridge",
+                        catalogId("butt-lift-bridge"),
                         "Butt Lift (Bridge)",
                         ExerciseType.REPETITIONS,
                         false,
@@ -3996,7 +3996,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_339",
                     ),
                     Exercise(
-                        "chin-up",
+                        catalogId("chin-up"),
                         "Chin-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4006,7 +4006,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_340",
                     ),
                     Exercise(
-                        "clock-push-up",
+                        catalogId("clock-push-up"),
                         "Clock Push-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4016,7 +4016,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_341",
                     ),
                     Exercise(
-                        "close-grip-push-up-off-of-a-dumbbell",
+                        catalogId("close-grip-push-up-off-of-a-dumbbell"),
                         "Close-Grip Push-Up off of a Dumbbell",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4026,7 +4026,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_342",
                     ),
                     Exercise(
-                        "cocoons",
+                        catalogId("cocoons"),
                         "Cocoons",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4036,7 +4036,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_343",
                     ),
                     Exercise(
-                        "cross-body-crunch",
+                        catalogId("cross-body-crunch"),
                         "Cross-Body Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4046,7 +4046,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_344",
                     ),
                     Exercise(
-                        "crunch-hands-overhead",
+                        catalogId("crunch-hands-overhead"),
                         "Crunch - Hands Overhead",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4056,7 +4056,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_345",
                     ),
                     Exercise(
-                        "crunch-legs-on-exercise-ball",
+                        catalogId("crunch-legs-on-exercise-ball"),
                         "Crunch - Legs On Exercise Ball",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4066,7 +4066,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_346",
                     ),
                     Exercise(
-                        "crunches",
+                        catalogId("crunches"),
                         "Crunches",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4076,7 +4076,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_347",
                     ),
                     Exercise(
-                        "dead-bug",
+                        catalogId("dead-bug"),
                         "Dead Bug",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4086,7 +4086,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_348",
                     ),
                     Exercise(
-                        "decline-crunch",
+                        catalogId("decline-crunch"),
                         "Decline Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4096,7 +4096,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_349",
                     ),
                     Exercise(
-                        "decline-oblique-crunch",
+                        catalogId("decline-oblique-crunch"),
                         "Decline Oblique Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4106,7 +4106,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_350",
                     ),
                     Exercise(
-                        "decline-reverse-crunch",
+                        catalogId("decline-reverse-crunch"),
                         "Decline Reverse Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4116,7 +4116,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_351",
                     ),
                     Exercise(
-                        "dips-triceps-version",
+                        catalogId("dips-triceps-version"),
                         "Dips - Triceps Version",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4126,7 +4126,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_352",
                     ),
                     Exercise(
-                        "double-leg-butt-kick",
+                        catalogId("double-leg-butt-kick"),
                         "Double Leg Butt Kick",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4136,7 +4136,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_353",
                     ),
                     Exercise(
-                        "elbow-to-knee",
+                        catalogId("elbow-to-knee"),
                         "Elbow to Knee",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4146,7 +4146,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_354",
                     ),
                     Exercise(
-                        "fast-skipping",
+                        catalogId("fast-skipping"),
                         "Fast Skipping",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4156,7 +4156,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_355",
                     ),
                     Exercise(
-                        "flat-bench-leg-pull-in",
+                        catalogId("flat-bench-leg-pull-in"),
                         "Flat Bench Leg Pull-In",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4166,7 +4166,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_356",
                     ),
                     Exercise(
-                        "flat-bench-lying-leg-raise",
+                        catalogId("flat-bench-lying-leg-raise"),
                         "Flat Bench Lying Leg Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4176,7 +4176,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_357",
                     ),
                     Exercise(
-                        "flutter-kicks",
+                        catalogId("flutter-kicks"),
                         "Flutter Kicks",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4186,7 +4186,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_358",
                     ),
                     Exercise(
-                        "freehand-jump-squat",
+                        catalogId("freehand-jump-squat"),
                         "Freehand Jump Squat",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4196,7 +4196,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_359",
                     ),
                     Exercise(
-                        "frog-sit-ups",
+                        catalogId("frog-sit-ups"),
                         "Frog Sit-Ups",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4206,7 +4206,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_360",
                     ),
                     Exercise(
-                        "glute-kickback",
+                        catalogId("glute-kickback"),
                         "Glute Kickback",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4216,7 +4216,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_361",
                     ),
                     Exercise(
-                        "gorilla-chin-crunch",
+                        catalogId("gorilla-chin-crunch"),
                         "Gorilla Chin/Crunch",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4226,7 +4226,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_362",
                     ),
                     Exercise(
-                        "handstand-push-ups",
+                        catalogId("handstand-push-ups"),
                         "Handstand Push-Ups",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4236,7 +4236,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_363",
                     ),
                     Exercise(
-                        "hanging-leg-raise",
+                        catalogId("hanging-leg-raise"),
                         "Hanging Leg Raise",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4246,7 +4246,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_364",
                     ),
                     Exercise(
-                        "hanging-pike",
+                        catalogId("hanging-pike"),
                         "Hanging Pike",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4256,7 +4256,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_365",
                     ),
                     Exercise(
-                        "hyperextensions-with-no-hyperextension-bench",
+                        catalogId("hyperextensions-with-no-hyperextension-bench"),
                         "Hyperextensions With No Hyperextension Bench",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4266,7 +4266,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_366",
                     ),
                     Exercise(
-                        "incline-push-up",
+                        catalogId("incline-push-up"),
                         "Incline Push-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4276,7 +4276,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_367",
                     ),
                     Exercise(
-                        "incline-push-up-close-grip",
+                        catalogId("incline-push-up-close-grip"),
                         "Incline Push-Up Close-Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4286,7 +4286,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_368",
                     ),
                     Exercise(
-                        "incline-push-up-medium",
+                        catalogId("incline-push-up-medium"),
                         "Incline Push-Up Medium",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4296,7 +4296,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_369",
                     ),
                     Exercise(
-                        "incline-push-up-reverse-grip",
+                        catalogId("incline-push-up-reverse-grip"),
                         "Incline Push-Up Reverse Grip",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4306,7 +4306,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_370",
                     ),
                     Exercise(
-                        "incline-push-up-wide",
+                        catalogId("incline-push-up-wide"),
                         "Incline Push-Up Wide",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4316,7 +4316,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_371",
                     ),
                     Exercise(
-                        "jackknife-sit-up",
+                        catalogId("jackknife-sit-up"),
                         "Jackknife Sit-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4326,7 +4326,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_372",
                     ),
                     Exercise(
-                        "janda-sit-up",
+                        catalogId("janda-sit-up"),
                         "Janda Sit-Up",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4336,7 +4336,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_373",
                     ),
                     Exercise(
-                        "knee-tuck-jump",
+                        catalogId("knee-tuck-jump"),
                         "Knee Tuck Jump",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4346,7 +4346,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_374",
                     ),
                     Exercise(
-                        "lateral-bound",
+                        catalogId("lateral-bound"),
                         "Lateral Bound",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4356,7 +4356,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_375",
                     ),
                     Exercise(
-                        "leg-lift",
+                        catalogId("leg-lift"),
                         "Leg Lift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4366,7 +4366,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_376",
                     ),
                     Exercise(
-                        "leg-pull-in",
+                        catalogId("leg-pull-in"),
                         "Leg Pull-In",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4376,7 +4376,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_377",
                     ),
                     Exercise(
-                        "ab-roller",
+                        catalogId("ab-roller"),
                         "Ab Roller",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4386,7 +4386,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_378",
                     ),
                     Exercise(
-                        "atlas-stones",
+                        catalogId("atlas-stones"),
                         "Atlas Stones",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4396,7 +4396,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_380",
                     ),
                     Exercise(
-                        "axle-deadlift",
+                        catalogId("axle-deadlift"),
                         "Axle Deadlift",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4406,7 +4406,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_381",
                     ),
                     Exercise(
-                        "back-flyes-with-bands",
+                        catalogId("back-flyes-with-bands"),
                         "Back Flyes - With Bands",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4416,7 +4416,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_382",
                     ),
                     Exercise(
-                        "backward-drag",
+                        catalogId("backward-drag"),
                         "Backward Drag",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4426,7 +4426,7 @@ object ExerciseCatalog {
                         imageName = "exercise_db_383",
                     ),
                     Exercise(
-                        "backward-medicine-ball-throw",
+                        catalogId("backward-medicine-ball-throw"),
                         "Backward Medicine Ball Throw",
                         ExerciseType.REPETITIONS,
                         false,
@@ -4462,7 +4462,7 @@ object ExerciseCatalog {
             weighted: Boolean = true,
         ) =
             Exercise(
-                id,
+                catalogId(id),
                 name,
                 type,
                 asymmetric,
@@ -4607,102 +4607,106 @@ object ExerciseCatalog {
 
     internal val mergedLoadIds =
         setOf(
-            "pistol-squat",
-            "cossack-squat",
-            "push-up",
-            "close-grip-push-up",
-            "wide-grip-push-up",
-            "diamond-push-up",
-            "decline-push-up",
-            "pull-up",
-            "plank",
-            "wall-sit",
-            "dead-hang",
-            "glute-bridge-hold",
-            "split-squat-hold",
-            "calf-raise-hold",
-            "horse-stance",
-            "side-bridge",
-            "bodyweight-walking-lunge",
-            "3-4-sit-up",
-            "bench-dips",
-            "bent-knee-hip-raise",
-            "butt-lift-bridge",
-            "chin-up",
-            "cross-body-crunch",
-            "crunch-hands-overhead",
-            "crunch-legs-on-exercise-ball",
-            "crunches",
-            "decline-crunch",
-            "decline-oblique-crunch",
-            "decline-reverse-crunch",
-            "dips-triceps-version",
-            "flat-bench-leg-pull-in",
-            "flat-bench-lying-leg-raise",
-            "frog-sit-ups",
-            "glute-kickback",
-            "hanging-leg-raise",
-            "hyperextensions-with-no-hyperextension-bench",
-            "jackknife-sit-up",
-            "leg-lift",
-            "leg-pull-in",
-        )
+                "pistol-squat",
+                "cossack-squat",
+                "push-up",
+                "close-grip-push-up",
+                "wide-grip-push-up",
+                "diamond-push-up",
+                "decline-push-up",
+                "pull-up",
+                "plank",
+                "wall-sit",
+                "dead-hang",
+                "glute-bridge-hold",
+                "split-squat-hold",
+                "calf-raise-hold",
+                "horse-stance",
+                "side-bridge",
+                "bodyweight-walking-lunge",
+                "3-4-sit-up",
+                "bench-dips",
+                "bent-knee-hip-raise",
+                "butt-lift-bridge",
+                "chin-up",
+                "cross-body-crunch",
+                "crunch-hands-overhead",
+                "crunch-legs-on-exercise-ball",
+                "crunches",
+                "decline-crunch",
+                "decline-oblique-crunch",
+                "decline-reverse-crunch",
+                "dips-triceps-version",
+                "flat-bench-leg-pull-in",
+                "flat-bench-lying-leg-raise",
+                "frog-sit-ups",
+                "glute-kickback",
+                "hanging-leg-raise",
+                "hyperextensions-with-no-hyperextension-bench",
+                "jackknife-sit-up",
+                "leg-lift",
+                "leg-pull-in",
+            )
+            .mapTo(mutableSetOf(), ::catalogId)
 
     internal val bodyweightLoadIds =
         mergedLoadIds +
-            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise") +
+            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise")
+                .map(::catalogId) +
             bodyweightHipExercises().filter { it.weighted }.map { it.id }
 
     private val weightedVariantImageNames =
         mapOf(
-            "pistol-squat" to "exercise_weighted_pistol_squat",
-            "cossack-squat" to "exercise_weighted_cossack_squat",
-        )
+                "pistol-squat" to "exercise_weighted_pistol_squat",
+                "cossack-squat" to "exercise_weighted_cossack_squat",
+            )
+            .mapKeys { catalogId(it.key) }
 
     private val bodyweightRepetitionIds =
         setOf(
-            "knee-push-up",
-            "wall-push-up",
-            "pike-push-up",
-            "archer-push-up",
-            "one-arm-push-up",
-            "clap-push-up",
-            "spiderman-push-up",
-            "band-shoulder-external-rotation",
-            "band-shoulder-internal-rotation",
-            "band-shoulder-external-rotation-90",
-            "band-shoulder-internal-rotation-90",
-            "alternate-heel-touchers",
-            "alternate-leg-diagonal-bound",
-            "air-bike",
-            "bench-jump",
-            "body-up",
-            "body-tricep-press",
-            "bodyweight-squat",
-            "bottoms-up",
-            "butt-ups",
-            "clock-push-up",
-            "close-grip-push-up-off-of-a-dumbbell",
-            "cocoons",
-            "dead-bug",
-            "double-leg-butt-kick",
-            "elbow-to-knee",
-            "fast-skipping",
-            "flutter-kicks",
-            "freehand-jump-squat",
-            "gorilla-chin-crunch",
-            "handstand-push-ups",
-            "hanging-pike",
-            "incline-push-up",
-            "incline-push-up-close-grip",
-            "incline-push-up-medium",
-            "incline-push-up-reverse-grip",
-            "incline-push-up-wide",
-            "janda-sit-up",
-            "knee-tuck-jump",
-            "lateral-bound",
-            "ab-roller",
-            "back-flyes-with-bands",
-            "bodyweight-flyes",
-        )
+                "knee-push-up",
+                "wall-push-up",
+                "pike-push-up",
+                "archer-push-up",
+                "one-arm-push-up",
+                "clap-push-up",
+                "spiderman-push-up",
+                "band-shoulder-external-rotation",
+                "band-shoulder-internal-rotation",
+                "band-shoulder-external-rotation-90",
+                "band-shoulder-internal-rotation-90",
+                "alternate-heel-touchers",
+                "alternate-leg-diagonal-bound",
+                "air-bike",
+                "bench-jump",
+                "body-up",
+                "body-tricep-press",
+                "bodyweight-squat",
+                "bottoms-up",
+                "butt-ups",
+                "clock-push-up",
+                "close-grip-push-up-off-of-a-dumbbell",
+                "cocoons",
+                "dead-bug",
+                "double-leg-butt-kick",
+                "elbow-to-knee",
+                "fast-skipping",
+                "flutter-kicks",
+                "freehand-jump-squat",
+                "gorilla-chin-crunch",
+                "handstand-push-ups",
+                "hanging-pike",
+                "incline-push-up",
+                "incline-push-up-close-grip",
+                "incline-push-up-medium",
+                "incline-push-up-reverse-grip",
+                "incline-push-up-wide",
+                "janda-sit-up",
+                "knee-tuck-jump",
+                "lateral-bound",
+                "ab-roller",
+                "back-flyes-with-bands",
+                "bodyweight-flyes",
+            )
+            .mapTo(mutableSetOf(), ::catalogId)
 }

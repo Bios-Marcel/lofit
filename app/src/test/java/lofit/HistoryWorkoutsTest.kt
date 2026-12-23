@@ -8,7 +8,7 @@ class HistoryWorkoutsTest {
     fun historyStartsAndDerivedRoutinesUseLatestSetsForEachTag() {
         fun bench(tag: String?, vararg weights: Double) =
             WorkoutExercise(
-                exerciseId = "bench",
+                exerciseId = catalogId("bench"),
                 tag = tag,
                 sets =
                     weights.map { LoggedSet(type = SetType.NORMAL, weightKg = it) }.toMutableList(),
@@ -51,7 +51,7 @@ class HistoryWorkoutsTest {
 
     @Test
     fun timedHistoryKeepsLinkedGoalsAndFallsBackToTheLoggedTime() {
-        val plank = DefaultData.exercises().first { it.id == "plank" }
+        val plank = DefaultData.exercises().first { it.id == catalogId("plank") }
         val goal = PlannedSet(holdSeconds = 45, actualHoldSeconds = 36)
         val linked = loggedSetFrom(goal, plank)
         val legacy = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 30)
@@ -94,8 +94,8 @@ class HistoryWorkoutsTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
-                            sourceRoutineExerciseId = "routine-row",
+                            exerciseId = catalogId("bench-press"),
+                            sourceRoutineExerciseId = catalogId("routine-row"),
                             restSecondsOverride = 45,
                             note = "Keep elbows tucked",
                             manualMeasurement = true,
@@ -147,7 +147,7 @@ class HistoryWorkoutsTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             plannedSets = mutableListOf(warmup, working, PlannedSet()),
                             sets =
                                 mutableListOf(
@@ -167,18 +167,18 @@ class HistoryWorkoutsTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             previousNote = "Brace core",
                             plannedSets = mutableListOf(timed),
                         ),
-                        WorkoutExercise(exerciseId = "bench-press"),
+                        WorkoutExercise(exerciseId = catalogId("bench-press")),
                     ),
             )
 
         val fresh = history.freshWorkout()
 
         assertEquals(
-            listOf("bench-press", "plank", "bench-press"),
+            listOf(catalogId("bench-press"), catalogId("plank"), catalogId("bench-press")),
             fresh.exercises.map { it.exerciseId },
         )
         val bench = fresh.exercises.first()

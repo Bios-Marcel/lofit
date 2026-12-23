@@ -52,7 +52,7 @@ class WorkoutRecordFeedbackTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(type = SetType.NORMAL, weightKg = 80.0, reps = 5)
@@ -68,7 +68,7 @@ class WorkoutRecordFeedbackTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 plannedSets =
                                     mutableListOf(
                                         PlannedSet(weightKg = 70.0, reps = 8),

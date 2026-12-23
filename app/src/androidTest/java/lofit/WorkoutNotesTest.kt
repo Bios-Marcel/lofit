@@ -46,7 +46,7 @@ class WorkoutNotesTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8)

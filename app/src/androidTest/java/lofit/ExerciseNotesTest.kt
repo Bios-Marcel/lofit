@@ -39,7 +39,7 @@ class ExerciseNotesTest {
                     exercises =
                         mutableListOf(
                             RoutineExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 plannedSets = mutableListOf(PlannedSet(weightKg = 60.0)),
                             )
                         ),
@@ -158,7 +158,7 @@ class ExerciseNotesTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 note = "Pause at bottom",
                                 sets =
                                     mutableListOf(
@@ -224,7 +224,7 @@ class ExerciseNotesTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 previousNote = "Old cue",
                                 plannedSets = mutableListOf(PlannedSet(weightKg = 60.0)),
                             )
@@ -261,7 +261,7 @@ class ExerciseNotesTest {
             data.activeWorkout = data.workoutFromRoutine(data.routines.single())
             data.history.add(
                 data.activeWorkout!!.copy(
-                    id = "past",
+                    id = newId(),
                     intervals = mutableListOf(WorkoutInterval(100, 200)),
                 )
             )

@@ -30,7 +30,7 @@ internal fun Activity.showHeartRateData(
     }
     val localSamples = sensorSamples ?: demoHeartRateSamples(workout)?.workoutReadings()
     val canRead =
-        !workout.id.startsWith("demo-") &&
+        workout.demoLabel?.startsWith("demo-") != true &&
             data.bodyMetricsEnabled == true &&
             reader.canReadHeartRate
     val initial =

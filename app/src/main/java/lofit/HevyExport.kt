@@ -4,6 +4,7 @@ import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,10 +36,19 @@ class HevySettings(context: Context, preferenceName: String = "hevy-export") {
         get() = preferences.getString("api-key", "").orEmpty()
         set(value) = preferences.edit().putString("api-key", value.trim()).apply()
 
-    fun remoteWorkoutId(workoutId: String) = preferences.getString("workout-$workoutId", null)
+    // Local row numbers can overlap across restored databases.
+    private fun key(workout: WorkoutSession) = "workout-${workout.id}-${workout.startedAt}"
 
-    fun markExported(workoutId: String, remoteId: String) =
-        preferences.edit().putString("workout-$workoutId", remoteId).apply()
+    fun remoteWorkoutId(workout: WorkoutSession) = preferences.getString(key(workout), null)
+
+    fun markExported(workout: WorkoutSession, remoteId: String) =
+        preferences.edit().putString(key(workout), remoteId).apply()
+
+    // LEGACY: Keep existing remote links when local UUIDs are replaced.
+    internal fun migrateExport(old: String, local: Long, startedAt: Long) {
+        val remote = preferences.getString("workout-$old", null) ?: return
+        preferences.edit().putString("workout-$local-$startedAt", remote).apply()
+    }
 
     fun clear() = preferences.edit().clear().apply()
 }
@@ -113,7 +123,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
         val key = settings.apiKey.takeIf { it.isNotBlank() }
         val bearer = settings.accessToken.takeIf { it.isNotBlank() }
         check(key != null || bearer != null) { "Set a Hevy bearer token or API key in Settings" }
-        val remoteId = settings.remoteWorkoutId(workout.id)
+        val remoteId = settings.remoteWorkoutId(workout)
         if (key == null && remoteId != null) return "Already exported to Hevy"
         val templates = loadBundledTemplates()
         var accountTemplatesLoaded = false
@@ -157,13 +167,15 @@ class HevyExport(private val context: Context, private val settings: HevySetting
                 }
             }
         if (key == null) {
+            // The private Hevy API uses a client-supplied UUID.
+            val externalId = UUID.randomUUID().toString()
             val body =
                 JSONObject().apply {
                     put("share_to_strava", false)
                     put(
                         "workout",
                         JSONObject().apply {
-                            put("workout_id", workout.id)
+                            put("workout_id", externalId)
                             put("title", workout.name)
                             put("description", "")
                             put("start_time", workout.startedAt / 1000)
@@ -187,7 +199,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
                     )
                 }
             request("POST", "/v2/workout", body, bearer = bearer).requireSuccess()
-            settings.markExported(workout.id, workout.id)
+            settings.markExported(workout, externalId)
             return "Exported to Hevy"
         }
         val body =
@@ -215,7 +227,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
                 result.optJSONArray("workout")?.optJSONObject(0)
                     ?: result.optJSONObject("workout")
                     ?: result
-            settings.markExported(workout.id, created.getString("id"))
+            settings.markExported(workout, created.getString("id"))
         }
         return if (remoteId == null) "Exported to Hevy" else "Updated on Hevy"
     }

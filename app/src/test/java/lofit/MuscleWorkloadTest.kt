@@ -6,7 +6,7 @@ import org.junit.Test
 class MuscleWorkloadTest {
     private fun exercise(primary: String = "Chest", secondary: String = "Triceps") =
         Exercise(
-            id = "test",
+            id = catalogId("test"),
             name = "Test",
             type = ExerciseType.REPETITIONS,
             asymmetric = false,
@@ -169,7 +169,7 @@ class MuscleWorkloadTest {
 
     @Test
     fun cossackCreditsBothPrimariesAndCountsLegsOnce() {
-        val cossack = DefaultData.exercises().single { it.id == "cossack-squat" }
+        val cossack = DefaultData.exercises().single { it.id == catalogId("cossack-squat") }
         val workload = MuscleWorkload(listOf(cossack to 4.0))
         assertEquals(setOf("Quadriceps", "Adductors"), MuscleTargets(cossack).primary)
         assertEquals(
@@ -187,7 +187,8 @@ class MuscleWorkloadTest {
     fun catalogUsesSharedCreditOnlyForTheReviewedBenchVariation() {
         val catalog = DefaultData.exercises().associateBy { it.id }
         fun credit(id: String, muscle: String) =
-            MuscleWorkload(listOf(catalog.getValue(id) to 8.0)).saturationFor(setOf(muscle))
+            MuscleWorkload(listOf(catalog.getValue(catalogId(id)) to 8.0))
+                .saturationFor(setOf(muscle))
 
         for (id in listOf("bench-press", "barbell-bench-press-medium-grip")) {
             assertEquals(1f, credit(id, "Chest"), 0f)

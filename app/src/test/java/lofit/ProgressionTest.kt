@@ -6,7 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProgressionTest {
-    private val exercise = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+    private val exercise =
+        Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
     private val data =
         AppData(
             exercises = mutableListOf(exercise),
@@ -329,7 +330,7 @@ class ProgressionTest {
                     mapOf(
                         ProgressionKey(exercise.id, null) to
                             ProgressionOverride(ProgressionKind.REPS, ProgressionRule(3), 1),
-                        ProgressionKey("other", "A") to
+                        ProgressionKey(catalogId("other"), "A") to
                             ProgressionOverride(ProgressionKind.REPS, ProgressionRule(5), 1),
                     )
             )

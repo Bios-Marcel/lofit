@@ -17,18 +17,21 @@ class WorkoutSessionTest {
                 name = "Notes",
                 exercises =
                     mutableListOf(
-                        WorkoutExercise(exerciseId = "bench", previousNote = "Keep elbows tucked"),
                         WorkoutExercise(
-                            exerciseId = "squat",
+                            exerciseId = catalogId("bench"),
+                            previousNote = "Keep elbows tucked",
+                        ),
+                        WorkoutExercise(
+                            exerciseId = catalogId("squat"),
                             previousNote = "Old cue",
                             note = "New cue",
                         ),
                         WorkoutExercise(
-                            exerciseId = "row",
+                            exerciseId = catalogId("row"),
                             previousNote = "Slow descent",
                             note = " \n",
                         ),
-                        WorkoutExercise(exerciseId = "plank"),
+                        WorkoutExercise(exerciseId = catalogId("plank")),
                     ),
             )
         workout.finish()
@@ -71,16 +74,19 @@ class WorkoutSessionTest {
                 name = "Test",
                 exercises =
                     mutableListOf(
-                        WorkoutExercise(exerciseId = "squat"),
-                        WorkoutExercise(exerciseId = "press"),
-                        WorkoutExercise(exerciseId = "row"),
+                        WorkoutExercise(exerciseId = catalogId("squat")),
+                        WorkoutExercise(exerciseId = catalogId("press")),
+                        WorkoutExercise(exerciseId = catalogId("row")),
                     ),
             )
 
         workout.moveExercise(2, 0)
         workout.moveExercise(0, -1)
 
-        assertEquals(listOf("row", "squat", "press"), workout.exercises.map { it.exerciseId })
+        assertEquals(
+            listOf(catalogId("row"), catalogId("squat"), catalogId("press")),
+            workout.exercises.map { it.exerciseId },
+        )
     }
 
     @Test
@@ -96,7 +102,7 @@ class WorkoutSessionTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             restSecondsOverride = 75,
                             plannedSets = mutableListOf(firstPlannedSet, secondPlannedSet),
                             sets =
@@ -117,7 +123,7 @@ class WorkoutSessionTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             restSecondsOverride = 30,
                             plannedSets = mutableListOf(unloggedPlankSet),
                         ),
@@ -128,7 +134,10 @@ class WorkoutSessionTest {
 
         assertEquals("Push day", routine.name)
         assertEquals(120, routine.defaultRestSeconds)
-        assertEquals(listOf("bench-press", "plank"), routine.exercises.map { it.exerciseId })
+        assertEquals(
+            listOf(catalogId("bench-press"), catalogId("plank")),
+            routine.exercises.map { it.exerciseId },
+        )
         val bench = routine.exercises[0]
         assertEquals(75, bench.restSecondsOverride)
         assertEquals(listOf(62.5, 72.5), bench.plannedSets.map { it.weightKg })
@@ -157,7 +166,7 @@ class WorkoutSessionTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8)
@@ -231,15 +240,15 @@ class WorkoutSessionTest {
 
     @Test
     fun finishingWorkout_usesFirstLogAndLatestLogEvenIfTheirSetsWereRemoved() {
-        val item = WorkoutExercise(exerciseId = "bench")
+        val item = WorkoutExercise(exerciseId = catalogId("bench"))
         val workout =
             WorkoutSession(name = "Bench", startedAt = 100_000, exercises = mutableListOf(item))
         val set = LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8, completedAt = 400_000)
 
         workout.addLoggedSet(item, set)
         item.sets.clear()
-        workout.addLoggedSet(item, set.copy(id = "second", completedAt = 500_000))
-        workout.addLoggedSet(item, set.copy(id = "third", completedAt = 600_000))
+        workout.addLoggedSet(item, set.copy(id = catalogId("second"), completedAt = 500_000))
+        workout.addLoggedSet(item, set.copy(id = catalogId("third"), completedAt = 600_000))
         item.sets.removeAt(item.sets.lastIndex)
         workout.finish(900_000)
 
@@ -252,7 +261,7 @@ class WorkoutSessionTest {
     @Test
     fun finishingWorkout_usesFirstTimedSetDurationWithinOriginalStart() {
         fun finishedInterval(seconds: Int): WorkoutInterval {
-            val item = WorkoutExercise(exerciseId = "plank")
+            val item = WorkoutExercise(exerciseId = catalogId("plank"))
             val workout =
                 WorkoutSession(name = "Plank", startedAt = 100_000, exercises = mutableListOf(item))
             val first =
@@ -265,7 +274,7 @@ class WorkoutSessionTest {
             workout.addLoggedSet(item, first)
             workout.addLoggedSet(
                 item,
-                first.copy(id = "second", holdSeconds = 15, completedAt = 800_000),
+                first.copy(id = catalogId("second"), holdSeconds = 15, completedAt = 800_000),
             )
             workout.finish(900_000)
             return workout.intervals.single()
@@ -279,7 +288,7 @@ class WorkoutSessionTest {
     @Test
     fun finishingContinuedWorkout_trimsEachEndAndDropsAContinuationWithNoNewSets() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val item = WorkoutExercise(exerciseId = "bench")
+        val item = WorkoutExercise(exerciseId = catalogId("bench"))
         val workout =
             WorkoutSession(name = "Bench", startedAt = start, exercises = mutableListOf(item))
         val set =
@@ -295,7 +304,10 @@ class WorkoutSessionTest {
 
         val data = AppData(history = mutableListOf(workout))
         val resumed = data.resumeWorkout(workout.id, start + 200_000)!!
-        resumed.addLoggedSet(item, set.copy(id = "second", completedAt = start + 250_000))
+        resumed.addLoggedSet(
+            item,
+            set.copy(id = catalogId("second"), completedAt = start + 250_000),
+        )
         resumed.finish(start + 300_000)
         assertEquals(
             listOf(
@@ -375,7 +387,7 @@ class WorkoutSessionTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench",
+                            exerciseId = catalogId("bench"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.WARMUP, weightKg = 20.0, reps = 10),
@@ -383,7 +395,7 @@ class WorkoutSessionTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "plank",
+                            exerciseId = catalogId("plank"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(
@@ -403,8 +415,9 @@ class WorkoutSessionTest {
 
     @Test
     fun bothSidesCountTwiceInWorkoutAndVolumeRecords() {
-        val row = Exercise("row", "Row", ExerciseType.REPETITIONS, true, "Back", "")
-        val press = Exercise("press", "Press", ExerciseType.REPETITIONS, false, "Chest", "")
+        val row = Exercise(catalogId("row"), "Row", ExerciseType.REPETITIONS, true, "Back", "")
+        val press =
+            Exercise(catalogId("press"), "Press", ExerciseType.REPETITIONS, false, "Chest", "")
         val both =
             LoggedSet(
                 type = SetType.NORMAL,
@@ -414,9 +427,19 @@ class WorkoutSessionTest {
                 completedAt = 1_000_000,
             )
         val left =
-            both.copy(id = "left", weightKg = 15.0, side = Side.LEFT, completedAt = 2_000_000)
+            both.copy(
+                id = catalogId("left"),
+                weightKg = 15.0,
+                side = Side.LEFT,
+                completedAt = 2_000_000,
+            )
         val right =
-            both.copy(id = "right", weightKg = 5.0, side = Side.RIGHT, completedAt = 3_000_000)
+            both.copy(
+                id = catalogId("right"),
+                weightKg = 5.0,
+                side = Side.RIGHT,
+                completedAt = 3_000_000,
+            )
         val first =
             WorkoutSession(
                 name = "Both sides",
@@ -428,7 +451,8 @@ class WorkoutSessionTest {
                         ),
                         WorkoutExercise(
                             exerciseId = press.id,
-                            sets = mutableListOf(both.copy(id = "press", side = Side.BOTH)),
+                            sets =
+                                mutableListOf(both.copy(id = catalogId("press"), side = Side.BOTH)),
                         ),
                     ),
             )
@@ -447,7 +471,8 @@ class WorkoutSessionTest {
             0.0,
         )
 
-        val next = left.copy(id = "next", weightKg = 5.0, reps = 50, completedAt = 100_000_000)
+        val next =
+            left.copy(id = catalogId("next"), weightKg = 5.0, reps = 50, completedAt = 100_000_000)
         val second =
             WorkoutSession(
                 name = "Left side",
@@ -488,81 +513,94 @@ class WorkoutSessionTest {
                 .map { it.id }
                 .containsAll(
                     listOf(
-                        "push-up",
-                        "close-grip-push-up",
-                        "incline-dumbbell-bench-press",
-                        "cable-tricep-extension",
-                        "wide-grip-push-up",
-                        "diamond-push-up",
-                        "knee-push-up",
-                        "decline-push-up",
-                        "wall-push-up",
-                        "pike-push-up",
-                        "archer-push-up",
-                        "one-arm-push-up",
-                        "clap-push-up",
-                        "spiderman-push-up",
-                        "leg-raise",
-                        "seated-leg-raise",
-                        "alternating-seated-leg-raise",
-                        "single-leg-calf-raise",
-                    )
+                            "push-up",
+                            "close-grip-push-up",
+                            "incline-dumbbell-bench-press",
+                            "cable-tricep-extension",
+                            "wide-grip-push-up",
+                            "diamond-push-up",
+                            "knee-push-up",
+                            "decline-push-up",
+                            "wall-push-up",
+                            "pike-push-up",
+                            "archer-push-up",
+                            "one-arm-push-up",
+                            "clap-push-up",
+                            "spiderman-push-up",
+                            "leg-raise",
+                            "seated-leg-raise",
+                            "alternating-seated-leg-raise",
+                            "single-leg-calf-raise",
+                        )
+                        .map(::catalogId)
                 )
         )
         assert(exercises.any { it.type == ExerciseType.REPETITIONS })
         assertEquals(exercises.size, exercises.map { it.id }.toSet().size)
-        assertTrue(exercises.none { "fedb-" in it.id })
-        assertTrue(exercises.single { it.id == "push-up" }.weighted)
-        assertTrue(exercises.single { it.id == "bench-press" }.weighted)
-        assertTrue(exercises.single { it.id == "incline-dumbbell-bench-press" }.weighted)
-        assertTrue(exercises.single { it.id == "cable-tricep-extension" }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("push-up") }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("bench-press") }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("incline-dumbbell-bench-press") }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("cable-tricep-extension") }.weighted)
         listOf("dumbbell-y-raise", "incline-dumbbell-y-raise").forEach { id ->
-            val yRaise = exercises.single { it.id == id }
+            val yRaise = exercises.single { it.id == catalogId(id) }
             assertEquals(ExerciseType.REPETITIONS, yRaise.type)
             assertTrue(yRaise.weighted)
             assertFalse(yRaise.asymmetric)
         }
-        assertTrue(exercises.single { it.id == "plank" }.weighted)
-        assertTrue(exercises.single { it.id == "farmer-carry" }.weighted)
-        assertFalse(exercises.single { it.id == "bodyweight-flyes" }.weighted)
-        assertFalse(exercises.single { it.id == "bodyweight-squat" }.weighted)
-        assertTrue(exercises.none { it.id == "weighted-bodyweight-squat" })
-        assertTrue(exercises.single { it.id == "dumbbell-bulgarian-split-squat" }.asymmetric)
-        assertTrue(exercises.none { it.id.startsWith("weighted-") })
+        assertTrue(exercises.single { it.id == catalogId("plank") }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("farmer-carry") }.weighted)
+        assertFalse(exercises.single { it.id == catalogId("bodyweight-flyes") }.weighted)
+        assertFalse(exercises.single { it.id == catalogId("bodyweight-squat") }.weighted)
+        assertTrue(exercises.none { it.id == catalogId("weighted-bodyweight-squat") })
+        assertTrue(
+            exercises.single { it.id == catalogId("dumbbell-bulgarian-split-squat") }.asymmetric
+        )
+        assertTrue(exercises.all { it.id < 0L })
         ExerciseCatalog.bodyweightLoadIds.forEach { id ->
             assertTrue(exercises.single { it.id == id }.weighted)
         }
-        assertTrue(exercises.single { it.id == "single-leg-calf-raise" }.asymmetric)
-        assertTrue(exercises.single { it.id == "alternating-seated-leg-raise" }.asymmetric)
+        assertTrue(exercises.single { it.id == catalogId("single-leg-calf-raise") }.asymmetric)
+        assertTrue(
+            exercises.single { it.id == catalogId("alternating-seated-leg-raise") }.asymmetric
+        )
         assertEquals(
             "exercise_weighted_pistol_squat",
-            exercises.single { it.id == "pistol-squat" }.imageName,
+            exercises.single { it.id == catalogId("pistol-squat") }.imageName,
         )
         assertEquals(
             "exercise_weighted_cossack_squat",
-            exercises.single { it.id == "cossack-squat" }.imageName,
+            exercises.single { it.id == catalogId("cossack-squat") }.imageName,
         )
-        assertTrue(exercises.single { it.id == "pistol-squat" }.asymmetric)
-        assertTrue(exercises.single { it.id == "cossack-squat" }.asymmetric)
-        assertTrue(exercises.single { it.id == "back-extension" }.weighted)
-        assertTrue(exercises.single { it.id == "back-extension-hold" }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("pistol-squat") }.asymmetric)
+        assertTrue(exercises.single { it.id == catalogId("cossack-squat") }.asymmetric)
+        assertTrue(exercises.single { it.id == catalogId("back-extension") }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("back-extension-hold") }.weighted)
         assertEquals(
             ExerciseType.TIMED,
-            exercises.single { it.id == "back-extension-hold" }.type,
+            exercises.single { it.id == catalogId("back-extension-hold") }.type,
         )
-        assertTrue(exercises.single { it.id == "jefferson-curl" }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("jefferson-curl") }.weighted)
         assert(exercises.all { it.primaryMuscle.isNotBlank() })
         assert(exercises.all { it.imageResource != null || it.imageName != null })
-        assertTrue(exercises.single { it.id == "pull-up" }.weighted)
+        assertTrue(exercises.single { it.id == catalogId("pull-up") }.weighted)
         assertTrue(
-            exercises.none { it.id in setOf("machine-assisted-pull-up", "band-assisted-pull-up") }
+            exercises.none {
+                it.id in setOf("machine-assisted-pull-up", "band-assisted-pull-up").map(::catalogId)
+            }
         )
     }
 
     @Test
     fun workoutExercise_pauseBehaviour() {
         val movement =
-            Exercise("split", "Split squat", ExerciseType.REPETITIONS, true, "Quads", "Glutes")
+            Exercise(
+                catalogId("split"),
+                "Split squat",
+                ExerciseType.REPETITIONS,
+                true,
+                "Quads",
+                "Glutes",
+            )
         val item = WorkoutExercise(exerciseId = movement.id, pauseEverySecondSet = true)
         repeat(4) { index ->
             item.sets.add(LoggedSet(type = SetType.NORMAL, weightKg = 10.0))
@@ -584,7 +622,14 @@ class WorkoutSessionTest {
     @Test
     fun settingSurvivesRoutineStartHistoryAndRoutineUpdates() {
         val movement =
-            Exercise("split", "Split squat", ExerciseType.REPETITIONS, true, "Quads", "Glutes")
+            Exercise(
+                catalogId("split"),
+                "Split squat",
+                ExerciseType.REPETITIONS,
+                true,
+                "Quads",
+                "Glutes",
+            )
         val routine =
             Routine(
                 name = "Legs",
@@ -619,7 +664,7 @@ class WorkoutSessionTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench",
+                            exerciseId = catalogId("bench"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 40.0, reps = 10)
@@ -635,7 +680,7 @@ class WorkoutSessionTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench",
+                            exerciseId = catalogId("bench"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(
@@ -655,7 +700,8 @@ class WorkoutSessionTest {
                     ),
             )
 
-        val sets = AppData(history = mutableListOf(newer, older)).lastKnownSets("bench")!!
+        val sets =
+            AppData(history = mutableListOf(newer, older)).lastKnownSets(catalogId("bench"))!!
 
         assertEquals(2, sets.size)
         assertEquals(listOf(SetType.WARMUP, SetType.FAILURE), sets.map { it.type })
@@ -676,7 +722,7 @@ class WorkoutSessionTest {
                             exercises =
                                 mutableListOf(
                                     WorkoutExercise(
-                                        exerciseId = "plank",
+                                        exerciseId = catalogId("plank"),
                                         sets =
                                             mutableListOf(
                                                 LoggedSet(
@@ -691,12 +737,13 @@ class WorkoutSessionTest {
                         WorkoutSession(
                             name = "No plank sets",
                             startedAt = 200,
-                            exercises = mutableListOf(WorkoutExercise(exerciseId = "plank")),
+                            exercises =
+                                mutableListOf(WorkoutExercise(exerciseId = catalogId("plank"))),
                         ),
                     )
             )
 
-        val sets = data.lastKnownSets("plank")!!
+        val sets = data.lastKnownSets(catalogId("plank"))!!
 
         assertEquals(1, sets.size)
         assertEquals(5.0, sets.single().weightKg, 0.001)
@@ -705,7 +752,8 @@ class WorkoutSessionTest {
 
     @Test
     fun exerciseRecords_resumedWorkoutAppendsImprovementsWithoutChangingPastSnapshots() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
         val set = LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 5)
         val workout =
             WorkoutSession(
@@ -739,7 +787,8 @@ class WorkoutSessionTest {
 
     @Test
     fun exerciseRecords_createEntriesOnlyForEligibleSets() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
         val data = AppData(exercises = mutableListOf(bench))
         val workout =
             WorkoutSession(
@@ -755,7 +804,7 @@ class WorkoutSessionTest {
                                 ),
                         ),
                         WorkoutExercise(
-                            exerciseId = "missing",
+                            exerciseId = catalogId("missing"),
                             sets =
                                 mutableListOf(
                                     LoggedSet(type = SetType.NORMAL, weightKg = 100.0, reps = 10)
@@ -772,11 +821,13 @@ class WorkoutSessionTest {
 
     @Test
     fun exerciseRecords_appendProgressionAndKeepSnapshotsIndependentOfHistory() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
-        val unused = Exercise("unused", "Unused", ExerciseType.REPETITIONS, false, "Chest", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val unused =
+            Exercise(catalogId("unused"), "Unused", ExerciseType.REPETITIONS, false, "Chest", "")
         val first =
             LoggedSet(
-                id = "first",
+                id = catalogId("first"),
                 type = SetType.NORMAL,
                 weightKg = 60.0,
                 reps = 5,
@@ -784,7 +835,7 @@ class WorkoutSessionTest {
             )
         val weight =
             LoggedSet(
-                id = "weight",
+                id = catalogId("weight"),
                 type = SetType.NORMAL,
                 weightKg = 80.0,
                 reps = 2,
@@ -792,7 +843,7 @@ class WorkoutSessionTest {
             )
         val volume =
             LoggedSet(
-                id = "volume",
+                id = catalogId("volume"),
                 type = SetType.NORMAL,
                 weightKg = 50.0,
                 reps = 10,
@@ -800,7 +851,7 @@ class WorkoutSessionTest {
             )
         val lower =
             LoggedSet(
-                id = "lower",
+                id = catalogId("lower"),
                 type = SetType.NORMAL,
                 weightKg = 40.0,
                 reps = 3,
@@ -877,10 +928,11 @@ class WorkoutSessionTest {
 
     @Test
     fun exerciseRecords_trackHoldsAndBodyweightRepsWithoutVolume() {
-        val plank = Exercise("plank-test", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val plank =
+            Exercise(catalogId("plank-test"), "Plank", ExerciseType.TIMED, false, "Core", "")
         val pushUp =
             Exercise(
-                "push-up-test",
+                catalogId("push-up-test"),
                 "Push-up",
                 ExerciseType.REPETITIONS,
                 false,
@@ -961,17 +1013,18 @@ class WorkoutSessionTest {
 
     @Test
     fun exerciseRecords_keepNewestTiedRecordsAndDoNotDuplicateOnResave() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
         val older =
             LoggedSet(
-                id = "older",
+                id = catalogId("older"),
                 type = SetType.NORMAL,
                 weightKg = 60.0,
                 reps = 5,
                 completedAt = 10,
             )
-        val newer = older.copy(id = "newer", completedAt = 20)
-        val sameTime = newer.copy(id = "same-time")
+        val newer = older.copy(id = catalogId("newer"), completedAt = 20)
+        val sameTime = newer.copy(id = catalogId("same-time"))
         val data =
             AppData(
                 exercises = mutableListOf(bench),
@@ -1001,8 +1054,10 @@ class WorkoutSessionTest {
 
     @Test
     fun oneRepMaxes_useStoredHighestWeightLongestHoldAndSetVolume() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
-        val plank = Exercise("plank-test", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val plank =
+            Exercise(catalogId("plank-test"), "Plank", ExerciseType.TIMED, false, "Core", "")
         val data =
             AppData(
                 exercises = mutableListOf(bench, plank),
@@ -1080,7 +1135,7 @@ class WorkoutSessionTest {
     fun oneRepMaxes_useRepetitionsForBodyweightExercise() {
         val pushUp =
             Exercise(
-                "push-up-test",
+                catalogId("push-up-test"),
                 "Push-up",
                 ExerciseType.REPETITIONS,
                 false,
@@ -1129,7 +1184,7 @@ class WorkoutSessionTest {
     fun recordSetIds_markRepetitionRecordsForBodyweightExercise() {
         val pushUp =
             Exercise(
-                "push-up-test",
+                catalogId("push-up-test"),
                 "Push-up",
                 ExerciseType.REPETITIONS,
                 false,
@@ -1163,7 +1218,7 @@ class WorkoutSessionTest {
             )
         val record =
             LoggedSet(
-                id = "rep-record",
+                id = catalogId("rep-record"),
                 type = SetType.NORMAL,
                 weightKg = 0.0,
                 reps = 12,
@@ -1171,7 +1226,7 @@ class WorkoutSessionTest {
             )
         val noRecord =
             LoggedSet(
-                id = "no-record",
+                id = catalogId("no-record"),
                 type = SetType.NORMAL,
                 weightKg = 0.0,
                 reps = 11,
@@ -1190,16 +1245,18 @@ class WorkoutSessionTest {
             )
 
         data.recordWorkout(data.history.single())
-        assertEquals(setOf("rep-record"), data.recordSetIds(workout))
+        assertEquals(setOf(catalogId("rep-record")), data.recordSetIds(workout))
     }
 
     @Test
     fun recordSetIds_markRecordsInCompletionOrder() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
-        val plank = Exercise("plank-test", "Plank", ExerciseType.TIMED, false, "Core", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val plank =
+            Exercise(catalogId("plank-test"), "Plank", ExerciseType.TIMED, false, "Core", "")
         val weightRecord =
             LoggedSet(
-                id = "weight-record",
+                id = catalogId("weight-record"),
                 type = SetType.NORMAL,
                 weightKg = 65.0,
                 reps = 4,
@@ -1207,7 +1264,7 @@ class WorkoutSessionTest {
             )
         val volumeRecord =
             LoggedSet(
-                id = "volume-record",
+                id = catalogId("volume-record"),
                 type = SetType.NORMAL,
                 weightKg = 60.0,
                 reps = 6,
@@ -1215,7 +1272,7 @@ class WorkoutSessionTest {
             )
         val noRecord =
             LoggedSet(
-                id = "no-record",
+                id = catalogId("no-record"),
                 type = SetType.NORMAL,
                 weightKg = 62.0,
                 reps = 5,
@@ -1223,7 +1280,7 @@ class WorkoutSessionTest {
             )
         val holdRecord =
             LoggedSet(
-                id = "hold-record",
+                id = catalogId("hold-record"),
                 type = SetType.NORMAL,
                 weightKg = 0.0,
                 holdSeconds = 50,
@@ -1279,14 +1336,15 @@ class WorkoutSessionTest {
 
         data.recordWorkout(data.history.single())
         assertEquals(
-            setOf("weight-record", "volume-record", "hold-record"),
+            setOf(catalogId("weight-record"), catalogId("volume-record"), catalogId("hold-record")),
             data.recordSetIds(workout),
         )
     }
 
     @Test
     fun recordSetIds_keepOnlyLatestBestSetForSameRecordType() {
-        val squat = Exercise("squat", "Squat", ExerciseType.REPETITIONS, false, "Quadriceps", "")
+        val squat =
+            Exercise(catalogId("squat"), "Squat", ExerciseType.REPETITIONS, false, "Quadriceps", "")
         val data =
             AppData(
                 exercises = mutableListOf(squat),
@@ -1313,7 +1371,7 @@ class WorkoutSessionTest {
             )
         val firstRecord =
             LoggedSet(
-                id = "first-record",
+                id = catalogId("first-record"),
                 type = SetType.NORMAL,
                 weightKg = 1.0,
                 reps = 5,
@@ -1321,7 +1379,7 @@ class WorkoutSessionTest {
             )
         val secondRecord =
             LoggedSet(
-                id = "second-record",
+                id = catalogId("second-record"),
                 type = SetType.NORMAL,
                 weightKg = 2.0,
                 reps = 5,
@@ -1340,15 +1398,22 @@ class WorkoutSessionTest {
             )
 
         data.recordWorkout(data.history.single())
-        assertEquals(setOf("second-record"), data.recordSetIds(workout))
+        assertEquals(setOf(catalogId("second-record")), data.recordSetIds(workout))
     }
 
     @Test
     fun recordSetIds_keepEarliestCompletedSetWhenRecordsTie() {
         val weighted =
-            Exercise("weighted", "Weighted", ExerciseType.REPETITIONS, false, "Chest", "")
-        val bodyweight = weighted.copy(id = "bodyweight", weighted = false)
-        val timed = weighted.copy(id = "timed", type = ExerciseType.TIMED)
+            Exercise(
+                catalogId("weighted"),
+                "Weighted",
+                ExerciseType.REPETITIONS,
+                false,
+                "Chest",
+                "",
+            )
+        val bodyweight = weighted.copy(id = catalogId("bodyweight"), weighted = false)
+        val timed = weighted.copy(id = catalogId("timed"), type = ExerciseType.TIMED)
         val baseline = LoggedSet(type = SetType.NORMAL, weightKg = 10.0, reps = 5, holdSeconds = 30)
         listOf(
                 weighted to baseline.copy(weightKg = 12.0),
@@ -1370,8 +1435,8 @@ class WorkoutSessionTest {
                             ),
                     )
                 )
-                val first = improved.copy(id = "first", completedAt = 10)
-                val tied = improved.copy(id = "tied", completedAt = 20)
+                val first = improved.copy(id = catalogId("first"), completedAt = 10)
+                val tied = improved.copy(id = catalogId("tied"), completedAt = 20)
                 val item = WorkoutExercise(exerciseId = exercise.id, sets = mutableListOf(first))
                 val workout = WorkoutSession(name = "Tied records", exercises = mutableListOf(item))
 
@@ -1387,10 +1452,11 @@ class WorkoutSessionTest {
 
     @Test
     fun recordSetIds_requireEarlierWorkoutWithExercise() {
-        val bench = Exercise("bench", "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
+        val bench =
+            Exercise(catalogId("bench"), "Bench", ExerciseType.REPETITIONS, false, "Chest", "")
         val first =
             LoggedSet(
-                id = "first",
+                id = catalogId("first"),
                 type = SetType.NORMAL,
                 weightKg = 50.0,
                 reps = 5,
@@ -1398,7 +1464,7 @@ class WorkoutSessionTest {
             )
         val second =
             LoggedSet(
-                id = "second",
+                id = catalogId("second"),
                 type = SetType.NORMAL,
                 weightKg = 55.0,
                 reps = 5,
@@ -1414,6 +1480,6 @@ class WorkoutSessionTest {
                     ),
             )
 
-        assertEquals(emptySet<String>(), data.recordSetIds(workout))
+        assertEquals(emptySet<Long>(), data.recordSetIds(workout))
     }
 }

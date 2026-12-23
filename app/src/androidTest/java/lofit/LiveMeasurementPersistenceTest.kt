@@ -13,7 +13,7 @@ class LiveMeasurementPersistenceTest {
 
     private fun movement() =
         Exercise(
-            "live",
+            catalogId("live"),
             "Scale pull",
             ExerciseType.TIMED,
             false,
@@ -97,7 +97,10 @@ class LiveMeasurementPersistenceTest {
         val repository = LofitRepository(context)
         repository.data.exercises.add(movement())
         repository.data.routines.add(
-            Routine(name = "Old", exercises = mutableListOf(RoutineExercise(exerciseId = "live")))
+            Routine(
+                name = "Old",
+                exercises = mutableListOf(RoutineExercise(exerciseId = catalogId("live"))),
+            )
         )
         repository.data.activeWorkout =
             repository.data.workoutFromRoutine(repository.data.routines.single())
@@ -120,10 +123,10 @@ class LiveMeasurementPersistenceTest {
             .remove("manualMeasurement")
         context.writeRepositoryState(root)
         val loaded = LofitRepository(context).data
-        assertFalse(loaded.exercises.first { it.id == "live" }.supportsLiveMeasurement)
+        assertFalse(loaded.exercises.first { it.id == catalogId("live") }.supportsLiveMeasurement)
         assertFalse(loaded.activeWorkout!!.exercises.single().manualMeasurement)
         assertFalse(loaded.routines.single().exercises.single().manualMeasurement)
-        loaded.exercises.first { it.id == "live" }.liveMeasurement = true
+        loaded.exercises.first { it.id == catalogId("live") }.liveMeasurement = true
         assertFalse(
             LiveWorkoutMeasurement { loaded }.isLive(loaded.activeWorkout!!.exercises.single())
         )

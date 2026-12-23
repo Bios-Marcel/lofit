@@ -1,11 +1,9 @@
 package lofit
 
-import java.util.UUID
-
 /** Fit the active sets to the requested time. Rest between sets is separate. */
 internal fun WorkoutSession.setCardioDuration(
     minutes: Int,
-    catalog: Map<String, Exercise>,
+    catalog: Map<Long, Exercise>,
 ): String? {
     if (minutes <= 0) return "Enter a positive number of minutes."
     if (exercises.isEmpty() || exercises.any { catalog[it.exerciseId]?.cardio != true })
@@ -25,7 +23,7 @@ internal fun WorkoutSession.setCardioDuration(
     val blocks = exercises.exerciseBlocks()
     while (remaining > 0) {
         for (block in blocks) {
-            val copies = linkedMapOf<String, WorkoutExercise>()
+            val copies = linkedMapOf<Long, WorkoutExercise>()
             for ((item, set) in block.setsInOrder()) {
                 // The workout screen creates a view for every set.
                 if (++addedSets > 500) return "Choose a shorter duration or use longer sets."
@@ -35,7 +33,7 @@ internal fun WorkoutSession.setCardioDuration(
                 val copy =
                     copies.getOrPut(item.id) {
                         item.copy(
-                            id = UUID.randomUUID().toString(),
+                            id = newId(),
                             plannedSets = mutableListOf(),
                             sets = mutableListOf(),
                             sourceRoutineExerciseId = null,
@@ -61,7 +59,7 @@ internal fun WorkoutSession.setCardioDuration(
 
 private fun WorkoutSession.trimCardioDuration(
     target: Long,
-    catalog: Map<String, Exercise>,
+    catalog: Map<Long, Exercise>,
 ): String? {
     var remaining = target
     val ordered = exercises.exerciseBlocks().flatMap { it.setsInOrder() }

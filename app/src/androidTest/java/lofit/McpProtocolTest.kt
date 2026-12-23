@@ -128,7 +128,7 @@ class McpProtocolTest {
         assertEquals(1, changes)
         val routines =
             call("get_routines").getJSONObject("structuredContent").getJSONArray("routines")
-        assertEquals(routine.id, routines.getJSONObject(0).getString("id"))
+        assertEquals(routine.id, routines.getJSONObject(0).getLong("id"))
         assertFalse(routines.getJSONObject(0).getBoolean("autoStartCardio"))
         assertEquals(
             created.getJSONObject("structuredContent").toString(),
@@ -144,8 +144,8 @@ class McpProtocolTest {
             call("get_exercises", JSONObject().put("offset", 1).put("limit", 1))
                 .getJSONObject("structuredContent")
         assertNotEquals(
-            exercises.getJSONArray("exercises").getJSONObject(0).getString("id"),
-            second.getJSONArray("exercises").getJSONObject(0).getString("id"),
+            exercises.getJSONArray("exercises").getJSONObject(0).getLong("id"),
+            second.getJSONArray("exercises").getJSONObject(0).getLong("id"),
         )
 
         repository.data.history.add(WorkoutSession(name = "Old", startedAt = 10, completedAt = 20))
@@ -157,7 +157,7 @@ class McpProtocolTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             note = "Felt strong",
                             sets =
                                 mutableListOf(
@@ -230,7 +230,7 @@ class McpProtocolTest {
         assertFalse(result.getBoolean("isError"))
         val saved = result.getJSONObject("structuredContent").getJSONObject("exercise")
         val exercise =
-            LofitRepository(context).data.exercises.single { it.id == saved.getString("id") }
+            LofitRepository(context).data.exercises.single { it.id == saved.getLong("id") }
         assertEquals("Custom press", exercise.name)
         assertEquals("Chest", exercise.primaryMuscle)
         assertEquals("", exercise.secondaryMuscles)
@@ -275,7 +275,7 @@ class McpProtocolTest {
         )
         assertNotEquals(
             exercise.id,
-            timed.getJSONObject("structuredContent").getJSONObject("exercise").getString("id"),
+            timed.getJSONObject("structuredContent").getJSONObject("exercise").getLong("id"),
         )
     }
 
@@ -283,7 +283,7 @@ class McpProtocolTest {
     fun editsCustomExerciseAndPreservesOmittedFieldsPictureAndReferences() {
         val existing =
             Exercise(
-                "custom-hold",
+                catalogId("custom-hold"),
                 "Hold",
                 ExerciseType.TIMED,
                 true,
@@ -365,7 +365,7 @@ class McpProtocolTest {
     fun invalidExerciseWritesNeverChangeStoredData() {
         val existing =
             Exercise(
-                "custom",
+                catalogId("custom"),
                 "Hold",
                 ExerciseType.TIMED,
                 false,
@@ -451,7 +451,7 @@ class McpProtocolTest {
         val created = call("create_exercise", JSONObject().put("name", "Run").put("cardio", true))
         assertFalse(created.getBoolean("isError"))
         val saved = created.getJSONObject("structuredContent").getJSONObject("exercise")
-        val id = saved.getString("id")
+        val id = saved.getLong("id")
         fun loaded() = LofitRepository(context).data.exercises.single { it.id == id }
         assertEquals("", loaded().primaryMuscle)
         assertEquals("", saved.getString("primaryMuscle"))
@@ -526,7 +526,7 @@ class McpProtocolTest {
                     .put("minimumHoldSeconds", 15),
             )
         assertFalse(result.getBoolean("isError"))
-        val id = result.getJSONObject("structuredContent").getJSONObject("exercise").getString("id")
+        val id = result.getJSONObject("structuredContent").getJSONObject("exercise").getLong("id")
         assertEquals(
             Exercise(
                 id,
@@ -549,7 +549,7 @@ class McpProtocolTest {
     fun failedExerciseStorageWritesRollBackWithoutNotifying() {
         val existing =
             Exercise(
-                "custom",
+                catalogId("custom"),
                 "Original",
                 ExerciseType.REPETITIONS,
                 false,

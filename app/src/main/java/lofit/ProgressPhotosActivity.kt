@@ -107,9 +107,7 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
                         },
                     )
                 )
-                body.addView(
-                    ui.metaText("Photos stay on this device and are excluded from backups.")
-                )
+                body.addView(ui.metaText("Manual backups include progress photos."))
             }
         timeline.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {

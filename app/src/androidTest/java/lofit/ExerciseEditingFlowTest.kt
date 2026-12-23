@@ -57,7 +57,7 @@ class ExerciseEditingFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 restSecondsOverride = 45,
                                 note = "Bench setup",
                                 plannedSets =
@@ -70,7 +70,7 @@ class ExerciseEditingFlowTest {
                                         PlannedSet(weightKg = 70.0, reps = 7),
                                     ),
                             ),
-                            WorkoutExercise(exerciseId = "plank"),
+                            WorkoutExercise(exerciseId = catalogId("plank")),
                         ),
                 )
             save()
@@ -218,7 +218,7 @@ class ExerciseEditingFlowTest {
             pressBack()
             assertEquals(before, active())
             chooseAction("Bench press", "Remove exercise")
-            assertEquals(listOf("plank"), active().exercises.map { it.exerciseId })
+            assertEquals(listOf(catalogId("plank")), active().exercises.map { it.exerciseId })
         }
     }
 
@@ -234,16 +234,20 @@ class ExerciseEditingFlowTest {
             onView(withContentDescription("Select Barbell Squat")).perform(scrollTo(), click())
             onView(withContentDescription("Add selected exercises")).perform(click())
             assertEquals(
-                listOf("bench-press", "dumbbell-bicep-curl", "barbell-squat", "plank"),
+                listOf("bench-press", "dumbbell-bicep-curl", "barbell-squat", "plank")
+                    .map(::catalogId),
                 active().exercises.map { it.exerciseId },
             )
             onView(withText("Undo")).perform(click())
-            assertEquals(listOf("bench-press", "plank"), active().exercises.map { it.exerciseId })
+            assertEquals(
+                listOf(catalogId("bench-press"), catalogId("plank")),
+                active().exercises.map { it.exerciseId },
+            )
             chooseAction("Bench press", "Add exercise below")
             search("Dumbbell Bicep Curl")
             onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), click())
             assertEquals(
-                listOf("bench-press", "dumbbell-bicep-curl", "plank"),
+                listOf("bench-press", "dumbbell-bicep-curl", "plank").map(::catalogId),
                 active().exercises.map { it.exerciseId },
             )
         }
@@ -259,7 +263,7 @@ class ExerciseEditingFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "dumbbell-bicep-curl",
+                                exerciseId = catalogId("dumbbell-bicep-curl"),
                                 note = "Curl setup",
                                 sets =
                                     mutableListOf(
@@ -279,7 +283,7 @@ class ExerciseEditingFlowTest {
                 .perform(scrollTo(), click())
             val replaced = active()
             assertEquals(
-                listOf("dumbbell-bicep-curl", "plank"),
+                listOf("dumbbell-bicep-curl", "plank").map(::catalogId),
                 replaced.exercises.map { it.exerciseId },
             )
             val curl = replaced.exercises.first()
@@ -310,28 +314,28 @@ class ExerciseEditingFlowTest {
                     )
                 )
             }
-            val original = data.exercises.first { it.id == "bench-press" }
+            val original = data.exercises.first { it.id == catalogId("bench-press") }
             data.exercises.addAll(
                 listOf(
                     original.copy(
-                        id = "compatible-press",
+                        id = catalogId("compatible-press"),
                         name = "Compatible press",
                         custom = true,
                     ),
                     original.copy(
-                        id = "timed-press",
+                        id = catalogId("timed-press"),
                         name = "Timed press",
                         type = ExerciseType.TIMED,
                         custom = true,
                     ),
                     original.copy(
-                        id = "asymmetric-press",
+                        id = catalogId("asymmetric-press"),
                         name = "Asymmetric press",
                         asymmetric = true,
                         custom = true,
                     ),
                     original.copy(
-                        id = "unweighted-press",
+                        id = catalogId("unweighted-press"),
                         name = "Unweighted press",
                         weighted = false,
                         custom = true,
@@ -352,7 +356,7 @@ class ExerciseEditingFlowTest {
             onView(withText("Replace remaining")).perform(scrollTo(), click())
             val updated = active()
             assertEquals(
-                listOf("bench-press", "unweighted-press", "plank"),
+                listOf("bench-press", "unweighted-press", "plank").map(::catalogId),
                 updated.exercises.map { it.exerciseId },
             )
             assertEquals(before.exercises.first().sets, updated.exercises.first().sets)
@@ -368,7 +372,7 @@ class ExerciseEditingFlowTest {
     fun fullyLoggedExerciseReplacesOnlyWithMatchingFlagsAndSupportsUndoAndRecreation() {
         seedLoggedBench()
         val before = active()
-        val expected = before.exercises.first().copy(exerciseId = "compatible-press")
+        val expected = before.exercises.first().copy(exerciseId = catalogId("compatible-press"))
         launch().use { scenario ->
             chooseAction("Bench press", "Replace exercise")
             listOf("Timed press", "Asymmetric press", "Unweighted press").forEach { name ->
@@ -401,7 +405,7 @@ class ExerciseEditingFlowTest {
                 .perform(scrollTo(), click())
             assertEquals(
                 listOf(
-                    before.exercises.first().copy(exerciseId = "compatible-press"),
+                    before.exercises.first().copy(exerciseId = catalogId("compatible-press")),
                     before.exercises.last(),
                 ),
                 active().exercises,
@@ -426,7 +430,7 @@ class ExerciseEditingFlowTest {
             onView(withContentDescription("Replace with Compatible press"))
                 .perform(scrollTo(), click())
             assertEquals(
-                before.exercises.first().copy(exerciseId = "compatible-press"),
+                before.exercises.first().copy(exerciseId = catalogId("compatible-press")),
                 active().exercises.first(),
             )
             onView(withText("Undo")).perform(click())
@@ -438,7 +442,7 @@ class ExerciseEditingFlowTest {
     fun loggedTimedAsymmetricWeightedHistoryReplacementStaysInDraftUntilSave() {
         val original =
             Exercise(
-                id = "timed-original",
+                id = catalogId("timed-original"),
                 name = "Original hold",
                 type = ExerciseType.TIMED,
                 asymmetric = true,
@@ -449,7 +453,7 @@ class ExerciseEditingFlowTest {
             )
         val replacement =
             original.copy(
-                id = "timed-replacement",
+                id = catalogId("timed-replacement"),
                 name = "Replacement hold",
                 minimumHoldSeconds = 60,
                 liveMeasurement = true,
@@ -513,7 +517,7 @@ class ExerciseEditingFlowTest {
                 exercises =
                     mutableListOf(
                         RoutineExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             restSecondsOverride = 45,
                             plannedSets = mutableListOf(PlannedSet(weightKg = 60.0, reps = 5)),
                         )
@@ -541,7 +545,7 @@ class ExerciseEditingFlowTest {
             onView(withText("Save routine")).perform(scrollTo(), click())
             val saved = LofitRepository(context).data.routines.single()
             assertEquals(
-                listOf("dumbbell-bicep-curl", "barbell-squat", "plank"),
+                listOf("dumbbell-bicep-curl", "barbell-squat", "plank").map(::catalogId),
                 saved.exercises.map { it.exerciseId },
             )
             assertEquals(5, saved.exercises[1].plannedSets.single().reps)
@@ -561,7 +565,7 @@ class ExerciseEditingFlowTest {
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
-                            exerciseId = "bench-press",
+                            exerciseId = catalogId("bench-press"),
                             plannedSets = mutableListOf(PlannedSet(weightKg = 60.0, reps = 5)),
                         )
                     ),
@@ -585,7 +589,7 @@ class ExerciseEditingFlowTest {
             onView(withText("Save changes")).perform(scrollTo(), click())
             val saved = LofitRepository(context).data.history.single()
             assertEquals(
-                listOf("dumbbell-bicep-curl", "plank"),
+                listOf("dumbbell-bicep-curl", "plank").map(::catalogId),
                 saved.exercises.map { it.exerciseId },
             )
             assertEquals(finished.intervals, saved.intervals)

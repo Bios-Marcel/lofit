@@ -56,7 +56,7 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             RoutineExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 plannedSets = mutableListOf(PlannedSet(weightKg = 60.0, reps = 5)),
                             )
                         ),
@@ -70,7 +70,7 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 restSecondsOverride = 45,
                                 sets =
                                     mutableListOf(
@@ -155,7 +155,7 @@ class RoutineWorkoutFlowTest {
         LofitRepository(context).apply {
             data.exercises.add(
                 Exercise(
-                    id = "single-side",
+                    id = catalogId("single-side"),
                     name = "Single side",
                     type = type,
                     asymmetric = true,
@@ -169,7 +169,7 @@ class RoutineWorkoutFlowTest {
                 clear()
                 add(
                     RoutineExercise(
-                        exerciseId = "single-side",
+                        exerciseId = catalogId("single-side"),
                         plannedSets =
                             mutableListOf(
                                 PlannedSet(
@@ -225,7 +225,7 @@ class RoutineWorkoutFlowTest {
             onView(withText("Save")).inRoot(isDialog()).perform(click())
             reps.check(matches(withText("15")))
             val saved = LofitRepository(context).data
-            val key = ProgressionKey("bench-press", null)
+            val key = ProgressionKey(catalogId("bench-press"), null)
             assertEquals(0.5, saved.progression.overrides.getValue(key).rule.weightStep, 0.0)
             assertNull(saved.routines.single().exercises.single().progressionOverride)
             assertEquals(5, saved.routines.single().exercises.single().plannedSets.single().reps)
@@ -235,7 +235,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun routineProgression_savesWithRoutineAndResetsToExerciseRuleInWorkout() {
         val kind = ProgressionKind.WEIGHTED_REPS
-        val key = ProgressionKey("bench-press", null)
+        val key = ProgressionKey(catalogId("bench-press"), null)
         val shared = ProgressionOverride(kind, kind.defaults.copy(step = 2), 1)
         LofitRepository(context).apply {
             data.progression = ProgressionSettings(enabled = true, overrides = mapOf(key to shared))
@@ -515,7 +515,7 @@ class RoutineWorkoutFlowTest {
         LofitRepository(context).apply {
             data.exercises.add(
                 Exercise(
-                    id = "single-leg",
+                    id = catalogId("single-leg"),
                     name = "Single leg",
                     type = ExerciseType.REPETITIONS,
                     asymmetric = true,
@@ -530,7 +530,7 @@ class RoutineWorkoutFlowTest {
                 .exercises
                 .add(
                     RoutineExercise(
-                        exerciseId = "single-leg",
+                        exerciseId = catalogId("single-leg"),
                         plannedSets = mutableListOf(PlannedSet(reps = 12, side = Side.LEFT)),
                     )
                 )
@@ -572,7 +572,7 @@ class RoutineWorkoutFlowTest {
                 .exercises
                 .add(
                     RoutineExercise(
-                        exerciseId = "plank",
+                        exerciseId = catalogId("plank"),
                         plannedSets = mutableListOf(PlannedSet(actualHoldSeconds = 45)),
                     )
                 )
@@ -782,7 +782,7 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 tag = "Paused",
                                 note = "Pause at bottom",
                                 sets =
@@ -862,14 +862,14 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     MutableList(2) {
                                         LoggedSet(type = SetType.NORMAL, weightKg = 70.0, reps = 8)
                                     },
                             ),
                             WorkoutExercise(
-                                exerciseId = "plank",
+                                exerciseId = catalogId("plank"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -889,7 +889,7 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     MutableList(4) {
                                         LoggedSet(type = SetType.NORMAL, weightKg = 150.0, reps = 1)
@@ -904,14 +904,14 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     MutableList(5) {
                                         LoggedSet(type = SetType.NORMAL, weightKg = 120.0, reps = 2)
                                     },
                             ),
                             WorkoutExercise(
-                                exerciseId = "plank",
+                                exerciseId = catalogId("plank"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -964,7 +964,7 @@ class RoutineWorkoutFlowTest {
             }
             source.exercises.add(
                 RoutineExercise(
-                    exerciseId = "plank",
+                    exerciseId = catalogId("plank"),
                     plannedSets =
                         mutableListOf(
                             PlannedSet(holdSeconds = 45),
@@ -981,14 +981,14 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     MutableList(4) {
                                         LoggedSet(type = SetType.NORMAL, weightKg = 150.0, reps = 1)
                                     },
                             ),
                             WorkoutExercise(
-                                exerciseId = "plank",
+                                exerciseId = catalogId("plank"),
                                 sets =
                                     MutableList(4) {
                                         LoggedSet(
@@ -1008,14 +1008,14 @@ class RoutineWorkoutFlowTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 sets =
                                     MutableList(5) {
                                         LoggedSet(type = SetType.NORMAL, weightKg = 200.0, reps = 2)
                                     },
                             ),
                             WorkoutExercise(
-                                exerciseId = "plank",
+                                exerciseId = catalogId("plank"),
                                 sets =
                                     mutableListOf(
                                         LoggedSet(
@@ -1119,7 +1119,9 @@ class RoutineWorkoutFlowTest {
             assertNull(data.activeWorkout)
             val source = data.routines.single()
             assertEquals(
-                if (includeAdded) listOf("bench-press", "plank") else listOf("bench-press"),
+                (if (includeAdded) listOf("bench-press", "plank") else listOf("bench-press")).map(
+                    ::catalogId
+                ),
                 source.exercises.map { it.exerciseId },
             )
             assertEquals(if (includeUpdates) 2 else 1, source.exercises.first().plannedSets.size)

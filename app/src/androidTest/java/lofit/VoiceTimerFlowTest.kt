@@ -50,7 +50,7 @@ class VoiceTimerFlowTest {
         context.clearRepositoryTestData()
         item =
             WorkoutExercise(
-                exerciseId = "plank",
+                exerciseId = catalogId("plank"),
                 plannedSets =
                     mutableListOf(PlannedSet(holdSeconds = 60), PlannedSet(holdSeconds = 60)),
             )
@@ -96,7 +96,7 @@ class VoiceTimerFlowTest {
     @Test
     fun spokenDoneCompletesRepetitionSetAndSpokenSkipEndsRest() {
         LofitRepository(context).apply {
-            item = item.copy(exerciseId = "barbell-squat")
+            item = item.copy(exerciseId = catalogId("barbell-squat"))
             data.activeWorkout!!.exercises[0] = item
             data.activeWorkout!!.defaultRestSeconds = 90
             save()
@@ -495,7 +495,7 @@ class VoiceTimerFlowTest {
                 .exercises
                 .add(
                     WorkoutExercise(
-                        exerciseId = "barbell-squat",
+                        exerciseId = catalogId("barbell-squat"),
                         plannedSets = MutableList(20) { PlannedSet() },
                     )
                 )
@@ -520,7 +520,7 @@ class VoiceTimerFlowTest {
             data.craneScale = CraneScaleDevice("AA:BB:CC:DD:EE:01", "Scale")
             val scale =
                 Exercise(
-                    "voice-scale",
+                    catalogId("voice-scale"),
                     "Voice Scale",
                     ExerciseType.TIMED,
                     false,

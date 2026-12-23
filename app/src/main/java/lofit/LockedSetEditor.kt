@@ -11,10 +11,10 @@ internal class LockedSetEditor(
     private val activity: WorkoutLockActivity,
     ui: LofitViews,
     private val service: WorkoutVoiceService,
-    private val workoutId: String,
+    private val workoutId: Long,
 ) : LinearLayout(activity) {
     private val views = PlannedSetViews(activity, ui) { false }
-    private var editingId: String? = null
+    private var editingId: Long? = null
     private var running = false
     private val checks = mutableListOf<() -> Boolean>()
 
@@ -89,5 +89,5 @@ internal class LockedSetEditor(
         }
     }
 
-    fun canComplete(setId: String?) = setId != null && editingId == setId && checks.all { it() }
+    fun canComplete(setId: Long?) = setId != null && editingId == setId && checks.all { it() }
 }

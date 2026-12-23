@@ -67,7 +67,7 @@ class HistoryPagingTest {
                         exercises =
                             mutableListOf(
                                 WorkoutExercise(
-                                    exerciseId = "bench-press",
+                                    exerciseId = catalogId("bench-press"),
                                     sets =
                                         mutableListOf(
                                             LoggedSet(

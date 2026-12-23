@@ -1,6 +1,6 @@
 package lofit
 
-internal fun AppData.lastLoggedSetAt(exerciseIds: Set<String>): Long? =
+internal fun AppData.lastLoggedSetAt(exerciseIds: Set<Long>): Long? =
     history
         .asSequence()
         .flatMap { it.exercises.asSequence() }
@@ -8,7 +8,7 @@ internal fun AppData.lastLoggedSetAt(exerciseIds: Set<String>): Long? =
         .flatMap { it.sets.asSequence() }
         .maxOfOrNull { it.completedAt }
 
-internal fun AppData.exerciseLastUsedAt(): Map<String, Long> {
+internal fun AppData.exerciseLastUsedAt(): Map<Long, Long> {
     val lastUsedAt = exerciseLastSelectedAt.toMutableMap()
     history.forEach { workout ->
         workout.exercises.forEach { item ->
@@ -25,7 +25,7 @@ internal fun AppData.exerciseLastUsedAt(): Map<String, Long> {
 
 fun AppData.exercisesByRecency(
     includeUnused: Boolean = true,
-    lastUsedAt: Map<String, Long> = exerciseLastUsedAt(),
+    lastUsedAt: Map<Long, Long> = exerciseLastUsedAt(),
 ): List<Exercise> {
     // Stable sort keeps the catalog order for unused exercises and equal timestamps.
     return exercises

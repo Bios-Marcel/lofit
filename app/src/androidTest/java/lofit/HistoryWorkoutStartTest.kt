@@ -56,7 +56,7 @@ class HistoryWorkoutStartTest {
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
-                                exerciseId = "bench-press",
+                                exerciseId = catalogId("bench-press"),
                                 restSecondsOverride = 75,
                                 sets =
                                     mutableListOf(
@@ -64,7 +64,7 @@ class HistoryWorkoutStartTest {
                                     ),
                             ),
                             WorkoutExercise(
-                                exerciseId = "plank",
+                                exerciseId = catalogId("plank"),
                                 plannedSets = mutableListOf(PlannedSet(holdSeconds = 45)),
                             ),
                         ),
@@ -125,7 +125,10 @@ class HistoryWorkoutStartTest {
             assertNull(fresh.sourceRoutine)
             assertEquals(0, fresh.setCount())
             assertEquals(90, fresh.defaultRestSeconds)
-            assertEquals(listOf("bench-press", "plank"), fresh.exercises.map { it.exerciseId })
+            assertEquals(
+                listOf(catalogId("bench-press"), catalogId("plank")),
+                fresh.exercises.map { it.exerciseId },
+            )
             assertEquals(75, fresh.exercises.first().restSecondsOverride)
             assertEquals(45, fresh.exercises.last().plannedSets.single().holdSeconds)
             assertTrue(saved.routines.isEmpty())
@@ -217,7 +220,7 @@ class HistoryWorkoutStartTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openHistory(scenario)
             val graph = withContentDescription("Heart rate graph")
-            val header = onView(withText("♥ 120 bpm · average"))
+            val header = onView(withText("♥ 121 bpm · average"))
             fun checkToggle() {
                 onView(graph).check(doesNotExist())
                 header.perform(scrollTo(), click())
@@ -409,7 +412,7 @@ class HistoryWorkoutStartTest {
                 .add(LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 45))
             exercises.add(
                 WorkoutExercise(
-                    exerciseId = "leg-raise",
+                    exerciseId = catalogId("leg-raise"),
                     sets =
                         mutableListOf(LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 8)),
                 )
@@ -478,7 +481,10 @@ class HistoryWorkoutStartTest {
             onView(withContentDescription("Workout timer")).check(matches(isDisplayed()))
             val active = LofitRepository(context).data.activeWorkout!!
             assertEquals(wifiName, active.startWifiName)
-            assertEquals(listOf("bench-press", "plank"), active.exercises.map { it.exerciseId })
+            assertEquals(
+                listOf(catalogId("bench-press"), catalogId("plank")),
+                active.exercises.map { it.exerciseId },
+            )
         }
     }
 

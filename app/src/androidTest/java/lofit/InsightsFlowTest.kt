@@ -28,7 +28,7 @@ class InsightsFlowTest {
     private val zone = ZoneId.systemDefault()
     private val today = LocalDate.now(zone)
     private var originalMeals = emptyList<CookedMeal>()
-    private val seededMealIds = listOf("insights-meal-a", "insights-meal-b", "insights-meal-c")
+    private val seededMealIds = List(3) { newId() }
 
     @Before
     fun setup() {
@@ -38,7 +38,7 @@ class InsightsFlowTest {
         repository.data.bodyMetricsEnabled = false
         val curl =
             Exercise(
-                "insights-curl",
+                catalogId("insights-curl"),
                 "Curl",
                 ExerciseType.REPETITIONS,
                 false,
@@ -48,7 +48,7 @@ class InsightsFlowTest {
             )
         val press =
             Exercise(
-                "insights-press",
+                catalogId("insights-press"),
                 "Press",
                 ExerciseType.REPETITIONS,
                 false,
@@ -215,7 +215,7 @@ class InsightsFlowTest {
         repository.saveBodyWeight(workout, weight)
     }
 
-    private fun meal(id: String, daysAgo: Long, calories: Double): CookedMeal =
+    private fun meal(id: Long, daysAgo: Long, calories: Double): CookedMeal =
         CookedMeal(
             id,
             "Lunch",

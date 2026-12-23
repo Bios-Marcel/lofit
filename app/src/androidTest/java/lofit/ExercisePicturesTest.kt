@@ -197,7 +197,7 @@ class ExercisePicturesTest {
             onView(withText("All")).perform(scrollTo(), click())
             val examples =
                 ExerciseCatalog.exercises().filter {
-                    it.id == "bench-press" || it.imageName == "exercise_db_001"
+                    it.id == catalogId("bench-press") || it.imageName == "exercise_db_001"
                 }
             examples.forEach { exercise ->
                 onView(withHint("Search name or muscle"))
@@ -238,7 +238,7 @@ class ExercisePicturesTest {
 
     @Test
     fun thumbnailsFitDisplaySizeKeepGenderSeparateAndFallBackForMissingFiles() {
-        val exercise = ExerciseCatalog.exercises().first { it.id == "bench-press" }
+        val exercise = ExerciseCatalog.exercises().first { it.id == catalogId("bench-press") }
         val maleResource = pictures.bundledResource(exercise, BiologicalGender.MALE)!!
         val femaleResource = pictures.bundledResource(exercise, BiologicalGender.FEMALE)!!
         val male = pictures.thumbnail(null, maleResource, 84, 60)!!

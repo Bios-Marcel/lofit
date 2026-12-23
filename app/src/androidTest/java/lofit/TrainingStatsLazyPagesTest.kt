@@ -28,7 +28,7 @@ class TrainingStatsLazyPagesTest {
             data.bodyMetricsEnabled = false
             val cardio =
                 Exercise(
-                    "custom-run",
+                    catalogId("custom-run"),
                     "Run",
                     ExerciseType.TIMED,
                     false,
