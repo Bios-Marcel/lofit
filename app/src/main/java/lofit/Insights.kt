@@ -4,27 +4,39 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-internal enum class InsightsRange(override val label: String, val days: Int) : GraphSpan {
+internal enum class InsightsRange(override val label: String, val days: Int? = null) : GraphSpan {
     WEEK("7 days", 7),
     FOUR_WEEKS("4 weeks", 28),
-    TWELVE_WEEKS("12 weeks", 84);
+    TWELVE_WEEKS("12 weeks", 84),
+    CUSTOM("Custom");
 
     override val description: String
         get() = label
 }
 
-internal data class InsightsPeriod(val range: InsightsRange, val end: LocalDate, val zone: ZoneId) {
-    val start: LocalDate = end.minusDays((range.days - 1).toLong())
+internal data class InsightsPeriod(val start: LocalDate, val end: LocalDate, val zone: ZoneId) {
+    constructor(
+        range: InsightsRange,
+        end: LocalDate,
+        zone: ZoneId,
+    ) : this(end.minusDays(requireNotNull(range.days) - 1L), end, zone)
+
+    init {
+        require(start <= end)
+    }
+
+    val days = (end.toEpochDay() - start.toEpochDay() + 1).toInt()
     val startTime: Long = start.atStartOfDay(zone).toInstant().toEpochMilli()
     val endExclusive: Long = end.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
-    val daysPerBucket: Int
-        get() = if (range == InsightsRange.WEEK) 1 else 7
+    // Keep at most twelve columns even for multi-year selections.
+    val daysPerBucket = if (days <= 7) 1 else 7 * (1 + (days - 1) / 84)
+    val weeks = days / 7.0
 
     fun day(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
 }
 
-internal data class TrainingBucket(val start: LocalDate, val workouts: Int)
+internal data class TrainingBucket(val start: LocalDate, val count: Int)
 
 internal data class TrainingInsights(
     val workouts: Int,
@@ -38,17 +50,28 @@ private fun InsightsPeriod.completedWorkouts(history: List<WorkoutSession>) =
     }
 
 internal fun InsightsPeriod.training(history: List<WorkoutSession>): TrainingInsights {
-    val workoutsByDay = completedWorkouts(history).groupingBy { day(it.startedAt) }.eachCount()
-    val buckets =
-        List(range.days / daysPerBucket) { index ->
-            val bucketStart = start.plusDays((index * daysPerBucket).toLong())
-            val count =
-                (0 until daysPerBucket).sumOf {
-                    workoutsByDay[bucketStart.plusDays(it.toLong())] ?: 0
-                }
-            TrainingBucket(bucketStart, count)
-        }
-    return TrainingInsights(workoutsByDay.values.sum(), workoutsByDay.size, buckets)
+    val dates = completedWorkouts(history).map { day(it.startedAt) }.toList()
+    return TrainingInsights(dates.size, dates.toSet().size, buckets(dates))
+}
+
+internal fun InsightsPeriod.strengthDays(data: AppData): List<TrainingBucket> {
+    val catalog = data.exercises.associateBy { it.id }
+    val dates =
+        completedWorkouts(data.history)
+            .filter { it.hasLoggedTraining(catalog, cardio = false) }
+            .map { day(it.startedAt) }
+            .toSet()
+    return buckets(dates)
+}
+
+private fun InsightsPeriod.buckets(dates: Collection<LocalDate>): List<TrainingBucket> {
+    val counts = IntArray(1 + (days - 1) / daysPerBucket)
+    for (date in dates) {
+        counts[(date.toEpochDay() - start.toEpochDay()).toInt() / daysPerBucket]++
+    }
+    return counts.mapIndexed { index, count ->
+        TrainingBucket(start.plusDays(index * daysPerBucket.toLong()), count)
+    }
 }
 
 internal fun InsightsPeriod.weeklyCardioMinutes(data: AppData): Map<Int, Double> {
@@ -80,7 +103,6 @@ internal fun InsightsPeriod.weeklyCardioMinutes(data: AppData): Map<Int, Double>
             }
         }
     }
-    val weeks = range.days / 7
     return (1..5).associateWith { totals[it] / 60_000.0 / weeks }
 }
 

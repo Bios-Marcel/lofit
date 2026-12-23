@@ -33,7 +33,7 @@ class InsightsTest {
 
         assertEquals(5, training.workouts)
         assertEquals(4, training.activeDays)
-        assertEquals(listOf(2, 0, 0, 1, 1, 0, 1), training.buckets.map(TrainingBucket::workouts))
+        assertEquals(listOf(2, 0, 0, 1, 1, 0, 1), training.buckets.map(TrainingBucket::count))
         assertEquals(today.minusDays(6), training.buckets.first().start)
     }
 
@@ -51,13 +51,70 @@ class InsightsTest {
 
         assertEquals(
             listOf(1, 0, 0, 1),
-            fourWeeks.training(history).buckets.map(TrainingBucket::workouts),
+            fourWeeks.training(history).buckets.map(TrainingBucket::count),
         )
         assertEquals(
             listOf(1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1),
-            twelveWeeks.training(history).buckets.map(TrainingBucket::workouts),
+            twelveWeeks.training(history).buckets.map(TrainingBucket::count),
         )
         assertEquals(today.minusDays(6), twelveWeeks.training(history).buckets.last().start)
+    }
+
+    @Test
+    fun customPeriodKeepsPartialWeeksAndScalesCardioByLocalDays() {
+        val period = InsightsPeriod(today.minusDays(9), today, zone)
+        val press = run.copy(id = 2, cardio = false)
+        val data = AppData(exercises = mutableListOf(run, press), birthDate = today.minusYears(30))
+        fun mixed(time: Long) =
+            workout(time).apply {
+                for (exercise in data.exercises) {
+                    exercises.add(
+                        WorkoutExercise(
+                            exerciseId = exercise.id,
+                            sets =
+                                mutableListOf(
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = 0.0,
+                                        holdSeconds = 600,
+                                    )
+                                ),
+                        )
+                    )
+                }
+                heartRateMillisByBpm = mapOf(120 to 600_000L)
+            }
+        data.history.addAll(
+            listOf(
+                mixed(period.startTime - 1),
+                mixed(period.startTime),
+                mixed(period.startTime + 2_000_000),
+                mixed(period.endExclusive - 1),
+                mixed(period.endExclusive),
+            )
+        )
+        assertEquals(10, period.days)
+        assertEquals(listOf(2, 1), period.training(data.history).buckets.map { it.count })
+        assertEquals(listOf(1, 1), period.strengthDays(data).map { it.count })
+        assertEquals(21.0, period.weeklyCardioMinutes(data).getValue(2), 0.00001)
+
+        val single = InsightsPeriod(today, today, zone)
+        assertEquals(1, single.training(data.history).buckets.single().count)
+        assertEquals(70.0, single.weeklyCardioMinutes(data).getValue(2), 0.00001)
+        assertThrows(IllegalArgumentException::class.java) {
+            InsightsPeriod(today, period.start, zone)
+        }
+    }
+
+    @Test
+    fun multiYearPeriodKeepsChartReadableAndIncludesTheLastDay() {
+        val period = InsightsPeriod(today.minusYears(5), today, zone)
+        val summary =
+            period.training(listOf(workout(period.startTime), workout(period.endExclusive - 1)))
+        assertTrue(summary.buckets.size in 2..12)
+        assertEquals(1, summary.buckets.first().count)
+        assertEquals(1, summary.buckets.last().count)
+        assertEquals(2, summary.buckets.sumOf { it.count })
     }
 
     @Test

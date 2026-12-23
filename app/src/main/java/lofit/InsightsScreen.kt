@@ -1,6 +1,7 @@
 package lofit
 
 import android.content.Context
+import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
@@ -14,6 +15,8 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.math.abs
 
 internal class InsightsScreen(
@@ -23,12 +26,36 @@ internal class InsightsScreen(
     private val food: FoodStore,
     private val refresh: () -> Unit,
 ) {
-    var range = InsightsRange.FOUR_WEEKS
+    private var range = InsightsRange.FOUR_WEEKS
+    private var customDates: ClosedRange<LocalDate>? = null
     private val wholeNumber = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 0 }
 
-    fun addOverview(body: LinearLayout) {
+    fun saveState(state: Bundle) {
+        state.putString("insightsRange", range.name)
+        customDates?.let {
+            state.putString("insightsStart", it.start.toString())
+            state.putString("insightsEnd", it.endInclusive.toString())
+        }
+    }
+
+    fun restoreState(state: Bundle) {
+        val start = state.getString("insightsStart")?.let(LocalDate::parse)
+        val end = state.getString("insightsEnd")?.let(LocalDate::parse)
+        if (start != null && end != null && start <= end) customDates = start..end
+        range =
+            InsightsRange.entries.firstOrNull {
+                it.name == state.getString("insightsRange") &&
+                    (it != InsightsRange.CUSTOM || customDates != null)
+            } ?: InsightsRange.FOUR_WEEKS
+    }
+
+    fun addOverview(body: LinearLayout, trainingStats: TrainingStatsView) {
         val zone = ZoneId.systemDefault()
-        val period = InsightsPeriod(range, LocalDate.now(zone), zone)
+        val period =
+            if (range == InsightsRange.CUSTOM) {
+                val dates = requireNotNull(customDates)
+                InsightsPeriod(dates.start, dates.endInclusive, zone)
+            } else InsightsPeriod(range, LocalDate.now(zone), zone)
         val training = period.training(repository.data.history)
         val nutrition = period.nutrition(food.dailyTotalsBetween(period.start, period.end))
         val readings =
@@ -41,17 +68,48 @@ internal class InsightsScreen(
                 range,
             ) { selected ->
                 if (range != selected) {
+                    if (selected == InsightsRange.CUSTOM && customDates == null) {
+                        customDates = period.start..period.end
+                    }
                     range = selected
                     refresh()
                 }
             }
         )
-        body.addView(ui.metaText(dateRange(period)), withBottomMargin(10))
+        val dates =
+            if (range == InsightsRange.CUSTOM) datePickers(period)
+            else ui.metaText(dateRange(period))
+        body.addView(dates, withBottomMargin(10))
         body.addView(trainingCard(period, training))
         body.addView(muscleBalanceCard(period))
         body.addView(cardioCard(period))
         body.addView(nutritionCard(period, nutrition))
         body.addView(weightCard(period, readings))
+        body.addView(
+            if (range == InsightsRange.CUSTOM) customStrengthCard(period)
+            else trainingStats.strengthRhythmCard()
+        )
+    }
+
+    private fun datePickers(period: InsightsPeriod): View {
+        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        fun picker(label: String, date: LocalDate, select: (LocalDate) -> Unit) =
+            ui.smallButton("$label\n${date.format(format)}") {
+                    ui.chooseDate(date) {
+                        select(it)
+                        refresh()
+                    }
+                }
+                .apply {
+                    contentDescription = "$label date"
+                    stateDescription = date.format(format)
+                }
+        return row(
+            listOf(
+                picker("Start", period.start) { customDates = it..maxOf(it, period.end) },
+                picker("End", period.end) { customDates = minOf(period.start, it)..it },
+            )
+        )
     }
 
     private fun trainingCard(period: InsightsPeriod, training: TrainingInsights): View =
@@ -65,16 +123,43 @@ internal class InsightsScreen(
                 ),
                 withBottomMargin(8),
             )
-            val unit = if (period.daysPerBucket == 1) "Workouts per day" else "Workouts per week"
-            addView(ui.metaText(unit))
+            addView(ui.metaText("Workouts per ${period.bucketUnit()}"))
             addView(InsightsActivityChart(context, period, training.buckets), chartSize())
+        }
+
+    private fun InsightsPeriod.bucketUnit() =
+        when (daysPerBucket) {
+            1 -> "day"
+            7 -> "week"
+            else -> "${daysPerBucket / 7} weeks"
+        }
+
+    private fun customStrengthCard(period: InsightsPeriod): View =
+        insightCard("Strength rhythm") {
+            val buckets = period.strengthDays(repository.data)
+            val days = buckets.sumOf { it.count }
+            val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+            addView(
+                row(
+                    listOf(
+                        metric("Strength days", wholeNumber.format(days), accent = true),
+                        metric("Days per week", format.format(days / period.weeks)),
+                    )
+                ),
+                withBottomMargin(8),
+            )
+            addView(ui.metaText("Strength days per ${period.bucketUnit()}"))
+            addView(
+                InsightsActivityChart(context, period, buckets, strengthDays = true),
+                chartSize(),
+            )
         }
 
     private fun muscleBalanceCard(period: InsightsPeriod): View =
         insightCard("Muscle balance") {
             val percentages =
                 repository.data
-                    .recentMuscleWorkload(period.range.days.toLong(), period.end, period.zone)
+                    .recentMuscleWorkload(period.days.toLong(), period.end, period.zone)
                     .regionPercentages()
             percentages.forEach { (name, percentage) ->
                 addView(
@@ -233,7 +318,8 @@ internal class InsightsScreen(
                 }
                 addView(row(tiles), withBottomMargin(6))
             }
-            val coverage = "${nutrition.loggedDays} of ${period.range.days} days"
+            val coverage =
+                "${nutrition.loggedDays} of ${period.days} ${if (period.days == 1) "day" else "days"}"
             addView(
                 LinearLayout(context).apply {
                     addView(
@@ -247,7 +333,7 @@ internal class InsightsScreen(
                 },
             )
             addView(
-                progressBar(nutrition.loggedDays, period.range.days, R.color.sage),
+                progressBar(nutrition.loggedDays, period.days, R.color.sage),
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     topMargin = ui.dp(4)
                 },

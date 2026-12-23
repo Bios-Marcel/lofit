@@ -680,11 +680,10 @@ class MainActivity : AppCompatActivity() {
             route = Route.Root
             savedInstanceState.getBundle("foodState")?.let { foodScreens.restoreState(it, screen) }
         }
-        savedInstanceState?.getString("insightsRange")?.let { name ->
+        if (savedInstanceState?.containsKey("insightsRange") == true) {
             currentScreen = Screen.INSIGHTS
             route = Route.Root
-            insights.range =
-                InsightsRange.entries.firstOrNull { it.name == name } ?: InsightsRange.FOUR_WEEKS
+            insights.restoreState(savedInstanceState)
         }
         savedInstanceState?.getBundle("workoutSuggestion")?.let(::restoreWorkoutSuggestion)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -819,7 +818,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         if (currentScreen == Screen.INSIGHTS) {
-            outState.putString("insightsRange", insights.range.name)
+            insights.saveState(outState)
         }
         if (currentScreen == Screen.FOOD) {
             outState.putString("foodScreen", currentScreen.name)
@@ -1465,8 +1464,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun insightsPage(): View =
         ui.page(getString(R.string.nav_insights)) { body ->
-            insights.addOverview(body)
-            body.addView(trainingStats.strengthRhythmCard())
+            insights.addOverview(body, trainingStats)
         }
 
     private fun workoutHome(): View =

@@ -17,7 +17,7 @@ data class WeeklyRhythm(
 internal fun WorkoutSession.hasCardio(exercisesById: Map<Long, Exercise>): Boolean =
     hasLoggedTraining(exercisesById, cardio = true)
 
-private fun WorkoutSession.hasLoggedTraining(
+internal fun WorkoutSession.hasLoggedTraining(
     exercisesById: Map<Long, Exercise>,
     cardio: Boolean,
 ): Boolean = exercises.any {

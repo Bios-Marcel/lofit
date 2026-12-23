@@ -193,6 +193,56 @@ class InsightsFlowTest {
     }
 
     @Test
+    fun customDatesApplyToEveryCardAndSurviveRecreationAndPresetSwitches() {
+        fun pick(label: String, daysAgo: Long) {
+            onView(withContentDescription(label)).perform(scrollTo(), click())
+            selectDate(today.minusDays(daysAgo))
+        }
+        fun select(label: String) =
+            onView(withContentDescription(label)).perform(scrollTo(), click())
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openInsights()
+            select("Custom")
+            pick("Start date", 12)
+            pick("End date", 11)
+            checkTraining("2", "1")
+            onView(withContentDescription("Chest, 100% of credited sets"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            checkMetric("Zone 2", "42")
+            checkMetric("Zone 4", "42")
+            onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
+            checkMetric("Latest weight", formatBodyWeight(73.2))
+            checkMetric("Strength days", "1")
+
+            scenario.recreate()
+            onView(withContentDescription("Custom")).check(matches(isSelected()))
+            onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
+            select("7 days")
+            onView(withContentDescription("Start date")).check(doesNotExist())
+            checkTraining("0", "0")
+            select("Custom")
+            checkTraining("2", "1")
+            select("End date")
+            onView(withText(android.R.string.cancel)).perform(click())
+            onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
+
+            // Moving the end before the start makes both endpoints the chosen day.
+            pick("End date", 40)
+            checkTraining("0", "0")
+            onView(withText("1 of 1 day")).perform(scrollTo()).check(matches(isDisplayed()))
+            checkMetric("Calories", NumberFormat.getIntegerInstance().format(1000))
+            checkMetric("Latest weight", "—")
+            checkMetric("Strength days", "0")
+            pick("Start date", 39)
+            checkTraining("1", "1")
+            onView(withText("0 of 1 day")).perform(scrollTo()).check(matches(isDisplayed()))
+            checkMetric("Latest weight", formatBodyWeight(75.0))
+        }
+    }
+
+    @Test
     fun cardioGoalsCompareWeeklyMinutesAcrossRangesAndCanBeClearedIndividually() {
         fun edit() =
             onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), click())

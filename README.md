@@ -94,7 +94,8 @@ without an account.
   reps or longest hold for non-cardio exercises. See crowns as you train, enable
   optional celebrations and chart your best sets from one month to all time.
 * **Insights** — Compare workouts, active days, muscle balance, nutrition
-  averages and body weight over 7 days, 4 weeks or 12 weeks. See average
+  averages and body weight over 7 days, 4 weeks or 12 weeks. Choose **Custom**
+  to pick a start and end date. Both dates count. See average
   weekly minutes in each heart rate zone across the full range. For workouts
   with logged cardio, Lofit uses measured zone times for the whole workout.
   If those times are unavailable, it uses each logged cardio set’s target

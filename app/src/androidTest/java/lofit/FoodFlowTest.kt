@@ -16,11 +16,9 @@ import android.os.Bundle
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ScrollView
@@ -32,8 +30,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
-import androidx.test.espresso.UiController
-import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
@@ -1334,25 +1330,5 @@ class FoodFlowTest {
             onView(withContentDescription("Next day")).perform(click())
             onView(withText("Today")).check(matches(isDisplayed()))
         }
-    }
-
-    private fun selectDate(day: LocalDate) {
-        onView(isAssignableFrom(DatePicker::class.java))
-            .perform(
-                object : ViewAction {
-                    override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
-
-                    override fun getDescription() = "Choose $day"
-
-                    override fun perform(uiController: UiController, view: View) {
-                        (view as DatePicker).updateDate(
-                            day.year,
-                            day.monthValue - 1,
-                            day.dayOfMonth,
-                        )
-                    }
-                }
-            )
-        onView(withText("OK")).perform(click())
     }
 }

@@ -101,18 +101,22 @@ internal abstract class InsightsPlot(
 
 internal class InsightsActivityChart(
     context: Context,
-    private val period: InsightsPeriod,
+    period: InsightsPeriod,
     private val buckets: List<TrainingBucket>,
+    strengthDays: Boolean = false,
 ) : InsightsPlot(context, activityScale(period, buckets), activityLabels(period, buckets)) {
     init {
-        contentDescription = "Workout activity"
+        contentDescription = if (strengthDays) "Strength activity" else "Workout activity"
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        val dates = DateTimeFormatter.ofPattern("d MMM")
+        val dates = period.dateFormat()
+        val unit = if (strengthDays) "strength day" else "workout"
         stateDescription =
             buckets.joinToString(". ") { bucket ->
-                val start = bucket.start.format(dates)
-                val label = if (period.daysPerBucket == 1) start else "Week of $start"
-                "$label, ${bucket.workouts} ${if (bucket.workouts == 1) "workout" else "workouts"}"
+                val end = minOf(period.end, bucket.start.plusDays(period.daysPerBucket - 1L))
+                val label =
+                    bucket.start.format(dates) +
+                        if (bucket.start == end) "" else " – ${end.format(dates)}"
+                "$label, ${bucket.count} $unit${if (bucket.count == 1) "" else "s"}"
             }
     }
 
@@ -120,9 +124,9 @@ internal class InsightsActivityChart(
         val step = plot.width() / buckets.size
         val halfWidth = min(dp(15f), step * .32f)
         buckets.forEachIndexed { index, bucket ->
-            paint.color = if (bucket.workouts == 0) grid else coral
+            paint.color = if (bucket.count == 0) grid else coral
             val center = plot.left + step * (index + .5f)
-            val top = min(yFor(bucket.workouts.toDouble(), plot), plot.bottom - dp(2f))
+            val top = min(yFor(bucket.count.toDouble(), plot), plot.bottom - dp(2f))
             canvas.drawRoundRect(
                 center - halfWidth,
                 top,
@@ -232,7 +236,7 @@ internal class InsightsWeightChart(
 }
 
 private fun activityScale(period: InsightsPeriod, buckets: List<TrainingBucket>): List<Double> {
-    val largest = buckets.maxOf { it.workouts }
+    val largest = buckets.maxOf { it.count }
     val upper = (ceil(largest / 2.0) * 2).coerceAtLeast(if (period.daysPerBucket == 1) 2.0 else 4.0)
     return listOf(0.0, upper / 2, upper)
 }
@@ -241,7 +245,8 @@ private fun activityLabels(
     period: InsightsPeriod,
     buckets: List<TrainingBucket>,
 ): List<Pair<Float, String>> {
-    val date = DateTimeFormatter.ofPattern(if (period.daysPerBucket == 1) "EEE" else "d MMM")
+    val date =
+        if (period.daysPerBucket == 1) DateTimeFormatter.ofPattern("EEE") else period.dateFormat()
     return buckets.mapIndexedNotNull { index, bucket ->
         if (buckets.size == 12 && index % 3 != 0 && index != buckets.lastIndex) null
         else (index + .5f) / buckets.size to bucket.start.format(date)
@@ -255,7 +260,11 @@ private fun weightScale(readings: List<BodyWeightMeasurement>): List<Double> {
     return listOf(minimum, (minimum + maximum) / 2, maximum)
 }
 
+private fun InsightsPeriod.dateFormat() =
+    DateTimeFormatter.ofPattern(if (start.year == end.year) "d MMM" else "d MMM yy")
+
 private fun weightLabels(period: InsightsPeriod): List<Pair<Float, String>> {
-    val date = DateTimeFormatter.ofPattern("d MMM")
+    val date = period.dateFormat()
+    if (period.start == period.end) return listOf(.5f to period.start.format(date))
     return listOf(0f to period.start.format(date), 1f to period.end.format(date))
 }
