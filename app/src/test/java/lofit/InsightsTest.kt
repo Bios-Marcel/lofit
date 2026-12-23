@@ -8,6 +8,7 @@ import org.junit.Test
 class InsightsTest {
     private val zone = ZoneId.of("Europe/Berlin")
     private val today = LocalDate.of(2026, 3, 31)
+    private val run = Exercise(1, "Run", ExerciseType.TIMED, false, "", "", cardio = true)
 
     @Test
     fun trainingCountsCompletedWorkoutsAndDistinctLocalDaysAcrossClockChange() {
@@ -57,6 +58,83 @@ class InsightsTest {
             twelveWeeks.training(history).buckets.map(TrainingBucket::workouts),
         )
         assertEquals(today.minusDays(6), twelveWeeks.training(history).buckets.last().start)
+    }
+
+    @Test
+    fun cardioUsesMeasuredTimeEvenForShortEffortsAndFallsBackPerWorkout() {
+        val period = InsightsPeriod(InsightsRange.FOUR_WEEKS, today, zone)
+        val data = AppData(exercises = mutableListOf(run), birthDate = today.minusYears(20))
+        fun session(time: Long) =
+            WorkoutSession(name = "Intervals", startedAt = time, completedAt = time + 900_000)
+                .apply {
+                    val set = PlannedSet(targetZone = 4, actualHoldSeconds = 480)
+                    exercises.add(
+                        WorkoutExercise(
+                            exerciseId = run.id,
+                            plannedSets = mutableListOf(set),
+                            sets = mutableListOf(loggedSetFrom(set, run)),
+                        )
+                    )
+                }
+        data.history.addAll(
+            listOf(
+                session(period.startTime - 1),
+                session(period.startTime).apply { averageHeartRateBpm = 145.0 },
+                session(period.endExclusive - 3_600_000).apply {
+                    heartRateMillisByBpm =
+                        mapOf(90 to 60_000L, 120 to 30_000L, 135 to 90_000L, 180 to 60_000L)
+                },
+                session(period.endExclusive - 1_800_000).apply {
+                    heartRateMillisByBpm = mapOf(85 to 480_000L)
+                },
+                session(period.endExclusive),
+                session(period.startTime).apply { intervals[0] = WorkoutInterval(startedAt) },
+            )
+        )
+
+        assertEquals(
+            mapOf(1 to 0.0, 2 to 0.5, 3 to 0.0, 4 to 2.0, 5 to 0.25),
+            period.weeklyCardioMinutes(data),
+        )
+    }
+
+    @Test
+    fun cardioFallbackUsesOnlyLinkedLoggedCardioSetsWithTargets() {
+        val period = InsightsPeriod(InsightsRange.WEEK, today, zone)
+        val jumps = run.copy(id = 2, name = "Jumps", type = ExerciseType.REPETITIONS)
+        val press = jumps.copy(id = 3, name = "Press", cardio = false)
+        val data = AppData(exercises = mutableListOf(run, jumps, press))
+        val timed = PlannedSet(targetZone = 3, holdSeconds = 300, actualHoldSeconds = 90)
+        val noTarget = PlannedSet(actualHoldSeconds = 60)
+        val reps = PlannedSet(targetZone = 1, reps = 24)
+        val workout = workout(period.startTime)
+        workout.exercises.add(
+            WorkoutExercise(
+                exerciseId = run.id,
+                plannedSets = mutableListOf(PlannedSet(targetZone = 5), timed, noTarget),
+                sets =
+                    mutableListOf(
+                        loggedSetFrom(noTarget, run),
+                        loggedSetFrom(timed, run),
+                        loggedSetFrom(timed, run).copy(plannedSetId = null),
+                    ),
+            )
+        )
+        for (exercise in listOf(jumps, press)) {
+            workout.exercises.add(
+                WorkoutExercise(
+                    exerciseId = exercise.id,
+                    plannedSets = mutableListOf(reps),
+                    sets = mutableListOf(loggedSetFrom(reps, exercise)),
+                )
+            )
+        }
+        data.history.add(workout)
+        val expected = mapOf(1 to 2.0, 2 to 0.0, 3 to 1.5, 4 to 0.0, 5 to 0.0)
+        assertEquals(expected, period.weeklyCardioMinutes(data))
+        workout.heartRateMillisByBpm = mapOf(140 to 60_000L)
+        // Without a birth date, the readings cannot be assigned to zones.
+        assertEquals(expected, period.weeklyCardioMinutes(data))
     }
 
     @Test

@@ -336,6 +336,10 @@ class LofitRepository(internal val context: Context) {
             put("bodyMetricsEnabled", data.bodyMetricsEnabled ?: JSONObject.NULL)
             data.birthDate?.let { put("birthDate", it.toString()) }
             put("biologicalGender", data.biologicalGender.name)
+            put(
+                "weeklyCardioGoals",
+                JSONObject(data.weeklyCardioGoals.mapKeys { it.key.toString() }),
+            )
             put("onboardingComplete", data.onboardingComplete)
             put(
                 "exerciseLastSelectedAt",
@@ -625,6 +629,14 @@ class LofitRepository(internal val context: Context) {
                     root.optString("biologicalGender", BiologicalGender.MALE.name)
                 ),
             onboardingComplete = root.optBoolean("onboardingComplete", false),
+            weeklyCardioGoals =
+                buildMap {
+                    val goals = root.optJSONObject("weeklyCardioGoals") ?: return@buildMap
+                    for (zone in 1..5) {
+                        val minutes = goals.optInt(zone.toString())
+                        if (minutes > 0) put(zone, minutes)
+                    }
+                },
             exerciseRecords = decodeRecords(root.optJSONObject("exerciseRecords"), exercises),
             exerciseLastSelectedAt =
                 mutableMapOf<Long, Long>().apply {
@@ -936,6 +948,7 @@ private fun AppData.stateSnapshot(): AppData =
                 }
                 .toMutableMap(),
         exerciseLastSelectedAt = exerciseLastSelectedAt.toMutableMap(),
+        weeklyCardioGoals = weeklyCardioGoals.toMap(),
     )
 
 private fun Routine.storageCopy(): Routine =

@@ -2,10 +2,13 @@ package lofit
 
 import android.content.Context
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.text.NumberFormat
@@ -18,7 +21,7 @@ internal class InsightsScreen(
     private val ui: LofitViews,
     private val repository: LofitRepository,
     private val food: FoodStore,
-    private val onRangeChanged: () -> Unit,
+    private val refresh: () -> Unit,
 ) {
     var range = InsightsRange.FOUR_WEEKS
     private val wholeNumber = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 0 }
@@ -39,13 +42,14 @@ internal class InsightsScreen(
             ) { selected ->
                 if (range != selected) {
                     range = selected
-                    onRangeChanged()
+                    refresh()
                 }
             }
         )
         body.addView(ui.metaText(dateRange(period)), withBottomMargin(10))
         body.addView(trainingCard(period, training))
         body.addView(muscleBalanceCard(period))
+        body.addView(cardioCard(period))
         body.addView(nutritionCard(period, nutrition))
         body.addView(weightCard(period, readings))
     }
@@ -86,6 +90,131 @@ internal class InsightsScreen(
                 addView(progressBar(percentage, 100, R.color.coral), withBottomMargin(7))
             }
         }
+
+    private fun cardioCard(period: InsightsPeriod): View =
+        ui.card(horizontalPadding = 14, cornerRadius = 12) {
+            val minutes = period.weeklyCardioMinutes(repository.data)
+            val goals = repository.data.weeklyCardioGoals
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(ui.titleText("Cardio").apply { isAccessibilityHeading = true })
+                            addView(ui.metaText("Minutes per week"))
+                        },
+                        LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                    )
+                    addView(
+                        ui.actionButton("Goals", secondary = true, action = ::editCardioGoals)
+                            .apply {
+                                contentDescription = "Edit cardio goals"
+                            }
+                    )
+                },
+                withBottomMargin(6),
+            )
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER
+                    addView(
+                        ui.metaText("■ Average").apply { setTextColor(ui.color(R.color.coral)) }
+                    )
+                    if (goals.isNotEmpty()) {
+                        addView(
+                            ui.metaText("■ Goal"),
+                            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                                marginStart = ui.dp(16)
+                            },
+                        )
+                    }
+                },
+                withBottomMargin(6),
+            )
+            addView(CardioZoneChart(context, minutes, goals), chartSize())
+            val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+            val labels = LinearLayout(context)
+            for ((zone, average) in minutes) {
+                val value =
+                    if (average > 0 && average < 0.1) "<${format.format(0.1)}"
+                    else format.format(average)
+                val goal = goals[zone]?.let(wholeNumber::format)
+                labels.addView(
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        contentDescription =
+                            "Zone $zone, $value min per week, " +
+                                (goal?.let { "goal $it min" } ?: "no goal")
+                        addView(
+                            ui.metaText("Zone $zone").apply {
+                                setTextColor(ui.color(R.color.cream))
+                            }
+                        )
+                        addView(ui.metaText(value).apply { setTextColor(ui.color(R.color.coral)) })
+                        if (goals.isNotEmpty()) addView(ui.metaText(goal ?: "—"))
+                    },
+                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                )
+            }
+            addView(labels)
+        }
+
+    private fun editCardioGoals() {
+        val content =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(24), ui.dp(12), ui.dp(24), 0)
+                isFocusableInTouchMode = true
+            }
+        val fields =
+            (1..5).associateWith { zone ->
+                val field =
+                    ui.numberField("No goal").apply {
+                        id = View.generateViewId()
+                        setText(repository.data.weeklyCardioGoals[zone]?.toString().orEmpty())
+                    }
+                content.addView(
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            ui.metaText("Zone $zone").apply { labelFor = field.id },
+                            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                        )
+                        addView(field, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.5f))
+                    },
+                    withBottomMargin(8),
+                )
+                field
+            }
+        content.requestFocus()
+        val dialog =
+            AlertDialog.Builder(context)
+                .setTitle("Weekly cardio goals (min)")
+                .setView(ScrollView(context).apply { addView(content) })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val goals = mutableMapOf<Int, Int>()
+            for ((zone, field) in fields) {
+                val text = field.text.toString().trim()
+                if (text.isEmpty()) continue
+                val minutes = text.toIntOrNull()
+                if (minutes == null || minutes <= 0) {
+                    field.error = "Enter a positive whole number"
+                    field.requestFocus()
+                    return@setOnClickListener
+                }
+                goals[zone] = minutes
+            }
+            repository.data.weeklyCardioGoals = goals
+            repository.save()
+            dialog.dismiss()
+            refresh()
+        }
+    }
 
     private fun nutritionCard(period: InsightsPeriod, nutrition: NutritionInsights): View =
         insightCard("Nutrition") {

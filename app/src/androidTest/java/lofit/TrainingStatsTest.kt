@@ -2,7 +2,7 @@ package lofit
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.*
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.*
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class TrainingStatsLazyPagesTest {
+class TrainingStatsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before
@@ -66,35 +66,21 @@ class TrainingStatsLazyPagesTest {
     }
 
     @Test
-    fun onlySelectedRhythmLoadsAndMuscleBalanceStaysVisible() {
+    fun insightsShowsCardioZonesAndStrengthRhythmWithoutPaging() {
         val week =
             LocalDate.now()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
         ActivityScenario.launch(MainActivity::class.java).use {
             openInsights()
-            onView(withText("Cardio rhythm")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Strength rhythm")).check(doesNotExist())
-            onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withContentDescription("Week of $week, 1 cardio day"))
-                .perform(scrollTo())
-                .check(matches(isDisplayed()))
-            onView(withContentDescription("Strength rhythm, page 2 of 2"))
-                .perform(scrollTo(), click())
+            onView(withText("Cardio rhythm")).check(doesNotExist())
+            onView(withContentDescription("Training trends")).check(doesNotExist())
+            onView(withText("Cardio")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Zone 1")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Strength rhythm")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withContentDescription("Week of $week, 0 strength days"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
-        }
-    }
-
-    @Test
-    fun swipingLoadsTheRevealedPage() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            openInsights()
-            onView(withContentDescription("Training trends")).perform(scrollTo(), swipeLeft())
-            onView(withText("Strength rhythm")).check(matches(isDisplayed()))
             onView(withText("Muscle balance")).perform(scrollTo()).check(matches(isDisplayed()))
         }
     }

@@ -1,8 +1,11 @@
 package lofit
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
 import androidx.test.espresso.assertion.PositionAssertions.isLeftAlignedWith
@@ -18,6 +21,7 @@ import java.time.ZoneId
 import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,10 +60,30 @@ class InsightsFlowTest {
                 "",
                 custom = true,
             )
-        repository.data.exercises.addAll(listOf(curl, press))
+        val run =
+            Exercise(
+                catalogId("insights-run"),
+                "Run",
+                ExerciseType.TIMED,
+                false,
+                "",
+                "",
+                custom = true,
+                cardio = true,
+            )
+        repository.data.birthDate = today.minusYears(30)
+        repository.data.exercises.addAll(listOf(curl, press, run))
         seedWorkout(repository, daysAgo = 39, hour = 12, weight = 75.0, exercise = curl)
-        seedWorkout(repository, daysAgo = 11, hour = 10, weight = 73.4, exercise = press)
-        seedWorkout(repository, daysAgo = 11, hour = 14, weight = 73.2, exercise = press)
+        seedWorkout(
+            repository,
+            daysAgo = 11,
+            hour = 10,
+            weight = 73.4,
+            exercise = press,
+            run = run,
+            bpm = 120,
+        )
+        seedWorkout(repository, daysAgo = 11, hour = 14, weight = 73.2, exercise = press, run = run)
         repository.save()
 
         FoodStore(context).use { store ->
@@ -84,7 +108,7 @@ class InsightsFlowTest {
     fun drawerInsightsShowsLiveDataAndUpdatesAllSectionsAcrossRanges() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
-            onView(withContentDescription("Training trends")).check(doesNotExist())
+            onView(withText("Strength rhythm")).check(doesNotExist())
             onView(withText(R.string.start_workout))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
@@ -104,6 +128,8 @@ class InsightsFlowTest {
             onView(withContentDescription("Chest, 100% of credited sets"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
+            checkMetric("Zone 2", "3")
+            checkMetric("Zone 4", "3")
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(2000))
             checkMetric("Sugar", "24")
             onView(withText("Sugar"))
@@ -133,6 +159,7 @@ class InsightsFlowTest {
                     .perform(scrollTo())
                     .check(matches(isDisplayed()))
             }
+            for (zone in 1..5) checkMetric("Zone $zone", "0")
             for (label in
                 listOf("Calories", "Protein", "Carbs", "Fat", "Sugar", "Fiber", "Latest weight")) {
                 checkMetric(label, "—")
@@ -148,6 +175,8 @@ class InsightsFlowTest {
             onView(withContentDescription("Chest, 67% of credited sets"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
+            checkMetric("Zone 2", "1")
+            checkMetric("Zone 4", "1")
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(1500))
             checkMetric("Sugar", "18")
             checkMetric("Fiber", "12")
@@ -163,8 +192,62 @@ class InsightsFlowTest {
         }
     }
 
+    @Test
+    fun cardioGoalsCompareWeeklyMinutesAcrossRangesAndCanBeClearedIndividually() {
+        fun edit() =
+            onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), click())
+        fun field(zone: Int) =
+            onView(allOf(withHint("No goal"), hasSibling(withText("Zone $zone"))))
+        fun save() = onView(withText("Save")).perform(click())
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openInsights()
+            edit()
+            field(2).perform(replaceText("6"))
+            field(4).perform(replaceText("0"))
+            save()
+            field(4).check(matches(hasErrorText("Enter a positive whole number")))
+            field(4).perform(replaceText("2"))
+            save()
+            assertEquals(mapOf(2 to 6, 4 to 2), LofitRepository(context).data.weeklyCardioGoals)
+            onView(withContentDescription("Zone 2, 3 min per week, goal 6 min"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            onView(isAssignableFrom(CardioZoneChart::class.java)).check { chart, _ ->
+                val bitmap = Bitmap.createBitmap(chart.width, chart.height, Bitmap.Config.ARGB_8888)
+                chart.draw(Canvas(bitmap))
+                fun hasBar(zone: Int, height: Double, color: Int): Boolean {
+                    val y = (chart.height * (1 - height)).toInt()
+                    val x = chart.width * (zone - 1) / 5 until chart.width * zone / 5
+                    return x.any { bitmap.getPixel(it, y) == context.getColor(color) }
+                }
+                // Three minutes reaches halfway up the six-minute goal's scale.
+                assertTrue(hasBar(2, 0.4, R.color.coral))
+                assertTrue(!hasBar(2, 0.6, R.color.coral))
+                assertTrue(hasBar(2, 0.9, R.color.sage))
+                assertTrue(hasBar(4, 0.4, R.color.coral))
+                assertTrue(!hasBar(4, 0.4, R.color.sage))
+                assertTrue(hasBar(4, 0.2, R.color.sage))
+            }
+            onView(withContentDescription("12 weeks")).perform(scrollTo(), click())
+            scenario.recreate()
+            onView(withContentDescription("Zone 2, 1 min per week, goal 6 min"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            edit()
+            field(2).check(matches(withText("6"))).perform(replaceText(""))
+            field(4).check(matches(withText("2")))
+            save()
+            assertEquals(mapOf(4 to 2), LofitRepository(context).data.weeklyCardioGoals)
+            onView(withContentDescription("Zone 2, 1 min per week, no goal"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+        }
+    }
+
     private fun cardHeights(): Map<String, Int> =
-        listOf("Training", "Muscle balance", "Nutrition", "Weight trend").associateWith { title ->
+        listOf("Training", "Muscle balance", "Cardio", "Nutrition", "Weight trend").associateWith {
+            title ->
             var height = 0
             onView(
                     allOf(
@@ -193,6 +276,8 @@ class InsightsFlowTest {
         hour: Int,
         weight: Double,
         exercise: Exercise,
+        run: Exercise? = null,
+        bpm: Int? = null,
     ) {
         val start = today.minusDays(daysAgo).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
         val workout =
@@ -211,6 +296,19 @@ class InsightsFlowTest {
                     ),
             )
         )
+        if (run != null) {
+            val set = PlannedSet(targetZone = 4, actualHoldSeconds = 720)
+            val end = start + 720_000
+            workout.intervals[0] = WorkoutInterval(start, end)
+            workout.exercises.add(
+                WorkoutExercise(
+                    exerciseId = run.id,
+                    plannedSets = mutableListOf(set),
+                    sets = mutableListOf(loggedSetFrom(set, run, end)),
+                )
+            )
+            if (bpm != null) workout.heartRateMillisByBpm = mapOf(bpm to 720_000L)
+        }
         repository.data.history.add(workout)
         repository.saveBodyWeight(workout, weight)
     }

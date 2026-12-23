@@ -34,7 +34,6 @@ internal class TrainingStatsView(
     private val onOpenWorkout: (WorkoutSession) -> Unit,
 ) {
     private var calendarMonth = YearMonth.now()
-    private var trainingPage = 0
 
     fun workoutCalendar(): View =
         ui.card(horizontalPadding = 14, cornerRadius = 18) {
@@ -51,34 +50,11 @@ internal class TrainingStatsView(
             addView(calendarGrid())
         }
 
-    fun workoutTrends(): View =
-        ui.pagedCard(
-            "Training trends",
-            listOf(
-                rhythmPage("Cardio", cardio = true),
-                rhythmPage("Strength", cardio = false),
-            ),
-            trainingPage,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ui.dp(304 + (16 * activityContext.resources.configuration.fontScale).toInt()),
-            ),
-        ) {
-            trainingPage = it
-        }
-
-    private fun rhythmPage(trainingType: String, cardio: Boolean): Pair<String, () -> View> =
-        "$trainingType rhythm" to { weeklyRhythmPage(trainingType, data().weeklyRhythm(cardio)) }
-
-    private fun weeklyRhythmPage(trainingType: String, rhythm: WeeklyRhythm): View {
-        val weekLabel = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
-        val dayType = trainingType.lowercase(Locale.ROOT)
-        return LinearLayout(activityContext).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(
-                ui.titleText("$trainingType rhythm").apply { gravity = Gravity.CENTER_VERTICAL },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(42)),
-            )
+    fun strengthRhythmCard(): View =
+        ui.card(horizontalPadding = 14, cornerRadius = 12) {
+            val rhythm = data().weeklyRhythm(cardio = false)
+            val weekLabel = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+            addView(ui.titleText("Strength rhythm").apply { isAccessibilityHeading = true })
             addView(
                 LinearLayout(activityContext).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -125,7 +101,7 @@ internal class TrainingStatsView(
                                 orientation = LinearLayout.VERTICAL
                                 gravity = Gravity.CENTER_HORIZONTAL
                                 contentDescription =
-                                    "Week of ${week.startsOn.format(weekLabel)}, ${week.days} $dayType day${if (week.days == 1) "" else "s"}"
+                                    "Week of ${week.startsOn.format(weekLabel)}, ${week.days} strength day${if (week.days == 1) "" else "s"}"
                                 addView(
                                     ui.accentText(week.days.toString()).apply {
                                         gravity = Gravity.CENTER
@@ -178,7 +154,6 @@ internal class TrainingStatsView(
                     .apply { topMargin = ui.dp(14) },
             )
         }
-    }
 
     private fun calendarGrid(): View {
         val zone = ZoneId.systemDefault()

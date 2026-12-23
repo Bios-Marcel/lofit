@@ -94,8 +94,14 @@ without an account.
   reps or longest hold for non-cardio exercises. See crowns as you train, enable
   optional celebrations and chart your best sets from one month to all time.
 * **Insights** — Compare workouts, active days, muscle balance, nutrition
-  averages and body weight over 7 days, 4 weeks or 12 weeks. See separate
-  weekly training patterns for strength and cardio.
+  averages and body weight over 7 days, 4 weeks or 12 weeks. See average
+  weekly minutes in each heart rate zone across the full range. For workouts
+  with logged cardio, Lofit uses measured zone times for the whole workout.
+  If those times are unavailable, it uses each logged cardio set’s target
+  zone and active time, estimating five seconds per rep for rep-based sets.
+  Tap **Goals** on the Cardio chart to set weekly minutes for each zone.
+  Leave a field blank to clear its goal.
+  Strength rhythm shows how many days you trained strength each week.
 
 <p align="center">
   <a href="docs/screenshots/trend.png"><img src="docs/screenshots/trend.png" width="32%" alt="Three months of bench press records for weight and set volume"></a>

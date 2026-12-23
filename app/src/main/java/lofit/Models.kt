@@ -437,6 +437,7 @@ data class AppData(
     var progression: ProgressionSettings = ProgressionSettings(),
     var birthDate: LocalDate? = null,
     var heartRateSensor: HeartRateSensor? = null,
+    var weeklyCardioGoals: Map<Int, Int> = emptyMap(),
 ) {
     fun resumeWorkout(
         workoutId: Long,

@@ -1466,7 +1466,7 @@ class MainActivity : AppCompatActivity() {
     private fun insightsPage(): View =
         ui.page(getString(R.string.nav_insights)) { body ->
             insights.addOverview(body)
-            body.addView(trainingStats.workoutTrends())
+            body.addView(trainingStats.strengthRhythmCard())
         }
 
     private fun workoutHome(): View =

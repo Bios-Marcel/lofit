@@ -229,17 +229,6 @@ internal class LofitViews(
                     .apply { bottomMargin = dp(8) }
         }
 
-    fun pagedCard(
-        description: String,
-        items: List<Pair<String, () -> View>>,
-        selectedPage: Int,
-        pagerLayout: LinearLayout.LayoutParams,
-        onPageChanged: (Int) -> Unit,
-    ): View = card {
-        addPages(description, items, selectedPage, pagerLayout, onPageChanged)
-        setPadding(paddingLeft, paddingTop, paddingRight, dp(6))
-    }
-
     fun pagedContent(
         description: String,
         items: List<Pair<String, () -> View>>,

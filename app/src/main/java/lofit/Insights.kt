@@ -32,15 +32,13 @@ internal data class TrainingInsights(
     val buckets: List<TrainingBucket>,
 )
 
+private fun InsightsPeriod.completedWorkouts(history: List<WorkoutSession>) =
+    history.asSequence().filter {
+        it.completedAt != null && it.startedAt in startTime until endExclusive
+    }
+
 internal fun InsightsPeriod.training(history: List<WorkoutSession>): TrainingInsights {
-    val workoutsByDay =
-        history
-            .asSequence()
-            .filter {
-                it.completedAt != null && it.startedAt >= startTime && it.startedAt < endExclusive
-            }
-            .groupingBy { day(it.startedAt) }
-            .eachCount()
+    val workoutsByDay = completedWorkouts(history).groupingBy { day(it.startedAt) }.eachCount()
     val buckets =
         List(range.days / daysPerBucket) { index ->
             val bucketStart = start.plusDays((index * daysPerBucket).toLong())
@@ -51,6 +49,39 @@ internal fun InsightsPeriod.training(history: List<WorkoutSession>): TrainingIns
             TrainingBucket(bucketStart, count)
         }
     return TrainingInsights(workoutsByDay.values.sum(), workoutsByDay.size, buckets)
+}
+
+internal fun InsightsPeriod.weeklyCardioMinutes(data: AppData): Map<Int, Double> {
+    val catalog = data.exercises.associateBy { it.id }
+    val totals = LongArray(6)
+    for (workout in completedWorkouts(data.history)) {
+        if (!workout.hasCardio(catalog)) continue
+        val measured =
+            workout.measuredZoneMillis(
+                day(workout.startedAt),
+                data.birthDate,
+                data.biologicalGender,
+            )
+        if (measured != null) {
+            for (zone in 1..5) totals[zone] += measured[zone]
+            continue
+        }
+
+        for (item in workout.exercises) {
+            val exercise = catalog[item.exerciseId] ?: continue
+            if (!exercise.cardio) continue
+            val targets = item.plannedSets.associate { it.id to it.targetZone }
+            for (set in item.sets) {
+                val zone = targets[set.plannedSetId] ?: continue
+                val seconds =
+                    if (exercise.type.tracksDuration) set.holdSeconds.toLong()
+                    else ESTIMATED_SECONDS_PER_REP * set.reps
+                totals[zone] += seconds * 1_000L
+            }
+        }
+    }
+    val weeks = range.days / 7
+    return (1..5).associateWith { totals[it] / 60_000.0 / weeks }
 }
 
 internal data class NutritionInsights(
