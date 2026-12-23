@@ -86,9 +86,26 @@ class McpSettingsTest {
             navigate(scenario, R.string.nav_settings)
             onView(withContentDescription("MCP server")).check(matches(isChecked()))
             assertEquals(
-                6,
+                McpTool.entries.size,
                 post("tools/list").getJSONObject("result").getJSONArray("tools").length(),
             )
+
+            onView(withText("MCP tools")).perform(scrollTo(), click())
+            onView(withText("get_routines")).perform(click())
+            onView(withText("Save")).perform(click())
+            assertFalse("get_routines" in LofitRepository(context).data.mcpTools)
+            val tools = post("tools/list").getJSONObject("result").getJSONArray("tools")
+            assertEquals(McpTool.entries.size - 1, tools.length())
+            assertEquals(
+                -32602,
+                post("tools/call", JSONObject().put("name", "get_routines"))
+                    .getJSONObject("error")
+                    .getInt("code"),
+            )
+            onView(withText("MCP tools")).perform(scrollTo(), click())
+            onView(withText("get_routines")).perform(click())
+            onView(withText("Save")).perform(click())
+            assertTrue(post("tools/call", JSONObject().put("name", "get_routines")).has("result"))
 
             navigate(scenario, R.string.nav_routines)
             val created =
@@ -117,6 +134,33 @@ class McpSettingsTest {
             assertClosed()
         }
         assertClosed()
+    }
+
+    @Test
+    fun activeChangesRefreshOpenWorkoutAndDiscardReturnsHome() {
+        val workout = WorkoutSession(name = "Before")
+        LofitRepository(context).apply {
+            data.activeWorkout = workout
+            data.mcpEnabled = true
+            save()
+        }
+        fun change(name: String, args: JSONObject) {
+            val response = post("tools/call", JSONObject().put("name", name).put("arguments", args))
+            assertFalse(response.toString(), response.getJSONObject("result").getBoolean("isError"))
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(allOf(withText("Before"), isDisplayed())).check(matches(isDisplayed()))
+            change(
+                "edit_active_workout",
+                JSONObject().put("workoutId", workout.id).put("name", "After"),
+            )
+            onView(allOf(withText("After"), isDisplayed())).check(matches(isDisplayed()))
+            change("delete_active_workout", JSONObject().put("workoutId", workout.id))
+            onView(withText(R.string.start_workout))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            assertNull(LofitRepository(context).data.activeWorkout)
+        }
     }
 
     @Test

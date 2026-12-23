@@ -154,8 +154,8 @@ without an account.
   and graphs, time weighted holds automatically and view average pull weight.
 * **Hevy** — Export completed workouts and update previously exported
   sessions with a Hevy Pro API key. This requires internet access.
-* **[MCP server](docs/MCP.md)** — Let a client read routines, exercises and
-  history, create routines and manage custom exercises and pictures.
+* **[MCP server](docs/MCP.md)** — Choose which tools can manage routines,
+  custom exercises, active workouts, workout history, food items and recipes.
   The server is off by default and supports local and Tailscale connections.
 
 ## Development

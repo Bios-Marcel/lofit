@@ -746,6 +746,28 @@ internal class SettingsScreen(
                     topMargin = ui.dp(12)
                 },
         )
+        addView(
+            ui.actionButton("MCP tools", secondary = true) {
+                val names = McpTool.entries.map { it.key }.toTypedArray()
+                val checked = BooleanArray(names.size) { names[it] in data().mcpTools }
+                AlertDialog.Builder(activityContext)
+                    .setTitle("MCP tools")
+                    .setMultiChoiceItems(names, checked) { _, index, enabled ->
+                        checked[index] = enabled
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Save") { _, _ ->
+                        data().mcpTools = names.filterIndexed { index, _ -> checked[index] }.toSet()
+                        save()
+                    }
+                    .show()
+            },
+            LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = ui.dp(12) },
+        )
         if (data().mcpEnabled) {
             McpHttpServer.urls(data().mcpPort).forEachIndexed { index, url ->
                 addView(

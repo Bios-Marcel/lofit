@@ -13,7 +13,7 @@ import java.util.concurrent.Future
 import org.json.JSONArray
 import org.json.JSONObject
 
-class LofitRepository(private val context: Context) {
+class LofitRepository(internal val context: Context) {
     private companion object {
         const val SCHEMA_VERSION = 7
         const val OLDEST_SUPPORTED_SCHEMA = 5
@@ -59,8 +59,8 @@ class LofitRepository(private val context: Context) {
         if (samples.hasSamples) workout.appendHeartRates(samples.summary())
     }
 
-    internal fun saveDiscardedWorkout(id: Long) {
-        saveState {
+    internal fun saveDiscardedWorkout(id: Long, fromHistory: Boolean = false) {
+        saveState(if (fromHistory) encodeHistory(data.history) else null) {
             execSQL("DELETE FROM workout_heart_rates WHERE workout_id = ?", arrayOf(id))
         }
     }
@@ -315,6 +315,7 @@ class LofitRepository(private val context: Context) {
             put("debugMode", data.debugMode)
             put("mcpEnabled", data.mcpEnabled)
             put("mcpPort", data.mcpPort)
+            put("mcpTools", JSONArray(data.mcpTools))
             put(
                 "craneScale",
                 data.craneScale?.let {
@@ -569,6 +570,18 @@ class LofitRepository(private val context: Context) {
                     ?: DEFAULT_SUGGESTED_WORKOUT_SETS,
             debugMode = root.optBoolean("debugMode", false),
             mcpEnabled = root.optBoolean("mcpEnabled", false),
+            mcpTools =
+                when {
+                    root.has("mcpTools") ->
+                        root.optJSONArray("mcpTools")?.let { names ->
+                            (0 until names.length())
+                                .map { names.optString(it) }
+                                .intersect(McpTool.all)
+                        } ?: emptySet()
+                    // LEGACY: Keep existing MCP clients at their previous access level.
+                    root.optBoolean("mcpEnabled") -> McpTool.original
+                    else -> McpTool.all
+                },
             mcpPort =
                 root.optInt("mcpPort", BuildConfig.MCP_PORT).takeIf { it in 1..65535 }
                     ?: BuildConfig.MCP_PORT,

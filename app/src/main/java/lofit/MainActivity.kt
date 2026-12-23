@@ -220,8 +220,10 @@ class MainActivity : AppCompatActivity() {
     private val insights by lazy {
         InsightsScreen(this, ui, repository, foodStore.value, ::renderKeepingScroll)
     }
+    private var foodEditorOpen = false
     private val editFood =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            foodEditorOpen = false
             if (it.resultCode == RESULT_OK && currentScreen == Screen.FOOD) render()
         }
     private val foodScreens by lazy {
@@ -230,7 +232,10 @@ class MainActivity : AppCompatActivity() {
             ui,
             foodStore.value,
             { repository.latestBodyWeight()?.kilograms },
-            editFood::launch,
+            { intent ->
+                foodEditorOpen = true
+                editFood.launch(intent)
+            },
             { render() },
         )
     }
@@ -597,6 +602,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        foodEditorOpen = savedInstanceState?.getBoolean("foodEditorOpen") ?: false
         voicePermissionAsked = savedInstanceState?.getBoolean("voicePermissionAsked") ?: false
         hevySettings
         workoutVoice =
@@ -819,6 +825,7 @@ class MainActivity : AppCompatActivity() {
             outState.putString("foodScreen", currentScreen.name)
             outState.putBundle("foodState", foodScreens.saveState())
         }
+        outState.putBoolean("foodEditorOpen", foodEditorOpen)
         outState.putBoolean("voicePermissionAsked", voicePermissionAsked)
         outState.putBoolean("showActiveWorkout", currentScreen == Screen.WORKOUT)
         if (currentScreen == Screen.WORKOUT && route == Route.Root) {
@@ -1322,14 +1329,76 @@ class MainActivity : AppCompatActivity() {
 
     private fun createMcpServer(port: Int): McpHttpServer {
         val protocol =
-            McpProtocol(repository, exercisePictures) {
-                if (
-                    route == Route.Root &&
-                        currentScreen in
-                            listOf(Screen.HOME, Screen.INSIGHTS, Screen.ROUTINES, Screen.EXERCISES)
-                )
-                    render()
-            }
+            McpProtocol(
+                repository,
+                exercisePictures,
+                beforeWrite = { tool, args ->
+                    when (tool) {
+                        McpTool.EDIT_ACTIVE_WORKOUT -> {
+                            require(
+                                (route as? Route.Confirm)?.action != ConfirmAction.FINISH_WORKOUT
+                            ) {
+                                "Finish or cancel the workout confirmation first"
+                            }
+                            if (args.has("exercises")) {
+                                require(
+                                    activeHoldPlannedSetId == null &&
+                                        liveWorkoutMeasurement.active == null
+                                ) {
+                                    "Stop the running set before editing exercises"
+                                }
+                            }
+                        }
+                        McpTool.DELETE_ACTIVE_WORKOUT -> workoutVoice.heartRate.flush()
+                        McpTool.EDIT_ITEM,
+                        McpTool.DELETE_ITEM,
+                        McpTool.EDIT_RECIPE,
+                        McpTool.DELETE_RECIPE -> {
+                            // The food editor holds a snapshot of items, including unsaved recipe
+                            // references.
+                            require(!foodEditorOpen) {
+                                "Close the food editor before changing existing items or recipes"
+                            }
+                        }
+                        McpTool.EDIT_ROUTINE,
+                        McpTool.DELETE_ROUTINE -> {
+                            val id = args.id("routineId")
+                            require(
+                                routineDraft?.id != id &&
+                                    previousScreens.none { it.routineDraft?.id == id }
+                            ) {
+                                "Routine is open in the editor"
+                            }
+                        }
+                        McpTool.DELETE_HISTORY -> {
+                            require(historyEditDraft?.id != args.id("workoutId")) {
+                                "Workout is open in the editor"
+                            }
+                        }
+                        McpTool.DELETE_EXERCISE -> {
+                            val id = args.id("exerciseId")
+                            require(
+                                (route as? Route.ExerciseEditor)?.exerciseId != id &&
+                                    routineDraft?.exercises.orEmpty().none {
+                                        it.exerciseId == id
+                                    } &&
+                                    previousScreens.none { previous ->
+                                        previous.routineDraft?.exercises.orEmpty().any {
+                                            it.exerciseId == id
+                                        }
+                                    } &&
+                                    historyEditDraft?.exercises.orEmpty().none {
+                                        it.exerciseId == id
+                                    }
+                            ) {
+                                "Exercise is open in the editor"
+                            }
+                        }
+                        else -> Unit
+                    }
+                },
+                onDataChanged = ::refreshAfterMcpWrite,
+            )
         lateinit var server: McpHttpServer
         server =
             McpHttpServer(port) { body ->
@@ -1345,6 +1414,53 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         return server
+    }
+
+    private fun refreshAfterMcpWrite(tool: McpTool) {
+        when (tool) {
+            McpTool.DELETE_ACTIVE_WORKOUT -> {
+                stopWorkoutControls()
+                previousScreens.removeAll { it.screen == Screen.WORKOUT }
+                if (currentScreen == Screen.WORKOUT) showHome() else renderKeepingScroll()
+                return
+            }
+            McpTool.EDIT_ACTIVE_WORKOUT -> {
+                workoutVoice.session.selectedRounds.clear()
+                if (currentScreen == Screen.WORKOUT || currentScreen == Screen.HOME)
+                    renderKeepingScroll()
+                else updateWorkoutNotification(force = true)
+                return
+            }
+            McpTool.DELETE_HISTORY -> {
+                val detail = route as? Route.WorkoutHistory
+                if (detail != null && repository.data.history.none { it.id == detail.workoutId })
+                    route = Route.Root
+            }
+            McpTool.ADD_ITEM,
+            McpTool.EDIT_ITEM,
+            McpTool.DELETE_ITEM,
+            McpTool.ADD_RECIPE,
+            McpTool.EDIT_RECIPE,
+            McpTool.DELETE_RECIPE -> {
+                if (currentScreen == Screen.FOOD && route == Route.Root) renderKeepingScroll()
+                return
+            }
+            else -> Unit
+        }
+        if (
+            route == Route.Root &&
+                currentScreen in
+                    listOf(
+                        Screen.HOME,
+                        Screen.INSIGHTS,
+                        Screen.ROUTINES,
+                        Screen.EXERCISES,
+                        Screen.RECORDS,
+                        Screen.HISTORY,
+                        Screen.WORKOUT,
+                    )
+        )
+            renderKeepingScroll()
     }
 
     private fun insightsPage(): View =
@@ -1737,9 +1853,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun discardActiveWorkout() {
         repository.data.activeWorkout = null
-        WorkoutVoiceService.stop()
+        stopWorkoutControls()
         currentScreen = Screen.HOME
         previousScreens.clear()
+    }
+
+    private fun stopWorkoutControls() {
+        WorkoutVoiceService.stop()
         restEndsAt = 0L
         clearActiveHold()
     }
