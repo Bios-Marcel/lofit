@@ -18,6 +18,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RotateDrawable
 import android.health.connect.HealthPermissions
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -66,9 +67,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import java.text.DateFormat
@@ -79,6 +82,9 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     private companion object {
@@ -2772,7 +2778,7 @@ class MainActivity : AppCompatActivity() {
                                 }
                             )
                             addView(ui.metaText(dateFormat.format(Date(workout.startedAt))))
-                            workout.averageHeartRateBpm?.let { addView(heartRateText(it)) }
+                            addHistoryHeartRate(workout)
                             addView(
                                 ui.metaText(
                                     "${workout.setCount()} sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume · ${formatDuration(workout.durationMillis())}"
@@ -2907,7 +2913,7 @@ class MainActivity : AppCompatActivity() {
                                     repository.data,
                                     healthHeartRateReader,
                                     if (workout.hasSensorHeartRate)
-                                        repository.sensorSamples(workout).workoutReadings()
+                                        repository.savedSensorSamples(workout).workoutReadings()
                                     else null,
                                 )
                                 true
@@ -3056,7 +3062,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 },
         ) { body ->
-            workout.averageHeartRateBpm?.let { body.addView(heartRateText(it)) }
+            body.addHistoryHeartRate(workout)
             body.addView(
                 ui.metaText(
                     "${workout.setCount()} sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume"
@@ -4551,10 +4557,59 @@ class MainActivity : AppCompatActivity() {
             contentDescription = "Workout body weight"
         }
 
-    private fun heartRateText(average: Double): TextView =
-        ui.metaText(getString(R.string.average_heart_rate, average.roundToInt())).apply {
-            contentDescription = "Average heart rate: ${average.roundToInt()} beats per minute"
+    private fun LinearLayout.addHistoryHeartRate(workout: WorkoutSession) {
+        val average = workout.averageHeartRateBpm?.roundToInt() ?: return
+        val header = ui.metaText(getString(R.string.average_heart_rate, average))
+        header.contentDescription = "Average heart rate: $average beats per minute"
+        addView(header)
+        if (
+            !workout.hasSensorHeartRate &&
+                !(BuildConfig.DEBUG && workout.id.startsWith("demo-zones-"))
+        )
+            return
+
+        val panel = FrameLayout(context).apply { isVisible = false }
+        addView(panel)
+        val arrow =
+            RotateDrawable().apply {
+                drawable = getDrawable(R.drawable.ic_arrow_drop_down)
+                fromDegrees = 0f
+                toDegrees = 180f
+            }
+        header.minimumHeight = ui.dp(48)
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.isFocusable = true
+        header.stateDescription = "Collapsed"
+        header.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
+        header.compoundDrawableTintList = header.textColors
+        header.setOnClickListener {
+            panel.isVisible = !panel.isVisible
+            arrow.level = if (panel.isVisible) 10000 else 0
+            header.stateDescription = if (panel.isVisible) "Expanded" else "Collapsed"
+            if (panel.childCount != 0) return@setOnClickListener
+            val status = ui.metaText("Loading heart rate…")
+            panel.addView(status)
+            lifecycleScope.launch {
+                val points =
+                    withContext(Dispatchers.IO) {
+                        val samples =
+                            if (workout.hasSensorHeartRate) repository.savedSensorSamples(workout)
+                            else demoHeartRateSamples(workout)
+                        samples?.graphPoints().orEmpty()
+                    }
+                if (points.isEmpty()) {
+                    status.text = "No saved heart rate readings"
+                } else {
+                    panel.removeView(status)
+                    panel.addView(
+                        HeartRateGraphView(context, points, workout.durationMillis()),
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ui.dp(184),
+                    )
+                }
+            }
         }
+    }
 
     private fun refreshHealthHistory() {
         if (isDestroyed || (route as? Route.WorkoutHistory)?.editing == true) return

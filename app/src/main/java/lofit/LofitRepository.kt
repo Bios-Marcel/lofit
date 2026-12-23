@@ -46,8 +46,11 @@ class LofitRepository(private val context: Context) {
     internal fun sensorSamples(workout: WorkoutSession): WorkoutHeartRateSamples {
         sensorWrite?.get()
         sensorWrite = null
-        return WorkoutStore(context).use { it.sensorSamples(workout) }
+        return savedSensorSamples(workout)
     }
+
+    internal fun savedSensorSamples(workout: WorkoutSession): WorkoutHeartRateSamples =
+        WorkoutStore(context).use { it.sensorSamples(workout) }
 
     internal fun finishSensorHeartRate(workout: WorkoutSession) {
         // finish() trims the start and end to logged sets. Rebuild across all intervals on resume.

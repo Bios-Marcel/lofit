@@ -197,6 +197,46 @@ class HistoryWorkoutStartTest {
     }
 
     @Test
+    fun savedMonitorGraphExpandsAndCollapsesInHistoryAndDetails() {
+        LofitRepository(context).apply {
+            val workout = data.history.single()
+            workout.intervals[0] = WorkoutInterval(100, 30100)
+            saveHeartRates(
+                workout.id,
+                listOf(
+                    HeartRateReading(99, 80),
+                    HeartRateReading(100, 100),
+                    HeartRateReading(1550, 120),
+                    HeartRateReading(28123, 140),
+                    HeartRateReading(30100, 200),
+                ),
+            )
+            finishSensorHeartRate(workout)
+            saveHistory()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openHistory(scenario)
+            val graph = withContentDescription("Heart rate graph")
+            val header = onView(withText("♥ 120 bpm · average"))
+            fun checkToggle() {
+                onView(graph).check(doesNotExist())
+                header.perform(scrollTo(), click())
+                onView(isRoot()).perform(waitUntilMatches(hasDescendant(graph)))
+                onView(graph).check(matches(isDisplayed())).check { view, _ ->
+                    assertEquals("Minimum 100 bpm, maximum 140 bpm", view.stateDescription)
+                }
+                header.perform(click())
+                onView(graph).check(matches(not(isDisplayed())))
+                header.perform(click())
+                onView(graph).check(matches(isDisplayed()))
+            }
+            checkToggle()
+            onView(withContentDescription("View Push day")).perform(scrollTo(), click())
+            checkToggle()
+        }
+    }
+
+    @Test
     fun debugHistoryShowsSavedHeartRatesWithoutHealthConnect() {
         LofitRepository(context).apply {
             data.debugMode = true
@@ -208,6 +248,7 @@ class HistoryWorkoutStartTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openHistory(scenario)
+            onView(withText("♥ 150 bpm · average")).check(matches(not(isClickable())))
             onView(withContentDescription("View Push day")).perform(scrollTo(), click())
             onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
             onView(withText("Heart rate data")).perform(click())

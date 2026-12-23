@@ -88,6 +88,12 @@ internal fun WorkoutSession.appendHeartRates(summary: HeartRateSummary): Boolean
 
 internal data class HeartRateReading(val time: Long, val bpm: Int)
 
+internal data class HeartRatePoint(
+    val elapsedMillis: Long,
+    val bpm: Int,
+    val startsSegment: Boolean,
+)
+
 internal class WorkoutHeartRateSamples(
     intervals: List<WorkoutInterval>,
     private val maxSampleDuration: Long = MAX_SAMPLE_DURATION_MILLIS,
@@ -130,6 +136,19 @@ internal class WorkoutHeartRateSamples(
 
     fun workoutReadings(): List<HeartRateReading> = readings.flatMap { interval ->
         interval.map { (time, bpm) -> HeartRateReading(time, bpm) }
+    }
+
+    fun graphPoints(): List<HeartRatePoint> = buildList {
+        var elapsed = 0L
+        for ((index, interval) in intervals.withIndex()) {
+            var previous: Long? = null
+            for ((time, bpm) in readings[index]) {
+                val startsSegment = previous == null || time - previous > maxSampleDuration
+                add(HeartRatePoint(elapsed + (time - interval.startedAt), bpm, startsSegment))
+                previous = time
+            }
+            elapsed += interval.endedAt!! - interval.startedAt
+        }
     }
 
     fun summary(): HeartRateSummary {

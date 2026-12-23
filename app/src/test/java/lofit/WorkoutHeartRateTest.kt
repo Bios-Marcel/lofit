@@ -86,6 +86,34 @@ class WorkoutHeartRateTest {
     }
 
     @Test
+    fun graphKeepsSampleTimingAndBreaksAtSignalLossAndResumedIntervals() {
+        val samples =
+            WorkoutHeartRateSamples(
+                listOf(
+                    WorkoutInterval(1000, 11000),
+                    WorkoutInterval(30000, 33000),
+                    WorkoutInterval(34000, 35000),
+                ),
+                HEART_RATE_STALE_MS,
+            )
+        samples.add(34000, 125.0)
+        samples.add(10900, 140.0)
+        samples.add(11000, 200.0)
+        samples.add(1111, 100.0)
+        samples.add(1345, 110.0)
+        samples.add(1345, 120.0)
+        assertEquals(
+            listOf(
+                HeartRatePoint(111, 100, true),
+                HeartRatePoint(345, 120, false),
+                HeartRatePoint(9900, 140, true),
+                HeartRatePoint(13000, 125, true),
+            ),
+            samples.graphPoints(),
+        )
+    }
+
+    @Test
     fun invalidSamplesAndUnfinishedOrEmptyIntervalsDoNotProduceAnAverage() {
         assertNull(average(10L to 0.0, 20L to Double.NaN, 30L to Double.POSITIVE_INFINITY))
         assertNull(average(-30L to 80.0, 90L to 120.0, intervals = emptyList()))
