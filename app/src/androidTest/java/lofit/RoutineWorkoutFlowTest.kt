@@ -348,7 +348,7 @@ class RoutineWorkoutFlowTest {
             val scrollY = routinesScrollY()
             assertTrue(scrollY > 0)
             edit.perform(click())
-            onView(withHint("Routine name")).check(matches(withText("Routine 10")))
+            checkRoutineName("Routine 10")
 
             pressBack()
 
@@ -384,6 +384,20 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
+    fun routinePencilKeepsLastNonblankNameUntilSave() {
+        launch().use { scenario ->
+            editRoutine(scenario)
+            checkRoutineName("Strength")
+            editRoutineName("  Leg day  ")
+            editRoutineName("   ")
+            checkRoutineName("Leg day")
+            assertEquals("Strength", LofitRepository(context).data.routines.single().name)
+            onView(withText("Save routine")).perform(scrollTo(), click())
+            assertEquals("Leg day", LofitRepository(context).data.routines.single().name)
+        }
+    }
+
+    @Test
     fun routineEditorSharesDraftViaFileWithoutSavingOrStarting() {
         val monitor =
             instrumentation.addMonitor(
@@ -397,12 +411,12 @@ class RoutineWorkoutFlowTest {
         try {
             launch().use { scenario ->
                 editRoutine(scenario)
-                onView(withHint("Routine name")).perform(replaceText("My draft"))
+                editRoutineName("My draft")
                 onView(withContentDescription("Routine options")).perform(click())
                 onView(withText("Share via Bluetooth")).check(doesNotExist())
                 onView(withText("Share .routine file")).perform(click())
                 assertEquals(1, monitor.hits)
-                onView(withHint("Routine name")).check(matches(withText("My draft")))
+                checkRoutineName("My draft")
                 val data = LofitRepository(context).data
                 assertEquals("Strength", data.routines.single().name)
                 assertNull(data.activeWorkout)
@@ -447,7 +461,12 @@ class RoutineWorkoutFlowTest {
             }
             onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
             onView(withText("Create routine")).perform(scrollTo(), click())
-            onView(withHint("Routine name")).perform(replaceText("Cardio plan"))
+            checkRoutineName("New routine")
+            onView(withContentDescription("Edit routine name")).perform(click())
+            onView(withContentDescription("Routine name"))
+                .check(matches(withText("")))
+                .perform(replaceText("Cardio plan"), pressImeActionButton())
+            checkRoutineName("Cardio plan")
             onView(withContentDescription("Routine options")).perform(click())
             onView(withText("Auto-start cardio")).perform(click())
             onView(withText("Save routine")).perform(scrollTo(), click())
@@ -605,10 +624,10 @@ class RoutineWorkoutFlowTest {
             onView(withText("Cancel")).perform(scrollTo(), click())
             onView(withText("Create routine")).check(matches(isDisplayed()))
             onView(withText("Edit")).perform(scrollTo(), click())
-            onView(withHint("Routine name")).perform(scrollTo(), replaceText("Changed"))
+            editRoutineName("Changed")
             onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
                 .perform(scrollTo(), replaceText("85"))
-            onView(withHint("Routine name")).perform(scrollTo(), replaceText("Strength"))
+            editRoutineName("Strength")
             onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
                 .perform(scrollTo(), replaceText("60"))
             onView(withText("Cancel")).perform(scrollTo(), click())

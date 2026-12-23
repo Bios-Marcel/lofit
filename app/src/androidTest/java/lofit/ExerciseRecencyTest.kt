@@ -127,7 +127,7 @@ class ExerciseRecencyTest {
             }
             onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
             onView(withText("Create routine")).perform(scrollTo(), click())
-            onView(withHint("Routine name")).perform(replaceText("Recent routine"))
+            editRoutineName("Recent routine")
             onView(withText("Add Exercise")).perform(scrollTo(), click())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
@@ -332,7 +332,7 @@ class ExerciseRecencyTest {
             }
             onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
             onView(withText("Create routine")).perform(scrollTo(), click())
-            onView(withHint("Routine name")).perform(replaceText("Multi routine"))
+            editRoutineName("Multi routine")
             onView(withText("Add Exercise")).perform(scrollTo(), click())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())

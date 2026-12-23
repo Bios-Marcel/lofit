@@ -42,6 +42,12 @@ import java.util.Locale
 
 private const val MAX_REST_SECONDS = 3_600
 
+internal class TitleEditor(
+    val label: String,
+    val placeholder: String = label,
+    val onChange: (String) -> Unit,
+)
+
 /** Shared view styling and reusable controls. Does not own navigation or app data. */
 internal class LofitViews(
     private val activityContext: Context,
@@ -52,7 +58,7 @@ internal class LofitViews(
         title: String? = null,
         subtitle: String? = null,
         headerEnd: View? = null,
-        onTitleChange: ((String) -> Unit)? = null,
+        titleEditor: TitleEditor? = null,
         scrollable: Boolean = true,
         build: (LinearLayout) -> Unit,
     ): View {
@@ -71,7 +77,7 @@ internal class LofitViews(
                             orientation = LinearLayout.VERTICAL
                             if (title != null) {
                                 addView(
-                                    if (onTitleChange != null) editableTitle(title, onTitleChange)
+                                    if (titleEditor != null) editableTitle(title, titleEditor)
                                     else
                                         titleText(title).apply {
                                             textSize = 26f
@@ -111,7 +117,7 @@ internal class LofitViews(
         } else body
     }
 
-    private fun editableTitle(value: String, onChange: (String) -> Unit): View =
+    private fun editableTitle(value: String, editor: TitleEditor): View =
         object : LinearLayout(activityContext) {
                 override fun getBaseline(): Int {
                     val text =
@@ -132,12 +138,13 @@ internal class LofitViews(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 var savedTitle = value
-                val title = titleText(value).apply { textSize = 26f }
+                fun displayTitle() = savedTitle.ifBlank { editor.placeholder }
+                val title = titleText(displayTitle()).apply { textSize = 26f }
                 val field =
-                    textField("Workout title").apply {
+                    textField(editor.label).apply {
                         visibility = View.GONE
                         textSize = 26f
-                        contentDescription = "Workout title"
+                        contentDescription = editor.label
                         inputType =
                             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                         imeOptions = EditorInfo.IME_ACTION_DONE
@@ -146,7 +153,7 @@ internal class LofitViews(
                             val name = it.toString().trim()
                             if (name.isNotBlank() && name != savedTitle) {
                                 savedTitle = name
-                                onChange(name)
+                                editor.onChange(name)
                             }
                         }
                     }
@@ -155,7 +162,7 @@ internal class LofitViews(
                         setImageResource(R.drawable.ic_edit)
                         imageTintList = ColorStateList.valueOf(color(R.color.white))
                         background = null
-                        contentDescription = "Edit workout title"
+                        contentDescription = "Edit ${editor.label.lowercase()}"
                         setOnClickListener {
                             title.visibility = View.GONE
                             visibility = View.GONE
@@ -173,7 +180,7 @@ internal class LofitViews(
                 field.setOnFocusChangeListener { _, focused ->
                     field.background = fieldBackground(focused)
                     if (!focused) {
-                        title.text = savedTitle
+                        title.text = displayTitle()
                         field.visibility = View.GONE
                         title.visibility = View.VISIBLE
                         pen.visibility = View.VISIBLE

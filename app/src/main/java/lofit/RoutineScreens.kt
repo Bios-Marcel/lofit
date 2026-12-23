@@ -114,16 +114,10 @@ internal class RoutineScreens(
     fun routineEditorScreen(draft: Routine?, originalId: Long?): View {
         if (draft == null) return routinesScreen()
         return ui.page(
-            if (originalId == null) "New routine" else "Edit routine",
+            draft.name,
             headerEnd = routineMenuButton(draft),
+            titleEditor = TitleEditor("Routine name", "New routine") { draft.name = it },
         ) { body ->
-            val name =
-                ui.textField("Routine name").apply {
-                    setText(draft.name)
-                    doAfterTextChanged { draft.name = it.toString() }
-                }
-            body.addView(ui.fieldLabel("Routine name"))
-            body.addView(name)
             body.addView(
                 ui.restInput(draft.defaultRestSeconds) { seconds ->
                     draft.defaultRestSeconds = seconds

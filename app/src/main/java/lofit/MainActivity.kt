@@ -1671,11 +1671,12 @@ class MainActivity : AppCompatActivity() {
             ui.page(
                 workout.name,
                 headerEnd = workoutMenuButton(workout),
-                onTitleChange = { name ->
-                    workout.name = name
-                    repository.saveDeferred()
-                    updateWorkoutNotification(force = true)
-                },
+                titleEditor =
+                    TitleEditor("Workout title") { name ->
+                        workout.name = name
+                        repository.saveDeferred()
+                        updateWorkoutNotification(force = true)
+                    },
             ) { body ->
                 body.addView(
                     LinearLayout(this).apply {
