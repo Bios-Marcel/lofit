@@ -90,6 +90,7 @@ internal class WorkoutVoiceSession(
         val (item, set) = currentSetForEdit(workoutId, draft.id) ?: return false
         val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return false
         set.type = draft.type
+        if (exercise.cardio) set.targetZone = draft.targetZone
         if (exercise.asymmetric) set.side = draft.side
         if (exercise.weighted) set.weightKg = draft.weightKg
         if (!exercise.type.tracksDuration) set.reps = draft.reps

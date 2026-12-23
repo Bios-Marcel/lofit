@@ -115,7 +115,7 @@ class IdMigrationTest {
         }
         FoodStore(context).use { store ->
             val db = store.writableDatabase
-            assertEquals(11, db.version)
+            assertEquals(12, db.version)
             db.rawQuery("PRAGMA foreign_key_check", null).use { assertFalse(it.moveToFirst()) }
             val savedId =
                 db.compileStatement(

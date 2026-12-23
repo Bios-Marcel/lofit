@@ -94,6 +94,26 @@ class SharedWorkoutPlanTest {
     }
 
     @Test
+    fun cardioTargetsSurviveSharingHistoryAndRoutineUpdates() {
+        val cardio = movement.copy(cardio = true)
+        val source = workout()
+        val sets = source.exercises.single().plannedSets
+        sets.first().targetZone = 2
+        sets.last().targetZone = 4
+        val plan = SharedWorkoutPlan.decode(SharedWorkoutPlan.encode(source, listOf(cardio)))
+        val routine = plan.routine
+        val data = AppData(exercises = mutableListOf(cardio), routines = mutableListOf(routine))
+        val session = data.workoutFromRoutine(routine)
+        val targets = session.exercises.single().plannedSets
+        assertEquals(listOf(2, 4), targets.map { it.targetZone })
+        assertEquals(2, source.toRoutine().exercises.single().plannedSets.single().targetZone)
+        targets.first().targetZone = null
+        assertEquals(2, routine.exercises.single().plannedSets.first().targetZone)
+        session.routineChanges(data.routines)!!.apply(updateSets = true, includeAdded = false)
+        assertEquals(listOf(null, 4), routine.exercises.single().plannedSets.map { it.targetZone })
+    }
+
+    @Test
     fun cardioAutoStartSurvivesSharingAndOlderPlansDefaultOn() {
         for (enabled in listOf(false, true)) {
             val source = workout().apply { autoStartCardio = enabled }

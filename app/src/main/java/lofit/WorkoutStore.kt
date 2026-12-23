@@ -122,37 +122,6 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
             }
         }
 
-    private fun SQLiteDatabase.readValues(
-        table: String,
-        key: String,
-        value: String,
-        read: (String, String) -> Unit,
-    ) {
-        // Read large payloads by key so they never have to fit in Android's CursorWindow.
-        rawQuery(
-                """
-                SELECT $key, CASE WHEN length(CAST($value AS BLOB)) <= 262144 THEN $value END
-                FROM $table ORDER BY $key
-                """
-                    .trimIndent(),
-                null,
-            )
-            .use { rows ->
-                compileStatement("SELECT $value FROM $table WHERE $key = ?").use { largeValue ->
-                    while (rows.moveToNext()) {
-                        val id = rows.getString(0)
-                        val payload =
-                            rows.getString(1)
-                                ?: largeValue.run {
-                                    bindString(1, id)
-                                    simpleQueryForString()
-                                }
-                        read(id, payload)
-                    }
-                }
-            }
-    }
-
     private fun SQLiteDatabase.writeState(state: JSONObject) {
         delete("workout_settings", null, null)
         val sections =
@@ -223,4 +192,35 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
                 }
             }
     }
+}
+
+internal fun SQLiteDatabase.readValues(
+    table: String,
+    key: String,
+    value: String,
+    read: (String, String) -> Unit,
+) {
+    // Read large payloads by key so they never have to fit in Android's CursorWindow.
+    rawQuery(
+            """
+            SELECT $key, CASE WHEN length(CAST($value AS BLOB)) <= 262144 THEN $value END
+            FROM $table ORDER BY $key
+            """
+                .trimIndent(),
+            null,
+        )
+        .use { rows ->
+            compileStatement("SELECT $value FROM $table WHERE $key = ?").use { largeValue ->
+                while (rows.moveToNext()) {
+                    val id = rows.getString(0)
+                    val payload =
+                        rows.getString(1)
+                            ?: largeValue.run {
+                                bindString(1, id)
+                                simpleQueryForString()
+                            }
+                    read(id, payload)
+                }
+            }
+        }
 }

@@ -363,6 +363,7 @@ internal class ExerciseScreens(
                     movement.liveMeasurement = liveMeasurement.isChecked
                     movement.asymmetric = asymmetric.isChecked
                     movement.cardio = cardio.isChecked
+                    if (movement.cardio) data().exerciseRecords.remove(movement.id)
                     movement.primaryMuscle = primaryMuscle
                     movement.secondaryMuscles = secondaryMuscles
                     val oldPicture = movement.imageFile
@@ -394,6 +395,7 @@ internal class ExerciseScreens(
     }
 
     private fun recordFor(exercise: Exercise): String? {
+        if (exercise.cardio) return null
         val set = data().exerciseRecords[exercise.id]?.lastOrNull()?.set ?: return null
         return when {
             exercise.type.tracksDuration && exercise.weighted ->

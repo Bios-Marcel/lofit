@@ -19,6 +19,7 @@ internal data class WorkoutVoiceNotificationState(
     val hold: String?,
     val workoutId: Long?,
     val setId: Long?,
+    val targetZone: Int?,
     val restEndsAt: Long?,
     val canComplete: Boolean,
     val voiceEnabled: Boolean,
@@ -59,11 +60,11 @@ internal fun WorkoutVoiceSession.notificationState(
             ?: workout?.exercises?.lastOrNull()
     val set = item?.plannedSets?.firstOrNull { it.id == target?.done?.setId }
     val exercise = data.exercises.firstOrNull { it.id == item?.exerciseId }
-    val rest =
-        target?.restEndsAt?.let {
-            val remaining = ((it - now + 999) / 1000).toInt().coerceAtLeast(0)
-            formatRestTime(remaining, showSecondsUnit = true)
-        }
+    val restDeadline = target?.restEndsAt?.takeIf { it > now }
+    val rest = restDeadline?.let {
+        val remaining = ((it - now + 999) / 1000).toInt()
+        formatRestTime(remaining, showSecondsUnit = true)
+    }
     val hold = activeHoldPlannedSetId?.let {
         val elapsed = ((now - holdStartedAt) / 1000).toInt().coerceAtLeast(0)
         formatExerciseTime(elapsed, showSecondsUnit = true)
@@ -91,7 +92,8 @@ internal fun WorkoutVoiceSession.notificationState(
         hold = hold,
         workoutId = workout?.id,
         setId = set?.id,
-        restEndsAt = target?.restEndsAt,
+        targetZone = set?.targetZone?.takeIf { exercise?.cardio == true && rest == null },
+        restEndsAt = restDeadline,
         canComplete = set != null && item.sets.none { it.plannedSetId == set.id },
         voiceEnabled = voiceEnabled,
         lockScreenControlsEnabled = data.lockScreenControlsEnabled,

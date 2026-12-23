@@ -116,7 +116,7 @@ internal fun PlannedSet.freshCopy() =
     copy(id = newId(), actualHoldSeconds = null, previousHoldSeconds = null)
 
 private fun List<PlannedSet>.prescription() = map {
-    listOf(it.type, it.weightKg, it.reps, it.holdSeconds, it.side)
+    listOf(it.type, it.weightKg, it.reps, it.holdSeconds, it.side, it.targetZone)
 }
 
 class RoutineWorkoutChanges(

@@ -166,6 +166,25 @@ class WorkoutHeartRateTest {
     }
 
     @Test
+    fun zoneRangesUseWholeBpmAndAgeOnWorkoutDay() {
+        val day = LocalDate.of(2026, 4, 17)
+        val birth = day.minusYears(40)
+        assertEquals(180, heartRateMaximum(day, birth, BiologicalGender.MALE))
+        val maximum = requireNotNull(heartRateMaximum(day, birth, BiologicalGender.FEMALE))
+        assertEquals(171, maximum)
+        assertEquals(172, heartRateMaximum(day.minusDays(1), birth, BiologicalGender.FEMALE))
+        assertNull(heartRateMaximum(day, null, BiologicalGender.FEMALE))
+        assertEquals("Below Zone 1 · <86 bpm", heartRateZoneLabel(0, maximum))
+        assertEquals("Zone 1 · 86–102 bpm", heartRateZoneLabel(1, maximum))
+        assertEquals("Zone 5 · 154+ bpm", heartRateZoneLabel(5, maximum))
+        for ((index, lower) in listOf(86, 103, 120, 137, 154).withIndex()) {
+            assertEquals(index, heartRateZone(lower - 1, maximum))
+            assertEquals(index + 1, heartRateZone(lower, maximum))
+        }
+        assertEquals(5, heartRateZone(190, maximum))
+    }
+
+    @Test
     fun zonesUseAgeOnWorkoutDayAndRequireFiveTotalMinutesInEachZone() {
         val day = LocalDate.of(2026, 8, 15)
         val workout = workout(3_600_000)

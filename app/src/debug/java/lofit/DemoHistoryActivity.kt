@@ -16,7 +16,7 @@ class DemoHistoryActivity : Activity() {
         val history = repository.data.history
         if (intent.getBooleanExtra("zones", false)) {
             history.removeAll { it.demoLabel?.startsWith("demo-zones-") == true }
-            for (demo in zoneWorkouts(history, repository.data.birthDate)) {
+            for (demo in zoneWorkouts(repository.data)) {
                 history.add(history.indexOfLast { it.startedAt < demo.startedAt } + 1, demo)
             }
         } else {
@@ -27,13 +27,10 @@ class DemoHistoryActivity : Activity() {
         finish()
     }
 
-    private fun zoneWorkouts(
-        history: List<WorkoutSession>,
-        birthDate: LocalDate?,
-    ): List<WorkoutSession> {
+    private fun zoneWorkouts(data: AppData): List<WorkoutSession> {
         val zone = ZoneId.systemDefault()
         val taken =
-            history.mapTo(mutableSetOf()) {
+            data.history.mapTo(mutableSetOf()) {
                 Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate()
             }
         var date = LocalDate.now(zone)
@@ -41,7 +38,7 @@ class DemoHistoryActivity : Activity() {
             do {
                 date = date.minusDays(1)
             } while (date in taken)
-            zoneDemoWorkout(date, birthDate, zones)
+            zoneDemoWorkout(date, data.birthDate, zones, data.biologicalGender)
         }
     }
 

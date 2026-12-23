@@ -89,6 +89,7 @@ data class PlannedSet(
     var actualHoldSeconds: Int? = null,
     var side: Side = Side.BOTH,
     var previousHoldSeconds: Int? = null,
+    var targetZone: Int? = null,
 ) {
     init {
         require(weightKg.isFinite()) { "Weight must be finite" }
@@ -97,6 +98,7 @@ data class PlannedSet(
         require(actualHoldSeconds == null || actualHoldSeconds!! >= 0) {
             "Active hold duration cannot be negative"
         }
+        require(targetZone == null || targetZone in 1..5) { "Target zone must be 1–5" }
         require(previousHoldSeconds == null || previousHoldSeconds!! >= 0) {
             "Previous hold duration cannot be negative"
         }
@@ -352,6 +354,7 @@ internal fun WorkoutExercise.freshPlannedSets(
                 holdSeconds = if (timed && goal != null) goal.holdSeconds else set.holdSeconds,
                 side = set.side,
                 previousHoldSeconds = set.holdSeconds.takeIf { timed },
+                targetZone = goal?.targetZone,
             )
         }
         .toMutableList()
@@ -515,6 +518,7 @@ data class AppData(
     fun oneRepMaxes(): List<ExerciseRecord> =
         exerciseRecords.values
             .mapNotNull { it.lastOrNull() }
+            .filterNot { it.exercise.cardio }
             .sortedBy { it.exercise.name.lowercase() }
 
     fun recordSetIds(workout: WorkoutSession): Set<Long> {

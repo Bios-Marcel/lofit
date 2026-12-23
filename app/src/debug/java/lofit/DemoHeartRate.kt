@@ -14,10 +14,11 @@ internal fun zoneDemoWorkout(
     date: LocalDate,
     birthDate: LocalDate?,
     zones: List<Int>,
+    gender: BiologicalGender = BiologicalGender.MALE,
 ): WorkoutSession {
     val start = date.atTime(18, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     // Model a 30-year-old athlete when no birth date has been entered.
-    val maximum = heartRateMaximum(date, birthDate) ?: 190
+    val maximum = heartRateMaximum(date, birthDate, gender) ?: 190
     val bands = zones.map { zone ->
         val center = (maximum * (zone + 4.5) / 10).roundToInt()
         List(BAND_WIDTH) { center + it - BAND_WIDTH / 2 }

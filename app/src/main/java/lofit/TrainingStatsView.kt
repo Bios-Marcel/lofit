@@ -324,7 +324,7 @@ internal class TrainingStatsView(
                     else -> ", $cardioCount workouts with cardio"
                 }
             val zonesByWorkout = workouts.associate {
-                it.id to it.heartRateZones(day, data().birthDate)
+                it.id to it.heartRateZones(day, data().birthDate, data().biologicalGender)
             }
             val zones = zonesByWorkout.values.flatten().toSortedSet()
             val zoneDescription =

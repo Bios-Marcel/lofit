@@ -439,10 +439,12 @@ internal class McpProtocol(
                 }
         }
         data.exercises[index] = exercise
+        val records = if (exercise.cardio) data.exerciseRecords.remove(id) else null
         try {
             repository.save()
         } catch (failure: Exception) {
             data.exercises[index] = existing
+            if (records != null) data.exerciseRecords[id] = records
             exercise.imageFile?.takeIf { it != existing.imageFile }?.let(pictures::delete)
             throw failure
         }

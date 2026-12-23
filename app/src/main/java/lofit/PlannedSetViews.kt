@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 
@@ -25,6 +26,7 @@ internal class PlannedSetViews(
 ) {
     companion object {
         const val CHECKBOX_WIDTH_DP = 40
+        private const val ZONE_WIDTH_DP = 50
         private const val SET_ROW_PADDING_DP = 4
         private const val SET_CONTROL_MARGIN_DP = 3
         private const val SET_HOLD_BUTTON_WIDTH_DP = 36
@@ -66,6 +68,7 @@ internal class PlannedSetViews(
         activeHoldAction: View? = null,
         activeHoldRunning: Boolean = false,
         readOnly: Boolean = false,
+        compactRow: Boolean = false,
         onWeightReady: (EditText) -> Unit = {},
         onAmountReady: (EditText) -> Unit = {},
         onActiveAmountReady: (EditText) -> Unit = {},
@@ -128,6 +131,35 @@ internal class PlannedSetViews(
                                 onChanged()
                             }
                         }
+            val zoneControl =
+                when {
+                    !exercise.cardio -> null
+                    readOnly -> readOnlySetField("", "").apply { gravity = Gravity.CENTER }
+                    else -> ui.smallButton("") {}
+                }
+            fun updateZone() {
+                zoneControl ?: return
+                val zone = plannedSet.targetZone
+                zoneControl.text = zone?.let { "Z$it" } ?: "–"
+                zoneControl.contentDescription =
+                    "Set ${currentSetIndex + 1} target zone: ${zone ?: "None"}"
+            }
+            updateZone()
+            if (!readOnly)
+                zoneControl?.setOnClickListener {
+                    val choices =
+                        arrayOf("No target", "Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5")
+                    AlertDialog.Builder(activityContext)
+                        .setTitle("Target heart rate zone")
+                        .setSingleChoiceItems(choices, plannedSet.targetZone ?: 0) { dialog, index
+                            ->
+                            plannedSet.targetZone = index.takeIf { it > 0 }
+                            updateZone()
+                            onChanged()
+                            dialog.dismiss()
+                        }
+                        .show()
+                }
             val weight =
                 if (exercise.weighted) {
                     if (readOnly)
@@ -223,20 +255,23 @@ internal class PlannedSetViews(
                     val activeGrid = activeAmount != null
                     val columns =
                         setGridColumnWidths(
-                            exercise.weighted,
+                            exercise,
                             activeGrid,
                             endAction?.let { CHECKBOX_WIDTH_DP } ?: 0,
-                            exercise.asymmetric,
                             activeHoldAction != null,
                         )
-                    columnCount = columns.size
+                    columnCount = columns.size + if (exercise.cardio) 1 else 0
                     rowCount = 1
                     alignmentMode = GridLayout.ALIGN_BOUNDS
                     useDefaultMargins = false
-                    layoutParams = LinearLayout.LayoutParams(setTableWidth(), ui.dp(64))
+                    layoutParams =
+                        LinearLayout.LayoutParams(
+                            setTableWidth(),
+                            ui.dp(if (compactRow) 56 else 64),
+                        )
                     setPadding(
                         ui.dp(SET_ROW_PADDING_DP),
-                        ui.dp(SET_ROW_PADDING_DP),
+                        if (compactRow) 0 else ui.dp(SET_ROW_PADDING_DP),
                         ui.dp(SET_ROW_PADDING_DP),
                         ui.dp(SET_ROW_PADDING_DP),
                     )
@@ -245,6 +280,9 @@ internal class PlannedSetViews(
                         if (sideControl == null) setNumber
                         else joinedSetControl(setNumber, sideControl)
                     addView(setGridControl(setControl), setGridCell(columns[0], heightDp = 48))
+                    zoneControl?.let {
+                        addView(setGridControl(it), setGridCell(ZONE_WIDTH_DP, heightDp = 48))
+                    }
                     when {
                         activeGrid && exercise.weighted -> {
                             addView(
@@ -426,6 +464,7 @@ internal class PlannedSetViews(
             }
             onIndexUpdaterReady { newIndex ->
                 currentSetIndex = newIndex
+                updateZone()
                 setNumber.text = setKindMarker(newIndex, plannedSet.type)
                 setNumber.contentDescription = "Set ${newIndex + 1} type: ${plannedSet.type.label}"
                 weight?.contentDescription = "Set ${newIndex + 1} weight"
@@ -441,6 +480,7 @@ internal class PlannedSetViews(
             onValuesUpdaterReady {
                 updatingValues = true
                 try {
+                    updateZone()
                     weight?.text = formatWeight(plannedSet.weightKg)
                     amount.text = formatAmount()
                 } finally {
@@ -504,13 +544,12 @@ internal class PlannedSetViews(
             val activeGrid = exercise.type.tracksDuration && showActiveHold
             val columns =
                 setGridColumnWidths(
-                    exercise.weighted,
+                    exercise,
                     activeGrid,
                     if (showDone) CHECKBOX_WIDTH_DP else 0,
-                    exercise.asymmetric,
                     showActiveHoldAction,
                 )
-            columnCount = columns.size
+            columnCount = columns.size + if (exercise.cardio) 1 else 0
             rowCount = 1
             alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
@@ -525,6 +564,7 @@ internal class PlannedSetViews(
                     topMargin = ui.dp(8)
                 }
             addView(setGridHeader("Set"), setGridCell(columns[0]))
+            if (exercise.cardio) addView(setGridHeader("Zone"), setGridCell(ZONE_WIDTH_DP))
             when {
                 activeGrid && exercise.weighted -> {
                     addView(setGridHeader("Weight"), setGridCell(columns[1]))
@@ -565,30 +605,33 @@ internal class PlannedSetViews(
         }
 
     private fun setGridColumnWidths(
-        weighted: Boolean,
+        exercise: Exercise,
         activeHold: Boolean,
         endWidth: Int,
-        asymmetric: Boolean,
         activeHoldAction: Boolean,
     ): IntArray {
+        val asymmetric = exercise.asymmetric
+        val weighted = exercise.weighted
+        val zoneWidth = if (exercise.cardio) ZONE_WIDTH_DP else 0
         // LEGACY: Standalone set buttons retain their original width.
         val setWidth = if (asymmetric) JOINED_SET_BUTTON_WIDTH_DP else 48
         val sideWidth = if (asymmetric) JOINED_SET_BUTTON_WIDTH_DP else 0
         val holdButtonWidth = if (activeHold && activeHoldAction) SET_HOLD_BUTTON_WIDTH_DP else 0
         val totalWidth =
             (activityContext.resources.configuration.screenWidthDp - 28 - SET_ROW_PADDING_DP * 2)
-                .coerceAtLeast(280) - sideWidth - holdButtonWidth
+                .coerceAtLeast(280) - sideWidth - holdButtonWidth - zoneWidth
         val widths =
             when {
                 weighted && activeHold -> {
                     // Give the space saved by compact timer controls to the weight input.
                     // LEGACY: Rows without manual timers keep their existing weight allowance.
                     val extraWeightWidth =
-                        if (activeHoldAction) 12 else SET_ACTIVE_FIELD_EXTRA_WIDTH_DP
-                    val fieldWidth =
-                        ((totalWidth - setWidth - endWidth - extraWeightWidth) / 3).coerceAtLeast(
-                            40
-                        )
+                        when {
+                            exercise.cardio -> 0
+                            activeHoldAction -> 12
+                            else -> SET_ACTIVE_FIELD_EXTRA_WIDTH_DP
+                        }
+                    val fieldWidth = (totalWidth - setWidth - endWidth - extraWeightWidth) / 3
                     val weightWidth = fieldWidth + extraWeightWidth
                     intArrayOf(
                         setWidth,
@@ -599,7 +642,7 @@ internal class PlannedSetViews(
                     )
                 }
                 activeHold -> {
-                    val fieldWidth = ((totalWidth - setWidth - endWidth) / 2).coerceAtLeast(64)
+                    val fieldWidth = (totalWidth - setWidth - endWidth) / 2
                     intArrayOf(
                         setWidth,
                         fieldWidth,
@@ -608,8 +651,7 @@ internal class PlannedSetViews(
                     )
                 }
                 weighted -> {
-                    val fieldWidth =
-                        ((totalWidth - setWidth - 44 - 40 - endWidth) / 2).coerceAtLeast(48)
+                    val fieldWidth = (totalWidth - setWidth - 44 - 40 - endWidth) / 2
                     intArrayOf(
                         setWidth,
                         fieldWidth,

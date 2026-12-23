@@ -54,11 +54,15 @@ data class TrendSeries(val metric: TrendMetric, val points: List<TrendPoint>)
 data class ExerciseTrendData(val startedAt: Long, val endedAt: Long, val series: List<TrendSeries>)
 
 fun LoggedSet.isRecordEligible(exercise: Exercise): Boolean =
-    (!exercise.weighted || weightKg != 0.0 || exercise.id in ExerciseCatalog.bodyweightLoadIds) &&
+    !exercise.cardio &&
+        (!exercise.weighted ||
+            weightKg != 0.0 ||
+            exercise.id in ExerciseCatalog.bodyweightLoadIds) &&
         (if (exercise.type.tracksDuration) holdSeconds > 0 else reps > 0)
 
 internal fun Exercise.recordMetrics(): List<TrendMetric> =
     when {
+        cardio -> emptyList()
         type.tracksDuration -> listOf(TrendMetric.HOLD)
         !weighted -> listOf(TrendMetric.REPS)
         id in ExerciseCatalog.bodyweightLoadIds ->

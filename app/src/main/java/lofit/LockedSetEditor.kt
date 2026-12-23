@@ -5,16 +5,17 @@ import android.widget.LinearLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 
 /** Keep the same fields (including cursor and partial input) across notification timer updates. */
 internal class LockedSetEditor(
     private val activity: WorkoutLockActivity,
-    ui: LofitViews,
+    private val ui: LofitViews,
     private val service: WorkoutVoiceService,
     private val workoutId: Long,
 ) : LinearLayout(activity) {
     private val views = PlannedSetViews(activity, ui) { false }
-    private var editingId: Long? = null
+    private var editingSet: PlannedSet? = null
     private var running = false
     private val checks = mutableListOf<() -> Boolean>()
 
@@ -28,7 +29,12 @@ internal class LockedSetEditor(
         val id = state.setId?.takeIf { state.canComplete && state.restEndsAt == null }
         val session = service.runtime.session
         val measuring = id != null && session.isRunning(id)
-        if (id == editingId && running == measuring) return
+        if (
+            id == editingSet?.id &&
+                running == measuring &&
+                (id == null || editingSet?.targetZone == state.targetZone)
+        )
+            return
         if (hasFocus()) {
             WindowCompat.getInsetsController(activity.window, this)
                 .hide(WindowInsetsCompat.Type.ime())
@@ -36,7 +42,7 @@ internal class LockedSetEditor(
         }
         removeAllViews()
         checks.clear()
-        editingId = null
+        editingSet = null
         running = measuring
         isVisible = false
         if (id == null) return
@@ -44,18 +50,24 @@ internal class LockedSetEditor(
         val exercise =
             service.runtime.repository.data.exercises.firstOrNull { it.id == item.exerciseId }
                 ?: return
-        editingId = id
         val draft = set.copy()
+        editingSet = draft
         val timed = exercise.type.tracksDuration
         // The large live timer owns the elapsed value until measurement stops.
         val showActive = timed && !running
-        addView(views.plannedSetHeader(exercise, showActiveHold = showActive))
+        addView(
+            views.plannedSetHeader(exercise, showActiveHold = showActive).apply {
+                layoutParams.height = ui.dp(28)
+                updatePadding(bottom = 0)
+            }
+        )
         addView(
             views.plannedSetEditor(
                 exercise,
                 draft,
                 item.plannedSets.indexOf(set),
                 showActiveHold = showActive,
+                compactRow = true,
                 onWeightReady = { field ->
                     validate(field, "Enter a weight") { parseWeight(it) != null }
                 },
@@ -89,5 +101,5 @@ internal class LockedSetEditor(
         }
     }
 
-    fun canComplete(setId: Long?) = setId != null && editingId == setId && checks.all { it() }
+    fun canComplete(setId: Long?) = setId != null && editingSet?.id == setId && checks.all { it() }
 }

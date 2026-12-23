@@ -34,6 +34,23 @@ class WorkoutRecordsTest {
         )
 
     @Test
+    fun cardioNeverEarnsRecordsOrShowsOldBests() {
+        bench.cardio = true
+        assertTrue(data.oneRepMaxes().isEmpty())
+        assertTrue(data.exerciseTrend(bench.id).series.isEmpty())
+        assertTrue(data.workoutRecords(workout).isEmpty())
+        assertTrue(data.recordSetIds(workout).isEmpty())
+        data.exerciseRecords.clear()
+        data.recordWorkout(workout)
+        assertTrue(data.exerciseRecords.isEmpty())
+
+        bench.type = ExerciseType.TIMED
+        set.holdSeconds = 120
+        data.recordWorkout(workout)
+        assertTrue(data.exerciseRecords.isEmpty())
+    }
+
+    @Test
     fun records_describeEachImprovedTypeAndCountBothOnOneSet() {
         val volume = data.workoutRecords(workout).single()
         assertEquals(TrendMetric.VOLUME, volume.metric)

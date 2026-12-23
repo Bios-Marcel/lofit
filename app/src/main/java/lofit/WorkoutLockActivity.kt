@@ -16,6 +16,8 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 
 internal const val ACTION_OPEN_WORKOUT = "lofit.action.OPEN_WORKOUT"
@@ -66,7 +68,11 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             return
         }
 
-        val ui = LofitViews(this, ExercisePictures(this)) { BiologicalGender.MALE }
+        val data = service.runtime.repository.data
+        val ui = LofitViews(this, ExercisePictures(this)) { data.biologicalGender }
+        val day =
+            Instant.ofEpochMilli(workout.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        val maximum = heartRateMaximum(day, data.birthDate, data.biologicalGender)
         val exercise =
             ui.titleText("").apply {
                 textSize = 30f
@@ -100,9 +106,38 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 textSize = 24f
                 isVisible = false
             }
-        service.lockScreenBpm.observe(this) { bpm ->
+        fun zoneText() =
+            ui.metaText("").apply {
+                gravity = Gravity.CENTER
+                textSize = 18f
+                isVisible = false
+            }
+        val zoneLabel = zoneText()
+        val targetLabel = zoneText()
+        fun renderHeartRate(bpm: Int?, target: Int?) {
             heartRate.isVisible = bpm != null
             heartRate.text = bpm?.let { getString(R.string.live_heart_rate, it.toString()) }
+            zoneLabel.isVisible = bpm != null && maximum != null
+            targetLabel.isVisible = zoneLabel.isVisible && target != null
+            if (bpm == null || maximum == null) {
+                zoneLabel.text = null
+                targetLabel.text = null
+                return
+            }
+            val zone = heartRateZone(bpm, maximum)
+            zoneLabel.text = heartRateZoneLabel(zone, maximum)
+            targetLabel.text = target?.let { "Target ${heartRateZoneLabel(it, maximum)}" }
+            val color =
+                when {
+                    target == null -> R.color.cream
+                    zone > target -> R.color.heart_rate_red
+                    zone < target -> R.color.record_yellow
+                    else -> R.color.cream
+                }
+            heartRate.setTextColor(ui.color(color))
+        }
+        service.lockScreenBpm.observe(this) { bpm ->
+            renderHeartRate(bpm, service.lockScreenState.value?.targetZone)
         }
         val editor = LockedSetEditor(this, ui, service, workout.id)
         fun controlButton(control: WorkoutControl, secondary: Boolean = false) =
@@ -135,6 +170,8 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                     addView(holdTimer)
                     addView(elapsed)
                     addView(heartRate)
+                    addView(zoneLabel)
+                    addView(targetLabel)
                 }
             // Let the workout details take spare height so the rest timer stays by its buttons.
             body.addView(info, LinearLayout.LayoutParams(-1, -2, 1f))
@@ -166,7 +203,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                                 },
                             )
                     },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(16) },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(4) },
                 )
             }
         setInsetContent(
@@ -194,7 +231,9 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             holdTimer.isVisible = !resting && state.hold != null
             elapsed.isVisible = !resting && state.hold == null
             complete.isVisible = WorkoutControl.COMPLETE in state.controls
-            restTimer.text = state.rest ?: formatRestTime(0, showSecondsUnit = true)
+            restTimer.isVisible = resting
+            restTimer.text = state.rest
+            renderHeartRate(service.lockScreenBpm.value, state.targetZone)
             subtract.isEnabled = resting
             skip.isEnabled = resting
         }

@@ -45,6 +45,21 @@ class WorkoutVoiceNotificationTest {
     }
 
     @Test
+    fun cardioTargetIsActiveOnlyOutsideRest() {
+        set.targetZone = 3
+        assertNull(session.notificationState(data, target, 1000).targetZone)
+        data.exercises.single { it.id == item.exerciseId }.cardio = true
+        val rest = target.copy(restEndsAt = 5000)
+        assertNull(session.notificationState(data, rest, 4999).targetZone)
+        val ready = session.notificationState(data, rest, 5000)
+        assertNull(ready.rest)
+        assertNull(ready.restEndsAt)
+        assertEquals(3, ready.targetZone)
+        set.targetZone = null
+        assertNull(session.notificationState(data, target, 5001).targetZone)
+    }
+
+    @Test
     fun holdSecondsAndSetIdentityTriggerUpdates() {
         session.activeHoldPlannedSetId = set.id
         session.holdStartedAt = 1000

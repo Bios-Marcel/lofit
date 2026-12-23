@@ -177,6 +177,7 @@ data class SharedWorkoutPlan(
                                                             .put("reps", s.reps)
                                                             .put("hold", s.holdSeconds)
                                                             .put("side", s.side.name)
+                                                            .put("targetZone", s.targetZone)
                                                     )
                                                 }
                                             },
@@ -271,6 +272,9 @@ data class SharedWorkoutPlan(
                                                     reps = s.number("reps", 0, 100_000),
                                                     holdSeconds = s.number("hold", 0, 86_400),
                                                     side = Side.valueOf(s.getString("side")),
+                                                    targetZone =
+                                                        if (s.isNull("targetZone")) null
+                                                        else s.number("targetZone", 1, 5),
                                                 )
                                             }
                                             .toMutableList(),

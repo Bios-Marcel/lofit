@@ -10,18 +10,43 @@ internal const val HEART_RATE_NEARBY_WINDOW_MILLIS = 120_000L
 private const val MAX_SAMPLE_DURATION_MILLIS = 60_000L
 internal const val MIN_ZONE_MILLIS = 5 * 60_000L
 
-internal fun heartRateMaximum(day: LocalDate, birthDate: LocalDate?): Int? =
-    birthDate
-        ?.takeIf { it <= day }
-        ?.let { 220 - ChronoUnit.YEARS.between(it, day).toInt() }
-        ?.takeIf { it > 0 }
+internal fun heartRateMaximum(
+    day: LocalDate,
+    birthDate: LocalDate?,
+    gender: BiologicalGender = BiologicalGender.MALE,
+): Int? {
+    if (birthDate == null || birthDate > day) return null
+    val age = ChronoUnit.YEARS.between(birthDate, day).toInt()
+    val maximum =
+        when (gender) {
+            // LEGACY: Keep the original estimate for male profiles.
+            BiologicalGender.MALE -> 220 - age
+            // Gulati et al., Circulation 2010.
+            BiologicalGender.FEMALE -> (206 - 0.88 * age).roundToInt()
+        }
+    return maximum.takeIf { it > 0 }
+}
 
 // Zones begin at 50%, 60%, 70%, 80% and 90% of maximum heart rate.
 internal fun heartRateZone(bpm: Int, maximum: Int): Int = (bpm * 10 / maximum - 4).coerceIn(0, 5)
 
-internal fun WorkoutSession.heartRateZones(day: LocalDate, birthDate: LocalDate?): List<Int> {
+internal fun heartRateZoneLabel(zone: Int, maximum: Int): String {
+    // Round each lower bound up to the first whole BPM in that zone.
+    fun start(number: Int) = (maximum * (number + 4) + 9) / 10
+    return when (zone) {
+        0 -> "Below Zone 1 · <${start(1)} bpm"
+        5 -> "Zone 5 · ${start(5)}+ bpm"
+        else -> "Zone $zone · ${start(zone)}–${start(zone + 1) - 1} bpm"
+    }
+}
+
+internal fun WorkoutSession.heartRateZones(
+    day: LocalDate,
+    birthDate: LocalDate?,
+    gender: BiologicalGender = BiologicalGender.MALE,
+): List<Int> {
     if (heartRateMillisByBpm.isEmpty()) return emptyList()
-    val maximum = heartRateMaximum(day, birthDate) ?: return emptyList()
+    val maximum = heartRateMaximum(day, birthDate, gender) ?: return emptyList()
     val totals = LongArray(6)
     for ((bpm, millis) in heartRateMillisByBpm) {
         totals[heartRateZone(bpm, maximum)] += millis

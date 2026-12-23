@@ -163,6 +163,51 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun upgradeAndLegacyImportDeleteOnlyCardioRecords() {
+        val repo = LofitRepository(context)
+        val run =
+            Exercise(
+                newId(),
+                "Run",
+                ExerciseType.TIMED,
+                false,
+                "",
+                "",
+                custom = true,
+                cardio = true,
+            )
+        val plank = repo.data.exercises.single { it.id == catalogId("plank") }
+        repo.data.exercises.add(run)
+        val workout = WorkoutSession(name = "Mixed", startedAt = 100, completedAt = 200)
+        for (movement in listOf(run, plank)) {
+            val set = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 60)
+            workout.exercises.add(
+                WorkoutExercise(exerciseId = movement.id, sets = mutableListOf(set))
+            )
+            repo.data.exerciseRecords[movement.id] =
+                mutableListOf(ExerciseRecord(movement, set.copy(), null))
+        }
+        repo.data.history.add(workout)
+        repo.saveWorkoutChange()
+        val state = context.readRepositoryStateText()
+        val history = context.readRepositoryHistory().toString()
+        assertEquals(2, JSONObject(state).getJSONObject("exerciseRecords").length())
+
+        fun assertMigrated() {
+            val data = LofitRepository(context).data
+            assertEquals(setOf(plank.id), data.exerciseRecords.keys)
+            assertEquals(workout.exercises, data.history.single().exercises)
+            val stored = context.readRepositoryState()!!.getJSONObject("exerciseRecords")
+            assertEquals(setOf(plank.id.toString()), stored.keys().asSequence().toSet())
+        }
+
+        WorkoutStore(context).use { it.writableDatabase.version = 11 }
+        assertMigrated()
+        context.seedLegacyRepository(state, history)
+        assertMigrated()
+    }
+
+    @Test
     fun recordsAndWorkoutsOmitEmptyLoggedSetFieldsAndRestoreDefaults() {
         val repo = LofitRepository(context)
         val exercise = repo.data.exercises.single { it.id == catalogId("bench-press") }

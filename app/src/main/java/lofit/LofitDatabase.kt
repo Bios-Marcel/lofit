@@ -6,9 +6,10 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import org.json.JSONObject
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 11) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 12) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -92,7 +93,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..10) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..11) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -105,9 +106,12 @@ internal open class LofitDatabase(private val context: Context) :
         }
         // LEGACY: Earlier meals stored only the total weight, treated as one portion.
         if (oldVersion < 9) db.execSQL("ALTER TABLE meal_items ADD COLUMN $itemCountColumn")
-        val legacyWeights = context.getDatabasePath(LEGACY_WEIGHT_DATABASE).isFile
-        db.migrateIds(context, hasLegacyFiles() || legacyWeights) { createTables(db) }
-        createIndexes(db)
+        if (oldVersion < 11) {
+            val legacyWeights = context.getDatabasePath(LEGACY_WEIGHT_DATABASE).isFile
+            db.migrateIds(context, hasLegacyFiles() || legacyWeights) { createTables(db) }
+            createIndexes(db)
+        }
+        if (oldVersion < 12) db.migrateCardioRecords()
     }
 
     private fun createHeartRateTable(db: SQLiteDatabase) {
@@ -245,5 +249,20 @@ internal open class LofitDatabase(private val context: Context) :
             }
         SQLiteDatabase.deleteDatabase(previous)
         if (!hasLegacyFiles()) db.execSQL("DROP TABLE IF EXISTS legacy_links")
+    }
+}
+
+// LEGACY: Before schema 12, cardio sets earned records like other timed or rep sets.
+// Only remove record snapshots. Workout history and sensor readings remain intact.
+internal fun SQLiteDatabase.migrateCardioRecords() {
+    readValues("exercise_catalog", "position", "payload") { _, payload ->
+        val exercise = JSONObject(payload)
+        if (exercise.optBoolean("cardio", false)) {
+            delete(
+                "exercise_records",
+                "exercise_id = ?",
+                arrayOf(exercise.getLong("id").toString()),
+            )
+        }
     }
 }

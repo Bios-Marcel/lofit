@@ -260,6 +260,8 @@ class LofitRepository(internal val context: Context) {
             },
         ) {
             execSQL("DROP TABLE IF EXISTS legacy_links")
+            // LEGACY: JSON imports populate the catalog after database upgrades have run.
+            migrateCardioRecords()
             importBodyData(
                 listOfNotNull(loaded.activeWorkout) + loaded.history,
                 cached,
@@ -647,6 +649,7 @@ class LofitRepository(internal val context: Context) {
         value.keys().forEach { key ->
             val exerciseId = key.toLong()
             val exercise = exercisesById[exerciseId] ?: return@forEach
+            if (exercise.cardio) return@forEach
             val entries =
                 value.getJSONArray(key).mapObjects { entry ->
                     val set = decodeLoggedSet(entry.getJSONObject("set"))
@@ -862,6 +865,7 @@ class LofitRepository(internal val context: Context) {
                         put("reps", set.reps)
                         put("holdSeconds", set.holdSeconds)
                         put("actualHoldSeconds", set.actualHoldSeconds ?: JSONObject.NULL)
+                        set.targetZone?.let { put("targetZone", it) }
                         set.previousHoldSeconds?.let { put("previousHoldSeconds", it) }
                         put("side", set.side.name)
                     }
@@ -882,6 +886,8 @@ class LofitRepository(internal val context: Context) {
                         if (set.isNull("actualHoldSeconds")) null
                         else set.getInt("actualHoldSeconds"),
                     side = Side.valueOf(set.getString("side")),
+                    // LEGACY: Sets saved before cardio targets have no zone.
+                    targetZone = set.optInt("targetZone").takeIf { it in 1..5 },
                     // LEGACY: Older plans have no previous active duration.
                     previousHoldSeconds =
                         if (set.isNull("previousHoldSeconds")) null

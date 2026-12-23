@@ -16,6 +16,7 @@ internal fun overrideSetsBelow(sets: List<PlannedSet>, source: PlannedSet): List
         it.reps = source.reps
         it.holdSeconds = source.holdSeconds
         it.weightKg = source.weightKg
+        it.targetZone = source.targetZone
     }
 }
 
@@ -47,6 +48,7 @@ internal fun replacementSets(
             val previous = previousSets.getOrNull(index) ?: previousSets.lastOrNull()
             PlannedSet(
                 type = set.type,
+                targetZone = set.targetZone.takeIf { original.cardio && replacement.cardio },
                 weightKg = if (replacement.weighted) previous?.weightKg ?: 0.0 else 0.0,
                 reps = if (original.type == replacement.type) set.reps else 8,
                 holdSeconds =

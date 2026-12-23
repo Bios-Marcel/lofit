@@ -3251,8 +3251,12 @@ class MainActivity : AppCompatActivity() {
                                             tag = item.tag,
                                         )
                                         .apply {
-                                            contentDescription = "View ${movement.name} trend"
-                                            setOnClickListener { openExerciseTrend(movement.id) }
+                                            if (!movement.cardio) {
+                                                contentDescription = "View ${movement.name} trend"
+                                                setOnClickListener {
+                                                    openExerciseTrend(movement.id)
+                                                }
+                                            }
                                         },
                                     ui.insetCardLayoutParams(),
                                 )

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowInsets
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -25,6 +26,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.LocalDate
 import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
@@ -190,7 +192,7 @@ class LockedWorkoutVoiceTest {
     private fun assertLockedRest(active: Boolean) {
         onView(withContentDescription("Rest timer overlay")).check(doesNotExist())
         onView(withText("Rest")).check(matches(isDisplayed()))
-        if (!active) onView(withText("00s")).check(matches(isDisplayed()))
+        if (!active) onView(withText("00s")).check(doesNotExist())
         for (label in listOf("−15s", "+15s", "Skip")) {
             onView(withText(label))
                 .check(matches(isDisplayed()))
@@ -203,7 +205,7 @@ class LockedWorkoutVoiceTest {
 
     private fun lockedControlPositions(): List<Int> {
         onView(withText("+15s")).perform(waitForStableLayout())
-        return listOf("Rest", "−15s", "+15s", "Skip", "Open workout").map { label ->
+        return listOf("−15s", "+15s", "Skip", "Open workout").map { label ->
             val position = IntArray(2)
             onView(withText(label)).check(matches(isCompletelyDisplayed())).check { view, _ ->
                 view.getLocationOnScreen(position)
@@ -238,23 +240,92 @@ class LockedWorkoutVoiceTest {
         onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
     }
 
+    private fun reading(bpm: Int?) {
+        instrumentation.runOnMainSync {
+            val runtime = WorkoutVoiceService.current!!.runtime
+            runtime.heartRate.record(
+                runtime.repository.data.activeWorkout!!.id,
+                bpm,
+                System.currentTimeMillis(),
+                SystemClock.elapsedRealtime(),
+            )
+        }
+    }
+
+    @Test
+    fun cardioZoneFollowsReadingAndCurrentSetOnLockScreen() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
+            data.birthDate = LocalDate.now().minusYears(40)
+            data.biologicalGender = BiologicalGender.FEMALE
+            val run =
+                Exercise(
+                    newId(),
+                    "Run",
+                    ExerciseType.TIMED,
+                    false,
+                    "",
+                    "",
+                    custom = true,
+                    cardio = true,
+                )
+            data.exercises.add(run)
+            data.activeWorkout!!.apply {
+                voiceCommandsEnabled = false
+                exercises.clear()
+                exercises.add(
+                    WorkoutExercise(
+                        exerciseId = run.id,
+                        plannedSets = mutableListOf(PlannedSet(), PlannedSet(targetZone = 2)),
+                    )
+                )
+            }
+            save()
+        }
+        fun checkColor(color: Int) {
+            onView(withText("131 bpm")).check { view, _ ->
+                assertEquals(context.getColor(color), (view as TextView).currentTextColor)
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Set 1 target zone: None")).perform(scrollTo(), click())
+            onView(withText("Zone 4")).perform(click())
+            sleepAndWakeLocked()
+            onView(withContentDescription("Set 1 target zone: 4")).check(matches(isDisplayed()))
+            reading(131)
+            val zone = withText("Zone 3 · 120–136 bpm")
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(zone)))
+            onView(zone).check(matches(isDisplayed()))
+            onView(withText("Target Zone 4 · 137–153 bpm")).check(matches(isDisplayed()))
+            checkColor(R.color.record_yellow)
+            onView(withContentDescription("Set 1 target zone: 4")).perform(click())
+            onView(withText("Zone 3")).perform(click())
+            // The target must change immediately, even when the strap sends no new reading.
+            onView(withText("Target Zone 3 · 120–136 bpm")).check(matches(isDisplayed()))
+            onView(zone).check(matches(isDisplayed()))
+            checkColor(R.color.cream)
+            onView(withText("Complete Set")).perform(click())
+            assertLockedRest(active = true)
+            onView(withText("Target Zone 3 · 120–136 bpm")).check(doesNotExist())
+            checkColor(R.color.cream)
+            onView(withText("Skip")).perform(click())
+            checkColor(R.color.heart_rate_red)
+            val nextTarget = withText("Target Zone 2 · 103–119 bpm")
+            onView(nextTarget).check(matches(isDisplayed()))
+            reading(null)
+            onView(isRoot()).perform(waitUntilMatches(not(hasDescendant(zone))))
+            onView(nextTarget).check(doesNotExist())
+            val sets = LofitRepository(context).data.activeWorkout!!.exercises.single().plannedSets
+            assertEquals(listOf(3, 2), sets.map { it.targetZone })
+        }
+    }
+
     @Test
     fun liveHeartRateAboveRestAndOnLockScreenClearsOnContactLoss() = withSwipeLock {
         LofitRepository(context).apply {
             data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
             data.activeWorkout!!.voiceCommandsEnabled = false
             save()
-        }
-        fun reading(bpm: Int?) {
-            instrumentation.runOnMainSync {
-                val runtime = WorkoutVoiceService.current!!.runtime
-                runtime.heartRate.record(
-                    runtime.repository.data.activeWorkout!!.id,
-                    bpm,
-                    System.currentTimeMillis(),
-                    SystemClock.elapsedRealtime(),
-                )
-            }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
@@ -286,6 +357,17 @@ class LockedWorkoutVoiceTest {
             onView(withText("Set 1 of 2")).check(matches(isDisplayed()))
             assertLockedRest(active = false)
             val positions = lockedControlPositions()
+            val location = IntArray(2)
+            var headingBottom = 0
+            onView(withText("Weight")).check { view, _ ->
+                view.getLocationOnScreen(location)
+                headingBottom = location[1] + view.height
+            }
+            onView(withContentDescription("Set 1 weight")).check { view, _ ->
+                view.getLocationOnScreen(location)
+                val gapDp = (location[1] - headingBottom) / view.resources.displayMetrics.density
+                assertTrue("Header gap was $gapDp dp", gapDp in 0f..4f)
+            }
             onView(withText("+15s")).perform(click())
             assertLockedRest(active = true)
             assertEquals(positions, lockedControlPositions())

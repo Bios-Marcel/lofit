@@ -197,6 +197,7 @@ private fun planSchema(tool: McpTool): JSONObject {
                                         "weightKg":{"type":"number","default":0},
                                         "reps":{"type":"integer","minimum":0,"maximum":2147483647,"default":8},
                                         "holdSeconds":{"type":"integer","minimum":0,"maximum":2147483647},
+                                        "targetZone":{"type":["integer","null"],"minimum":1,"maximum":5,"description":"Cardio heart rate zone. Use null to clear."},
                                         "side":{"type":"string","enum":["BOTH","LEFT","RIGHT"],"default":"BOTH"}
                                     }
                                 }}

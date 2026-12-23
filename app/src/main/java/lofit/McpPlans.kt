@@ -156,10 +156,11 @@ private fun JSONObject.plans(
                 "reps",
                 "holdSeconds",
                 "side",
+                "targetZone",
                 "actualHoldSeconds",
                 "done",
             )
-        else row.only("id", "type", "weightKg", "reps", "holdSeconds", "side")
+        else row.only("id", "type", "weightKg", "reps", "holdSeconds", "side", "targetZone")
         val set =
             row.existing(remaining, "planned set")
                 ?: PlannedSet(holdSeconds = exercise.minimumHoldSeconds)
@@ -172,6 +173,15 @@ private fun JSONObject.plans(
                 if (row.has("actualHoldSeconds")) row.integer("actualHoldSeconds", 0)
                 else set.actualHoldSeconds,
             side = row.enum("side", set.side),
+            targetZone =
+                when {
+                    !row.has("targetZone") -> set.targetZone
+                    row.isNull("targetZone") -> null
+                    else -> {
+                        require(exercise.cardio) { "Only cardio sets have target zones" }
+                        row.integer("targetZone", 0, 1, 5)
+                    }
+                },
         )
     }
 }

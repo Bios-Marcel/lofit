@@ -72,8 +72,9 @@ without an account.
   rest after both sides. Adjust or skip rest and get vibration cues with
   optional sound. Compare actual hold time with the goal. Failure sets keep
   timing past the goal.
-* **Cardio** — Set a total duration for a cardio-only workout. Let consecutive
-  timed intervals start automatically after rest.
+* **Cardio** — Tap the button under **Zone** to choose a target heart rate zone
+  from 1 to 5 or clear it. Set a total duration for a cardio-only workout.
+  Let consecutive timed intervals start automatically after rest.
 * **Lock screen and notifications** — Complete sets and adjust rest without
   opening the app. Edit the current set on the lock screen.
 * **[Offline voice commands](docs/VOICE_TIMER.md)** — Turn on voice control
@@ -90,7 +91,7 @@ without an account.
   a workout finished today. Breaks between sessions don't count toward
   training time.
 * **Personal records** — Track heaviest weight, highest set volume, most
-  reps or longest hold by exercise. See record crowns as you train, enable
+  reps or longest hold for non-cardio exercises. See crowns as you train, enable
   optional celebrations and chart your best sets from one month to all time.
 * **Insights** — Compare workouts, active days, muscle balance, nutrition
   averages and body weight over 7 days, 4 weeks or 12 weeks. See separate
@@ -140,16 +141,22 @@ without an account.
   in Settings to show heart rate zones beside the calendar heart. Each number
   marks at least five minutes in that zone in one workout, including separate
   stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90% of estimated maximum
-  heart rate (220 minus age on the workout date). Lofit refreshes weight and
-  heart rate silently the first time you open the app each day. You can also
+  heart rate. Using age on the workout date, Lofit estimates maximum BPM as
+  [220 − age](https://pmc.ncbi.nlm.nih.gov/articles/PMC7523886/) for male profiles
+  and [206 − 0.88 × age](https://doi.org/10.1161/CIRCULATIONAHA.110.939249)
+  for female profiles. Lofit refreshes weight and heart rate silently the first
+  time you open the app each day. You can also
   use **Update health data** in History. Both add readings newer than the last
   saved workout sample and update averages and zone times for partial workouts.
   Access is optional and read-only.
 * **Bluetooth heart rate** — Wear your monitor and select **Settings → Integrations
   → Heart rate monitor → Pair monitor**. Lofit reconnects during workouts and
-  shows live BPM above the rest timer and on the lock screen controls. A dash
-  means no recent reading. Workouts with monitor readings use them for averages
-  and zones instead of importing heart rate from Health Connect.
+  shows live BPM above the rest timer and on the lock screen controls. With a
+  birth date set, the lock screen shows the current zone and the set’s target
+  zone with their BPM ranges.
+  BPM turns yellow below the set’s target zone and red above it. A dash
+  above the rest timer means no recent reading. Workouts with monitor readings
+  use them for averages and zones instead of importing heart rate from Health Connect.
 * **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
   and graphs, time weighted holds automatically and view average pull weight.
 * **Hevy** — Export completed workouts and update previously exported
