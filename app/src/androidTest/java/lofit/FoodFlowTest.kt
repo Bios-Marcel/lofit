@@ -26,12 +26,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.ViewInteraction
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyRightOf
 import androidx.test.espresso.assertion.ViewAssertions.*
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.RootMatchers.withDecorView
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.espresso.util.TreeIterables
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,7 +55,8 @@ class FoodFlowTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = FoodStore(context)
     private var original: org.json.JSONObject? = null
-    private val suffix = newId().toString()
+    // Load the saved ID sequence before allocating ingredients, even when this test runs first.
+    private val suffix = store.reserveDraftId().toString()
     private val porridge = "Porridge $suffix"
     private val yogurt = "Yogurt $suffix"
     private val oats =
@@ -113,6 +116,11 @@ class FoodFlowTest {
     }
 
     private fun selectFoodTab(label: String) = onView(withText(label)).perform(tap())
+
+    private fun openMealPickerSearch(): ViewInteraction {
+        onView(withText("Log")).perform(click())
+        return onView(withHint("Search recipes and items")).inRoot(isDialog())
+    }
 
     private fun openLoggedMeals() {
         onView(withContentDescription("Logged meals, page 2 of 4")).perform(tap())
@@ -506,7 +514,9 @@ class FoodFlowTest {
     }
 
     private fun checkOatsPhoto() {
-        onView(withContentDescription("${oats.name} illustration"))
+        val photo = withContentDescription("${oats.name} illustration")
+        onView(photo)
+            .inRoot(withDecorView(hasDescendant(photo)))
             .perform(waitUntil("ingredient photo") { (it as ImageView).drawable != null })
             .check(matches(isDisplayed()))
     }
@@ -657,8 +667,7 @@ class FoodFlowTest {
                     }
                 search.perform(closeSoftKeyboard())
                 selectFoodTab("Logging")
-                onView(withText("Log")).perform(click())
-                val picker = onView(withHint("Search recipes and items")).inRoot(isDialog())
+                val picker = openMealPickerSearch()
                 picker
                     .check(matches(isCompletelyDisplayed()))
                     .check(isCompletelyAbove(withText("Free meal")))
@@ -694,8 +703,7 @@ class FoodFlowTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             openTestScreen(R.string.nav_meal_tracking)
-            onView(withText("Log")).perform(tap())
-            val search = onView(withHint("Search recipes and items")).inRoot(isDialog())
+            val search = openMealPickerSearch()
             search.perform(replaceText(suffix))
             onView(withText(recent.name))
                 .inRoot(isDialog())
@@ -727,8 +735,7 @@ class FoodFlowTest {
         saveOatsWithPhoto(25.0)
         ActivityScenario.launch(MainActivity::class.java).use {
             openTestScreen(R.string.nav_meal_tracking)
-            onView(withText("Log")).perform(tap())
-            onView(withHint("Search recipes and items")).perform(replaceText(oats.name))
+            openMealPickerSearch().perform(replaceText(oats.name))
             onView(allOf(withId(android.R.id.text1), withText(oats.name)))
                 .inRoot(isDialog())
                 .perform(waitForStableLayout(), click())
@@ -796,8 +803,7 @@ class FoodFlowTest {
         store.save(pizza)
         ActivityScenario.launch(MainActivity::class.java).use {
             openTestScreen(R.string.nav_meal_tracking)
-            onView(withText("Log")).perform(tap())
-            onView(withHint("Search recipes and items")).perform(replaceText(pizza.name))
+            openMealPickerSearch().perform(replaceText(pizza.name))
             onView(withText("Item")).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(allOf(withId(android.R.id.text1), withText(pizza.name)))
                 .inRoot(isDialog())
@@ -832,8 +838,7 @@ class FoodFlowTest {
                 meal.copy(items = listOf(CookedItem(pizza.name, pizza.portion(125.0)))),
                 store.meals().single { it.itemId == pizza.id },
             )
-            onView(withText("Log")).perform(tap())
-            onView(withHint("Search recipes and items")).perform(replaceText(rice.name))
+            openMealPickerSearch().perform(replaceText(rice.name))
             onView(allOf(withId(android.R.id.text1), withText(rice.name)))
                 .inRoot(isDialog())
                 .perform(waitForStableLayout(), click())
@@ -1228,8 +1233,8 @@ class FoodFlowTest {
         val expectedDailyCalories = calories.format(previousCalories + 120.0)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openTestScreen(R.string.nav_meal_tracking)
-            onView(withText("Log")).perform(tap())
-            onView(withText(porridge)).perform(tap())
+            onView(withText("Log")).perform(click())
+            onView(withText(porridge)).inRoot(isDialog()).perform(click())
             checkOatsPhoto()
             onView(withText("Totals"))
                 .check(isCompletelyAbove(withText("Meal date · Today")))
