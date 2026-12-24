@@ -5,6 +5,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -78,8 +79,8 @@ class McpSettingsTest {
             )
 
             onView(withText("MCP tools")).perform(scrollTo(), tap())
-            onView(withText("get_routines")).perform(tap())
-            onView(withText("Save")).perform(tap())
+            onView(withText("get_routines")).inRoot(isDialog()).perform(tap())
+            onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertFalse("get_routines" in LofitRepository(context).data.mcpTools)
             val tools = post("tools/list").getJSONObject("result").getJSONArray("tools")
             assertEquals(McpTool.entries.size - 1, tools.length())
@@ -90,8 +91,8 @@ class McpSettingsTest {
                     .getInt("code"),
             )
             onView(withText("MCP tools")).perform(scrollTo(), tap())
-            onView(withText("get_routines")).perform(tap())
-            onView(withText("Save")).perform(tap())
+            onView(withText("get_routines")).inRoot(isDialog()).perform(tap())
+            onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertTrue(post("tools/call", JSONObject().put("name", "get_routines")).has("result"))
 
             openTestScreen(R.string.nav_routines)

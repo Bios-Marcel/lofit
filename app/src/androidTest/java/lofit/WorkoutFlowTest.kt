@@ -267,7 +267,7 @@ class WorkoutFlowTest {
             pick(changed)
             assertEquals(changed, LofitRepository(context).data.birthDate)
             onView(withText(changed.format(format))).perform(scrollTo(), tap())
-            onView(withText("Clear")).perform(tap())
+            onView(withText("Clear")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertNull(LofitRepository(context).data.birthDate)
         }
     }
