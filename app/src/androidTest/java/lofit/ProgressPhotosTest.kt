@@ -1,9 +1,14 @@
 package lofit
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
+import android.media.SoundPool
 import android.widget.ImageView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -14,6 +19,9 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -49,6 +57,96 @@ class ProgressPhotosTest {
         bitmap.eraseColor(color)
         file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
         assertTrue(front.save(file, true, PhoneAngle(-6, 3), time))
+    }
+
+    @Test
+    fun allSpokenDirectionsLoadInSoundPool() {
+        val clips = PoseFeedback.entries.mapNotNull { it.sound }
+        assertEquals(6, clips.distinct().size)
+        val ready = CountDownLatch(clips.size)
+        val pool = SoundPool.Builder().setMaxStreams(1).build()
+        try {
+            pool.setOnLoadCompleteListener { _, _, status -> if (status == 0) ready.countDown() }
+            clips.forEach { assertTrue(pool.load(context, it, 1) != 0) }
+            assertTrue("Voice hints did not load", ready.await(10, TimeUnit.SECONDS))
+        } finally {
+            pool.release()
+        }
+    }
+
+    @Test
+    fun detectsProfileAndBackWithoutNeedingVisibleEyes() {
+        PhotoPoseDetector(context.assets).use { detector ->
+            fun detect(image: Int, pose: PhotoPose): BodyFrame {
+                val bitmap = BitmapFactory.decodeResource(context.resources, image)
+                return checkNotNull(detector.detect(bitmap, pose)) { "No landmarks for $pose" }
+            }
+            val side = detect(R.drawable.exercise_calf_raise_hold, PhotoPose.SIDE)
+            assertTrue(side.toString(), side.matches(PhotoPose.SIDE, side))
+            val back = detect(R.drawable.exercise_pullup, PhotoPose.BACK)
+            assertTrue(back.toString(), back.matches(PhotoPose.BACK, back))
+            val front = detect(R.drawable.exercise_dumbbell_lateral_raise_hold, PhotoPose.FRONT)
+            assertTrue(front.toString(), front.usableFor(PhotoPose.FRONT))
+            val bitmap =
+                BitmapFactory.decodeResource(context.resources, R.drawable.exercise_calf_raise_hold)
+            val rotated =
+                Bitmap.createBitmap(
+                    bitmap,
+                    0,
+                    0,
+                    bitmap.width,
+                    bitmap.height,
+                    Matrix().apply { setRotate(-90f) },
+                    true,
+                )
+            val preview = detector.detect(rotated, PhotoPose.SIDE, rotation = 90)
+            assertTrue(preview?.matches(PhotoPose.SIDE, side) == true)
+            val selfie =
+                checkNotNull(detector.detect(rotated, PhotoPose.SIDE, rotation = 90, mirror = true))
+            assertEquals(1f - side.shoulders.x, selfie.shoulders.x, .04f)
+            assertFalse(selfie.matches(PhotoPose.SIDE, side))
+            assertNull(
+                detector.detect(
+                    Bitmap.createBitmap(120, 160, Bitmap.Config.ARGB_8888),
+                    PhotoPose.SIDE,
+                )
+            )
+        }
+    }
+
+    @Test
+    fun croppedTorsoCanTriggerAutoCaptureWithoutLegs() {
+        PhotoPoseDetector(context.assets).use { detector ->
+            val examples =
+                mapOf(
+                    PhotoPose.SIDE to R.drawable.exercise_calf_raise_hold,
+                    PhotoPose.FRONT to R.drawable.exercise_dumbbell_lateral_raise_hold,
+                    PhotoPose.BACK to R.drawable.exercise_pullup,
+                )
+            for ((pose, image) in examples) {
+                val bitmap = BitmapFactory.decodeResource(context.resources, image)
+                val crop = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height / 2)
+                val frame = checkNotNull(detector.detect(crop, pose)) { "No shoulders for $pose" }
+                assertTrue("$pose $frame", frame.usableFor(pose))
+                // Offset the visible 3:4 crop by about 4% of its width.
+                val dx = (crop.height * .75f * .04f).toInt()
+                val shifted =
+                    checkNotNull(
+                        detector.detect(crop, pose, Rect(2 * dx, 0, crop.width, crop.height))
+                    )
+                assertFalse("$pose $frame shifted to $shifted", shifted.matches(pose, frame))
+                val alignment = PoseAlignment(autoCapture = true)
+                repeat(5) { index ->
+                    val live = detector.detect(crop, pose)
+                    val expected =
+                        if (index == 4) PoseAlignment.Action.CAPTURE else PoseAlignment.Action.NONE
+                    assertEquals(
+                        expected,
+                        alignment.update(live?.matches(pose, frame), index * 125L),
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -120,6 +218,47 @@ class ProgressPhotosTest {
     }
 
     @Test
+    fun sideChimeUsesFirstPhotoEvenWithHiddenOverlayAndKeepsMuteChoice() {
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.CAMERA,
+        )
+        val file = File.createTempFile("photo", ".jpg", context.cacheDir)
+        val bitmap =
+            BitmapFactory.decodeResource(context.resources, R.drawable.exercise_calf_raise_hold)
+        file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+        val photos = ProgressPhotos(context, PhotoPose.SIDE)
+        assertTrue(photos.save(file, true, null))
+        val intent =
+            Intent(context, ProgressCameraActivity::class.java)
+                .putExtra(ProgressCameraActivity.POSE, PhotoPose.SIDE.name)
+                .putExtra(ProgressCameraActivity.CHIME, false)
+        ActivityScenario.launch<ProgressCameraActivity>(intent).use { scenario ->
+            onView(withText("Take photo"))
+                .perform(waitUntil("camera ready", 15000) { it.isEnabled })
+            onView(withText("Hide overlay")).perform(click())
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText("Match first photo"))))
+            onView(withText("Voice hints")).check(matches(isNotChecked())).perform(click())
+            onView(withText("Pose chime")).check(matches(isNotChecked()))
+            onView(withText("Auto capture")).perform(waitUntilMatches(isEnabled()), click())
+            onView(withText("Waiting for pose…")).check(matches(not(isEnabled())))
+            onView(withText("Timer off")).check(matches(not(isEnabled())))
+            onView(withText("Cancel auto")).perform(click())
+            onView(withText("Take photo")).check(matches(isEnabled()))
+            onView(withText("Pose chime")).check(matches(isNotChecked())).perform(click())
+            onView(withText("Voice hints")).check(matches(isChecked())).perform(click())
+            onView(withText("Auto capture")).perform(click())
+            scenario.recreate()
+            onView(withText("Pose chime")).check(matches(isChecked()))
+            onView(withText("Voice hints")).check(matches(isNotChecked()))
+            onView(withText("Auto capture")).perform(waitUntilMatches(isEnabled()))
+            onView(withText("Take photo"))
+                .perform(waitUntil("camera ready", 15000) { it.isEnabled })
+            assertEquals(1, photos.list().size)
+        }
+    }
+
+    @Test
     fun takesPhotoAndReusesFirstFrameAsGuide() {
         instrumentation.uiAutomation.grantRuntimePermission(
             context.packageName,
@@ -128,6 +267,9 @@ class ProgressPhotosTest {
         ActivityScenario.launch(ProgressPhotosActivity::class.java).use {
             onView(withText("Add photo")).perform(click())
             onView(withContentDescription("Framing guide")).check(matches(isDisplayed()))
+            onView(withText("Pose chime")).check(matches(isChecked()))
+            onView(withText("Voice hints")).check(matches(isChecked()))
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText("Center torso"))))
             onView(withText("Take photo"))
                 .perform(waitUntil("camera ready", 15000) { it.isEnabled }, click())
             onView(isRoot()).perform(waitUntil("photo saved", 15000) { front.list().isNotEmpty() })

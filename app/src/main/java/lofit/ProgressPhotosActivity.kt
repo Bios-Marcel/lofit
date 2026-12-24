@@ -103,6 +103,10 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
                             camera.launch(
                                 Intent(this, ProgressCameraActivity::class.java)
                                     .putExtra(ProgressCameraActivity.POSE, pose.name)
+                                    .putExtra(
+                                        ProgressCameraActivity.CHIME,
+                                        intent.getBooleanExtra(ProgressCameraActivity.CHIME, true),
+                                    )
                             )
                         },
                     )

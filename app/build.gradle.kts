@@ -78,6 +78,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.litert)
     implementation(libs.zip4j)
     implementation(libs.vosk.android)
     implementation(libs.mlkit.text)

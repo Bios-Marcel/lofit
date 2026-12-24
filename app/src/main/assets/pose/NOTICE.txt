@@ -1,0 +1,9 @@
+Offline pose alignment
+
+Google MoveNet SinglePose Lightning, float16, version 1 (Apache License 2.0)
+https://www.kaggle.com/models/google/movenet/tfLite/singlepose-lightning-tflite-float16/1
+lightning.tflite is the unmodified model file 4.tflite.
+SHA-256 0fac2226112d0371903ca86e3853cec24ef603a0b2f96f589b180f0ebdd135ab
+
+The LiteRT Android runtime is fetched at build time.
+See ../voice-time/LICENSE for the Apache License 2.0 text.

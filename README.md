@@ -119,8 +119,17 @@ without an account.
   in centimeters and graph changes over time. Compare left and right upper arms,
   forearms, thighs and calves.
 * **Progress photos** — Capture front, side and back views with a self-timer,
-  angle guide and first-photo overlay. Play each sequence at different
-  speeds or export it as an MP4 timelapse.
+  angle guide and first-photo overlay. Turn on **Pose chime** to hear
+  a sample at your media volume. The chime repeats when your shoulders
+  line up with the first photo for half a second. Hips help when visible.
+  Legs can stay out of frame. For the first shot, center your torso.
+  Sideways movement has a tolerance of 1.5% of the photo width.
+  **Voice hints** tell you which way to move. Left and right are your
+  own. In a side pose, move forward or backward along the direction you
+  face. Distance hints compare your size in the frame with the first photo.
+  Tap **Auto capture** to take one photo on the next match, even with sound
+  off. **Take photo** uses the manual timer. Matching runs on your phone.
+  Play each sequence at different speeds or export it as an MP4 timelapse.
 
 ### Meal tracking
 

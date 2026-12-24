@@ -54,7 +54,13 @@ internal class BodyMeasurementScreens(
             val measurements = repository.bodyMeasurements()
             body.addView(
                 ui.actionButton(context.getString(R.string.progress_photos), secondary = true) {
-                    context.startActivity(Intent(context, ProgressPhotosActivity::class.java))
+                    context.startActivity(
+                        Intent(context, ProgressPhotosActivity::class.java)
+                            .putExtra(
+                                ProgressCameraActivity.CHIME,
+                                repository.data.soundCuesEnabled,
+                            )
+                    )
                 },
                 LinearLayout.LayoutParams(-1, -2).apply {
                     topMargin = ui.dp(8)

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.TorchState
@@ -48,6 +49,10 @@ internal abstract class CameraActivity : AppCompatActivity() {
 
     protected abstract fun takePhoto()
 
+    protected open val frameAnalyzer: ImageAnalysis.Analyzer? = null
+
+    protected open fun onLensReady(camera: LifecycleCameraController) = Unit
+
     private val requestCamera =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) startCamera() else fail("Allow camera access to take a photo")
@@ -83,7 +88,14 @@ internal abstract class CameraActivity : AppCompatActivity() {
         if (isFinishing || controller != null) return
         val camera =
             LifecycleCameraController(this).apply {
-                setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+                val analyzer = frameAnalyzer
+                if (analyzer == null) setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+                else {
+                    setEnabledUseCases(
+                        CameraController.IMAGE_CAPTURE or CameraController.IMAGE_ANALYSIS
+                    )
+                    setImageAnalysisAnalyzer(mainExecutor, analyzer)
+                }
                 isPinchToZoomEnabled = allowZoom
                 setImageCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             }
@@ -104,7 +116,7 @@ internal abstract class CameraActivity : AppCompatActivity() {
                         useFront = front && (useFront || !rear)
                         camera.cameraSelector = lens(useFront)
                         preview.controller = camera
-                        camera.bindToLifecycle(this)
+                        bindLens(camera) { camera.bindToLifecycle(this) }
                         updateLight(camera)
                         switchCamera.visibility = if (front && rear) View.VISIBLE else View.GONE
                     }
@@ -118,6 +130,18 @@ internal abstract class CameraActivity : AppCompatActivity() {
     private fun lens(front: Boolean) =
         if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
 
+    private fun bindLens(camera: LifecycleCameraController, bind: () -> Unit) {
+        try {
+            bind()
+        } catch (error: IllegalStateException) {
+            // Some lenses cannot stream analysis alongside preview and full-resolution capture.
+            if (!camera.isImageAnalysisEnabled) throw error
+            camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+            bind()
+        }
+        onLensReady(camera)
+    }
+
     private fun updateLight(camera: CameraController) {
         torch?.visibility =
             if (camera.cameraInfo?.hasFlashUnit() == true) View.VISIBLE else View.GONE
@@ -126,7 +150,7 @@ internal abstract class CameraActivity : AppCompatActivity() {
     private fun switchLens() {
         val camera = controller ?: return
         shutter.isEnabled = false
-        runCatching { camera.cameraSelector = lens(!useFront) }
+        runCatching { bindLens(camera) { camera.cameraSelector = lens(!useFront) } }
             .onSuccess {
                 useFront = !useFront
                 updateLight(camera)

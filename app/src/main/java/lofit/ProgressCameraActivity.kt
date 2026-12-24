@@ -1,5 +1,6 @@
 package lofit
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -7,17 +8,25 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +36,8 @@ import kotlinx.coroutines.withContext
 internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
     companion object {
         const val POSE = "pose"
+        const val CHIME = "poseChime"
+        private const val HINTS = "poseHints"
     }
 
     private val pose by lazy { PhotoPose.valueOf(requireNotNull(intent.getStringExtra(POSE))) }
@@ -35,6 +46,32 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
     private val sensors by lazy { getSystemService(SensorManager::class.java)!! }
     private var angle: PhoneAngle? = null
     private val level by lazy { ui.metaText("").apply { gravity = Gravity.CENTER } }
+    private val tracker by lazy { PhotoPoseTracker(applicationContext, pose) }
+    private var referenceFrame: BodyFrame? = null
+    private var alignment = PoseAlignment()
+    private var tracking = false
+    private var capturing = false
+    private val autoCapture by lazy {
+        ui.smallButton("Auto capture") { setAutoCapture(!alignment.armed) }
+            .apply {
+                isEnabled = false
+            }
+    }
+    override val frameAnalyzer = ImageAnalysis.Analyzer(::analyzeFrame)
+    private val poseStatus by lazy { ui.metaText("").apply { gravity = Gravity.CENTER } }
+    private val chime by lazy { soundSwitch("Pose chime") }
+    private val voiceHints by lazy { soundSwitch("Voice hints") }
+    private lateinit var sounds: PoseSounds
+
+    private fun soundSwitch(label: String) =
+        Switch(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(ui.color(R.color.cream))
+            switchPadding = ui.dp(8)
+            minHeight = ui.dp(48)
+        }
+
     private val counter by lazy {
         ui.titleText("").apply {
             gravity = Gravity.TOP or Gravity.END
@@ -58,6 +95,14 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
             WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         )
         delay = savedInstanceState?.getInt("delay") ?: 0
+        chime.isChecked =
+            savedInstanceState?.getBoolean(CHIME) ?: intent.getBooleanExtra(CHIME, true)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        voiceHints.isChecked =
+            savedInstanceState?.getBoolean(HINTS) ?: intent.getBooleanExtra(CHIME, true)
+        sounds = PoseSounds(applicationContext)
+        chime.setOnCheckedChangeListener { _, enabled -> if (enabled) sounds.playChime() }
+        voiceHints.setOnCheckedChangeListener { _, enabled -> if (!enabled) sounds.stopHints() }
         updateTimer()
         val guide = framingGuide()
         val overlay = ui.smallButton("Hide overlay") {}
@@ -93,16 +138,17 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
                         gravity = Gravity.CENTER
                     }
                 )
-                addView(level, LinearLayout.LayoutParams(-1, ui.dp(36)))
+                addView(ui.horizontalActions(level, chime))
                 addView(
                     FrameLayout(context).apply {
                         addView(frame, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
                     },
                     LinearLayout.LayoutParams(-1, 0, 1f),
                 )
+                addView(ui.horizontalActions(poseStatus, voiceHints))
                 addView(ui.horizontalActions(switchCamera, overlay, timer))
                 addView(
-                    shutter,
+                    ui.horizontalActions(shutter, autoCapture),
                     LinearLayout.LayoutParams(-1, -2).apply {
                         setMargins(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(8))
                     },
@@ -114,6 +160,10 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
             preferFront = anchor?.frontCamera ?: true,
             zoom = false,
         )
+        preview.previewStreamState.observe(this) { state ->
+            if (state != PreviewView.StreamState.STREAMING && alignment.armed) setAutoCapture(false)
+            else updateAutoButton()
+        }
     }
 
     private fun framingGuide(): View {
@@ -132,8 +182,7 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
                             super.onDraw(canvas)
                             return
                         }
-                        // Give the first frame a center line and room above the head and below the
-                        // feet.
+                        // Keep the framing margins independent of the chosen crop.
                         canvas.drawLine(width * .5f, 0f, width * .5f, height.toFloat(), line)
                         canvas.drawLine(0f, height * .08f, width.toFloat(), height * .08f, line)
                         canvas.drawLine(0f, height * .92f, width.toFloat(), height * .92f, line)
@@ -144,7 +193,8 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
                     alpha = .35f
                     contentDescription = "Framing guide"
                 }
-        if (reference != null) {
+        if (reference == null) prepareTracking(null)
+        else {
             lifecycleScope.launch {
                 val bitmap =
                     withContext(Dispatchers.IO) {
@@ -161,6 +211,7 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
                     guide.setImageBitmap(bitmap)
                     guide.contentDescription = "First ${pose.label.lowercase()} photo overlay"
                 }
+                prepareTracking(bitmap)
             }
         }
         return guide
@@ -168,7 +219,98 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("delay", delay)
+        outState.putBoolean(CHIME, chime.isChecked)
+        outState.putBoolean(HINTS, voiceHints.isChecked)
         super.onSaveInstanceState(outState)
+    }
+
+    private fun prepareTracking(overlay: Bitmap?) {
+        tracker.prepare(overlay) { result ->
+            if (isDestroyed || isFinishing || !chime.isEnabled) return@prepare
+            referenceFrame = result.getOrElse {
+                return@prepare trackingUnavailable()
+            }
+            tracking = true
+            updateAutoButton()
+            showAlignment()
+        }
+    }
+
+    override fun onLensReady(camera: LifecycleCameraController) {
+        sounds.stopHints()
+        alignment = PoseAlignment()
+        if (!camera.isImageAnalysisEnabled) trackingUnavailable() else if (tracking) showAlignment()
+    }
+
+    private fun trackingUnavailable() {
+        tracking = false
+        if (alignment.armed) setAutoCapture(false) else updateAutoButton()
+        voiceHints.isChecked = false
+        voiceHints.isEnabled = false
+        chime.isChecked = false
+        chime.isEnabled = false
+        poseStatus.text = "Pose detection unavailable"
+        controller?.clearImageAnalysisAnalyzer()
+    }
+
+    private fun analyzeFrame(image: ImageProxy) {
+        if (
+            !tracking ||
+                capturing ||
+                isFinishing ||
+                !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            image.close()
+            return
+        }
+        val current = alignment
+        tracker.analyze(image, useFront) { result ->
+            if (current !== alignment || isFinishing || isDestroyed || !tracking) return@analyze
+            val frame = result.getOrElse {
+                return@analyze trackingUnavailable()
+            }
+            val feedback = frame?.feedback(pose, referenceFrame, mirrored = useFront)
+            val matched = feedback?.let { it == PoseFeedback.MATCH }
+            val now = SystemClock.elapsedRealtime()
+            val before = current.aligned
+            val action = current.update(matched, now)
+            if (voiceHints.isChecked) sounds.guide(feedback, now)
+            if (before != current.aligned) showAlignment()
+            if (action == PoseAlignment.Action.NONE) return@analyze
+            if (chime.isChecked) sounds.playChime() else sounds.stopHints()
+            if (action == PoseAlignment.Action.CAPTURE) shoot()
+        }
+    }
+
+    private fun setAutoCapture(armed: Boolean) {
+        // Discard any match or in-flight frame from before the tap.
+        sounds.stopHints()
+        alignment = PoseAlignment(autoCapture = armed)
+        timer.isEnabled = !armed
+        if (armed) setBusy(true, "Waiting for pose…") else setBusy(false)
+        updateAutoButton()
+        if (tracking) showAlignment()
+    }
+
+    private fun updateAutoButton() {
+        autoCapture.text = if (alignment.armed) "Cancel auto" else "Auto capture"
+        autoCapture.isEnabled =
+            tracking &&
+                !capturing &&
+                countdown == null &&
+                preview.previewStreamState.value == PreviewView.StreamState.STREAMING
+    }
+
+    private fun showAlignment() {
+        poseStatus.setTextColor(
+            ui.color(if (alignment.aligned) R.color.target_green else R.color.sage)
+        )
+        poseStatus.text =
+            when {
+                alignment.aligned -> "Pose matched"
+                referenceFrame != null -> "Match first photo"
+                else -> "Center torso"
+            }
     }
 
     private fun updateTimer() {
@@ -186,13 +328,19 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
     override fun onPause() {
         sensors.unregisterListener(this)
         countdown?.cancel()
-        if (countdown != null) {
+        if (!capturing) {
             countdown = null
             counter.text = ""
-            timer.isEnabled = true
-            setBusy(false)
+            setAutoCapture(false)
         }
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        controller?.clearImageAnalysisAnalyzer()
+        tracker.close()
+        sounds.close()
+        super.onDestroy()
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -216,6 +364,7 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
 
     override fun takePhoto() {
         timer.isEnabled = false
+        autoCapture.isEnabled = false
         if (delay == 0) return shoot()
         setBusy(true, "Hold still…")
         countdown =
@@ -234,6 +383,10 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
     }
 
     private fun shoot() {
+        sounds.stopHints()
+        capturing = true
+        alignment = PoseAlignment()
+        updateAutoButton()
         setBusy(true, "Taking photo…")
         val capturedAngle = angle
         capture(cacheDir) { file ->
@@ -245,6 +398,9 @@ internal class ProgressCameraActivity : CameraActivity(), SensorEventListener {
             } else {
                 file?.delete()
                 timer.isEnabled = true
+                capturing = false
+                updateAutoButton()
+                if (tracking) showAlignment()
                 setBusy(false)
                 Toast.makeText(this, "Could not save photo", Toast.LENGTH_SHORT).show()
             }
