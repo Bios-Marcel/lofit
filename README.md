@@ -56,7 +56,7 @@ without an account.
   and weight in kilograms, including added weight or assistance on supported
   bodyweight exercises. Record each side separately. Swipe a set to copy its
   targets to the rows below or delete sets in bulk.
-* **Progression** — Enable in Settings to get editable targets for reps and
+* **Progression** — New installs start with editable targets for reps and
   timed holds, with or without weights. By default, repeat a result twice
   with no more than 14 days between sessions. Each exercise and tag counts
   separately. Open **⋮ → Progression** to override steps, ranges and session

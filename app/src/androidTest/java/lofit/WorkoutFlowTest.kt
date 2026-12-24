@@ -292,13 +292,16 @@ class WorkoutFlowTest {
             .check(matches(not(isChecked())))
         onView(withContentDescription("Record celebrations"))
             .perform(scrollTo())
-            .check(matches(not(isChecked())))
+            .check(matches(isChecked()))
+        onView(withContentDescription("Progression"))
+            .perform(scrollTo())
+            .check(matches(isChecked()))
         onView(withText("Get started")).perform(scrollTo(), tap())
         assertEquals(BiologicalGender.FEMALE, LofitRepository(context).data.biologicalGender)
         assertTrue(LofitRepository(context).data.onboardingComplete)
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
-        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
-        assertFalse(LofitRepository(context).data.progression.enabled)
+        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertTrue(LofitRepository(context).data.progression.enabled)
         instrumentation.runOnMainSync { activity.finish() }
 
         val restarted = instrumentation.startActivitySync(intent)
@@ -306,7 +309,7 @@ class WorkoutFlowTest {
         onView(withText(R.string.start_workout)).perform(tap())
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
         assertEquals(null, LofitRepository(context).data.activeWorkout!!.bodyWeightKg)
-        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
         instrumentation.runOnMainSync { restarted.finish() }
     }
 
@@ -320,21 +323,21 @@ class WorkoutFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Record celebrations"))
                 .perform(scrollTo())
-                .check(matches(not(isChecked())))
+                .check(matches(isChecked()))
                 .perform(tap())
-            assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+            assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
             scenario.recreate()
             onView(withContentDescription("Record celebrations"))
                 .perform(scrollTo())
-                .check(matches(isChecked()))
+                .check(matches(not(isChecked())))
             onView(withText("Get started")).perform(scrollTo(), tap())
-            assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
+            assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
             scenario.recreate()
             onView(withText("Welcome to Lofit")).check(doesNotExist())
             openTestScreen(R.string.nav_settings)
             onView(withContentDescription("Record celebrations"))
                 .perform(scrollTo())
-                .check(matches(isChecked()))
+                .check(matches(not(isChecked())))
         }
     }
 
@@ -348,19 +351,19 @@ class WorkoutFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val toggle = onView(withContentDescription("Progression"))
-            toggle.perform(scrollTo()).check(matches(not(isChecked()))).perform(tap())
-            assertFalse(LofitRepository(context).data.progression.enabled)
+            toggle.perform(scrollTo()).check(matches(isChecked())).perform(tap())
+            assertTrue(LofitRepository(context).data.progression.enabled)
             scenario.recreate()
-            toggle.perform(scrollTo()).check(matches(isChecked()))
+            toggle.perform(scrollTo()).check(matches(not(isChecked())))
             onView(withText("Get started")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.suggestedWorkoutsEnabled)
             assertEquals(
-                ProgressionSettings(enabled = true, sessions = 3),
+                ProgressionSettings(enabled = false, sessions = 3),
                 LofitRepository(context).data.progression,
             )
             scenario.recreate()
             openTestScreen(R.string.nav_settings)
-            toggle.perform(scrollTo()).check(matches(isChecked()))
+            toggle.perform(scrollTo()).check(matches(not(isChecked())))
         }
     }
 
@@ -380,7 +383,7 @@ class WorkoutFlowTest {
             onView(withText("Get started")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data
             assertTrue(saved.suggestedWorkoutsEnabled)
-            assertFalse(saved.progression.enabled)
+            assertTrue(saved.progression.enabled)
             scenario.recreate()
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .perform(scrollTo(), tap())
@@ -512,19 +515,25 @@ class WorkoutFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openTestScreen(R.string.nav_settings)
             val toggle = onView(withText("Progression"))
-            toggle.perform(scrollTo()).check(matches(not(isChecked())))
-            toggle.perform(tap())
+            toggle.perform(scrollTo()).check(matches(isChecked()))
+            toggle.perform(tap()).check(matches(not(isChecked()))).perform(tap())
             val count = onView(withContentDescription("Sessions before increasing"))
             count.perform(scrollTo(), replaceText("3"))
             count.perform(replaceText("0"))
             onView(withText(startsWith("Weighted timed"))).perform(scrollTo(), tap())
-            onView(withContentDescription("Increase (seconds)")).perform(replaceText("4"))
-            val reset = onView(withContentDescription("Reset to (seconds)"))
+            onView(withContentDescription("Increase (seconds)"))
+                .inRoot(isDialog())
+                .perform(replaceText("4"))
+            val reset = onView(withContentDescription("Reset to (seconds)")).inRoot(isDialog())
             reset.perform(replaceText("50"))
             onView(withText("Save")).inRoot(isDialog()).perform(tap())
             reset.perform(replaceText("15"))
-            onView(withContentDescription("Weight increase (kg)")).perform(replaceText("1.25"))
-            onView(withText("Increase one set at a time")).perform(scrollTo(), tap())
+            onView(withContentDescription("Weight increase (kg)"))
+                .inRoot(isDialog())
+                .perform(replaceText("1.25"))
+            onView(withText("Increase one set at a time"))
+                .inRoot(isDialog())
+                .perform(scrollTo(), tap())
             onView(withText("Save")).inRoot(isDialog()).perform(tap())
             scenario.recreate()
             openTestScreen(R.string.nav_settings)
@@ -984,10 +993,10 @@ class WorkoutFlowTest {
         assertFalse(LofitRepository(context).data.lockScreenControlsEnabled)
         onView(withContentDescription("Record celebrations"))
             .perform(scrollTo())
-            .check(matches(not(isChecked())))
-            .perform(tap())
             .check(matches(isChecked()))
-        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
+            .perform(tap())
+            .check(matches(not(isChecked())))
+        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
         checkMaps(BiologicalGender.FEMALE)
         instrumentation.runOnMainSync { activity.finish() }
 
@@ -1003,10 +1012,10 @@ class WorkoutFlowTest {
             .check(matches(not(isChecked())))
         onView(withContentDescription("Record celebrations"))
             .perform(scrollTo())
-            .check(matches(isChecked()))
-            .perform(tap())
             .check(matches(not(isChecked())))
-        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+            .perform(tap())
+            .check(matches(isChecked()))
+        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
         onView(withText("Lock screen controls"))
             .perform(scrollTo())
             .check(matches(not(isChecked())))

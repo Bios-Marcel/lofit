@@ -168,16 +168,20 @@ class JsonStorageTest {
     fun newInstallSavesSQLiteWithoutCreatingJsonOrReadingXml() {
         val repository = LofitRepository(jsonOnlyContext)
         assertEquals(AppData(), repository.data)
-        assertFalse(repository.data.recordCelebrationsEnabled)
+        assertTrue(repository.data.recordCelebrationsEnabled)
+        assertTrue(repository.data.progression.enabled)
         val xml = context.legacyXmlFile.readBytes()
         repository.data.soundCuesEnabled = false
-        repository.data.recordCelebrationsEnabled = true
+        repository.data.recordCelebrationsEnabled = false
+        repository.data.progression = repository.data.progression.copy(enabled = false)
 
         repository.save()
 
         assertFalse(checkNotNull(context.readRepositoryState()).getBoolean("soundCuesEnabled"))
-        assertFalse(LofitRepository(jsonOnlyContext).data.soundCuesEnabled)
-        assertTrue(LofitRepository(jsonOnlyContext).data.recordCelebrationsEnabled)
+        val saved = LofitRepository(jsonOnlyContext).data
+        assertFalse(saved.soundCuesEnabled)
+        assertFalse(saved.recordCelebrationsEnabled)
+        assertFalse(saved.progression.enabled)
         assertFalse(stateFile.exists())
         assertFalse(historyFile.exists())
         assertArrayEquals(xml, context.legacyXmlFile.readBytes())
@@ -185,11 +189,16 @@ class JsonStorageTest {
     }
 
     @Test
-    fun legacyRecordCelebrations_defaultToOffAndPersistExplicitChoice() {
-        val raw = JSONObject(sampleJson()).apply { remove("recordCelebrationsEnabled") }
+    fun legacyCelebrationsAndProgression_defaultToOffAndPersistExplicitChoice() {
+        val raw =
+            JSONObject(sampleJson()).apply {
+                remove("recordCelebrationsEnabled")
+                remove("progression")
+            }
         context.seedLegacyRepository(raw.toString(), context.readRepositoryHistory().toString())
         val repository = LofitRepository(context)
         assertFalse(repository.data.recordCelebrationsEnabled)
+        assertFalse(repository.data.progression.enabled)
         repository.data.recordCelebrationsEnabled = true
         repository.save()
         assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
