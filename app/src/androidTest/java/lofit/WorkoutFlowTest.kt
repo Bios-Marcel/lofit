@@ -21,6 +21,7 @@ import android.widget.EditText
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -1080,11 +1081,15 @@ class WorkoutFlowTest {
             onView(withContentDescription(R.string.home_open_navigation)).perform(systemTap())
             onView(isAssignableFrom(DrawerLayout::class.java))
                 .perform(
+                    // The label can be visible while the drawer is still sliding.
+                    waitUntil("drawer fully open") {
+                        (it as DrawerLayout).isDrawerOpen(GravityCompat.START)
+                    },
                     waitUntilMatches(
                         hasDescendant(
                             allOf(withText(R.string.nav_workout), isCompletelyDisplayed())
                         )
-                    )
+                    ),
                 )
             onView(withText(R.string.nav_workout)).check(matches(withText("Home"))).perform(tap())
             onView(withText("Ready to move?")).check(doesNotExist())
@@ -2347,7 +2352,7 @@ class WorkoutFlowTest {
                 .perform(scrollTo(), replaceText("60"))
             onView(withText("Cancel")).perform(scrollTo(), tap())
             onView(withText("Discard routine?")).inRoot(isDialog()).check(matches(isDisplayed()))
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             checkRoutineName("Strength")
             onView(allOf(withContentDescription("Set 1 weight"), inCard("Bench press")))
                 .perform(scrollTo())
@@ -2355,10 +2360,11 @@ class WorkoutFlowTest {
             onView(withText("Plank")).perform(scrollTo()).check(matches(isDisplayed()))
             assertTrue(LofitRepository(context).data.routines.isEmpty())
             onView(withText("Cancel")).perform(scrollTo(), tap())
+            onView(withText("Discard routine?")).inRoot(isDialog()).check(matches(isDisplayed()))
             pressBack()
             checkRoutineName("Strength")
             onView(withText("Cancel")).perform(scrollTo(), tap())
-            onView(withText("Discard routine")).inRoot(isDialog()).perform(tap())
+            onView(withText("Discard routine")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withText("Create routine")).check(matches(isDisplayed()))
             assertTrue(LofitRepository(context).data.routines.isEmpty())
         }
