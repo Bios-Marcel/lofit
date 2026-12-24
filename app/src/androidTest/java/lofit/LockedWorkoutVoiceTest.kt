@@ -209,6 +209,8 @@ class LockedWorkoutVoiceTest {
     }
 
     private fun assertLockedRest(active: Boolean) {
+        onView(withText("Skip"))
+            .perform(waitUntil("rest controls active=$active") { it.isEnabled == active })
         onView(withContentDescription("Rest timer overlay")).check(doesNotExist())
         onView(withText("Rest")).check(matches(isDisplayed()))
         if (!active) onView(withText("00s")).check(doesNotExist())
@@ -240,7 +242,7 @@ class LockedWorkoutVoiceTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         val notification = manager.activeNotifications.single { it.id == 1 }.notification
         notification.contentIntent.send()
-        onView(withText("Complete Set")).perform(click())
+        onView(withText("Complete Set")).perform(waitForStableLayout(), click())
         assertLockedRest(active = true)
         assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
         assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
