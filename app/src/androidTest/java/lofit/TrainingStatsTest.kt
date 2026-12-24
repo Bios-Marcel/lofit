@@ -1,6 +1,5 @@
 package lofit
 
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.*
@@ -71,7 +70,7 @@ class TrainingStatsTest {
             LocalDate.now()
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openInsights()
             onView(withText("Cardio rhythm")).check(doesNotExist())
             onView(withContentDescription("Training trends")).check(doesNotExist())

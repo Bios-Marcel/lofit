@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -64,7 +63,7 @@ class LazyMuscleMapsTest {
     @Test
     fun scrollingReusesPagerAndRebindsMusclesWhilePreservingEachCardsPageAndHeight() {
         BiologicalGender.entries.forEach { gender ->
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            withMainActivity { scenario ->
                 lateinit var scroll: ScrollView
                 lateinit var body: LinearLayout
                 lateinit var first: FrameLayout
@@ -242,7 +241,7 @@ class LazyMuscleMapsTest {
     @Test
     fun detachingBeforeFirstFrameDoesNotLoadWorkloads() {
         var loads = 0
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             scenario.onActivity { activity ->
                 val content = activityContent(activity)
                 content.removeAllViews()

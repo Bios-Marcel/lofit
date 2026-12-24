@@ -131,7 +131,7 @@ class FoodFlowTest {
 
     @Test
     fun homeShortcutOpensMealTracking() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             val shortcut =
                 onView(
                     allOf(
@@ -172,7 +172,7 @@ class FoodFlowTest {
             }
         }
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             selectFoodTab("Items")
             onView(withText(oats.name)).perform(scrollTo(), tap())
@@ -192,7 +192,7 @@ class FoodFlowTest {
 
     @Test
     fun ingredientFormSavesAndSearchFindsProduct() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             selectFoodTab("Items")
             onView(withText("Add item")).perform(tap())
@@ -524,7 +524,7 @@ class FoodFlowTest {
     @Test
     fun recipeRowsUpdateTotalsAndSave() {
         saveOatsWithPhoto(40.0)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             selectFoodTab("Recipes")
             onView(withText("Add recipe")).perform(tap())
@@ -575,7 +575,7 @@ class FoodFlowTest {
         val meals = listOf(recent, older, oldest)
         meals.forEach(store::log)
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            withMainActivity { scenario ->
                 openTestScreen(R.string.nav_meal_tracking)
                 val log = onView(withText("Log"))
                 log.check(isCompletelyBelow(withText("Today")))
@@ -635,7 +635,7 @@ class FoodFlowTest {
             }
         try {
             others.forEach { store.save(it) }
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openTestScreen(R.string.nav_meal_tracking)
                 selectFoodTab("Items")
                 val search = onView(withHint("Search items"))
@@ -701,7 +701,7 @@ class FoodFlowTest {
         store.save(unused)
         store.log(CookedMeal(newId(), recent.name, LocalDate.now(), emptyList(), recent.id))
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             val search = openMealPickerSearch()
             search.perform(replaceText(suffix))
@@ -733,7 +733,7 @@ class FoodFlowTest {
     @Test
     fun singleItemCountSetsTotalWeightFromDefaultPortionAndAllowsManualOverrides() {
         saveOatsWithPhoto(25.0)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             openMealPickerSearch().perform(replaceText(oats.name))
             onView(allOf(withId(android.R.id.text1), withText(oats.name)))
@@ -801,7 +801,7 @@ class FoodFlowTest {
     fun logSingleItemScalesNutritionAndCostAndKeepsSnapshot() {
         val pizza = oats.copy(name = "Pizza $suffix", defaultPortionGrams = 125.0)
         store.save(pizza)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             openMealPickerSearch().perform(replaceText(pizza.name))
             onView(withText("Item")).inRoot(isDialog()).check(matches(isDisplayed()))
@@ -882,7 +882,7 @@ class FoodFlowTest {
         store.log(recipeMeal)
         try {
             val dailyTotals = store.dailyTotals(day)
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openTestScreen(R.string.nav_meal_tracking)
                 selectFoodTab("Items")
                 onView(withHint("Search items")).perform(replaceText("oats $suffix"))
@@ -947,7 +947,7 @@ class FoodFlowTest {
             )
         store.log(original)
         try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openTestScreen(R.string.nav_meal_tracking)
                 openLoggedMeals()
                 fun editMeal() {
@@ -1000,7 +1000,7 @@ class FoodFlowTest {
     fun freeMealLogsCaloriesAndCanBeEditedToCalculateThemFromMacros() {
         val today = LocalDate.now()
         val previousTotals = store.dailyTotals(today)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             onView(withText("Log")).perform(tap())
             onView(withText("Free meal")).inRoot(isDialog()).perform(tap())
@@ -1080,7 +1080,7 @@ class FoodFlowTest {
                     listOf(CookedItem(oats.name, amounts)),
                 )
             )
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            withMainActivity { scenario ->
                 openTestScreen(R.string.nav_meal_tracking)
                 if (day != today) {
                     onView(withText("Today")).perform(tap())
@@ -1199,7 +1199,7 @@ class FoodFlowTest {
         val meal = CookedMeal(newId(), porridge, day, listOf(CookedItem(oats.name, amounts)))
         store.log(meal)
         try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openTestScreen(R.string.nav_meal_tracking)
                 onView(withText("Today")).perform(tap())
                 selectDate(day)
@@ -1232,7 +1232,7 @@ class FoodFlowTest {
         val calories = FoodMetric.CALORIES
         val previousCalories = store.dailyTotals(day)?.let(calories::valueIn) ?: 0.0
         val expectedDailyCalories = calories.format(previousCalories + 120.0)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_meal_tracking)
             onView(withText("Log")).perform(tap())
             onView(withText(porridge)).inRoot(isDialog()).perform(tapAndAwaitDismissal())
