@@ -834,7 +834,7 @@ class WorkoutFlowTest {
             onView(withText("Pair heart rate monitor"))
                 .inRoot(isDialog())
                 .check(matches(isDisplayed()))
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withText("Pair monitor")).check(matches(isDisplayed()))
             assertNull(LofitRepository(context).data.heartRateSensor)
         }
@@ -1431,7 +1431,7 @@ class WorkoutFlowTest {
             onView(withText("Open .routine file")).perform(scrollTo(), tap())
             awaitWindowText(routine.name)
             assertEquals(1, monitor.hits)
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertTrue(LofitRepository(context).data.routines.isEmpty())
             instrumentation.runOnMainSync {
                 activity.startActivity(
@@ -1552,7 +1552,7 @@ class WorkoutFlowTest {
         try {
             awaitWindowText("Cold file plan")
             onView(withText("Cold file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             val warmIntent =
                 workoutFileIntent("Warm file plan")
                     .setComponent(null)
@@ -1564,7 +1564,7 @@ class WorkoutFlowTest {
             assertFalse(activity.isFinishing)
             onView(withText("Start with shared sets")).inRoot(isDialog()).perform(tap())
             assertEquals("Mine", LofitRepository(context).data.activeWorkout?.name)
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -2312,14 +2312,14 @@ class WorkoutFlowTest {
             }
 
             openDiscardDialog()
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             openDiscardDialog()
             pressBack()
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
             openDiscardDialog()
-            onView(withText("Discard workout")).inRoot(isDialog()).perform(tap())
+            onView(withText("Discard workout")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withText(R.string.start_workout)).check(matches(isDisplayed()))
             assertEquals(null, LofitRepository(context).data.activeWorkout)
             assertEquals(0, LofitRepository(context).data.history.size)
