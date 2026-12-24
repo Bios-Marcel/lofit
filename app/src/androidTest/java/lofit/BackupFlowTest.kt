@@ -9,10 +9,10 @@ import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +21,7 @@ import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import java.util.UUID
 import net.lingala.zip4j.ZipFile
+import org.hamcrest.Matchers.not
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,10 +76,12 @@ class BackupFlowTest {
                         .openDrawer(GravityCompat.START, false)
                 }
                 onView(withText(R.string.nav_settings)).perform(systemTap())
-                onView(withText("Create backup")).perform(scrollTo(), click())
+                onView(withText("Create backup")).perform(scrollTo(), tap())
                 if (password.isNotEmpty())
-                    onView(withHint("Password (optional)")).perform(replaceText(password))
-                onView(withText("Save")).perform(click())
+                    onView(withHint("Password (optional)"))
+                        .inRoot(isDialog())
+                        .perform(replaceText(password))
+                onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
                 onView(isRoot())
                     .perform(
                         waitUntil("complete backup archive", 60_000) {
@@ -92,7 +95,9 @@ class BackupFlowTest {
                                 .getOrDefault(false)
                         }
                     )
-                onView(withContentDescription("Sound cues")).perform(scrollTo(), tap())
+                onView(withContentDescription("Sound cues"))
+                    .inRoot(not(isDialog()))
+                    .perform(scrollTo(), tap())
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
 
                 assertTrue(
@@ -102,12 +107,14 @@ class BackupFlowTest {
                         .putString("secret", "changed")
                         .commit()
                 )
-                onView(withText("Restore backup")).perform(scrollTo(), click())
-                onView(withText("Restore backup?")).check(matches(isDisplayed()))
+                onView(withText("Restore backup")).perform(scrollTo(), tap())
+                onView(withText("Restore backup?")).inRoot(isDialog()).check(matches(isDisplayed()))
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
                 if (password.isNotEmpty())
-                    onView(withHint("Password if encrypted")).perform(replaceText(password))
-                onView(withText("Restore")).perform(click())
+                    onView(withHint("Password if encrypted"))
+                        .inRoot(isDialog())
+                        .perform(replaceText(password))
+                onView(withText("Restore")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
                 onView(isRoot())
                     .perform(
                         waitUntil("LoFit opens with its restored state", 60_000) {
