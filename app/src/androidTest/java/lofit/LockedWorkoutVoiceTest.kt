@@ -46,7 +46,6 @@ class LockedWorkoutVoiceTest {
                 Manifest.permission.POST_NOTIFICATIONS,
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
             )
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)

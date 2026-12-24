@@ -146,9 +146,9 @@ without an account.
 
 ### Sharing, backups and integrations
 
-* **Workout Together** — Share an active workout plan over Bluetooth or as
-  a `.workout` file. Preview the plan and start with the shared sets or
-  your own last sets.
+* **Workout sharing** — In an active workout, choose **⋮ → Share .workout file**.
+  Open the file directly or tap **Open .workout file** on Home. Preview
+  the plan and start with the shared sets or your own last sets.
 * **Routine sharing** — In the routine editor, choose **⋮ → Share .routine file**.
   Open the file directly or from **Routines** to preview and save a copy.
 * **Backup and restore** — Save your data in a ZIP, including progress photos

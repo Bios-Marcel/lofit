@@ -198,7 +198,7 @@ data class SharedWorkoutPlan(
             require(root.getInt("version") == 1) { "Unsupported workout plan version" }
             // LEGACY: Remap string movement references and superset groups from old plans.
             LegacyIds().convert(root)
-            // LEGACY: Original .workout files and Bluetooth plans have no kind.
+            // LEGACY: Original .workout files have no kind.
             val isRoutine =
                 when (root.optString("kind", "workout")) {
                     "workout" -> false

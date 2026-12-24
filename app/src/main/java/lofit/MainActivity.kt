@@ -464,7 +464,6 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(::importPlanFile)
         }
-    private val workoutBluetooth by lazy { WorkoutBluetooth(this) }
     private val heartRateSettings by lazy {
         HeartRateSettings(this, ui, ::withBluetooth) { sensor ->
             repository.data.heartRateSensor = sensor
@@ -514,7 +513,7 @@ class MainActivity : AppCompatActivity() {
             },
         )
     }
-    private var workoutTogetherDialog: AlertDialog? = null
+    private var planPreviewDialog: AlertDialog? = null
     private var pendingBluetoothAction: (() -> Unit)? = null
     private val bluetoothPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -887,8 +886,7 @@ class MainActivity : AppCompatActivity() {
         craneScaleScreens.onStop()
         workoutForeground = false
         updateWorkoutScaleScan()
-        workoutTogetherDialog?.dismiss()
-        workoutBluetooth.stop()
+        planPreviewDialog?.dismiss()
         super.onStop()
     }
 
@@ -912,8 +910,7 @@ class MainActivity : AppCompatActivity() {
                 releasePicturePermission(Uri.parse(it))
             }
         }
-        workoutTogetherDialog?.dismiss()
-        workoutBluetooth.stop()
+        planPreviewDialog?.dismiss()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(refreshWorkoutNotification)
         handler.removeCallbacks(releaseCueAudioFocus)
@@ -1535,12 +1532,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             body.addView(
-                splitMenuButton(
-                    "Workout Together",
-                    "Bluetooth",
-                    ::scanTogetherWorkouts,
-                    "Open ${WorkoutPlanFile.EXTENSION} file",
-                ) {
+                homeButton("Open ${WorkoutPlanFile.EXTENSION} file") {
                     openPlanFile.launch(arrayOf("*/*"))
                 },
                 LinearLayout.LayoutParams(
@@ -3777,10 +3769,6 @@ class MainActivity : AppCompatActivity() {
                                 true
                             }
                         }
-                        menu.add("Share via Bluetooth").setOnMenuItemClickListener {
-                            shareTogetherWorkout(workout)
-                            true
-                        }
                         menu
                             .add("Share ${WorkoutPlanFile.EXTENSION} file")
                             .setOnMenuItemClickListener {
@@ -3950,7 +3938,7 @@ class MainActivity : AppCompatActivity() {
         if (!repository.data.onboardingComplete || !activityResumed) return
         pendingImportedPlan?.let { plan ->
             pendingImportedPlan = null
-            if (plan.isRoutine) previewRoutine(plan) else previewTogetherWorkout(plan)
+            if (plan.isRoutine) previewRoutine(plan) else previewWorkout(plan)
         }
     }
 
@@ -3963,7 +3951,6 @@ class MainActivity : AppCompatActivity() {
         val permissions =
             arrayOf(
                 Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
                 Manifest.permission.BLUETOOTH_CONNECT,
             )
         if (
@@ -3986,18 +3973,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun togetherDialog(title: String, body: View): AlertDialog {
-        workoutTogetherDialog?.dismiss()
+    private fun showPlanPreviewDialog(title: String, body: View): AlertDialog {
+        planPreviewDialog?.dismiss()
         return AlertDialog.Builder(this)
             .setTitle(title)
             .setView(body)
             .setNegativeButton("Cancel", null)
             .create()
             .also { dialog ->
-                workoutTogetherDialog = dialog
+                planPreviewDialog = dialog
                 dialog.setOnDismissListener {
-                    workoutBluetooth.stop()
-                    if (workoutTogetherDialog === dialog) workoutTogetherDialog = null
+                    if (planPreviewDialog === dialog) planPreviewDialog = null
                 }
                 dialog.show()
             }
@@ -4008,100 +3994,6 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(24), ui.dp(8), ui.dp(24), ui.dp(8))
         }
-
-    private fun shareTogetherWorkout(workout: WorkoutSession) = withBluetooth {
-        val payload = runCatching {
-            SharedWorkoutPlan.encode(workout, repository.data.exercises)
-        }
-            .getOrElse {
-                Toast.makeText(this, it.message ?: "Could not share workout", Toast.LENGTH_LONG)
-                    .show()
-                return@withBluetooth
-            }
-        val status = ui.metaText("Starting Bluetooth broadcast…")
-        val body =
-            dialogBody().apply {
-                addView(ui.titleText(workout.name))
-                addView(status)
-            }
-        val dialog = togetherDialog("Share workout", body)
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text = "Stop sharing"
-        workoutBluetooth.share(
-            payload,
-            onReady = { status.text = "Sharing nearby · Open Workout Together on the other phone" },
-            error = {
-                status.text = it
-                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text = "Close"
-            },
-        )
-    }
-
-    private fun scanTogetherWorkouts() {
-        if (repository.data.activeWorkout != null) {
-            Toast.makeText(this, "Finish or discard the active workout first", Toast.LENGTH_SHORT)
-                .show()
-            return
-        }
-        withBluetooth {
-            val status = ui.metaText("Scanning for nearby workouts…")
-            val hosts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val body =
-                dialogBody().apply {
-                    addView(status)
-                    addView(
-                        ScrollView(this@MainActivity).apply { addView(hosts) },
-                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(240)),
-                    )
-                }
-            val dialog = togetherDialog("Workout Together", body)
-            fun showError(message: String) {
-                status.text = message
-                hosts.removeAllViews()
-                hosts.addView(
-                    ui.actionButton("Try again") {
-                        dialog.dismiss()
-                        scanTogetherWorkouts()
-                    }
-                )
-            }
-            workoutBluetooth.scan(
-                found = { device ->
-                    val name =
-                        try {
-                            device.name
-                        } catch (_: SecurityException) {
-                            null
-                        }
-                    val label = name?.takeIf { it.isNotBlank() } ?: "Nearby workout"
-                    hosts.addView(
-                        ui.actionButton(
-                            "$label · ${device.address.takeLast(5)}",
-                            secondary = true,
-                        ) {
-                            hosts.removeAllViews()
-                            status.text = "Receiving workout…"
-                            workoutBluetooth.receive(
-                                device,
-                                received = { plan ->
-                                    dialog.dismiss()
-                                    previewTogetherWorkout(plan)
-                                },
-                                error = ::showError,
-                            )
-                        },
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply {
-                                topMargin = ui.dp(12)
-                            },
-                    )
-                },
-                error = ::showError,
-            )
-        }
-    }
 
     private fun planPreviewBody(plan: SharedWorkoutPlan) =
         dialogBody().apply {
@@ -4124,7 +4016,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun previewRoutine(plan: SharedWorkoutPlan) {
         val body = planPreviewBody(plan)
-        val dialog = togetherDialog("Import routine", body)
+        val dialog = showPlanPreviewDialog("Import routine", body)
         body.addView(
             ui.actionButton("Save routine") {
                 dialog.dismiss()
@@ -4142,9 +4034,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun previewTogetherWorkout(plan: SharedWorkoutPlan) {
+    private fun previewWorkout(plan: SharedWorkoutPlan) {
         val body = planPreviewBody(plan)
-        val dialog = togetherDialog("Workout Together", body)
+        val dialog = showPlanPreviewDialog("Import workout", body)
         fun addStartButton(label: String, useLastKnownSets: Boolean) {
             body.addView(
                 ui.actionButton(label, secondary = useLastKnownSets) {

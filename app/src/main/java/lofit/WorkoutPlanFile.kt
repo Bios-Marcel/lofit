@@ -9,7 +9,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.UUID
 
-/** Both file types use the bounded gzip plan format shared with workout transfers. */
+/** Workout and routine files use the same size-limited gzip format. */
 object WorkoutPlanFile {
     const val EXTENSION = ".workout"
     const val MIME_TYPE = "application/vnd.lofit.workout"

@@ -809,7 +809,6 @@ class WorkoutFlowTest {
         listOf(
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
             )
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
@@ -1328,37 +1327,6 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutTogether_scanCanBeCancelledAndLiveWorkoutCanBeShared() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        listOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-            )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
-        val activity =
-            instrumentation.startActivitySync(
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        try {
-            onView(withText("Workout Together")).perform(scrollTo(), tap())
-            onView(withText("Scanning for nearby workouts…")).check(matches(isDisplayed()))
-            onView(withText("Cancel")).perform(tap())
-            onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
-            onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Share via Bluetooth")).perform(click())
-            onView(withText("Stop sharing")).check(matches(isDisplayed())).perform(tap())
-            onView(withText("Add exercise")).check(matches(isDisplayed()))
-            assertEquals("Open workout", LofitRepository(context).data.activeWorkout?.name)
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test
     fun planFiles_fromSeparateTasksKeepRoutineAndWorkoutAfterResumeAndSave() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -1489,7 +1457,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutTogether_filePickerImportsExactPlan() {
+    fun workoutPlan_filePickerImportsExactPlan() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val incoming = workoutFileIntent("Shared file plan")
@@ -1512,9 +1480,7 @@ class WorkoutFlowTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         try {
-            onView(withContentDescription("Workout Together options")).perform(scrollTo(), tap())
-            onView(withText("Bluetooth")).check(matches(isDisplayed()))
-            onView(withText("Open .workout file")).perform(tap())
+            onView(withText("Open .workout file")).perform(scrollTo(), tap())
             awaitWindowText("Shared file plan")
             assertEquals(1, monitor.hits)
             onView(withText("Shared file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
@@ -1533,7 +1499,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutTogether_fileImportCanUseLastKnownSets() {
+    fun workoutPlan_fileImportCanUseLastKnownSets() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         LofitRepository(context).apply {
@@ -1571,7 +1537,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutTogether_coldAndWarmFileIntentsKeepActiveWorkout() {
+    fun workoutPlan_coldAndWarmFileIntentsKeepActiveWorkout() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         LofitRepository(context).apply {
@@ -1606,18 +1572,10 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutTogether_fileShareOpensSystemChooser() {
+    fun workoutPlan_fileShareOpensSystemChooser() {
         seedWorkout()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        listOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-            )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
         val monitor =
             instrumentation.addMonitor(
                 IntentFilter(Intent.ACTION_CHOOSER),
@@ -1637,15 +1595,9 @@ class WorkoutFlowTest {
                     val workoutId = LofitRepository(context).data.activeWorkout!!.id
                     onView(withText("Share workout")).check(doesNotExist())
                     onView(withContentDescription("Workout options")).perform(tap())
-                    onView(withText("Share via Bluetooth")).check(matches(isDisplayed()))
+                    onView(withText("Share via Bluetooth")).check(doesNotExist())
                     onView(withText("Share .workout file")).perform(click())
                     assertEquals(1, monitor.hits)
-                    scenario.recreate()
-                    onView(withContentDescription("Workout options")).check(matches(isDisplayed()))
-                    assertEquals(workoutId, LofitRepository(context).data.activeWorkout?.id)
-                    onView(withContentDescription("Workout options")).perform(tap())
-                    onView(withText("Share via Bluetooth")).perform(click())
-                    onView(withText("Stop sharing")).check(matches(isDisplayed()))
                     scenario.recreate()
                     onView(withContentDescription("Workout options")).check(matches(isDisplayed()))
                     assertEquals(workoutId, LofitRepository(context).data.activeWorkout?.id)

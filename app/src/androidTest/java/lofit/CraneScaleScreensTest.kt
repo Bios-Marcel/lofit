@@ -67,7 +67,6 @@ class CraneScaleScreensTest {
         listOf(
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
             )
             .forEach {
                 instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
