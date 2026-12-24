@@ -10,6 +10,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -192,10 +193,10 @@ class CalendarCardioTest {
                     assertEquals(3, zones.layout.getLineEnd(0))
                 }
                 .perform(scrollTo(), tap())
-            onView(withText(startsWith("Morning · "))).check { view, _ ->
+            onView(withText(startsWith("Morning · "))).inRoot(isDialog()).check { view, _ ->
                 assertTrue((view as TextView).text.endsWith("♥ 2"))
             }
-            onView(withText(startsWith("Evening · "))).check { view, _ ->
+            onView(withText(startsWith("Evening · "))).inRoot(isDialog()).check { view, _ ->
                 assertTrue((view as TextView).text.endsWith("♥ 4"))
             }
         }
@@ -216,6 +217,7 @@ class CalendarCardioTest {
                 .forEach { name ->
                     onView(withContentDescription(description)).perform(scrollTo(), tap())
                     onView(withText(startsWith("$name · ")))
+                        .inRoot(isDialog())
                         .check { view, _ ->
                             val label = view as TextView
                             val isCardio = name != "Strength afternoon"
@@ -226,7 +228,7 @@ class CalendarCardioTest {
                                 label.contentDescription,
                             )
                         }
-                        .perform(tap())
+                        .perform(tapAndAwaitDismissal())
                     onView(withText(name)).check(matches(isDisplayed()))
                     pressBack()
                 }

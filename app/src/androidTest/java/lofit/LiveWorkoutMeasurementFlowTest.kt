@@ -694,7 +694,7 @@ class LiveWorkoutMeasurementFlowTest {
                 .check(matches(withText("Scale unavailable")))
             onView(withContentDescription("Set 1 Active time")).check(matches(isEnabled()))
             openScaleOption(checked = true)
-            onView(withText("Use crane scale")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Use crane scale")
             assertTrue(
                 LofitRepository(context).data.activeWorkout!!.exercises.single().manualMeasurement
             )
@@ -726,14 +726,14 @@ class LiveWorkoutMeasurementFlowTest {
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Scale Pull measurement mode")).check(doesNotExist())
             openScaleOption(checked = true)
-            onView(withText("Use crane scale")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Use crane scale")
             openScaleOption(checked = false)
             androidx.test.espresso.Espresso.pressBack()
             onView(withText("Save routine")).perform(scrollTo(), tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             openScaleOption(checked = false)
-            onView(withText("Use crane scale")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Use crane scale")
             onView(withContentDescription("Scale Pull live weight graph"))
                 .check(matches(isDisplayed()))
             assertFalse(
@@ -779,18 +779,18 @@ class LiveWorkoutMeasurementFlowTest {
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
-            onView(withText("Use crane scale")).check(doesNotExist())
+            onMenuItem("Use crane scale").check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
             scenario.recreate()
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             onView(withContentDescription("Set 1 weight")).check(matches(isEnabled()))
             onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
-            onView(withText("Use crane scale")).check(doesNotExist())
+            onMenuItem("Use crane scale").check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
-            onView(withText("Use crane scale")).check(doesNotExist())
+            onMenuItem("Use crane scale").check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
             val data = LofitRepository(context).data
             assertFalse(data.activeWorkout!!.exercises.single().manualMeasurement)
@@ -885,7 +885,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     private fun openScaleOption(checked: Boolean) {
         openOptionsForSetup("Scale Pull")
-        onView(withText("Use crane scale"))
+        onMenuItem("Use crane scale")
             .check(
                 matches(
                     isDescendantOfA(

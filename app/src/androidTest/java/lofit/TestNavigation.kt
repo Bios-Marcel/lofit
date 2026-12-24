@@ -8,6 +8,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.*
 import org.hamcrest.Matchers.allOf
 
@@ -31,6 +32,12 @@ internal fun openTestScreen(label: Int) {
     // The home screen also has a meal tracking button.
     onView(allOf(withText(label), hasSibling(withText(R.string.lofit_brand))))
         .perform(scrollTo(), setupButtonClick)
+}
+
+internal fun onMenuItem(label: String) = onView(withText(label)).inRoot(isPlatformPopup())
+
+internal fun selectMenuItem(label: String) {
+    onMenuItem(label).perform(tapAndAwaitDismissal())
 }
 
 internal fun openOptionsForSetup(name: String) {

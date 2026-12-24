@@ -116,7 +116,7 @@ class WorkoutRecordFeedbackTest {
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
             onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
-            onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Remove exercise")
             assertTotals("0/0 sets · 0 kg volume · 0 records")
         }
     }

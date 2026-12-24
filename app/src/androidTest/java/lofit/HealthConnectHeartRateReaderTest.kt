@@ -19,6 +19,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
@@ -156,10 +157,12 @@ class HealthConnectHeartRateReaderTest {
             ) {
                 openTestScreen(R.string.nav_history)
                 onView(withContentDescription("Options for Intervals")).perform(scrollTo(), tap())
-                onView(withText("Heart rate data")).perform(tapAndAwaitDismissal())
+                selectMenuItem("Heart rate data")
                 val first = "${times.format(start)} · 130 bpm · Zone 2"
                 val second = "${times.format(start.plusSeconds(120))} · 170 bpm · Zone 4"
-                onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText(first))))
+                onView(isRoot())
+                    .inRoot(isDialog())
+                    .perform(waitUntilMatches(hasDescendant(withText(first))))
                 onView(withText(first)).check { view, _ ->
                     val list = view.parent as android.widget.ListView
                     assertEquals(2, list.count)
@@ -489,7 +492,7 @@ class HealthConnectHeartRateReaderTest {
     private fun updateHistoryHealthData() {
         onView(withText("Update health data")).check(doesNotExist())
         onView(withContentDescription("History options")).perform(scrollTo(), tap())
-        onView(withText("Update health data")).perform(tapAndAwaitDismissal())
+        selectMenuItem("Update health data")
     }
 
     private fun awaitRequestFinished() {

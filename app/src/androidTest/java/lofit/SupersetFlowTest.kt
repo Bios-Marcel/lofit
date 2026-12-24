@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,7 +65,7 @@ class SupersetFlowTest {
 
     private fun openPicker() {
         openOptionsForSetup("Bench press")
-        onView(withText("Superset with…")).perform(tapAndAwaitDismissal())
+        selectMenuItem("Superset with…")
     }
 
     private fun create() {
@@ -81,7 +82,7 @@ class SupersetFlowTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openPicker()
-            onView(withText("Pull-up")).perform(tap())
+            onView(withText("Pull-up")).inRoot(isDialog()).perform(tap())
             onView(withText("+15 s")).perform(scrollTo(), tap())
             create()
             val items = LofitRepository(context).data.activeWorkout!!.exercises
@@ -106,7 +107,7 @@ class SupersetFlowTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use {
             openPicker()
-            onView(withText("Library")).perform(tap())
+            onView(withText("Library")).inRoot(isDialog()).perform(tap())
             onView(withContentDescription("Search superset exercises"))
                 .perform(replaceText("Goblet"))
             onView(withText("Goblet squat")).perform(tap())
@@ -132,9 +133,9 @@ class SupersetFlowTest {
             onView(withContentDescription("Round 1")).perform(scrollTo(), tap())
             onView(withContentDescription("Bench press set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Superset options")).perform(scrollTo(), tap())
-            onView(withText("Swap order")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Swap order")
             onView(withContentDescription("Superset options")).perform(scrollTo(), tap())
-            onView(withText("Unlink exercises")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Unlink exercises")
             val items = LofitRepository(context).data.activeWorkout!!.exercises
             assertEquals(catalogId("pull-up"), items.first().exerciseId)
             assertTrue(items.all { it.superset == null && it.plannedSets.size == 4 })
@@ -173,7 +174,7 @@ class SupersetFlowTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use {
             openPicker()
-            onView(withText("Pull-up")).perform(tap())
+            onView(withText("Pull-up")).inRoot(isDialog()).perform(tap())
             onView(withContentDescription("Swap exercises")).perform(scrollTo(), tap())
             onView(withContentDescription("Close superset")).perform(scrollTo(), tap())
             onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
@@ -194,7 +195,7 @@ class SupersetFlowTest {
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             openPicker()
-            onView(withText("Pull-up")).perform(tap())
+            onView(withText("Pull-up")).inRoot(isDialog()).perform(tap())
             create()
             onView(withText("Save routine")).perform(scrollTo(), tap())
             onView(withText("Start")).perform(scrollTo(), tap())

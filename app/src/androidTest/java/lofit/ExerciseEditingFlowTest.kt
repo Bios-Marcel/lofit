@@ -78,7 +78,7 @@ class ExerciseEditingFlowTest {
 
     private fun chooseAction(exercise: String, action: String) {
         openOptionsForSetup(exercise)
-        onView(withText(action)).perform(tapAndAwaitDismissal())
+        selectMenuItem(action)
     }
 
     private fun search(query: String) {
@@ -188,7 +188,7 @@ class ExerciseEditingFlowTest {
                     )
                     .map { label ->
                         var top = 0
-                        onView(withText(label)).check { view, error ->
+                        onMenuItem(label).check { view, error ->
                             if (error != null) throw error
                             val location = IntArray(2)
                             view.getLocationOnScreen(location)

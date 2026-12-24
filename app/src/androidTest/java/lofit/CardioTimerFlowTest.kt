@@ -132,8 +132,8 @@ class CardioTimerFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Set duration")).perform(tapAndAwaitDismissal())
-            onView(withHint("Minutes")).perform(replaceText("3"))
+            selectMenuItem("Set duration")
+            onView(withHint("Minutes")).inRoot(isDialog()).perform(replaceText("3"))
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             scenario.recreate()
             onView(withContentDescription("Workout totals"))
@@ -159,8 +159,8 @@ class CardioTimerFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Auto-start cardio")).check(matches(isDisplayed()))
-            onView(withText("Set duration")).check(doesNotExist())
+            onMenuItem("Auto-start cardio").check(matches(isDisplayed()))
+            onMenuItem("Set duration").check(doesNotExist())
         }
     }
 
@@ -169,7 +169,7 @@ class CardioTimerFlowTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Auto-start cardio")
             assertFalse(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             scenario.recreate()
             startRun()
@@ -185,7 +185,7 @@ class CardioTimerFlowTest {
                     .actualHoldSeconds
             )
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Auto-start cardio")
             assertTrue(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             startRun()
             awaitCycleStarted()

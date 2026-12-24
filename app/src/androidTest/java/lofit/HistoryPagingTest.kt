@@ -178,7 +178,7 @@ class HistoryPagingTest {
             }
             onView(withContentDescription("View Paged workout 8")).perform(tap())
             onView(withContentDescription("Options for Paged workout 8")).perform(tap())
-            onView(withText("Edit")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Edit")
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
             onView(withText("Save changes")).perform(scrollTo(), tap())
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))

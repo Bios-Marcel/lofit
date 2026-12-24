@@ -12,6 +12,7 @@ import java.time.LocalDate
 
 internal fun selectDate(day: LocalDate) {
     onView(isAssignableFrom(DatePicker::class.java))
+        .inRoot(isDialog())
         .perform(
             object : ViewAction {
                 override fun getConstraints() = isAssignableFrom(DatePicker::class.java)

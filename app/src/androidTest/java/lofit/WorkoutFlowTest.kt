@@ -159,7 +159,7 @@ class WorkoutFlowTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             openOptionsForSetup("Bench press")
-            onView(withText("Info")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Info")
             val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
             val message =
                 "Chest last trained as primary: ${format.format(Date(chestTime))}\n\n" +
@@ -168,7 +168,7 @@ class WorkoutFlowTest {
             onView(withText("OK")).inRoot(isDialog()).perform(tap())
             onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
             openOptionsForSetup("Cossack squat")
-            onView(withText("Info")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Info")
             val cossackInfo =
                 "Quadriceps last trained as primary: ${format.format(Date(secondaryTime))}\n\n" +
                     "Adductors last trained as primary: ${format.format(Date(chestTime))}\n\n" +
@@ -202,14 +202,14 @@ class WorkoutFlowTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             openOptionsForSetup("Bench press")
-            onView(withText("Info")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Info")
             onView(withText("Chest last trained as primary: Never\n\nExercise last done: Never"))
                 .inRoot(isDialog())
                 .check(matches(isDisplayed()))
             onView(withText("OK")).inRoot(isDialog()).perform(tap())
 
             openOptionsForSetup("Side steps")
-            onView(withText("Info"))
+            onMenuItem("Info")
                 .check { view, error ->
                     if (error != null) throw error
                     val menu =
@@ -234,6 +234,7 @@ class WorkoutFlowTest {
         }
         fun pick(date: LocalDate) {
             onView(isAssignableFrom(DatePicker::class.java))
+                .inRoot(isDialog())
                 .perform(
                     object : ViewAction {
                         override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
@@ -387,7 +388,7 @@ class WorkoutFlowTest {
             scenario.recreate()
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .perform(scrollTo(), tap())
-            onView(withText("Suggest workout")).check(matches(isDisplayed()))
+            onMenuItem("Suggest workout").check(matches(isDisplayed()))
         }
     }
 
@@ -619,9 +620,9 @@ class WorkoutFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun openProgression() {
                 openOptionsForSetup("Bench press")
-                onView(withText("Progression")).perform(tapAndAwaitDismissal())
+                selectMenuItem("Progression")
             }
-            val defaults = onView(withText("Use global defaults"))
+            val defaults = onView(withText("Use global defaults")).inRoot(isDialog())
             val gradual = onView(withText("Increase one set at a time"))
             val sessions = onView(withContentDescription("Sessions before increasing"))
             val save = onView(withText("Save")).inRoot(isDialog())
@@ -687,8 +688,10 @@ class WorkoutFlowTest {
             done.perform(scrollTo(), tap())
             next.check(matches(not(isDisplayed())))
             openOptionsForSetup("Bench press")
-            onView(withText("Set tag")).perform(tapAndAwaitDismissal())
-            onView(withHint("Tag")).perform(replaceText("B"), closeSoftKeyboard())
+            selectMenuItem("Set tag")
+            onView(withHint("Tag"))
+                .inRoot(isDialog())
+                .perform(replaceText("B"), closeSoftKeyboard())
             onView(withText("Save")).inRoot(isDialog()).perform(tap())
             done.perform(scrollTo(), tap())
             next.check(doesNotExist())
@@ -1604,8 +1607,8 @@ class WorkoutFlowTest {
                     val workoutId = LofitRepository(context).data.activeWorkout!!.id
                     onView(withText("Share workout")).check(doesNotExist())
                     onView(withContentDescription("Workout options")).perform(tap())
-                    onView(withText("Share via Bluetooth")).check(doesNotExist())
-                    onView(withText("Share .workout file")).perform(tapAndAwaitDismissal())
+                    onMenuItem("Share via Bluetooth").check(doesNotExist())
+                    selectMenuItem("Share .workout file")
                     assertEquals(1, monitor.hits)
                     scenario.recreate()
                     onView(withContentDescription("Workout options")).check(matches(isDisplayed()))
@@ -1748,7 +1751,9 @@ class WorkoutFlowTest {
 
         listOf("Morning", "Evening").forEach { name ->
             onView(withContentDescription("$day, 2 workouts completed")).perform(scrollTo(), tap())
-            onView(withText(startsWith("$name · "))).perform(tap())
+            onView(withText(startsWith("$name · ")))
+                .inRoot(isDialog())
+                .perform(tapAndAwaitDismissal())
             onView(withText(name)).check(matches(isDisplayed()))
             onView(withContentDescription("Workout duration")).check(matches(withText("1:00")))
             pressBack()
@@ -2293,7 +2298,7 @@ class WorkoutFlowTest {
             assertWorkoutTotals("1/2 sets · 300 kg volume")
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(isEnabled()))
             onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
-            onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Remove exercise")
             assertWorkoutTotals("0/0 sets · 0 kg volume")
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(not(isEnabled())))
             onView(withText("Discard workout")).perform(scrollTo(), tap())
@@ -2772,7 +2777,7 @@ class WorkoutFlowTest {
         )
         onView(withText("Plank")).check { view, _ -> assertSame(survivingHeading[0], view) }
         onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
-        onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
+        selectMenuItem("Remove exercise")
 
         onView(displayedScrollView()).check { view, _ ->
             assertSame(page[0], view)
@@ -2856,7 +2861,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Reorder Plank")).perform(scrollTo(), dragExercise(1))
         onView(withText("Plank")).check { view, _ -> assertSame(survivingHeading[0], view) }
         openOptionsForSetup("Bench press")
-        onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
+        selectMenuItem("Remove exercise")
 
         onView(displayedScrollView()).check { view, _ ->
             assertSame(page[0], view)
@@ -3405,8 +3410,8 @@ class WorkoutFlowTest {
         onView(withContentDescription("Back muscle map")).check(matches(isDisplayed()))
         onView(withText("Bench press")).check(doesNotExist())
         openOptionsForSetup("Push day")
-        onView(withText("Export to Hevy")).check(matches(isDisplayed()))
-        onView(withText("Derive Routine")).perform(tapAndAwaitDismissal())
+        onMenuItem("Export to Hevy").check(matches(isDisplayed()))
+        selectMenuItem("Derive Routine")
 
         checkRoutineName("Push day")
         onView(withText("Plank")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -3886,7 +3891,7 @@ class WorkoutFlowTest {
         openTestScreen(R.string.nav_history)
         onView(withContentDescription("View Past workout")).perform(scrollTo(), tap())
         onView(withContentDescription("Options for Past workout")).perform(tap())
-        onView(withText("Edit")).perform(tapAndAwaitDismissal())
+        selectMenuItem("Edit")
         onView(withContentDescription("Workout duration")).check(matches(withText("2:00")))
         onView(withContentDescription("Rest duration"))
             .perform(scrollTo(), replaceText("1m"))
@@ -4008,10 +4013,10 @@ class WorkoutFlowTest {
                     hasDescendant(withText(movement.name)),
                 )
             onView(withContentDescription("Options for Plank")).perform(scrollTo(), tap())
-            onView(withText("Pause every second set")).check(doesNotExist())
+            onMenuItem("Pause every second set").check(doesNotExist())
             pressBack()
             openOptionsForSetup(movement.name)
-            onView(withText("Pause every second set")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Pause every second set")
             assertTrue(
                 LofitRepository(context)
                     .data
@@ -4033,7 +4038,7 @@ class WorkoutFlowTest {
             }
             onView(withText("Skip")).perform(tap())
             openOptionsForSetup(movement.name)
-            onView(withText("Pause every second set")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Pause every second set")
             onView(allOf(withContentDescription("Set 3 done"), isDescendantOfA(pairedCard)))
                 .perform(scrollTo(), tap(), tap())
             assertRestTimer(active = true)

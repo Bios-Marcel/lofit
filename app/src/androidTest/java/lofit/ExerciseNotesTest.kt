@@ -114,7 +114,7 @@ class ExerciseNotesTest {
                 .check(isCompletelyAbove(withContentDescription("Set 1 weight")))
             pressBack()
             openOptionsForSetup("Strength")
-            onView(withText("Derive Routine")).perform(tapAndAwaitDismissal())
+            selectMenuItem("Derive Routine")
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Pause at bottom\nBreathe out")))
             pressBack()

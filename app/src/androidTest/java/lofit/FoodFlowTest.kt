@@ -203,7 +203,7 @@ class FoodFlowTest {
             chooseImageFromPicker()
             onView(withText("Apply crop")).perform(tap())
             onView(withContentDescription("Change picture")).perform(scrollTo(), tap())
-            onView(withText("Crop image")).perform(tap())
+            onView(withText("Crop image")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withText("Cancel")).perform(tap())
             onView(withHint("Product weight (g)")).perform(scrollTo(), replaceText("250"))
             onView(withHint("Product price")).perform(scrollTo(), replaceText("1.5"))
@@ -262,7 +262,7 @@ class FoodFlowTest {
             )
         try {
             onView(withText("Add image")).perform(scrollTo(), tap())
-            onView(withText("Choose from gallery")).perform(click())
+            onView(withText("Choose from gallery")).inRoot(isDialog()).perform(click())
             awaitCropReady()
         } finally {
             instrumentation.removeMonitor(monitor)
@@ -324,7 +324,7 @@ class FoodFlowTest {
                 }
             ActivityScenario.launch<FoodEditorActivity>(intent).use { scenario ->
                 onView(withText("Add image")).perform(scrollTo(), tap())
-                onView(withText("Take photo")).perform(click())
+                onView(withText("Take photo")).inRoot(isDialog()).perform(click())
                 awaitCropReady()
                 onView(withContentDescription("Crop size")).perform(tap())
                 onView(withContentDescription("Crop preview")).perform(swipeRight())
@@ -332,11 +332,11 @@ class FoodFlowTest {
                 onView(withText("Apply crop")).perform(waitUntilMatches(isEnabled()), tap())
                 assertNull(store.ingredients().single { it.id == oats.id }.crop)
                 onView(withContentDescription("Change picture")).perform(scrollTo(), tap())
-                onView(withText("Take photo")).perform(click())
+                onView(withText("Take photo")).inRoot(isDialog()).perform(click())
                 awaitCropReady()
                 onView(withText("Cancel")).perform(tap())
                 onView(withContentDescription("Change picture")).perform(scrollTo(), tap())
-                onView(withText("Take photo")).perform(click())
+                onView(withText("Take photo")).inRoot(isDialog()).perform(click())
                 onView(withText("Save item")).perform(scrollTo(), tap())
                 val saved = store.ingredients().single { it.id == oats.id }
                 val image =

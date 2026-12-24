@@ -11,6 +11,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -127,7 +128,7 @@ class CraneScaleScreensTest {
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
             onView(allOf(withText(R.string.nav_settings), isClickable())).perform(tap())
             onView(withText("Select scale")).perform(scrollTo(), tap())
-            onView(withText("Scale model")).check(matches(isDisplayed()))
+            onView(withText("Scale model")).inRoot(isDialog()).check(matches(isDisplayed()))
             val model = onView(isAssignableFrom(Spinner::class.java))
             model.check { view, _ -> assertEquals(1, (view as Spinner).count) }
             model.perform(click())

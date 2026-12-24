@@ -105,6 +105,7 @@ class BodyMeasurementFlowTest {
             val day = LocalDate.now().minusDays(30)
             onView(withContentDescription("Measurement date")).perform(scrollTo(), tap())
             onView(isAssignableFrom(DatePicker::class.java))
+                .inRoot(isDialog())
                 .perform(
                     object : ViewAction {
                         override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
@@ -148,7 +149,7 @@ class BodyMeasurementFlowTest {
             val today = LocalDate.now()
             val todayButton = withText(R.string.today)
             val cancelButton = withText(android.R.string.cancel)
-            onView(cancelButton).check(isCompletelyRightOf(todayButton))
+            onView(cancelButton).inRoot(isDialog()).check(isCompletelyRightOf(todayButton))
             onView(withText(android.R.string.ok)).check(isCompletelyRightOf(cancelButton))
             onView(todayButton).perform(tapAndAwaitDismissal())
             onView(withText("Save"))
