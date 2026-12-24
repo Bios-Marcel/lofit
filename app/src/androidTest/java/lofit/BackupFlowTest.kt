@@ -3,12 +3,15 @@ package lofit
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.FileProvider
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -31,6 +34,25 @@ class BackupFlowTest {
     @Test fun settingsBackupAndRestoreRoundTripThroughTheDocumentPicker() = roundTrip("")
 
     @Test fun encryptedRoundTripThroughTheDocumentPicker() = roundTrip("test passphrase")
+
+    // Restoring replaces the activity. Keep pumping the UI thread from the original action
+    // so Espresso never tries to focus a progress dialog or an activity that's going away.
+    private fun confirmAndWait(label: String, description: String, done: () -> Boolean) {
+        val confirm = tapAndAwaitDismissal()
+        onView(withText(label))
+            .inRoot(isDialog())
+            .perform(
+                object : ViewAction by confirm {
+                    override fun getDescription() = "confirm $label and wait for $description"
+
+                    override fun perform(uiController: UiController, view: View) {
+                        confirm.perform(uiController, view)
+                        awaitCondition(uiController, description, 60_000, done)
+                        uiController.loopMainThreadUntilIdle()
+                    }
+                }
+            )
+    }
 
     private fun roundTrip(password: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -81,20 +103,16 @@ class BackupFlowTest {
                     onView(withHint("Password (optional)"))
                         .inRoot(isDialog())
                         .perform(replaceText(password))
-                onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-                onView(isRoot())
-                    .perform(
-                        waitUntil("complete backup archive", 60_000) {
-                            runCatching {
-                                    ZipFile(file).use {
-                                        it.fileHeaders.any { entry ->
-                                            entry.fileName == "databases/data.db"
-                                        }
-                                    }
+                confirmAndWait("Save", "complete backup archive") {
+                    runCatching {
+                            ZipFile(file).use {
+                                it.fileHeaders.any { entry ->
+                                    entry.fileName == "databases/data.db"
                                 }
-                                .getOrDefault(false)
+                            }
                         }
-                    )
+                        .getOrDefault(false)
+                }
                 onView(withContentDescription("Sound cues"))
                     .inRoot(not(isDialog()))
                     .perform(scrollTo(), tap())
@@ -114,15 +132,11 @@ class BackupFlowTest {
                     onView(withHint("Password if encrypted"))
                         .inRoot(isDialog())
                         .perform(replaceText(password))
-                onView(withText("Restore")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-                onView(isRoot())
-                    .perform(
-                        waitUntil("LoFit opens with its restored state", 60_000) {
-                            ActivityLifecycleMonitorRegistry.getInstance()
-                                .getActivitiesInStage(Stage.RESUMED)
-                                .any { it is MainActivity && it !== previous }
-                        }
-                    )
+                confirmAndWait("Restore", "LoFit opens with its restored state") {
+                    ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)
+                        .any { it is MainActivity && it !== previous }
+                }
                 assertTrue(LofitRepository(context).data.soundCuesEnabled)
                 assertEquals(
                     "at export",
