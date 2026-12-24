@@ -3,7 +3,6 @@ package lofit
 import android.Manifest
 import android.view.View
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -47,7 +46,7 @@ class ActiveWorkoutTitleTest {
     fun rename_savesOnDoneAndSurvivesRestartWithoutChangingRoutine() {
         withMainActivity { scenario ->
             assertHeaderLayout(withText("Original routine"))
-            onView(withContentDescription("Edit workout title")).perform(click())
+            onView(withContentDescription("Edit workout title")).perform(systemTap())
             assertHeaderLayout(withContentDescription("Workout title"))
             onView(withContentDescription("Workout title"))
                 .perform(replaceText("Evening strength"), pressImeActionButton())
@@ -101,12 +100,12 @@ class ActiveWorkoutTitleTest {
     @Test
     fun rename_savesWhileTypingAndRejectsBlankTitles() {
         withMainActivity { scenario ->
-            onView(withContentDescription("Edit workout title")).perform(click())
+            onView(withContentDescription("Edit workout title")).perform(systemTap())
             onView(withContentDescription("Workout title"))
                 .perform(replaceText("  Morning training  "))
             scenario.recreate()
             onView(allOf(withText("Morning training"), isDisplayed())).check(matches(isDisplayed()))
-            onView(withContentDescription("Edit workout title")).perform(click())
+            onView(withContentDescription("Edit workout title")).perform(systemTap())
             onView(withContentDescription("Workout title"))
                 .perform(replaceText("   "), pressImeActionButton())
             onView(allOf(withText("Morning training"), isDisplayed())).check(matches(isDisplayed()))

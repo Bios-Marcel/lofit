@@ -2,7 +2,6 @@ package lofit
 
 import android.view.WindowInsets
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -16,7 +15,7 @@ import org.hamcrest.Matchers.allOf
 
 internal fun editRoutineName(name: String, expectedName: String? = null) {
     val pencil = onView(withContentDescription("Edit routine name"))
-    pencil.perform(scrollTo(), click())
+    pencil.perform(scrollTo(), systemTap())
     val field = onView(withContentDescription("Routine name"))
     if (expectedName != null) field.check(matches(withText(expectedName)))
     // Let the keyboard open before Done so a late resize cannot move the next tap.
