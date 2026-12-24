@@ -64,9 +64,7 @@ class HealthConnectHeartRateReaderTest {
                 HealthPermissions.WRITE_HEART_RATE,
                 HealthPermissions.WRITE_WEIGHT,
             )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
+            .forEach(instrumentation::ensurePermission)
     }
 
     @Test

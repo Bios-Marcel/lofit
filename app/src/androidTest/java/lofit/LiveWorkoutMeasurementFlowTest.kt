@@ -55,9 +55,7 @@ class LiveWorkoutMeasurementFlowTest {
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
             )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
+            .forEach(instrumentation::ensurePermission)
         savedState = context.readRepositoryState()
         savedHistory = context.readRepositoryHistory()
         LofitRepository(context).apply {

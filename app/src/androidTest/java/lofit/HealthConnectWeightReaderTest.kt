@@ -46,9 +46,7 @@ class HealthConnectWeightReaderTest {
             save()
         }
         instrumentation.grantWorkoutStartPermissions()
-        healthReadPermissions().forEach {
-            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-        }
+        healthReadPermissions().forEach(instrumentation::ensurePermission)
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

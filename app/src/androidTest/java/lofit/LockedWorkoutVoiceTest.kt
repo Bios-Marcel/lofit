@@ -47,9 +47,7 @@ class LockedWorkoutVoiceTest {
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
             )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
+            .forEach(instrumentation::ensurePermission)
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false

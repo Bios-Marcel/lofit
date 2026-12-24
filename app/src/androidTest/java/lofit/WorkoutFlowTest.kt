@@ -92,9 +92,7 @@ class WorkoutFlowTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.grantWorkoutStartPermissions()
-        healthReadPermissions().forEach {
-            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-        }
+        healthReadPermissions().forEach(instrumentation::ensurePermission)
         context.getSystemService(NotificationManager::class.java).cancelAll()
         context.clearRepositoryTestData()
         LofitRepository(context).apply {
@@ -823,9 +821,7 @@ class WorkoutFlowTest {
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
             )
-            .forEach {
-                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-            }
+            .forEach(instrumentation::ensurePermission)
         org.junit.Assume.assumeTrue(
             context
                 .getSystemService(android.bluetooth.BluetoothManager::class.java)
