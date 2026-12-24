@@ -232,7 +232,7 @@ class RoutineWorkoutFlowTest {
             editRoutine()
             openProgression()
             onView(withText("Routine")).inRoot(isDialog()).check(matches(isChecked()))
-            val defaults = onView(withText("Use exercise defaults"))
+            val defaults = onView(withText("Use exercise defaults")).inRoot(isDialog())
             defaults.check(matches(isChecked())).perform(tap())
             val step = onView(withContentDescription("Increase (reps)"))
             step.check(matches(withText("2"))).perform(scrollTo(), replaceText("3"))
