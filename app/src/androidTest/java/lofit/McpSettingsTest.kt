@@ -136,7 +136,7 @@ class McpSettingsTest {
             val response = post("tools/call", JSONObject().put("name", name).put("arguments", args))
             assertFalse(response.toString(), response.getJSONObject("result").getBoolean("isError"))
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(allOf(withText("Before"), isDisplayed())).check(matches(isDisplayed()))
             change(
                 "edit_active_workout",

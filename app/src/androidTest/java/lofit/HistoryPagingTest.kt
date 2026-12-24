@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.widget.ScrollView
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
@@ -126,7 +125,7 @@ class HistoryPagingTest {
     @Test
     fun pagingAndNavigationPreserveWorkoutOrderAndScrollPosition() {
         seedHistory(23)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openHistory()
             checkWorkouts(23 downTo 14, continuable = 1)
             onView(withContentDescription("History page 1 of 3")).check(matches(isDisplayed()))
@@ -202,7 +201,7 @@ class HistoryPagingTest {
     fun emptyAndSinglePageHistoriesHaveNoInvalidNextPage() {
         for (count in listOf(0, 1, 10)) {
             seedHistory(count)
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openHistory()
                 if (count == 0) {
                     onView(withText("Complete a workout and it will appear here."))

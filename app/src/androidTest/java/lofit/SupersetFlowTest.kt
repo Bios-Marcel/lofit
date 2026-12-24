@@ -2,7 +2,6 @@ package lofit
 
 import android.Manifest
 import android.widget.Button
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -80,7 +79,7 @@ class SupersetFlowTest {
     @Test
     fun pairsExistingExercisesAndRestsOnlyAfterBoth() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openPicker()
             onView(withText("Pull-up")).inRoot(isDialog()).perform(tap())
             onView(withText("+15 s")).perform(scrollTo(), tap())
@@ -105,7 +104,7 @@ class SupersetFlowTest {
     @Test
     fun libraryAddsOnlyOnConfirmAndKeepsOtherExercises() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openPicker()
             onView(withText("Library")).inRoot(isDialog()).perform(tap())
             onView(withContentDescription("Search superset exercises"))
@@ -126,7 +125,7 @@ class SupersetFlowTest {
     @Test
     fun addRoundSwapAndUnlinkPreservesLoggedSets() {
         seed(paired = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             done("Bench press", 1)
             onView(withText("Add round")).perform(scrollTo(), tap())
             onView(withContentDescription("Round 4")).check(matches(isSelected()))
@@ -155,7 +154,7 @@ class SupersetFlowTest {
                 )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             done("Bench press", 1)
             onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), tap())
             onView(isRoot())
@@ -172,7 +171,7 @@ class SupersetFlowTest {
     @Test
     fun closingReviewKeepsTwoIndependentExercises() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openPicker()
             onView(withText("Pull-up")).inRoot(isDialog()).perform(tap())
             onView(withContentDescription("Swap exercises")).perform(scrollTo(), tap())
@@ -191,7 +190,7 @@ class SupersetFlowTest {
     @Test
     fun routineSupersetSurvivesSavingAndStarting() {
         seed(routine = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             openPicker()

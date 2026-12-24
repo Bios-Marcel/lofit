@@ -2,7 +2,6 @@ package lofit
 
 import android.Manifest
 import android.view.View
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
@@ -46,7 +45,7 @@ class ActiveWorkoutTitleTest {
 
     @Test
     fun rename_savesOnDoneAndSurvivesRestartWithoutChangingRoutine() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             assertHeaderLayout(withText("Original routine"))
             onView(withContentDescription("Edit workout title")).perform(click())
             assertHeaderLayout(withContentDescription("Workout title"))
@@ -101,7 +100,7 @@ class ActiveWorkoutTitleTest {
 
     @Test
     fun rename_savesWhileTypingAndRejectsBlankTitles() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Edit workout title")).perform(click())
             onView(withContentDescription("Workout title"))
                 .perform(replaceText("  Morning training  "))

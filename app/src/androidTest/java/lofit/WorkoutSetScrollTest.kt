@@ -8,7 +8,6 @@ import android.view.View
 import android.widget.ScrollView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
@@ -139,7 +138,7 @@ class WorkoutSetScrollTest {
 
     private fun assertFinishCancellationRestoresScroll(cancel: () -> Unit) {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             val finish = onView(withText("Finish workout"))
             var before = 0
             finish.perform(scrollTo(), waitForStableLayout()).check { view, _ ->
@@ -225,7 +224,7 @@ class WorkoutSetScrollTest {
     @Test
     fun recreatedWorkoutRestoresItsScrollPosition() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             var before = 0
             row(10).perform(position(), waitForStableLayout()).check { view, _ ->
                 before = scroll(view).scrollY
@@ -243,7 +242,7 @@ class WorkoutSetScrollTest {
     @Test
     fun manualCompletion_revealsPartlyVisibleNextRow() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position())
             row(11).check(matches(not(isCompletelyDisplayed())))
             done(10).perform(tap())
@@ -254,7 +253,7 @@ class WorkoutSetScrollTest {
     @Test
     fun manualCompletion_accountsForRestBar() {
         seed(rest = 60)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(1f))
             row(11).check(matches(isCompletelyDisplayed()))
             done(10).perform(tap())
@@ -266,7 +265,7 @@ class WorkoutSetScrollTest {
     @Test
     fun completion_keepsScrollWhenNextRowFullyVisible() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(2f))
             var before = 0
             row(10).check { view, _ -> before = scroll(view).scrollY }
@@ -281,7 +280,7 @@ class WorkoutSetScrollTest {
     @Test
     fun unchecking_doesNotScroll() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(9).perform(position())
             var before = 0
             row(9).check { view, _ -> before = scroll(view).scrollY }
@@ -295,7 +294,7 @@ class WorkoutSetScrollTest {
     @Test
     fun lastSet_doesNotScroll() {
         seed(count = 10)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(0f))
             var before = 0
             row(10).check { view, _ -> before = scroll(view).scrollY }
@@ -313,7 +312,7 @@ class WorkoutSetScrollTest {
             Manifest.permission.RECORD_AUDIO,
         )
         seed(voice = true)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             row(10).perform(position(0f), waitForStableLayout())
             scenario.onActivity {
                 it.onWorkoutVoiceCommand(VoiceCommand.DONE, it.visibleWorkoutVoiceTarget()!!)
@@ -335,7 +334,7 @@ class WorkoutSetScrollTest {
             data.activeWorkout!!.exercises.add(next)
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(0f))
             done(10).perform(tap())
             onView(
@@ -352,7 +351,7 @@ class WorkoutSetScrollTest {
     @Test
     fun notificationCompletion_revealsNextRowAfterRender() {
         seed(rest = 60)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(), waitForStableLayout())
             context
                 .getSystemService(NotificationManager::class.java)
@@ -373,7 +372,7 @@ class WorkoutSetScrollTest {
     @Test
     fun timerCompletion_revealsNextRow() {
         seed(timed = true, rest = 60)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position())
             onView(withContentDescription("Start set 10 hold")).perform(tap())
             done(10).perform(waitUntilMatches(isChecked()))
@@ -384,7 +383,7 @@ class WorkoutSetScrollTest {
     @Test
     fun immediateAutoStart_scrollsDownToRunningSet() {
         seed(timed = true, cardio = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(0f))
             row(11).check(matches(not(isCompletelyDisplayed())))
             onView(withContentDescription("Start set 10 hold")).perform(tap())
@@ -395,7 +394,7 @@ class WorkoutSetScrollTest {
     @Test
     fun immediateAutoStart_scrollsUpToRunningSet() {
         seed(timed = true, count = 40, cardio = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             row(10).perform(position(0f))
             onView(withContentDescription("Start set 10 hold")).perform(tap())
             row(35).perform(position(0f))

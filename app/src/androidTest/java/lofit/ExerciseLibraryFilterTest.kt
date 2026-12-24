@@ -2,7 +2,6 @@ package lofit
 
 import android.Manifest
 import android.widget.EditText
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.*
@@ -82,7 +81,7 @@ class ExerciseLibraryFilterTest {
 
     @Test
     fun recentIsDefaultAndFiltersKeepSearchQuery() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_exercises)
             onView(withText("Recent")).check(matches(isChecked()))
             exerciseName("Unused curl").check(doesNotExist())
@@ -120,7 +119,7 @@ class ExerciseLibraryFilterTest {
 
     @Test
     fun recentSearchExpandsOnlyWhileThereAreNoRecentMatches() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_exercises)
             search("Plank")
             onView(withText("Recent")).check(matches(isChecked()))
@@ -160,7 +159,7 @@ class ExerciseLibraryFilterTest {
             }
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_exercises)
             onView(withText("Custom")).perform(scrollTo(), tap())
             listOf("Cycle", "Walk").forEach { name ->
@@ -183,7 +182,7 @@ class ExerciseLibraryFilterTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_exercises)
             onView(withText("Recent")).check(matches(isChecked()))
             onView(withText("No matching exercises.")).check(matches(isDisplayed()))

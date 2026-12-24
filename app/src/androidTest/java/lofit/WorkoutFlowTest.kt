@@ -157,7 +157,7 @@ class WorkoutFlowTest {
             WorkoutExercise(exerciseId = catalogId("cossack-squat")),
         )
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openOptionsForSetup("Bench press")
             selectMenuItem("Info")
             val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
@@ -200,7 +200,7 @@ class WorkoutFlowTest {
             WorkoutExercise(exerciseId = exercise.id),
         )
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openOptionsForSetup("Bench press")
             selectMenuItem("Info")
             onView(withText("Chest last trained as primary: Never\n\nExercise last done: Never"))
@@ -254,7 +254,7 @@ class WorkoutFlowTest {
         }
         val date = LocalDate.of(1992, 2, 29)
         val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Set birth date")).perform(scrollTo(), tap())
             pick(date)
             scenario.recreate()
@@ -321,7 +321,7 @@ class WorkoutFlowTest {
             data.onboardingComplete = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Record celebrations"))
                 .perform(scrollTo())
                 .check(matches(isChecked()))
@@ -350,7 +350,7 @@ class WorkoutFlowTest {
             data.progression = data.progression.copy(sessions = 3)
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             val toggle = onView(withContentDescription("Progression"))
             toggle.perform(scrollTo()).check(matches(isChecked())).perform(tap())
             assertTrue(LofitRepository(context).data.progression.enabled)
@@ -375,7 +375,7 @@ class WorkoutFlowTest {
             data.onboardingComplete = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             val toggle = onView(withContentDescription("Suggested workouts"))
             toggle.perform(scrollTo()).check(matches(not(isChecked()))).perform(tap())
             assertFalse(LofitRepository(context).data.suggestedWorkoutsEnabled)
@@ -459,7 +459,7 @@ class WorkoutFlowTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             fun checkMaps(chest: Int, triceps: Int, cossacks: Boolean) {
                 onView(withContentDescription("Front muscle map")).perform(scrollTo()).check {
                     view,
@@ -513,7 +513,7 @@ class WorkoutFlowTest {
     @Test
     fun progression_settingsPersistAndRejectInvalidRange() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_settings)
             val toggle = onView(withText("Progression"))
             toggle.perform(scrollTo()).check(matches(isChecked()))
@@ -594,7 +594,7 @@ class WorkoutFlowTest {
     @Test
     fun progression_appliesAndUndoesWorkingSetsAndSurvivesRestart() {
         seedProgression("bench-press", 12, 12)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             val weight = onView(withContentDescription("Set 2 weight"))
             val reps = onView(withContentDescription("Set 2 Repetitions"))
             val apply = onView(withText("Apply"))
@@ -617,7 +617,7 @@ class WorkoutFlowTest {
     fun progression_customStepsApplyToOneWorkingSetAndCanBeReset() {
         seedProgression("bench-press", 20, workingSets = 3)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             fun openProgression() {
                 openOptionsForSetup("Bench press")
                 selectMenuItem("Progression")
@@ -668,7 +668,7 @@ class WorkoutFlowTest {
     @Test
     fun progression_timedChangesGoalWithoutChangingDoneTime() {
         seedProgression("plank", 30, 30)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText("Apply")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 2 Goal time")).check(matches(withText("35")))
             onView(withContentDescription("Set 2 Active time")).check(matches(withText("30")))
@@ -679,7 +679,7 @@ class WorkoutFlowTest {
     @Test
     fun progression_nextTargetAppearsOnlyAfterLoggingAndChangesWithTag() {
         seedProgression("bench-press", 10)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText("Apply")).check(matches(not(isDisplayed())))
             val done = onView(withContentDescription("Set 2 done"))
             done.perform(scrollTo(), tap())
@@ -701,7 +701,7 @@ class WorkoutFlowTest {
     @Test
     fun progression_regressionSuggestsRestForPrimaryMuscle() {
         seedProgression("bench-press", 12, 11, 10)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText("Deload · Chest")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText(startsWith("Two declines"))).check(matches(isDisplayed()))
             onView(withContentDescription("Set 2 Repetitions")).check(matches(withText("10")))
@@ -711,7 +711,7 @@ class WorkoutFlowTest {
     @Test
     fun settings_suggestedWorkoutLookbackKeepsLastValidDuration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_settings)
             fun checkOptions(visibility: Visibility) {
                 for (label in listOf("Suggested workout lookback", "Suggested workout sets")) {
@@ -746,7 +746,7 @@ class WorkoutFlowTest {
             data.suggestedWorkoutsEnabled = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_settings)
             val field = onView(withContentDescription("Suggested workout sets"))
             field.perform(scrollTo()).check(matches(withText("30")))
@@ -759,7 +759,7 @@ class WorkoutFlowTest {
 
     @Test
     fun settings_sevenTapsRevealDebugOnlyInCurrentView() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             fun checkAtBottom() {
                 onView(displayedScrollView()).check { view, _ ->
                     assertFalse(view.canScrollVertically(1))
@@ -787,7 +787,7 @@ class WorkoutFlowTest {
 
     @Test
     fun settings_hevySessionFieldsFollowDebugMode() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             fun checkFields(sessionVisibility: Visibility) {
                 onView(withContentDescription("Hevy API key"))
                     .check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
@@ -831,7 +831,7 @@ class WorkoutFlowTest {
                 ?.adapter
                 ?.isEnabled == true
         )
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_settings)
             onView(withText("Pair monitor")).perform(scrollTo(), tap())
             onView(withText("Pair heart rate monitor"))
@@ -851,7 +851,7 @@ class WorkoutFlowTest {
             data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withContentDescription("Rest timer overlay"))
                 .check(matches(not(hasDescendant(withText("— bpm")))))
             onView(withText("Pair monitor")).check(doesNotExist())
@@ -872,7 +872,7 @@ class WorkoutFlowTest {
             data.activeWorkout = workout
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             scenario.onActivity {
                 WorkoutVoiceService.currentRuntime!!
                     .heartRate
@@ -909,7 +909,7 @@ class WorkoutFlowTest {
                 "Data" to listOf("Backup and restore"),
                 "Advanced" to listOf("MCP server", "Debug mode"),
             )
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_settings)
             scenario.onActivity { activity ->
                 val root = activity.findViewById<View>(android.R.id.content)
@@ -4006,7 +4006,7 @@ class WorkoutFlowTest {
                 )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             val pairedCard =
                 allOf(
                     isAssignableFrom(MaterialCardView::class.java),
@@ -4071,7 +4071,7 @@ class WorkoutFlowTest {
                 )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             KeyboardMonitor(scenario).use { keyboard ->
                 fun assertKeyboardVisible(expected: Boolean) {
                     onView(withContentDescription("Set 1 weight"))
@@ -4121,7 +4121,7 @@ class WorkoutFlowTest {
             data.activeWorkout = WorkoutSession(name = "Manual rest")
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             assertRestTimer(active = false)
             onView(withContentDescription("Rest timer overlay")).check { bar, _ ->
                 val parent = bar.parent as ViewGroup

@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.SystemClock
 import android.view.View
 import androidx.lifecycle.Lifecycle
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -111,7 +110,7 @@ class CardioTimerFlowTest {
     @Test
     fun nextCardioStartsAutomaticallyWithoutVoiceAndCanBeStopped() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             startRun()
             awaitCycleStarted()
             onView(control("Cycle", "Stop set 1 hold")).perform(scrollTo(), tap())
@@ -130,7 +129,7 @@ class CardioTimerFlowTest {
             data.activeWorkout!!.exercises.first().plannedSets.add(PlannedSet(holdSeconds = 25))
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
             selectMenuItem("Set duration")
             onView(withHint("Minutes")).inRoot(isDialog()).perform(replaceText("3"))
@@ -157,7 +156,7 @@ class CardioTimerFlowTest {
             data.exercises.first { it.id == catalogId("cardio-cycle") }.cardio = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withContentDescription("Workout options")).perform(tap())
             onMenuItem("Auto-start cardio").check(matches(isDisplayed()))
             onMenuItem("Set duration").check(doesNotExist())
@@ -167,7 +166,7 @@ class CardioTimerFlowTest {
     @Test
     fun workoutMenuDisablesAutoStartAndKeepsChoiceAfterRecreation() {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
             selectMenuItem("Auto-start cardio")
             assertFalse(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
@@ -199,7 +198,7 @@ class CardioTimerFlowTest {
             data.activeWorkout!!.exercises.first().plannedSets.add(PlannedSet(holdSeconds = 60))
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             startRun()
             onView(control("Run", "Set 1 done")).perform(waitUntilMatches(isChecked()))
             assertRestTimer(active = true)
@@ -218,7 +217,7 @@ class CardioTimerFlowTest {
     @Test
     fun skippingRestStartsNextCardio() {
         seed(restSeconds = 30)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             startRun()
             onView(control("Run", "Set 1 done")).perform(waitUntilMatches(isChecked()))
             assertRestTimer(active = true)
@@ -239,7 +238,7 @@ class CardioTimerFlowTest {
     @Test
     fun manualStopAndDoneKeepNextCardioTimerStopped() {
         seed(firstSeconds = 60)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             startRun()
             onView(control("Run", "Stop set 1 hold")).perform(tap())
             onView(control("Cycle", "Start set 1 hold")).check(matches(isEnabled()))
@@ -263,7 +262,7 @@ class CardioTimerFlowTest {
 
     private fun assertBackgroundCardioStarts(restSeconds: Int) {
         seed(firstSeconds = 3, restSeconds = restSeconds)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(isRoot())
                 .perform(
                     waitUntil("workout service ready") {

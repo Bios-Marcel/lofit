@@ -14,7 +14,6 @@ import android.health.connect.datatypes.Record
 import android.health.connect.datatypes.WeightRecord
 import android.health.connect.datatypes.units.Mass
 import android.os.OutcomeReceiver
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -91,7 +90,7 @@ class HealthConnectHeartRateReaderTest {
                     .build(),
             )
         ) {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 awaitAverage("Morning", 100.0)
                 openTestScreen(R.string.nav_history)
                 awaitRequestFinished()
@@ -103,7 +102,7 @@ class HealthConnectHeartRateReaderTest {
             }
         }
         withRecords(listOf(record(start.plusSeconds(30), listOf(0L to 140L)))) {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 openTestScreen(R.string.nav_history)
                 awaitRequestFinished()
                 assertEquals(
@@ -118,7 +117,7 @@ class HealthConnectHeartRateReaderTest {
         }
         healthSync.edit().putString("lastUpdate", LocalDate.now().minusDays(1).toString()).apply()
         withRecords(listOf(record(start.plusSeconds(60), listOf(0L to 150L)))) {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            withMainActivity {
                 awaitAverage("Morning", 130.0)
             }
         }
@@ -148,7 +147,7 @@ class HealthConnectHeartRateReaderTest {
             saveWorkoutChange()
         }
         val before = context.readRepositoryHistory().toString()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             withRecords(
                 listOf(
                     record(start.minusSeconds(1), listOf(0L to 90L, 1L to 130L, 61L to 160L)),
@@ -180,7 +179,7 @@ class HealthConnectHeartRateReaderTest {
     fun finishingWorkoutSavesAverageAndShowsHeartInOverviewAndDetail() {
         val start = Instant.now().minusSeconds(120)
         seedActiveWorkout(start)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             withRecords(listOf(record(start, listOf(0L to 100L, 30L to 140L)))) {
                 finishWorkout()
                 awaitAverage("Measured", 120.0)
@@ -214,7 +213,7 @@ class HealthConnectHeartRateReaderTest {
             )
             saveWorkoutChange()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             withRecords(
                 listOf(record(start, (0L..9L).map { it * 60L to if (it % 2 == 0L) 130L else 170L }))
             ) {
@@ -262,7 +261,7 @@ class HealthConnectHeartRateReaderTest {
             )
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             updateHistoryHealthData()
             awaitRequestFinished()
@@ -321,7 +320,7 @@ class HealthConnectHeartRateReaderTest {
                     start.plusSeconds(40).toEpochMilli(),
                 ),
             )
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             withRecords(
                 listOf(
                     record(
@@ -366,7 +365,7 @@ class HealthConnectHeartRateReaderTest {
             data.history.add(WorkoutSession(name = "Sparse", intervals = mutableListOf(interval)))
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             // The needed samples are in an old batch behind a full page of unrelated records.
             val records =
                 listOf(
@@ -398,7 +397,7 @@ class HealthConnectHeartRateReaderTest {
     fun nearbyReadingsAreUsedOnlyWhenTheWorkoutHasNoSamples() {
         val start = Instant.now().minusSeconds(3_600)
         val interval = WorkoutInterval(start.toEpochMilli(), start.plusSeconds(60).toEpochMilli())
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             withRecords(listOf(record(start.minusSeconds(121), listOf(0L to 60L, 301L to 130L)))) {
                 assertEquals(130.0, read(listOf(interval)).getOrThrow()!!, 0.0)
             }
@@ -424,7 +423,7 @@ class HealthConnectHeartRateReaderTest {
             data.bodyMetricsEnabled = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             withRecords(listOf(record(start, listOf(10L to 120L)))) {
                 finishWorkout()
                 openTestScreen(R.string.nav_history)

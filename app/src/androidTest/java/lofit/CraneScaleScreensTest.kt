@@ -123,7 +123,7 @@ class CraneScaleScreensTest {
 
     @Test
     fun selectedScaleControlsLiveMenuAcrossRecreationAndForgetting() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openDrawer(scenario)
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
             onView(allOf(withText(R.string.nav_settings), isClickable())).perform(tap())
@@ -171,7 +171,7 @@ class CraneScaleScreensTest {
                 save()
             }
         val before = context.readRepositoryStateText().toByteArray()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var screens: CraneScaleScreens
             scenario.onActivity { activity ->
                 val ui = LofitViews(activity, ExercisePictures(activity)) { BiologicalGender.MALE }
@@ -239,7 +239,7 @@ class CraneScaleScreensTest {
     fun scanFailureCanRetryAndLateCallbacksCannotReplaceNewReadings() {
         val scanner = FakeScanner()
         val repository = LofitRepository(context).apply { data.craneScale = selected }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var screens: CraneScaleScreens
             lateinit var oldReading: (CraneScaleDevice, Double) -> Unit
             scenario.onActivity { activity ->
@@ -269,7 +269,7 @@ class CraneScaleScreensTest {
     fun signalLossClearsOldWeightAndNextAdvertisementRestoresIt() {
         val scanner = FakeScanner()
         val repository = LofitRepository(context).apply { data.craneScale = selected }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var screens: CraneScaleScreens
             scenario.onActivity { activity ->
                 val ui = LofitViews(activity, ExercisePictures(activity)) { BiologicalGender.MALE }

@@ -103,7 +103,7 @@ class ExerciseRecencyTest {
     @Test
     fun selectorsKeepHistoryOrderUntilLoggedWorkoutFinishes() {
         seedHistory(workout = true, routine = true)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
             assertEquals(40, pickerNames(scenario).size)
@@ -153,7 +153,7 @@ class ExerciseRecencyTest {
     @Test
     fun workoutMultiSelectSurvivesSearchAndAddsOnlyCheckedExercises() {
         seedHistory(workout = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(org.hamcrest.Matchers.not(isEnabled())))
@@ -198,7 +198,7 @@ class ExerciseRecencyTest {
     @Test
     fun pickerHeaderAndAddSelectedStayVisibleWhileScrollingAndTyping() {
         seedHistory(workout = true)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             fun buttonTop(): Int {
@@ -292,7 +292,7 @@ class ExerciseRecencyTest {
     @Test
     fun singleAddIgnoresCheckedExercisesAndBackCancelsSelection() {
         seedHistory(workout = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
@@ -319,7 +319,7 @@ class ExerciseRecencyTest {
     @Test
     fun routineMultiSelectUsesHistoryAndFallsBackToDefaultSets() {
         seedHistory(routine = true)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withText("Add Exercise")).perform(scrollTo(), tap())

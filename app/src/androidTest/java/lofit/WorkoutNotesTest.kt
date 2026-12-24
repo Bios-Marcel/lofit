@@ -3,7 +3,6 @@ package lofit
 import android.Manifest
 import android.text.InputType
 import android.widget.EditText
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.replaceText
@@ -55,7 +54,7 @@ class WorkoutNotesTest {
 
     @Test
     fun finishSavesMultilineNoteInHistoryAndKeepsItWhenContinued() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note"))
                 .check { view, _ ->
@@ -88,7 +87,7 @@ class WorkoutNotesTest {
 
     @Test
     fun unfinishedNoteSurvivesCancelAndRecreationAndCanBeCleared() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note")).perform(scrollTo(), replaceText(note))
             onView(withText("Cancel")).perform(scrollTo(), tap())
@@ -119,7 +118,7 @@ class WorkoutNotesTest {
             save()
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             onView(withContentDescription("Edit Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note"))

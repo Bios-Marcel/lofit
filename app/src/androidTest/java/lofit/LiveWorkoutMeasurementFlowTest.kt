@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.ScrollView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.*
@@ -148,7 +147,7 @@ class LiveWorkoutMeasurementFlowTest {
             item.sets.addAll(item.plannedSets.take(9).map { loggedSetFrom(it, movement) })
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity { scanner = fakeScanner(it) }
             onView(withContentDescription("Set 10 row")).check { view, _ ->
@@ -181,7 +180,7 @@ class LiveWorkoutMeasurementFlowTest {
             data.activeWorkout!!.exercises.single().plannedSets.single().holdSeconds = 60
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Scale Pull live weight graph"))
                 .perform(scrollTo(), waitForStableLayout())
             lateinit var scanner: FakeScanner
@@ -210,7 +209,7 @@ class LiveWorkoutMeasurementFlowTest {
     @Test
     fun graphStaysVisibleThroughManySetsAndReturnsToItsOriginalPosition() {
         seedLongExercises()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             val graph = onView(withContentDescription("Scale Pull live weight graph"))
             graph.check { view, _ ->
                 val scroll = graphScroll(view)
@@ -247,7 +246,7 @@ class LiveWorkoutMeasurementFlowTest {
     @Test
     fun graphLeavesWithItsExerciseAndNextGraphBecomesSticky() {
         seedLongExercises()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             val first = onView(withContentDescription("Scale Pull live weight graph"))
             val next = onView(withContentDescription("Next Pull live weight graph"))
             first.check { view, _ ->
@@ -337,7 +336,7 @@ class LiveWorkoutMeasurementFlowTest {
             }
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity { scanner = fakeScanner(it) }
             fun targetLinePosition(): Float? {
@@ -377,7 +376,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     @Test
     fun nonFailureScaleTimerStopsAtGoalAndKeepsEnteredWeight() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity { scanner = fakeScanner(it) }
             onView(withContentDescription("Scale Pull live weight graph"))
@@ -532,7 +531,7 @@ class LiveWorkoutMeasurementFlowTest {
             data.activeWorkout!!.exercises.single().plannedSets.single().type = SetType.FAILURE
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity {
                 scanner = fakeScanner(it)
@@ -573,7 +572,7 @@ class LiveWorkoutMeasurementFlowTest {
             data.activeWorkout!!.exercises.single().plannedSets.single().holdSeconds = 30
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity {
                 scanner = fakeScanner(it)
@@ -617,7 +616,7 @@ class LiveWorkoutMeasurementFlowTest {
             }
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity {
                 scanner = fakeScanner(it)
@@ -660,7 +659,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     @Test
     fun shortPullAndScanFailureStayUnfinishedThenManualRestoresNormalTimer() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity {
                 scanner = fakeScanner(it)
@@ -721,7 +720,7 @@ class LiveWorkoutMeasurementFlowTest {
             )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Scale Pull measurement mode")).check(doesNotExist())
@@ -760,7 +759,7 @@ class LiveWorkoutMeasurementFlowTest {
             )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             lateinit var scanner: FakeScanner
             scenario.onActivity { scanner = fakeScanner(it) }
             onView(withContentDescription("Scale Pull live weight graph"))
@@ -800,7 +799,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     @Test
     fun liveMeasurementRestoresRequiredOptionsWhenEditingExercise() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_exercises)
             onView(withText("Custom")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Scale Pull"))
@@ -841,7 +840,7 @@ class LiveWorkoutMeasurementFlowTest {
 
     @Test
     fun newExerciseLiveMeasurementSelectsTimedAndWeightedAndPersists() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_exercises)
             onView(withText("Create custom exercise")).perform(scrollTo(), tap())
             onView(withHint("Exercise name")).perform(replaceText("Custom live pull"))

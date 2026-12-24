@@ -2,7 +2,6 @@ package lofit
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -106,7 +105,7 @@ class InsightsFlowTest {
 
     @Test
     fun drawerInsightsShowsLiveDataAndUpdatesAllSectionsAcrossRanges() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withText("Strength rhythm")).check(doesNotExist())
             onView(withText(R.string.start_workout))
@@ -200,7 +199,7 @@ class InsightsFlowTest {
         }
         fun select(label: String) = onView(withContentDescription(label)).perform(scrollTo(), tap())
 
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openInsights()
             select("Custom")
             pick("Start date", 12)
@@ -250,7 +249,7 @@ class InsightsFlowTest {
             onView(allOf(withHint("No goal"), hasSibling(withText("Zone $zone"))))
                 .inRoot(isDialog())
 
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openInsights()
             edit()
             val save = onView(withText("Save")).inRoot(isDialog())

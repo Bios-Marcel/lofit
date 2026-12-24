@@ -5,7 +5,6 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.view.View
 import android.widget.TextView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -82,7 +81,7 @@ class WorkoutRecordFeedbackTest {
 
     @Test
     fun recordPopup_fadesAndDoesNotReplayForTiesUndoOrRestart() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             assertTotals("0/2 sets · 0 kg volume · 0 records")
             onView(withId(popupTextId)).check(doesNotExist())
             val completedAt = SystemClock.uptimeMillis()
@@ -123,7 +122,7 @@ class WorkoutRecordFeedbackTest {
 
     @Test
     fun editedCompletedSet_announcesBothWeightAndVolumeRecords() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             onView(withContentDescription("Dismiss record popup"))
                 .perform(waitUntilMatches(isDisplayed()), tap())
@@ -159,7 +158,7 @@ class WorkoutRecordFeedbackTest {
             data.soundCuesEnabled = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             onView(withId(popupTextId))
                 .perform(waitUntilMatches(isDisplayed()))
@@ -177,7 +176,7 @@ class WorkoutRecordFeedbackTest {
             data.recordCelebrationsEnabled = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())

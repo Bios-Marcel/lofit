@@ -5,7 +5,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.widget.GridLayout
 import android.widget.ListView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.GeneralClickAction
@@ -86,7 +85,7 @@ class HistoryWorkoutStartTest {
     private fun startFreshWorkout(fromDetails: Boolean) {
         val historyBefore = context.readRepositoryHistory().toString()
         val source = LofitRepository(context).data.history.single()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             openTestScreen(R.string.nav_history)
             if (fromDetails)
                 onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
@@ -174,7 +173,7 @@ class HistoryWorkoutStartTest {
                 assertEquals(900_000L, totals.getValue(it).sumOf { entry -> entry.value })
             }
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             openOptionsForSetup("Demo · Zone 2 + 4")
             selectMenuItem("Heart rate data")
@@ -205,7 +204,7 @@ class HistoryWorkoutStartTest {
             finishSensorHeartRate(workout)
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             val graph = withContentDescription("Heart rate graph")
             val header = onView(withText("♥ 121 bpm · average"))
@@ -237,7 +236,7 @@ class HistoryWorkoutStartTest {
             }
             saveWorkoutChange()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             onView(withText("♥ 150 bpm · average")).check(matches(not(isClickable())))
             onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
@@ -259,7 +258,7 @@ class HistoryWorkoutStartTest {
             data.debugMode = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             openOptionsForSetup("Push day")
             selectMenuItem("Heart rate data")
@@ -283,7 +282,7 @@ class HistoryWorkoutStartTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             if (fromDetails)
                 onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
@@ -366,7 +365,7 @@ class HistoryWorkoutStartTest {
 
     @Test
     fun defaultWorkoutSkipsWifiAndLocationWithPermissionGranted() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .check(doesNotExist())
             onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
@@ -383,7 +382,7 @@ class HistoryWorkoutStartTest {
             data.suggestedWorkoutsEnabled = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             assertEquals(wifiName, LofitRepository(context).data.activeWorkout!!.startWifiName)
         }
@@ -412,7 +411,7 @@ class HistoryWorkoutStartTest {
             save()
         }
         val wifiName = connectedWifiName()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             openOptionsForSetup("Push day")
             selectMenuItem("Set current Wi-Fi")
@@ -424,7 +423,7 @@ class HistoryWorkoutStartTest {
             data.suggestedWorkoutsEnabled = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .perform(scrollTo(), tap())
             selectMenuItem("Suggest workout")
@@ -487,7 +486,7 @@ class HistoryWorkoutStartTest {
             save()
         }
         val historyBefore = context.readRepositoryHistory().toString()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             openTestScreen(R.string.nav_history)
             openOptionsForSetup("Push day")
             selectMenuItem("Start new workout")

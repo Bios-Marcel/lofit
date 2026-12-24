@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -140,7 +139,7 @@ class CalendarCardioTest {
             workout("Mixed session", day.plusDays(2), 9, cardio.id, catalogId("bench-press")),
             workout("Empty session", day.plusDays(3), 9),
         )
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             val description = "$day, workout completed, 1 workout with cardio"
             val numberBaseline = checkCalendarIcon(description, cardio = true)
             assertEquals(
@@ -179,7 +178,7 @@ class CalendarCardioTest {
                 heartRateMillisByBpm = mapOf(bpm to 300_000L, 150 to 180_000L)
             }
         saveWorkouts(measured("Morning", 9, 130), measured("Evening", 18, 170))
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             onView(withContentDescription("$day, 2 workouts completed, heart rate zones 2, 4"))
                 .check { view, _ ->
                     val cell = view as ViewGroup
@@ -210,7 +209,7 @@ class CalendarCardioTest {
             workout("Mixed evening", day, 18, cardio.id, catalogId("bench-press")),
             workout("Cardio night", day, 21, cardio.id),
         )
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             val description = "$day, 4 workouts completed, 3 workouts with cardio"
             checkCalendarIcon(description, cardio = true)
             listOf("Cardio morning", "Strength afternoon", "Mixed evening", "Cardio night")

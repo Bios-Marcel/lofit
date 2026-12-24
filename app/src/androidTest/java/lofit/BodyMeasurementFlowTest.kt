@@ -5,7 +5,6 @@ import android.view.ViewGroup
 import android.widget.DatePicker
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -65,7 +64,7 @@ class BodyMeasurementFlowTest {
 
     @Test
     fun menuToPairedEntryDatedGraphEditDeleteAndRecreation() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             scenario.onActivity { activity ->
                 descendants(activity.findViewById(android.R.id.content))
                     .filterIsInstance<DrawerLayout>()

@@ -99,7 +99,7 @@ class VoiceTimerFlowTest {
             data.activeWorkout!!.defaultRestSeconds = 90
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
             awaitMicrophone(true)
             lateinit var oldTarget: WorkoutVoiceTarget
@@ -126,7 +126,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun spokenDoneStopsRunningHoldAndStoresItsElapsedTime() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             scenario.onActivity { it.onTimerVoiceCommand(item.plannedSets[0].id) }
             command(scenario, VoiceCommand.DONE)
@@ -142,7 +142,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun queuedActivityCallbacksAreIgnoredWhileServiceOwnsBackgroundCommands() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             onView(withContentDescription("Set 1 done")).perform(tap())
             lateinit var target: WorkoutVoiceTarget
@@ -162,7 +162,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun finishingWorkoutStopsVoiceAndRejectsOldCommands() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             onView(withContentDescription("Set 1 done")).perform(tap())
             onView(withText("Finish workout")).perform(scrollTo(), tap())
@@ -176,7 +176,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun discardingWorkoutStopsVoiceAndRejectsOldCommands() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             onView(withText("Discard workout")).perform(scrollTo(), tap())
             awaitMicrophone(false)
@@ -193,7 +193,7 @@ class VoiceTimerFlowTest {
             data.activeWorkout!!.voiceCommandsEnabled = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withText("Voice commands")).check(doesNotExist())
             onView(withContentDescription("Voice commands")).check(doesNotExist())
             scenario.recreate()
@@ -216,7 +216,7 @@ class VoiceTimerFlowTest {
                 WorkoutSession(name = "Quiet workout", exercises = mutableListOf(item))
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             scenario.recreate()
             onView(withContentDescription("Start set 1 hold"))
                 .perform(scrollTo(), waitForStableLayout())
@@ -231,7 +231,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun workoutVoiceOptionStopsListeningKeepsManualTimersAndSurvivesRestart() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             lateinit var target: WorkoutVoiceTarget
             lateinit var service: WorkoutVoiceService
@@ -270,7 +270,7 @@ class VoiceTimerFlowTest {
                 .perform(scrollTo(), waitForStableLayout())
             assertFalse(microphoneRunning())
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Start set 1 hold"))
                 .perform(scrollTo(), waitForStableLayout())
             assertFalse(microphoneRunning())
@@ -285,7 +285,7 @@ class VoiceTimerFlowTest {
             data.routines.add(data.activeWorkout!!.toRoutine())
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withMainActivity {
             ready()
             val previousId = LofitRepository(context).data.activeWorkout!!.id
             onView(withText("Discard workout")).perform(scrollTo(), tap())
@@ -307,7 +307,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun settingsHasNoVoiceChoiceAndWorkoutOptionRemainsAvailable() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             fun navigate(label: String) {
                 scenario.onActivity { activity ->
                     (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -343,7 +343,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun voiceStartsAndStopsRunningTimerBeforeStartingNextSet() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             scenario.onActivity { it.onTimerVoiceCommand(item.plannedSets[0].id) }
             onView(withContentDescription("Stop set 1 hold")).check(matches(isDisplayed()))
@@ -387,7 +387,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun drawerStopsListeningButBackgroundAndRecreationKeepServiceAlive() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             scenario.onActivity { activity ->
                 val drawer =
@@ -418,7 +418,7 @@ class VoiceTimerFlowTest {
 
     @Test
     fun oneSpokenTimeStartsAndSecondSpokenTimeStopsWithoutDuplicateToggles() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             val bytes =
                 instrumentation.context.assets.open("voice-time/time-natural.pcm").use {
@@ -461,7 +461,7 @@ class VoiceTimerFlowTest {
             }
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             onView(withContentDescription("Start set 1 hold")).perform(tap())
             onView(withContentDescription("Set 1 done")).perform(waitUntilMatches(isChecked()))
@@ -499,7 +499,7 @@ class VoiceTimerFlowTest {
                 )
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             ready()
             onView(withText("Finish workout")).perform(scrollTo())
             awaitMicrophone(true)
@@ -532,7 +532,7 @@ class VoiceTimerFlowTest {
             data.activeWorkout!!.exercises[0] = item
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withMainActivity { scenario ->
             onView(withContentDescription("Voice Scale live weight graph"))
                 .perform(scrollTo(), waitForStableLayout())
             awaitMicrophone(true)
