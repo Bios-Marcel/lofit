@@ -11,6 +11,7 @@ import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
 import androidx.test.espresso.assertion.PositionAssertions.isLeftAlignedWith
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -195,7 +196,7 @@ class InsightsFlowTest {
     @Test
     fun customDatesApplyToEveryCardAndSurviveRecreationAndPresetSwitches() {
         fun pick(label: String, daysAgo: Long) {
-            onView(withContentDescription(label)).perform(scrollTo(), tap())
+            onView(withContentDescription(label)).perform(scrollTo(), click())
             selectDate(today.minusDays(daysAgo))
         }
         fun select(label: String) = onView(withContentDescription(label)).perform(scrollTo(), tap())
@@ -224,7 +225,7 @@ class InsightsFlowTest {
             select("Custom")
             checkTraining("2", "1")
             select("End date")
-            onView(withText(android.R.string.cancel)).perform(click())
+            onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
             onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
 
             // Moving the end before the start makes both endpoints the chosen day.
@@ -243,10 +244,12 @@ class InsightsFlowTest {
 
     @Test
     fun cardioGoalsCompareWeeklyMinutesAcrossRangesAndCanBeClearedIndividually() {
-        fun edit() = onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), tap())
+        fun edit() =
+            onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), click())
         fun field(zone: Int) =
             onView(allOf(withHint("No goal"), hasSibling(withText("Zone $zone"))))
-        fun save() = onView(withText("Save")).perform(tap())
+                .inRoot(isDialog())
+        fun save() = onView(withText("Save")).inRoot(isDialog()).perform(click())
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openInsights()

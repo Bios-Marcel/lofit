@@ -888,11 +888,11 @@ class FoodFlowTest {
                 onView(withHint("Search items")).perform(replaceText("oats $suffix"))
                 onView(withText(oats.name)).perform(scrollTo(), tap())
                 val deleteItem = onView(withText("Delete item"))
-                deleteItem.perform(scrollTo(), tap())
-                onView(withText("Cancel")).inRoot(isDialog()).perform(tap())
+                deleteItem.perform(scrollTo(), click())
+                onView(withText("Cancel")).inRoot(isDialog()).perform(click())
                 assertTrue(store.ingredients().any { it.id == oats.id })
-                deleteItem.perform(tap())
-                onView(withText("Delete")).inRoot(isDialog()).perform(tap())
+                deleteItem.perform(waitForStableLayout(), click())
+                onView(withText("Delete")).inRoot(isDialog()).perform(click())
                 onView(withText(oats.name)).check(doesNotExist())
                 assertEquals(
                     recipe.copy(items = listOf(RecipeItem(rice.id, 90.0))),
@@ -900,9 +900,9 @@ class FoodFlowTest {
                 )
 
                 selectFoodTab("Recipes")
-                onView(withText(recipe.name)).perform(scrollTo(), tap())
-                onView(withText("Delete recipe")).perform(scrollTo(), tap())
-                onView(withText("Delete")).inRoot(isDialog()).perform(tap())
+                onView(withText(recipe.name)).perform(scrollTo(), click())
+                onView(withText("Delete recipe")).perform(scrollTo(), click())
+                onView(withText("Delete")).inRoot(isDialog()).perform(click())
                 onView(withText(recipe.name)).check(doesNotExist())
                 assertFalse(store.mealChoices().any { it.id == recipe.id || it.id == oats.id })
                 assertEquals(itemMeal.copy(itemId = null), store.meals(itemMeal.id).single())
