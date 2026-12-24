@@ -13,12 +13,12 @@ import android.view.WindowInsets
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.swipeUp
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -255,7 +255,7 @@ class LockedWorkoutVoiceTest {
         assertLockedRest(active = true)
         onView(withText("Skip")).perform(systemTap())
         assertLockedRest(active = false)
-        onView(withText("Open workout")).perform(click())
+        onView(withText("Open workout")).perform(systemTap())
         await { !background() }
         onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
     }
@@ -307,8 +307,12 @@ class LockedWorkoutVoiceTest {
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withContentDescription("Set 1 target zone: None")).perform(scrollTo(), click())
-            onView(withText("Zone 4")).perform(click())
+            onView(withContentDescription("Set 1 target zone: None"))
+                .perform(scrollTo(), systemTap())
+            onView(withText("Zone 4")).inRoot(isDialog()).perform(systemTap())
+            onView(withContentDescription("Set 1 target zone: 4"))
+                .inRoot(not(isDialog()))
+                .check(matches(isDisplayed()))
             sleepAndWakeLocked()
             onView(withContentDescription("Set 1 target zone: 4")).check(matches(isDisplayed()))
             reading(131)
@@ -317,15 +321,19 @@ class LockedWorkoutVoiceTest {
             onView(zone).check(matches(isDisplayed()))
             onView(withText("Target Zone 4 · 137–153 bpm")).check(matches(isDisplayed()))
             checkColor(R.color.record_yellow)
-            onView(withContentDescription("Set 1 target zone: 4")).perform(click())
-            onView(withText("Zone 3")).perform(click())
+            onView(withContentDescription("Set 1 target zone: 4")).perform(systemTap())
+            onView(withText("Zone 3")).inRoot(isDialog()).perform(systemTap())
             // The target must change immediately, even when the strap sends no new reading.
-            onView(withText("Target Zone 3 · 120–136 bpm")).check(matches(isDisplayed()))
+            onView(withText("Target Zone 3 · 120–136 bpm"))
+                .inRoot(not(isDialog()))
+                .check(matches(isDisplayed()))
             onView(zone).check(matches(isDisplayed()))
             checkColor(R.color.cream)
             onView(withText("Complete Set")).perform(systemTap())
             assertLockedRest(active = true)
-            onView(withText("Target Zone 3 · 120–136 bpm")).check(doesNotExist())
+            onView(withText("Target Zone 3 · 120–136 bpm"))
+                .inRoot(not(isDialog()))
+                .check(doesNotExist())
             checkColor(R.color.cream)
             onView(withText("Skip")).perform(systemTap())
             checkColor(R.color.heart_rate_red)
@@ -426,7 +434,7 @@ class LockedWorkoutVoiceTest {
             assertLockedRest(active = false)
             assertTrue(keyguard.isKeyguardLocked)
             onView(withText("Complete Set")).check(matches(isDisplayed()))
-            onView(withText("Open workout")).perform(click())
+            onView(withText("Open workout")).perform(systemTap())
             await { !keyguard.isKeyguardLocked && !background() }
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Set 2 done")).check(matches(isNotChecked()))
@@ -506,7 +514,7 @@ class LockedWorkoutVoiceTest {
             val item = LofitRepository(context).data.activeWorkout!!.exercises.single()
             assertEquals(45, item.plannedSets.single().holdSeconds)
             assertEquals(42, item.sets.single().holdSeconds)
-            onView(withText("Open workout")).perform(click())
+            onView(withText("Open workout")).perform(systemTap())
             await { !background() }
         }
     }
