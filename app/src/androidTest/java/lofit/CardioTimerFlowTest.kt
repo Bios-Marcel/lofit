@@ -6,11 +6,11 @@ import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -134,7 +134,7 @@ class CardioTimerFlowTest {
             onView(withContentDescription("Workout options")).perform(tap())
             onView(withText("Set duration")).perform(tapAndAwaitDismissal())
             onView(withHint("Minutes")).perform(replaceText("3"))
-            onView(withId(android.R.id.button1)).perform(click())
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             scenario.recreate()
             onView(withContentDescription("Workout totals"))
                 .check(matches(withText("0/5 sets · 0 kg volume · 0 records")))

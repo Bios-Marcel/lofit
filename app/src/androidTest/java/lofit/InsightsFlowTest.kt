@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyBelow
@@ -225,7 +224,9 @@ class InsightsFlowTest {
             select("Custom")
             checkTraining("2", "1")
             select("End date")
-            onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(tap())
+            onView(withText(android.R.string.cancel))
+                .inRoot(isDialog())
+                .perform(tapAndAwaitDismissal())
             onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
 
             // Moving the end before the start makes both endpoints the chosen day.
@@ -244,22 +245,21 @@ class InsightsFlowTest {
 
     @Test
     fun cardioGoalsCompareWeeklyMinutesAcrossRangesAndCanBeClearedIndividually() {
-        fun edit() =
-            onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), click())
+        fun edit() = onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), tap())
         fun field(zone: Int) =
             onView(allOf(withHint("No goal"), hasSibling(withText("Zone $zone"))))
                 .inRoot(isDialog())
-        fun save() = onView(withText("Save")).inRoot(isDialog()).perform(click())
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openInsights()
             edit()
+            val save = onView(withText("Save")).inRoot(isDialog())
             field(2).perform(replaceText("6"))
             field(4).perform(replaceText("0"))
-            save()
+            save.perform(tap())
             field(4).check(matches(hasErrorText("Enter a positive whole number")))
             field(4).perform(replaceText("2"))
-            save()
+            save.perform(tapAndAwaitDismissal())
             assertEquals(mapOf(2 to 6, 4 to 2), LofitRepository(context).data.weeklyCardioGoals)
             onView(withContentDescription("Zone 2, 3 min per week, goal 6 min"))
                 .perform(scrollTo())
@@ -288,7 +288,7 @@ class InsightsFlowTest {
             edit()
             field(2).check(matches(withText("6"))).perform(replaceText(""))
             field(4).check(matches(withText("2")))
-            save()
+            save.perform(tapAndAwaitDismissal())
             assertEquals(mapOf(4 to 2), LofitRepository(context).data.weeklyCardioGoals)
             onView(withContentDescription("Zone 2, 1 min per week, no goal"))
                 .perform(scrollTo())

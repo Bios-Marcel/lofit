@@ -5,7 +5,7 @@ import android.widget.DatePicker
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
-import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import java.time.LocalDate
@@ -27,5 +27,5 @@ internal fun selectDate(day: LocalDate) {
                 }
             }
         )
-    onView(withText("OK")).perform(click())
+    onView(withText("OK")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
 }

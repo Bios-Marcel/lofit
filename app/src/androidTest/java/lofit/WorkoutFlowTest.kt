@@ -249,7 +249,7 @@ class WorkoutFlowTest {
                         }
                     }
                 )
-            onView(withText(android.R.string.ok)).perform(click())
+            onView(withText(android.R.string.ok)).inRoot(isDialog()).perform(tapAndAwaitDismissal())
         }
         val date = LocalDate.of(1992, 2, 29)
         val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)

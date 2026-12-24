@@ -72,7 +72,7 @@ class BodyMeasurementFlowTest {
                     .single()
                     .openDrawer(GravityCompat.START, false)
             }
-            onView(allOf(withText(R.string.nav_body_measurements), isDisplayed())).perform(click())
+            onView(allOf(withText(R.string.nav_body_measurements), isDisplayed())).perform(tap())
             onView(withText("Progress photos")).perform(tap())
             onView(withText("Add photo")).check(matches(isDisplayed()))
             pressBack()
@@ -103,7 +103,7 @@ class BodyMeasurementFlowTest {
             onView(withContentDescription("Right Upper arm in centimeters"))
                 .check(matches(withText("33.5")))
             val day = LocalDate.now().minusDays(30)
-            onView(withContentDescription("Measurement date")).perform(scrollTo(), click())
+            onView(withContentDescription("Measurement date")).perform(scrollTo(), tap())
             onView(isAssignableFrom(DatePicker::class.java))
                 .perform(
                     object : ViewAction {
@@ -120,7 +120,7 @@ class BodyMeasurementFlowTest {
                         }
                     }
                 )
-            onView(withText("OK")).inRoot(isDialog()).perform(click())
+            onView(withText("OK")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withText("Save measurement")).perform(scrollTo(), waitForStableLayout(), tap())
             val saved = LofitRepository(context).bodyMeasurements()
             assertEquals(listOf(32.5, 33.5), saved.map { it.centimeters })
@@ -139,19 +139,21 @@ class BodyMeasurementFlowTest {
             scenario.recreate()
             onView(withText("Upper arm")).check(matches(isDisplayed()))
             onView(withContentDescription("Edit measurement ${saved.first().id}"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             onView(withContentDescription("Edit circumference in centimeters"))
                 .inRoot(isDialog())
                 .perform(replaceText("31"))
             closeSoftKeyboard()
-            onView(withContentDescription("Edit measurement date")).perform(click())
+            onView(withContentDescription("Edit measurement date")).perform(tap())
             val today = LocalDate.now()
             val todayButton = withText(R.string.today)
             val cancelButton = withText(android.R.string.cancel)
             onView(cancelButton).check(isCompletelyRightOf(todayButton))
             onView(withText(android.R.string.ok)).check(isCompletelyRightOf(cancelButton))
-            onView(todayButton).perform(click())
-            onView(withText("Save")).inRoot(isDialog()).perform(waitForStableLayout(), click())
+            onView(todayButton).perform(tapAndAwaitDismissal())
+            onView(withText("Save"))
+                .inRoot(isDialog())
+                .perform(waitForStableLayout(), tapAndAwaitDismissal())
             val edited = LofitRepository(context).bodyMeasurements().first()
             assertEquals(31.0, edited.centimeters, 0.0)
             assertEquals(
@@ -159,8 +161,8 @@ class BodyMeasurementFlowTest {
                 edited.measuredAt,
             )
             onView(withContentDescription("Delete measurement ${saved.last().id}"))
-                .perform(scrollTo(), click())
-            onView(withText("Delete")).inRoot(isDialog()).perform(click())
+                .perform(scrollTo(), tap())
+            onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(Side.LEFT, LofitRepository(context).bodyMeasurements().single().side)
             pressBack()
             onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))

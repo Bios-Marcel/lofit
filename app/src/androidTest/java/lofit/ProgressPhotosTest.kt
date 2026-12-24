@@ -15,6 +15,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -208,10 +209,10 @@ class ProgressPhotosTest {
                 .check(matches(isDisplayed()))
             onView(withText("Front")).perform(tap())
             onView(withText("Delete")).perform(waitUntilMatches(isEnabled()), tap())
-            onView(withText("Cancel")).perform(tap())
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(2, front.list().size)
             onView(withText("Delete")).perform(tap())
-            onView(withText("Delete")).perform(click())
+            onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(listOf(1000L), front.list().map { it.time })
             onView(withText("Play")).check(matches(withEffectiveVisibility(Visibility.GONE)))
         }
