@@ -156,7 +156,7 @@ class HealthConnectHeartRateReaderTest {
                 )
             ) {
                 openTestScreen(R.string.nav_history)
-                onView(withContentDescription("Options for Intervals")).perform(scrollTo(), click())
+                onView(withContentDescription("Options for Intervals")).perform(scrollTo(), tap())
                 onView(withText("Heart rate data")).perform(click())
                 val first = "${times.format(start)} · 130 bpm · Zone 2"
                 val second = "${times.format(start.plusSeconds(120))} · 170 bpm · Zone 4"
@@ -184,7 +184,7 @@ class HealthConnectHeartRateReaderTest {
                 awaitAverage("Measured", 120.0)
                 openTestScreen(R.string.nav_history)
                 onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
-                onView(withContentDescription("View Measured")).perform(scrollTo(), click())
+                onView(withContentDescription("View Measured")).perform(scrollTo(), tap())
                 onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
                 scenario.recreate()
                 assertEquals(
@@ -224,7 +224,7 @@ class HealthConnectHeartRateReaderTest {
                 assertEquals(mapOf(130 to 300_000L, 170 to 300_000L), saved.heartRateMillisByBpm)
                 scenario.recreate()
                 if (YearMonth.from(day) != YearMonth.now()) {
-                    onView(withContentDescription("Previous month")).perform(click())
+                    onView(withContentDescription("Previous month")).perform(tap())
                 }
                 onView(withContentDescription("$day, workout completed, heart rate zones 2, 4"))
                     .check(matches(isDisplayed()))
@@ -470,8 +470,8 @@ class HealthConnectHeartRateReaderTest {
     }
 
     private fun finishWorkout() {
-        onView(withText("Finish workout")).perform(scrollTo(), click())
-        onView(withText("Finish and save")).perform(scrollTo(), click())
+        onView(withText("Finish workout")).perform(scrollTo(), tap())
+        onView(withText("Finish and save")).perform(scrollTo(), tap())
     }
 
     private fun awaitAverage(name: String, average: Double) {
@@ -489,7 +489,7 @@ class HealthConnectHeartRateReaderTest {
 
     private fun updateHistoryHealthData() {
         onView(withText("Update health data")).check(doesNotExist())
-        onView(withContentDescription("History options")).perform(scrollTo(), click())
+        onView(withContentDescription("History options")).perform(scrollTo(), tap())
         onView(withText("Update health data")).perform(click())
     }
 

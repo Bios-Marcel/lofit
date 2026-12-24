@@ -13,7 +13,6 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -147,7 +146,7 @@ class WorkoutSetScrollTest {
                 before = scroll(view).scrollY
                 assertTrue("Workout must be scrolled", before > 0)
             }
-            finish.perform(click())
+            finish.perform(tap())
             onView(withText("Finish workout?")).check(matches(isDisplayed()))
             cancel()
             finish.perform(waitForStableLayout()).check { view, _ ->
@@ -159,7 +158,7 @@ class WorkoutSetScrollTest {
 
     @Test
     fun finishWorkout_cancelRestoresScroll() {
-        assertFinishCancellationRestoresScroll { onView(withText("Cancel")).perform(click()) }
+        assertFinishCancellationRestoresScroll { onView(withText("Cancel")).perform(tap()) }
     }
 
     @Test
@@ -247,7 +246,7 @@ class WorkoutSetScrollTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position())
             row(11).check(matches(not(isCompletelyDisplayed())))
-            done(10).perform(click())
+            done(10).perform(tap())
             assertNextVisible()
         }
     }
@@ -258,7 +257,7 @@ class WorkoutSetScrollTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position(1f))
             row(11).check(matches(isCompletelyDisplayed()))
-            done(10).perform(click())
+            done(10).perform(tap())
             assertRestTimer(active = true)
             assertNextVisible()
         }
@@ -271,7 +270,7 @@ class WorkoutSetScrollTest {
             row(10).perform(position(2f))
             var before = 0
             row(10).check { view, _ -> before = scroll(view).scrollY }
-            done(10).perform(click())
+            done(10).perform(tap())
             row(10).perform(waitForStableLayout()).check { view, _ ->
                 assertEquals(before, scroll(view).scrollY)
             }
@@ -286,7 +285,7 @@ class WorkoutSetScrollTest {
             row(9).perform(position())
             var before = 0
             row(9).check { view, _ -> before = scroll(view).scrollY }
-            done(9).perform(click())
+            done(9).perform(tap())
             row(9).perform(waitForStableLayout()).check { view, _ ->
                 assertEquals(before, scroll(view).scrollY)
             }
@@ -300,7 +299,7 @@ class WorkoutSetScrollTest {
             row(10).perform(position(0f))
             var before = 0
             row(10).check { view, _ -> before = scroll(view).scrollY }
-            done(10).perform(click())
+            done(10).perform(tap())
             row(10).perform(waitForStableLayout()).check { view, _ ->
                 assertEquals(before, scroll(view).scrollY)
             }
@@ -338,7 +337,7 @@ class WorkoutSetScrollTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position(0f))
-            done(10).perform(click())
+            done(10).perform(tap())
             onView(
                     allOf(
                         withContentDescription("Set 1 row"),
@@ -376,7 +375,7 @@ class WorkoutSetScrollTest {
         seed(timed = true, rest = 60)
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position())
-            onView(withContentDescription("Start set 10 hold")).perform(click())
+            onView(withContentDescription("Start set 10 hold")).perform(tap())
             done(10).perform(waitUntilMatches(isChecked()))
             assertNextVisible()
         }
@@ -388,7 +387,7 @@ class WorkoutSetScrollTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position(0f))
             row(11).check(matches(not(isCompletelyDisplayed())))
-            onView(withContentDescription("Start set 10 hold")).perform(click())
+            onView(withContentDescription("Start set 10 hold")).perform(tap())
             assertAutoStartedSetVisible()
         }
     }
@@ -398,7 +397,7 @@ class WorkoutSetScrollTest {
         seed(timed = true, count = 40, cardio = true)
         ActivityScenario.launch(MainActivity::class.java).use {
             row(10).perform(position(0f))
-            onView(withContentDescription("Start set 10 hold")).perform(click())
+            onView(withContentDescription("Start set 10 hold")).perform(tap())
             row(35).perform(position(0f))
             row(11).check(matches(not(isDisplayed())))
 

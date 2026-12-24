@@ -115,7 +115,7 @@ class ExercisePicturesTest {
     }
 
     private fun searchCustomExercise() {
-        onView(withText("Custom")).perform(scrollTo(), click())
+        onView(withText("Custom")).perform(scrollTo(), tap())
         onView(withHint("Search name or muscle")).perform(scrollTo(), replaceText("My movement"))
     }
 
@@ -180,7 +180,7 @@ class ExercisePicturesTest {
     fun settingsSwitchPicturesAndKeepChoiceAfterRestart() {
         fun checkPicture(gender: BiologicalGender) {
             openTestScreen(R.string.nav_exercises)
-            onView(withText("All")).perform(scrollTo(), click())
+            onView(withText("All")).perform(scrollTo(), tap())
             val examples =
                 ExerciseCatalog.exercises().filter {
                     it.id == catalogId("bench-press") || it.imageName == "exercise_db_001"
@@ -212,12 +212,12 @@ class ExercisePicturesTest {
             .use { scenario ->
                 checkPicture(BiologicalGender.MALE)
                 openTestScreen(R.string.nav_settings)
-                onView(withText("Female")).perform(click())
+                onView(withText("Female")).perform(tap())
                 checkPicture(BiologicalGender.FEMALE)
                 scenario.recreate()
                 checkPicture(BiologicalGender.FEMALE)
                 openTestScreen(R.string.nav_settings)
-                onView(withText("Male")).perform(click())
+                onView(withText("Male")).perform(tap())
                 checkPicture(BiologicalGender.MALE)
             }
     }
@@ -247,7 +247,7 @@ class ExercisePicturesTest {
             scenario.recreate()
             onView(withHint("Exercise name")).check(matches(withText("My movement")))
             onView(withContentDescription("Change picture")).check(matches(isDisplayed()))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data.exercises.single { it.custom }
             val original = saved.imageFile!!
             assertColor(Color.RED, original)
@@ -258,7 +258,7 @@ class ExercisePicturesTest {
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             pick(source(Color.BLUE), "Change picture")
             waitForPicture(scenario)
-            onView(withText("Cancel")).perform(scrollTo(), click())
+            onView(withText("Cancel")).perform(scrollTo(), tap())
             searchCustomExercise()
             assertEquals(
                 original,
@@ -269,7 +269,7 @@ class ExercisePicturesTest {
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             pick(source(Color.GREEN), "Change picture")
             waitForPicture(scenario)
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             val replacement =
                 LofitRepository(context).data.exercises.single { it.custom }.imageFile!!
             assertNotEquals(original, replacement)
@@ -278,10 +278,10 @@ class ExercisePicturesTest {
             searchCustomExercise()
 
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
-            onView(withContentDescription("Remove picture")).perform(scrollTo(), click())
+            onView(withContentDescription("Remove picture")).perform(scrollTo(), tap())
             scenario.recreate()
             onView(withText("Add picture")).check(matches(isDisplayed()))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.exercises.single { it.custom }.imageFile)
             assertFalse(File(context.filesDir, "exercise-pictures/$replacement").exists())
             searchCustomExercise()
@@ -300,7 +300,7 @@ class ExercisePicturesTest {
                 }
             pick(bad)
             waitForPicture(scenario, "Add picture")
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.exercises.single { it.custom }.imageFile)
         }
         assertNull(pictures.thumbnail("missing.webp", 84, 60))

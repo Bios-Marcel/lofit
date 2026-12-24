@@ -125,8 +125,8 @@ class CraneScaleScreensTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openDrawer(scenario)
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
-            onView(allOf(withText(R.string.nav_settings), isClickable())).perform(click())
-            onView(withText("Select scale")).perform(scrollTo(), click())
+            onView(allOf(withText(R.string.nav_settings), isClickable())).perform(tap())
+            onView(withText("Select scale")).perform(scrollTo(), tap())
             onView(withText("Scale model")).check(matches(isDisplayed()))
             val model = onView(isAssignableFrom(Spinner::class.java))
             model.check { view, _ -> assertEquals(1, (view as Spinner).count) }
@@ -151,7 +151,7 @@ class CraneScaleScreensTest {
             scenario.recreate()
             onView(withContentDescription("Live weight graph")).check(matches(isDisplayed()))
             navigate(scenario, R.string.nav_settings)
-            onView(withText("Forget scale")).perform(scrollTo(), click())
+            onView(withText("Forget scale")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.craneScale)
             openDrawer(scenario)
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
@@ -252,7 +252,7 @@ class CraneScaleScreensTest {
             }
             onView(withContentDescription("Scale status"))
                 .check(matches(withText("Bluetooth is off")))
-            onView(withText("Retry")).perform(click())
+            onView(withText("Retry")).perform(tap())
             scenario.onActivity {
                 assertEquals(2, scanner.starts)
                 scanner.reading(selected, 20.0)
@@ -304,7 +304,7 @@ class CraneScaleScreensTest {
 
     private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
         openDrawer(scenario)
-        onView(allOf(withText(label), isClickable())).perform(click())
+        onView(allOf(withText(label), isClickable())).perform(tap())
     }
 
     private fun openDrawer(scenario: ActivityScenario<MainActivity>) {

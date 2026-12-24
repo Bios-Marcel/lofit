@@ -92,7 +92,7 @@ class BackupFlowTest {
                                 .getOrDefault(false)
                         }
                     )
-                onView(withContentDescription("Sound cues")).perform(scrollTo(), click())
+                onView(withContentDescription("Sound cues")).perform(scrollTo(), tap())
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
 
                 assertTrue(

@@ -156,7 +156,7 @@ class SupersetFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             done("Bench press", 1)
-            onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), click())
+            onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), tap())
             onView(isRoot())
                 .perform(
                     waitUntilMatches(

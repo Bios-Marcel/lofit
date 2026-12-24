@@ -96,7 +96,7 @@ class CardioTimerFlowTest {
         )
 
     private fun startRun() {
-        onView(control("Run", "Start set 1 hold")).perform(scrollTo(), click())
+        onView(control("Run", "Start set 1 hold")).perform(scrollTo(), tap())
     }
 
     private fun awaitCycleStarted() {
@@ -114,7 +114,7 @@ class CardioTimerFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             startRun()
             awaitCycleStarted()
-            onView(control("Cycle", "Stop set 1 hold")).perform(scrollTo(), click())
+            onView(control("Cycle", "Stop set 1 hold")).perform(scrollTo(), tap())
             onView(control("Cycle", "Start set 1 hold")).check(matches(isDisplayed()))
             val items = LofitRepository(context).data.activeWorkout!!.exercises
             assertEquals(1, items[0].sets.single().holdSeconds)
@@ -131,7 +131,7 @@ class CardioTimerFlowTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withContentDescription("Workout options")).perform(click())
+            onView(withContentDescription("Workout options")).perform(tap())
             onView(withText("Set duration")).perform(click())
             onView(withHint("Minutes")).perform(replaceText("3"))
             onView(withId(android.R.id.button1)).perform(click())
@@ -158,7 +158,7 @@ class CardioTimerFlowTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withContentDescription("Workout options")).perform(click())
+            onView(withContentDescription("Workout options")).perform(tap())
             onView(withText("Auto-start cardio")).check(matches(isDisplayed()))
             onView(withText("Set duration")).check(doesNotExist())
         }
@@ -168,7 +168,7 @@ class CardioTimerFlowTest {
     fun workoutMenuDisablesAutoStartAndKeepsChoiceAfterRecreation() {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withContentDescription("Workout options")).perform(click())
+            onView(withContentDescription("Workout options")).perform(tap())
             onView(withText("Auto-start cardio")).perform(click())
             assertFalse(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             scenario.recreate()
@@ -184,7 +184,7 @@ class CardioTimerFlowTest {
                     .single()
                     .actualHoldSeconds
             )
-            onView(withContentDescription("Workout options")).perform(scrollTo(), click())
+            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
             onView(withText("Auto-start cardio")).perform(click())
             assertTrue(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             startRun()
@@ -210,7 +210,7 @@ class CardioTimerFlowTest {
             onView(control("Run", "Set 2 Active time")).check(matches(not(isEnabled())))
             onView(control("Cycle", "Start set 1 hold")).check(matches(isEnabled()))
             assertRestTimer(active = false)
-            onView(control("Run", "Stop set 2 hold")).perform(scrollTo(), click())
+            onView(control("Run", "Stop set 2 hold")).perform(scrollTo(), tap())
             onView(control("Run", "Start set 2 hold")).check(matches(isDisplayed()))
         }
     }
@@ -231,7 +231,7 @@ class CardioTimerFlowTest {
                         isDescendantOfA(withContentDescription("Rest timer overlay")),
                     )
                 )
-                .perform(click())
+                .perform(tap())
             awaitCycleStarted()
         }
     }
@@ -241,10 +241,10 @@ class CardioTimerFlowTest {
         seed(firstSeconds = 60)
         ActivityScenario.launch(MainActivity::class.java).use {
             startRun()
-            onView(control("Run", "Stop set 1 hold")).perform(click())
+            onView(control("Run", "Stop set 1 hold")).perform(tap())
             onView(control("Cycle", "Start set 1 hold")).check(matches(isEnabled()))
             startRun()
-            onView(control("Run", "Set 1 done")).perform(click())
+            onView(control("Run", "Set 1 done")).perform(tap())
             onView(control("Cycle", "Start set 1 hold")).perform(scrollTo())
             onView(control("Cycle", "Set 1 Active time"))
                 .check(matches(allOf(isEnabled(), withText("00"))))

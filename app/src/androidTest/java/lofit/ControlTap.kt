@@ -1,65 +1,87 @@
 package lofit
 
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
+import android.view.WindowInsets
+import android.widget.AbsListView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
-import androidx.test.espresso.action.GeneralClickAction
 import androidx.test.espresso.action.GeneralLocation
-import androidx.test.espresso.action.MotionEvents
-import androidx.test.espresso.action.Press
-import androidx.test.espresso.action.Tapper
 import androidx.test.espresso.action.ViewActions.actionWithAssertions
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 
 /**
- * Real tap for controls that handle a single ACTION_UP. Keep Espresso click() for text fields,
- * gestures and popup menu items, which can dispatch after release and switch the focused window.
- * GeneralClickAction still checks visibility, retries injection and waits for the pressed state.
+ * Dispatch at the focused window so Android still hit-tests the coordinates, routes the gesture
+ * through parent views and posts the click. Keep system injection for keyboard, gesture and
+ * cross-window tests.
  */
-internal fun tap(): ViewAction =
-    actionWithAssertions(
-        GeneralClickAction(
-            ControlTap,
-            GeneralLocation.VISIBLE_CENTER,
-            Press.FINGER,
-            InputDevice.SOURCE_UNKNOWN,
-            MotionEvent.BUTTON_PRIMARY,
-        )
-    )
+internal fun tap(): ViewAction = actionWithAssertions(ControlTap)
 
-private object ControlTap : Tapper {
-    override fun toString() = "single control"
+private object ControlTap : ViewAction {
+    override fun getDescription() = "tap control through focused window"
 
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun sendTap(controller: UiController, coordinates: FloatArray, precision: FloatArray) =
-        sendTap(
-            controller,
-            coordinates,
-            precision,
-            InputDevice.SOURCE_UNKNOWN,
-            MotionEvent.BUTTON_PRIMARY,
-        )
+    override fun getConstraints() = isDisplayingAtLeast(90)
 
-    override fun sendTap(
-        controller: UiController,
-        coordinates: FloatArray,
-        precision: FloatArray,
-        inputDevice: Int,
-        buttonState: Int,
-    ): Tapper.Status {
-        val press =
-            MotionEvents.sendDown(controller, coordinates, precision, inputDevice, buttonState)
-        try {
-            if (!MotionEvents.sendUp(controller, press.down)) {
-                MotionEvents.sendCancel(controller, press.down)
-                return Tapper.Status.FAILURE
-            }
-            if (press.longPress) return Tapper.Status.WARNING
-            // Drain the posted click listener in place of Tap.SINGLE's extra 1.5 × tap timeout.
-            controller.loopMainThreadUntilIdle()
-            return Tapper.Status.SUCCESS
-        } finally {
-            press.down.recycle()
+    override fun perform(uiController: UiController, view: View) {
+        val root = view.rootView
+        // A scrolling parent can keep its child pressed after UP. Wait before tapping that
+        // control again, without blocking unrelated actions on the pressed-state animation.
+        awaitCondition(uiController, "focused window and released control") {
+            view.hasWindowFocus() && !root.isLayoutRequested && !view.isPressed
         }
+        check(constraints.matches(view)) { "Control moved out of view" }
+        // The IME is a separate window. Let Android route the tap if it could cover the target.
+        if (root.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true) {
+            click().perform(uiController, view)
+            return
+        }
+        val list =
+            generateSequence(view.parent) { it.parent }
+                .filterIsInstance<AbsListView>()
+                .firstOrNull()
+        val center = GeneralLocation.VISIBLE_CENTER.calculateCoordinates(view)
+        val origin = IntArray(2).also(root::getLocationOnScreen)
+        val downTime = SystemClock.uptimeMillis()
+        fun dispatch(action: Int) {
+            val event =
+                MotionEvent.obtain(
+                    downTime,
+                    SystemClock.uptimeMillis(),
+                    action,
+                    center[0],
+                    center[1],
+                    0,
+                )
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                event.offsetLocation(-origin[0].toFloat(), -origin[1].toFloat())
+                check(root.dispatchTouchEvent(event)) {
+                    "Unhandled ${MotionEvent.actionToString(action)}"
+                }
+            } finally {
+                event.recycle()
+            }
+        }
+        dispatch(MotionEvent.ACTION_DOWN)
+        dispatch(MotionEvent.ACTION_UP)
+        // ListView defers the item callback until its pressed-state reset (including popup
+        // menus). A quiet main queue alone doesn't mean the item was selected.
+        if (list != null) {
+            awaitCondition(uiController, "list item release") {
+                !list.isAttachedToWindow || !list.isPressed
+            }
+        }
+        // Wait for the next frame and drain the posted listener and layout work.
+        var frame = false
+        if (root.isAttachedToWindow) root.postOnAnimation { frame = true }
+        awaitCondition(uiController, "frame after tap or window dismissal") {
+            !root.isAttachedToWindow ||
+                root.windowVisibility != View.VISIBLE ||
+                (frame && !root.isLayoutRequested)
+        }
+        uiController.loopMainThreadUntilIdle()
     }
 }

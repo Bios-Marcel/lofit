@@ -8,7 +8,6 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed
@@ -160,7 +159,7 @@ class CalendarCardioTest {
             checkCalendarIcon("${day.minusDays(1)}, no workout", cardio = false)
             scenario.recreate()
             assertEquals(numberBaseline, checkCalendarIcon(description, cardio = true))
-            onView(withContentDescription(description)).perform(scrollTo(), click())
+            onView(withContentDescription(description)).perform(scrollTo(), tap())
             onView(withText("Cardio session")).check(matches(isDisplayed()))
             pressBack()
             checkCalendarIcon(description, cardio = true)
@@ -192,7 +191,7 @@ class CalendarCardioTest {
                     assertEquals(1, zones.lineCount)
                     assertEquals(3, zones.layout.getLineEnd(0))
                 }
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             onView(withText(startsWith("Morning · "))).check { view, _ ->
                 assertTrue((view as TextView).text.endsWith("♥ 2"))
             }
@@ -215,7 +214,7 @@ class CalendarCardioTest {
             checkCalendarIcon(description, cardio = true)
             listOf("Cardio morning", "Strength afternoon", "Mixed evening", "Cardio night")
                 .forEach { name ->
-                    onView(withContentDescription(description)).perform(scrollTo(), click())
+                    onView(withContentDescription(description)).perform(scrollTo(), tap())
                     onView(withText(startsWith("$name · ")))
                         .check { view, _ ->
                             val label = view as TextView
@@ -227,7 +226,7 @@ class CalendarCardioTest {
                                 label.contentDescription,
                             )
                         }
-                        .perform(click())
+                        .perform(tap())
                     onView(withText(name)).check(matches(isDisplayed()))
                     pressBack()
                 }

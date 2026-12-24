@@ -89,7 +89,7 @@ class HistoryPagingTest {
 
     private fun openHistory() {
         onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-        onView(allOf(withText(R.string.nav_history), isClickable())).perform(click())
+        onView(allOf(withText(R.string.nav_history), isClickable())).perform(tap())
     }
 
     private fun openDrawer() =
@@ -146,30 +146,30 @@ class HistoryPagingTest {
                     IntArray(2).also(view::getLocationOnScreen)[1],
                 )
             }
-            onView(withContentDescription("Older workouts")).perform(click())
+            onView(withContentDescription("Older workouts")).perform(tap())
             checkWorkouts(13 downTo 4)
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))
             onView(withContentDescription("View Paged workout 13")).check(matches(isDisplayed()))
             onView(displayedScrollView()).check { view, _ ->
                 assertEquals(0, (view as ScrollView).scrollY)
             }
-            onView(withContentDescription("Older workouts")).perform(click())
+            onView(withContentDescription("Older workouts")).perform(tap())
             checkWorkouts(3 downTo 1)
             onView(withContentDescription("History page 3 of 3")).check(matches(isDisplayed()))
             onView(withContentDescription("Older workouts")).check(matches(not(isEnabled())))
-            onView(withContentDescription("Newer workouts")).perform(click())
+            onView(withContentDescription("Newer workouts")).perform(tap())
             checkWorkouts(13 downTo 4)
-            onView(withContentDescription("Newer workouts")).perform(click())
+            onView(withContentDescription("Newer workouts")).perform(tap())
             checkWorkouts(23 downTo 14, continuable = 1)
 
-            onView(withContentDescription("Older workouts")).perform(click())
+            onView(withContentDescription("Older workouts")).perform(tap())
             onView(withContentDescription("View Paged workout 8")).perform(scrollTo())
             var scrollY = 0
             onView(displayedScrollView()).check { view, _ ->
                 scrollY = (view as ScrollView).scrollY
             }
             assertTrue(scrollY > 0)
-            onView(withContentDescription("View Paged workout 8")).perform(click())
+            onView(withContentDescription("View Paged workout 8")).perform(tap())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
             pressBack()
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))
@@ -177,18 +177,18 @@ class HistoryPagingTest {
             onView(displayedScrollView()).check { view, _ ->
                 assertEquals(scrollY, (view as ScrollView).scrollY)
             }
-            onView(withContentDescription("View Paged workout 8")).perform(click())
-            onView(withContentDescription("Options for Paged workout 8")).perform(click())
+            onView(withContentDescription("View Paged workout 8")).perform(tap())
+            onView(withContentDescription("Options for Paged workout 8")).perform(tap())
             onView(withText("Edit")).perform(click())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))
             checkWorkouts(13 downTo 4)
             onView(displayedScrollView()).check { view, _ ->
                 assertEquals(scrollY, (view as ScrollView).scrollY)
             }
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(withText(R.string.nav_settings)).perform(click())
+            onView(withText(R.string.nav_settings)).perform(tap())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
             pressBack()
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))

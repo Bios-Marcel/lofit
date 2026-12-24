@@ -146,7 +146,7 @@ class InsightsFlowTest {
             val week = onView(withContentDescription("7 days")).perform(scrollTo())
             var selectorY = 0
             week.check { view, _ -> selectorY = IntArray(2).also(view::getLocationOnScreen)[1] }
-            week.perform(click())
+            week.perform(tap())
             week.check { view, _ ->
                 assertEquals(selectorY, IntArray(2).also(view::getLocationOnScreen)[1])
             }
@@ -170,7 +170,7 @@ class InsightsFlowTest {
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
 
-            onView(withContentDescription("12 weeks")).perform(scrollTo(), click())
+            onView(withContentDescription("12 weeks")).perform(scrollTo(), tap())
             assertEquals(populatedHeights, cardHeights())
             checkTraining("3", "2")
             onView(withContentDescription("Chest, 67% of credited sets"))
@@ -196,7 +196,7 @@ class InsightsFlowTest {
     @Test
     fun customDatesApplyToEveryCardAndSurviveRecreationAndPresetSwitches() {
         fun pick(label: String, daysAgo: Long) {
-            onView(withContentDescription(label)).perform(scrollTo(), click())
+            onView(withContentDescription(label)).perform(scrollTo(), tap())
             selectDate(today.minusDays(daysAgo))
         }
         fun select(label: String) = onView(withContentDescription(label)).perform(scrollTo(), tap())
@@ -225,7 +225,7 @@ class InsightsFlowTest {
             select("Custom")
             checkTraining("2", "1")
             select("End date")
-            onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
+            onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(tap())
             onView(withText("1 of 2 days")).perform(scrollTo()).check(matches(isDisplayed()))
 
             // Moving the end before the start makes both endpoints the chosen day.

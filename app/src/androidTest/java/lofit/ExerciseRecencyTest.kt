@@ -199,8 +199,8 @@ class ExerciseRecencyTest {
     fun pickerHeaderAndAddSelectedStayVisibleWhileScrollingAndTyping() {
         seedHistory(workout = true)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withText("Add exercise")).perform(scrollTo(), click())
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             fun buttonTop(): Int {
                 var top = 0
                 onView(withContentDescription("Add selected exercises"))

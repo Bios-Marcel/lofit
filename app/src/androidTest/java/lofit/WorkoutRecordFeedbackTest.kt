@@ -87,7 +87,7 @@ class WorkoutRecordFeedbackTest {
             assertTotals("0/2 sets · 0 kg volume · 0 records")
             onView(withId(popupTextId)).check(doesNotExist())
             val completedAt = SystemClock.uptimeMillis()
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId))
                 .perform(waitUntilMatches(isDisplayed()))
@@ -102,21 +102,21 @@ class WorkoutRecordFeedbackTest {
                 "Record popup stays for six seconds",
                 SystemClock.uptimeMillis() - completedAt >= 6_000,
             )
-            onView(withContentDescription("Set 2 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 2 done")).perform(scrollTo(), tap())
             assertTotals("2/2 sets · 1120 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
             scenario.recreate()
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
-            onView(withContentDescription("Set 2 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 2 done")).perform(scrollTo(), tap())
             assertTotals("0/2 sets · 0 kg volume · 0 records")
-            onView(withContentDescription("Set 2 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 2 done")).perform(scrollTo(), tap())
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
-            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
             onView(withText("Remove exercise")).perform(click())
             assertTotals("0/0 sets · 0 kg volume · 0 records")
         }
@@ -125,9 +125,9 @@ class WorkoutRecordFeedbackTest {
     @Test
     fun editedCompletedSet_announcesBothWeightAndVolumeRecords() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             onView(withContentDescription("Dismiss record popup"))
-                .perform(waitUntilMatches(isDisplayed()), click())
+                .perform(waitUntilMatches(isDisplayed()), tap())
             awaitPopupGone()
             onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("90"))
             assertTotals("1/2 sets · 720 kg volume · 2 records")
@@ -136,7 +136,7 @@ class WorkoutRecordFeedbackTest {
                 .check(matches(withText("Bench press\n90 kg weight\n720 kg set volume")))
             onView(withContentDescription("Dismiss record popup"))
                 .check(matches(isDisplayed()))
-                .perform(click())
+                .perform(tap())
             awaitPopupGone()
             onView(withContentDescription("Workout totals")).perform(scrollTo()).check { view, error
                 ->
@@ -161,12 +161,12 @@ class WorkoutRecordFeedbackTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             onView(withId(popupTextId))
                 .perform(waitUntilMatches(isDisplayed()))
                 .check(matches(withText("Bench press\n560 kg set volume")))
             assertFalse("Muted record popup must stay silent", audioManager.isMusicActive)
-            onView(withContentDescription("Dismiss record popup")).perform(click())
+            onView(withContentDescription("Dismiss record popup")).perform(tap())
             awaitPopupGone()
             assertTotals("1/2 sets · 560 kg volume · 1 record")
         }
@@ -179,7 +179,7 @@ class WorkoutRecordFeedbackTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
             assertFalse("Disabled celebrations remain silent", audioManager.isMusicActive)

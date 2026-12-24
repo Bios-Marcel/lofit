@@ -587,7 +587,7 @@ class LiveWorkoutMeasurementFlowTest {
             onView(withContentDescription("Set 1 done"))
                 .check(matches(not(isChecked())))
                 .check(matches(isEnabled()))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             assertRestTimer(active = true)
             val logged =
@@ -600,7 +600,7 @@ class LiveWorkoutMeasurementFlowTest {
                 .check(matches(withText("08")))
             onView(withContentDescription("Set 1 done"))
                 .check(matches(isChecked()))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertTrue(
                 LofitRepository(context).data.activeWorkout!!.exercises.single().sets.isEmpty()
             )
@@ -627,7 +627,7 @@ class LiveWorkoutMeasurementFlowTest {
             scenario.onActivity { scanner.reading(selected, 20.0) }
             onView(withContentDescription("Set 1 Active time")).check(matches(not(isEnabled())))
             onView(withContentDescription("Set 2 Active time")).check(matches(isEnabled()))
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 Active time")).check(matches(isEnabled()))
             val first =
                 LofitRepository(context).data.activeWorkout!!.exercises.single().sets.single()
@@ -701,8 +701,8 @@ class LiveWorkoutMeasurementFlowTest {
             assertFalse(scanner.running)
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             onView(withContentDescription("Set 1 weight")).check(matches(isEnabled()))
-            onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), click())
-            onView(withContentDescription("Stop set 1 hold")).perform(click())
+            onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), tap())
+            onView(withContentDescription("Stop set 1 hold")).perform(tap())
             scenario.recreate()
             onView(withContentDescription("Start set 1 hold")).check(matches(isDisplayed()))
         }

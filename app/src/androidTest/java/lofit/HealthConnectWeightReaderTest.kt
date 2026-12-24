@@ -17,7 +17,6 @@ import android.view.ViewGroup
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -98,7 +97,7 @@ class HealthConnectWeightReaderTest {
             assertNull(read(limitedReader, now.minus(Duration.ofDays(31)).toEpochMilli()))
             assertEquals(80.0, read(limitedReader, now.toEpochMilli())!!, 0.0)
 
-            onView(withText(R.string.start_workout)).perform(click())
+            onView(withText(R.string.start_workout)).perform(tap())
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (
                 LofitRepository(context).data.activeWorkout?.bodyWeightKg == null &&
@@ -111,12 +110,12 @@ class HealthConnectWeightReaderTest {
 
             openScreen(activity, R.string.nav_settings)
             onView(withContentDescription("Android health integration"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
             openScreen(activity, R.string.nav_workout)
-            onView(withContentDescription("Open active workout")).perform(click())
-            onView(withText("Discard workout")).perform(scrollTo(), click())
-            onView(withText(R.string.start_workout)).perform(click())
+            onView(withContentDescription("Open active workout")).perform(tap())
+            onView(withText("Discard workout")).perform(scrollTo(), tap())
+            onView(withText(R.string.start_workout)).perform(tap())
             // Real weight data and OS permission remain available while app consent is off.
             assertEquals(80.0, read(reader, System.currentTimeMillis())!!, 0.0)
             instrumentation.waitForIdleSync()
@@ -124,7 +123,7 @@ class HealthConnectWeightReaderTest {
 
             openScreen(activity, R.string.nav_settings)
             onView(withContentDescription("Android health integration"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             val enabledDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (
                 LofitRepository(context).data.activeWorkout?.bodyWeightKg == null &&
@@ -156,7 +155,7 @@ class HealthConnectWeightReaderTest {
             (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as DrawerLayout)
                 .openDrawer(GravityCompat.START, false)
         }
-        onView(withText(label)).perform(click())
+        onView(withText(label)).perform(tap())
     }
 
     private fun read(reader: HealthConnectWeightReader, time: Long): Double? {
