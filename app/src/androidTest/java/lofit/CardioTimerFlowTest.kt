@@ -132,7 +132,7 @@ class CardioTimerFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Set duration")).perform(click())
+            onView(withText("Set duration")).perform(tapAndAwaitDismissal())
             onView(withHint("Minutes")).perform(replaceText("3"))
             onView(withId(android.R.id.button1)).perform(click())
             scenario.recreate()
@@ -169,7 +169,7 @@ class CardioTimerFlowTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             assertFalse(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             scenario.recreate()
             startRun()
@@ -185,7 +185,7 @@ class CardioTimerFlowTest {
                     .actualHoldSeconds
             )
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             assertTrue(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             startRun()
             awaitCycleStarted()

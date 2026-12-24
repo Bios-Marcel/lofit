@@ -16,7 +16,6 @@ import android.health.connect.datatypes.units.Mass
 import android.os.OutcomeReceiver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -157,7 +156,7 @@ class HealthConnectHeartRateReaderTest {
             ) {
                 openTestScreen(R.string.nav_history)
                 onView(withContentDescription("Options for Intervals")).perform(scrollTo(), tap())
-                onView(withText("Heart rate data")).perform(click())
+                onView(withText("Heart rate data")).perform(tapAndAwaitDismissal())
                 val first = "${times.format(start)} · 130 bpm · Zone 2"
                 val second = "${times.format(start.plusSeconds(120))} · 170 bpm · Zone 4"
                 onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText(first))))
@@ -490,7 +489,7 @@ class HealthConnectHeartRateReaderTest {
     private fun updateHistoryHealthData() {
         onView(withText("Update health data")).check(doesNotExist())
         onView(withContentDescription("History options")).perform(scrollTo(), tap())
-        onView(withText("Update health data")).perform(click())
+        onView(withText("Update health data")).perform(tapAndAwaitDismissal())
     }
 
     private fun awaitRequestFinished() {

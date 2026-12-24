@@ -20,6 +20,21 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
  */
 internal fun tap(): ViewAction = actionWithAssertions(ControlTap)
 
+/** Wait for the original window to detach even if the click opens another one. */
+internal fun tapAndAwaitDismissal(): ViewAction =
+    actionWithAssertions(
+        object : ViewAction by ControlTap {
+            override fun getDescription() = "tap and wait for window dismissal"
+
+            override fun perform(uiController: UiController, view: View) {
+                val window = view.rootView
+                ControlTap.perform(uiController, view)
+                awaitCondition(uiController, "window dismissal") { !window.isAttachedToWindow }
+                uiController.loopMainThreadUntilIdle()
+            }
+        }
+    )
+
 private object ControlTap : ViewAction {
     override fun getDescription() = "tap control through focused window"
 

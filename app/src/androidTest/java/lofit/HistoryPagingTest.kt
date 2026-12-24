@@ -11,7 +11,6 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -179,7 +178,7 @@ class HistoryPagingTest {
             }
             onView(withContentDescription("View Paged workout 8")).perform(tap())
             onView(withContentDescription("Options for Paged workout 8")).perform(tap())
-            onView(withText("Edit")).perform(click())
+            onView(withText("Edit")).perform(tapAndAwaitDismissal())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
             onView(withText("Save changes")).perform(scrollTo(), tap())
             onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))

@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -117,7 +116,7 @@ class WorkoutRecordFeedbackTest {
             assertTotals("1/2 sets · 560 kg volume · 1 record")
             onView(withId(popupTextId)).check(doesNotExist())
             onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
-            onView(withText("Remove exercise")).perform(click())
+            onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
             assertTotals("0/0 sets · 0 kg volume · 0 records")
         }
     }

@@ -78,7 +78,7 @@ class ExerciseEditingFlowTest {
 
     private fun chooseAction(exercise: String, action: String) {
         openOptionsForSetup(exercise)
-        onView(withText(action)).perform(click())
+        onView(withText(action)).perform(tapAndAwaitDismissal())
     }
 
     private fun search(query: String) {

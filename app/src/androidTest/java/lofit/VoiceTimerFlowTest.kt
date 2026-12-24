@@ -10,7 +10,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -203,7 +202,7 @@ class VoiceTimerFlowTest {
             assertFalse(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
             assertFalse(microphoneRunning())
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             ready()
             scenario.recreate()
             ready()
@@ -241,7 +240,7 @@ class VoiceTimerFlowTest {
                 service = WorkoutVoiceService.current!!
             }
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             awaitMicrophone(false)
             assertFalse(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
             scenario.onActivity {
@@ -260,11 +259,11 @@ class VoiceTimerFlowTest {
             onView(withContentDescription("Stop set 1 hold")).perform(tap())
 
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             ready()
             assertTrue(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             awaitMicrophone(false)
             scenario.recreate()
             onView(withContentDescription("Start set 1 hold"))
@@ -301,7 +300,7 @@ class VoiceTimerFlowTest {
             assertFalse(next.voiceCommandsEnabled)
             assertFalse(microphoneRunning())
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             ready()
         }
     }
@@ -336,7 +335,7 @@ class VoiceTimerFlowTest {
             navigate(context.getString(R.string.nav_workout))
             ready()
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            onView(withText("Voice commands")).perform(click())
+            onView(withText("Voice commands")).perform(tapAndAwaitDismissal())
             awaitMicrophone(false)
             assertFalse(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
         }
@@ -543,7 +542,7 @@ class VoiceTimerFlowTest {
                 it.onTimerVoiceCommand(item.plannedSets[0].id)
             }
             onView(withContentDescription("Options for Voice Scale")).perform(scrollTo(), tap())
-            onView(withText("Use crane scale")).perform(click())
+            onView(withText("Use crane scale")).perform(tapAndAwaitDismissal())
             ready()
             scenario.onActivity { it.onTimerVoiceCommand(item.plannedSets[0].id) }
             onView(withContentDescription("Stop set 1 hold")).check(matches(isDisplayed()))

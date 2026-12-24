@@ -124,7 +124,7 @@ class RoutineWorkoutFlowTest {
 
     private fun setExerciseTag(name: String, current: String, next: String) {
         openOptionsForSetup(name)
-        onView(withText("Set tag")).perform(click())
+        onView(withText("Set tag")).perform(tapAndAwaitDismissal())
         onView(withHint("Tag"))
             .inRoot(isDialog())
             .check(matches(withText(current)))
@@ -181,7 +181,7 @@ class RoutineWorkoutFlowTest {
 
     private fun openProgression() {
         openOptionsForSetup("Bench press")
-        onView(withText("Progression")).perform(click())
+        onView(withText("Progression")).perform(tapAndAwaitDismissal())
     }
 
     @Test
@@ -399,7 +399,7 @@ class RoutineWorkoutFlowTest {
                 editRoutineName("My draft")
                 onView(withContentDescription("Routine options")).perform(tap())
                 onView(withText("Share via Bluetooth")).check(doesNotExist())
-                onView(withText("Share .routine file")).perform(click())
+                onView(withText("Share .routine file")).perform(tapAndAwaitDismissal())
                 assertEquals(1, monitor.hits)
                 checkRoutineName("My draft")
                 val data = LofitRepository(context).data
@@ -416,20 +416,20 @@ class RoutineWorkoutFlowTest {
         launch().use { scenario ->
             editRoutine()
             onView(withContentDescription("Routine options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             onView(withText("Save routine")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.routines.single().autoStartCardio)
             scenario.recreate()
             editRoutine()
             onView(withContentDescription("Routine options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             onView(withText("Cancel")).perform(scrollTo(), tap())
             onView(withText("Discard changes")).inRoot(isDialog()).perform(tap())
             assertFalse(LofitRepository(context).data.routines.single().autoStartCardio)
             onView(withText("Start")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.activeWorkout!!.autoStartCardio)
             onView(withContentDescription("Workout options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             val loaded = LofitRepository(context).data
             assertTrue(loaded.activeWorkout!!.autoStartCardio)
             assertFalse(loaded.routines.single().autoStartCardio)
@@ -446,7 +446,7 @@ class RoutineWorkoutFlowTest {
             editRoutineName("Cardio plan", expectedName = "")
             checkRoutineName("Cardio plan")
             onView(withContentDescription("Routine options")).perform(tap())
-            onView(withText("Auto-start cardio")).perform(click())
+            onView(withText("Auto-start cardio")).perform(tapAndAwaitDismissal())
             onView(withText("Save routine")).perform(scrollTo(), tap())
             onView(withText("All")).check(matches(isChecked()))
             onView(withText("Cardio plan")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -560,7 +560,7 @@ class RoutineWorkoutFlowTest {
             onView(allOf(withContentDescription("Set 1 side: Right"), inCard("Single leg")))
                 .check(matches(withText("R")))
             openOptionsForSetup("Single leg")
-            onView(withText("Pause every second set")).perform(click())
+            onView(withText("Pause every second set")).perform(tapAndAwaitDismissal())
             onView(withText("Save routine")).perform(scrollTo(), tap())
             assertTrue(
                 LofitRepository(context).data.routines.single().exercises.last().pauseEverySecondSet
@@ -633,7 +633,7 @@ class RoutineWorkoutFlowTest {
             onView(withContentDescription("Set 1 weight")).check(matches(withText("60")))
 
             openOptionsForSetup("Bench press")
-            onView(withText("Remove exercise")).perform(click())
+            onView(withText("Remove exercise")).perform(tapAndAwaitDismissal())
             onView(withText("Cancel")).perform(scrollTo(), tap())
             onView(withText("Discard changes?")).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withText("Discard changes")).inRoot(isDialog()).perform(tap())

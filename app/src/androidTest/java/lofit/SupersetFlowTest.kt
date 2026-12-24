@@ -64,7 +64,7 @@ class SupersetFlowTest {
 
     private fun openPicker() {
         openOptionsForSetup("Bench press")
-        onView(withText("Superset with…")).perform(click())
+        onView(withText("Superset with…")).perform(tapAndAwaitDismissal())
     }
 
     private fun create() {
@@ -132,9 +132,9 @@ class SupersetFlowTest {
             onView(withContentDescription("Round 1")).perform(scrollTo(), tap())
             onView(withContentDescription("Bench press set 1 done")).check(matches(isChecked()))
             onView(withContentDescription("Superset options")).perform(scrollTo(), tap())
-            onView(withText("Swap order")).perform(click())
+            onView(withText("Swap order")).perform(tapAndAwaitDismissal())
             onView(withContentDescription("Superset options")).perform(scrollTo(), tap())
-            onView(withText("Unlink exercises")).perform(click())
+            onView(withText("Unlink exercises")).perform(tapAndAwaitDismissal())
             val items = LofitRepository(context).data.activeWorkout!!.exercises
             assertEquals(catalogId("pull-up"), items.first().exerciseId)
             assertTrue(items.all { it.superset == null && it.plannedSets.size == 4 })
