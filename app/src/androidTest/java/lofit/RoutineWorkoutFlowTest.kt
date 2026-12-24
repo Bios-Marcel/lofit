@@ -277,8 +277,7 @@ class RoutineWorkoutFlowTest {
             onView(withText("Strength")).check(doesNotExist())
             onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
             estimate.perform(scrollTo()).check(matches(isDisplayed()))
-            pressBack()
-            onView(withText(R.string.home_show_routines)).check(matches(isDisplayed()))
+            pressBackTo(withText(R.string.home_show_routines))
         }
     }
 
@@ -335,7 +334,7 @@ class RoutineWorkoutFlowTest {
             edit.perform(tap())
             checkRoutineName("Routine 10")
 
-            pressBack()
+            pressBackTo(allOf(withText("Edit"), inCard("Routine 10")))
 
             assertEquals(scrollY, routinesScrollY())
             onView(withText("All")).check(matches(isChecked()))
@@ -360,7 +359,7 @@ class RoutineWorkoutFlowTest {
             onView(withText("Add Exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
 
-            pressBack()
+            pressBackTo(allOf(withText("Edit"), inCard("Routine 10")))
 
             search.check(matches(withText("Routine")))
             assertEquals(scrollY, routinesScrollY())

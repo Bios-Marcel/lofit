@@ -296,7 +296,7 @@ class ExerciseRecencyTest {
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
-            pressBack()
+            pressBackTo(withText("Add exercise"))
             assertTrue(LofitRepository(context).data.activeWorkout!!.exercises.isEmpty())
             assertTrue(LofitRepository(context).data.exerciseLastSelectedAt.isEmpty())
 

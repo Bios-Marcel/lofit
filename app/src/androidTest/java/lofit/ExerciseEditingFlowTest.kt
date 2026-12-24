@@ -7,7 +7,6 @@ import android.widget.Button
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -197,12 +196,12 @@ class ExerciseEditingFlowTest {
                     }
             assertTrue(positions.zipWithNext().all { (first, second) -> first < second })
             assertEquals(before, active())
-            pressBack()
+            dismissMenuWithBack()
             chooseAction("Bench press", "Replace exercise")
             onView(withText("Replace Bench press")).check(matches(isDisplayed()))
             onView(withContentDescription("Add selected exercises")).check(doesNotExist())
             onView(withContentDescription("Select Dumbbell Bicep Curl")).check(doesNotExist())
-            pressBack()
+            pressBackTo(withContentDescription("Options for Bench press"))
             assertEquals(before, active())
             chooseAction("Bench press", "Remove exercise")
             assertEquals(listOf(catalogId("plank")), active().exercises.map { it.exerciseId })

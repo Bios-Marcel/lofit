@@ -15,6 +15,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.platform.app.InstrumentationRegistry
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.not
 
 internal fun openInsights() = openTestScreen(R.string.nav_insights)
 
@@ -47,6 +48,16 @@ internal fun pressBackTo(destination: Matcher<View>) {
     InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
     onView(isRoot()).perform(waitUntilMatches(hasDescendant(allOf(destination, isDisplayed()))))
     onView(destination).check(matches(isDisplayed()))
+}
+
+internal fun dismissMenuWithBack() {
+    onView(isRoot())
+        .inRoot(isPlatformPopup())
+        .perform(waitUntil("menu focus before Back") { it.hasWindowFocus() })
+    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    onView(isRoot())
+        .inRoot(not(isPlatformPopup()))
+        .perform(waitUntil("window focus after menu dismissal") { it.hasWindowFocus() })
 }
 
 internal fun onMenuItem(label: String) = onView(withText(label)).inRoot(isPlatformPopup())

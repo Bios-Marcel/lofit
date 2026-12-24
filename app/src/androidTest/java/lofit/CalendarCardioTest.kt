@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -161,7 +160,7 @@ class CalendarCardioTest {
             assertEquals(numberBaseline, checkCalendarIcon(description, cardio = true))
             onView(withContentDescription(description)).perform(scrollTo(), tap())
             onView(withText("Cardio session")).check(matches(isDisplayed()))
-            pressBack()
+            pressBackTo(withContentDescription("Workout calendar"))
             checkCalendarIcon(description, cardio = true)
         }
     }
@@ -229,7 +228,7 @@ class CalendarCardioTest {
                         }
                         .perform(tapAndAwaitDismissal())
                     onView(withText(name)).check(matches(isDisplayed()))
-                    pressBack()
+                    pressBackTo(withContentDescription("Workout calendar"))
                 }
         }
     }
