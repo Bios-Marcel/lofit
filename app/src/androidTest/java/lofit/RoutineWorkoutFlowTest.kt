@@ -190,7 +190,7 @@ class RoutineWorkoutFlowTest {
             data.progression = ProgressionSettings(enabled = true)
             save()
         }
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             val reps = onView(withContentDescription("Set 1 Repetitions"))
             reps.perform(scrollTo(), replaceText("15"))
@@ -228,7 +228,7 @@ class RoutineWorkoutFlowTest {
             data.history.single().intervals[0] = WorkoutInterval(end - 60_000, end)
             saveWorkoutChange()
         }
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             editRoutine()
             openProgression()
             onView(withText("Routine")).inRoot(isDialog()).check(matches(isChecked()))
@@ -271,7 +271,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun homeShortcutOpensRoutineCardsWithEstimates() {
-        launch().use {
+        launch().useMainActivity {
             val duration = context.getString(R.string.estimated_workout_time, "0:30")
             val estimate = onView(allOf(withText(duration), inCard("Strength")))
             onView(withText("Strength")).check(doesNotExist())
@@ -288,7 +288,7 @@ class RoutineWorkoutFlowTest {
             data.routines.add(Routine(name = "Upper Body Strength"))
             save()
         }
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_routines)
             val search = onView(withHint("Search routines"))
             val strength = onView(withText("Strength"))
@@ -325,7 +325,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun routineEditorBackRestoresListScroll() {
         seedScrollableRoutines()
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_routines)
             onView(withText("All")).perform(scrollTo(), tap())
             val edit = onView(allOf(withText("Edit"), inCard("Routine 10")))
@@ -346,7 +346,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun routineEditorBackAfterPickerRestoresFilteredListScroll() {
         seedScrollableRoutines()
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_routines)
             val search = onView(withHint("Search routines"))
             search.perform(replaceText("Routine"))
@@ -370,7 +370,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun routinePencilKeepsLastNonblankNameUntilSave() {
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             checkRoutineName("Strength")
             editRoutineName("  Leg day  ")
@@ -394,7 +394,7 @@ class RoutineWorkoutFlowTest {
                 true,
             )
         try {
-            launch().use {
+            launch().useMainActivity {
                 editRoutine()
                 editRoutineName("My draft")
                 onView(withContentDescription("Routine options")).perform(tap())
@@ -413,7 +413,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun routineAutoStartMenuSavesAndWorkoutsInheritAnIndependentSetting() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             editRoutine()
             onView(withContentDescription("Routine options")).perform(tap())
             selectMenuItem("Auto-start cardio")
@@ -439,7 +439,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun newRoutineHasAutoStartMenuAndSavesChoice() {
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_routines)
             onView(withText("Create routine")).perform(scrollTo(), tap())
             checkRoutineName("New routine")
@@ -467,7 +467,7 @@ class RoutineWorkoutFlowTest {
         val leftWeight = "10${separator}25"
         val rightWeight = "15${separator}125"
         val editedWeight = "12${separator}375"
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             onView(withContentDescription("Set 1 weight")).check(matches(withText(leftWeight)))
             onView(withContentDescription("Set 2 weight")).check(matches(withText(rightWeight)))
@@ -504,7 +504,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun workoutAddSetCopiesLeftAndRightHoldGoalsAndPersists() {
         preparePairedRoutine(ExerciseType.TIMED)
-        launchRoutineWorkout().use { scenario ->
+        launchRoutineWorkout().useMainActivity { scenario ->
             onView(withText("Add set")).perform(scrollTo(), tap())
             onView(withText("Add set")).check(matches(isCompletelyDisplayed()))
             scenario.recreate()
@@ -552,7 +552,7 @@ class RoutineWorkoutFlowTest {
                 )
             save()
         }
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             onView(allOf(withContentDescription("Set 1 side: Left"), inCard("Single leg")))
                 .check(matches(withText("L")))
@@ -595,7 +595,7 @@ class RoutineWorkoutFlowTest {
             save()
         }
         val original = LofitRepository(context).data.routines.single()
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             onView(withText("Cancel")).perform(scrollTo(), tap())
             onView(withText("Create routine")).check(matches(isDisplayed()))
@@ -615,7 +615,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun cancelChangedOrEmptiedRoutineKeepsSavedRoutine() {
         val original = LofitRepository(context).data.routines.single()
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("85"))
             onView(withText("Cancel")).perform(scrollTo(), tap())
@@ -660,7 +660,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun addingExerciseToWorkoutClosesSearchKeyboard() {
         seedWorkout()
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), systemTap())
             onView(withHint("Search name or muscle"))
                 .perform(systemTap(), replaceText("Bench press"))
@@ -676,7 +676,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun addingExerciseToRoutineClosesSearchKeyboard() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_routines)
             onView(withText("Create routine")).perform(systemTap())
             onView(withText("Add Exercise")).perform(scrollTo(), systemTap())
@@ -694,7 +694,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun routinePickerReturnsAtBottomOnFirstDrawForAddAndBack() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_routines)
             onView(withText("Create routine")).perform(systemTap())
             onView(withText("Add Exercise")).perform(scrollTo(), systemTap())
@@ -743,7 +743,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun emptyWorkoutReusesLoggedSetsWithoutRestOverride() {
         seedWorkout()
-        launch().use {
+        launch().useMainActivity {
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
@@ -773,7 +773,7 @@ class RoutineWorkoutFlowTest {
                 )
             save()
         }
-        launch().use {
+        launch().useMainActivity {
             editRoutine()
             val goal = onView(allOf(withContentDescription("Set 1 Hold duration"), inCard("Plank")))
             val note = onView(withContentDescription("Plank note"))
@@ -816,7 +816,7 @@ class RoutineWorkoutFlowTest {
             saveHistory()
             save()
         }
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
@@ -849,7 +849,7 @@ class RoutineWorkoutFlowTest {
             }
             saveHistory()
         }
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_history)
             onView(withContentDescription("Edit Previous")).perform(scrollTo(), tap())
             setExerciseTag("Bench press", "Paused", " ")
@@ -943,7 +943,7 @@ class RoutineWorkoutFlowTest {
             saveHistory()
             save() // Exercise source preference must survive storage, not rely on object identity.
         }
-        launch().use {
+        launch().useMainActivity {
             onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("120")))
@@ -970,7 +970,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun unchangedRoutineDoesNotAskToUpdateJustBecauseHistoryPrefilledWeights() {
-        launch().use {
+        launch().useMainActivity {
             onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("80")))
@@ -1006,7 +1006,7 @@ class RoutineWorkoutFlowTest {
     // Keep one end-to-end edit. The other cases exercise the choices in the finish dialog.
     @Test
     fun finishCanUpdateSetsAndIncludeAddedExercises() {
-        launchRoutineWorkout().use { scenario ->
+        launchRoutineWorkout().useMainActivity { scenario ->
             onView(withContentDescription("Set 1 weight")).perform(replaceText("85"))
             onView(withText("Add set")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 done")).perform(tap())
@@ -1036,7 +1036,7 @@ class RoutineWorkoutFlowTest {
             data.activeWorkout = workout
             save()
         }
-        launch().use { it.finishChangedWorkout(includeUpdates, includeAdded = false) }
+        launch().useMainActivity { it.finishChangedWorkout(includeUpdates, includeAdded = false) }
     }
 
     private fun ActivityScenario<MainActivity>.finishChangedWorkout(
@@ -1080,7 +1080,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun changedRoutineWithNoDoneSetsCannotFinish() {
-        launchRoutineWorkout().use {
+        launchRoutineWorkout().useMainActivity {
             onView(withText("Add set")).perform(scrollTo(), tap())
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(not(isEnabled())))
             val data = LofitRepository(context).data
@@ -1092,7 +1092,7 @@ class RoutineWorkoutFlowTest {
 
     @Test
     fun cancelThenDiscardNeverUpdatesSource() {
-        launchRoutineWorkout().use {
+        launchRoutineWorkout().useMainActivity {
             onView(withContentDescription("Set 1 weight")).perform(replaceText("85"))
             onView(withContentDescription("Set 1 done")).perform(tap())
             onView(withText("Finish workout")).perform(scrollTo(), tap())

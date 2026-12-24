@@ -1270,8 +1270,7 @@ class WorkoutFlowTest {
     @Test
     fun home_discardsEmptyWorkoutWithoutConfirmation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
-            scenario ->
+        withMainActivity(Intent(context, MainActivity::class.java)) { scenario ->
             onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             val workoutId = LofitRepository(context).data.activeWorkout!!.id
             onView(withText("Add exercise")).perform(scrollTo(), tap())
@@ -2272,8 +2271,7 @@ class WorkoutFlowTest {
                     ),
             )
         )
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
-            scenario ->
+        withMainActivity(Intent(context, MainActivity::class.java)) { scenario ->
             onView(withContentDescription("Workout totals")).check(matches(isDisplayed()))
             assertWorkoutTotals("0/2 sets · 0 kg volume")
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(not(isEnabled())))
@@ -2305,7 +2303,7 @@ class WorkoutFlowTest {
             WorkoutExercise(exerciseId = catalogId("plank")),
         )
         val workoutId = LofitRepository(context).data.activeWorkout!!.id
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+        withMainActivity(Intent(context, MainActivity::class.java)) {
             fun openDiscardDialog() {
                 onView(withText("Discard workout"))
                     .inRoot(not(isDialog()))
@@ -2339,7 +2337,7 @@ class WorkoutFlowTest {
     @Test
     fun cancelRoutine_multipleExercisesUsesModalAndKeepsDraftOnCancel() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+        withMainActivity(Intent(context, MainActivity::class.java)) {
             openTestScreen(R.string.nav_routines)
             onView(withText("Create routine")).perform(tap())
             editRoutineName("Strength")
@@ -2373,7 +2371,7 @@ class WorkoutFlowTest {
     @Test
     fun cancelRoutine_zeroOrOneExerciseNeedsNoConfirmation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+        withMainActivity(Intent(context, MainActivity::class.java)) {
             openTestScreen(R.string.nav_routines)
             repeat(2) { exerciseCount ->
                 onView(withText("Create routine")).perform(tap())
@@ -2456,8 +2454,7 @@ class WorkoutFlowTest {
                 sets = mutableListOf(completed),
             )
         )
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
-            scenario ->
+        withMainActivity(Intent(context, MainActivity::class.java)) { scenario ->
             onView(withContentDescription("Set 2 weight")).perform(replaceText("22.5"))
             onView(withContentDescription("Set 2 Repetitions")).perform(replaceText("9"))
             var belowRow: View? = null
@@ -2508,8 +2505,7 @@ class WorkoutFlowTest {
             )
             save()
         }
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
-            scenario ->
+        withMainActivity(Intent(context, MainActivity::class.java)) { scenario ->
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(setupButtonClick)
             onView(withContentDescription("Set 1 row")).perform(swipeLeft())
@@ -2570,7 +2566,7 @@ class WorkoutFlowTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+        withMainActivity(Intent(context, MainActivity::class.java)) {
             openTestScreen(R.string.nav_history)
             onView(withContentDescription("Edit Past holds")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 row")).perform(scrollTo(), swipeLeft())
@@ -2796,8 +2792,7 @@ class WorkoutFlowTest {
                 WorkoutSession(name = "Tall cards", exercises = mutableListOf(bench, plank))
             save()
         }
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
-            scenario ->
+        withMainActivity(Intent(context, MainActivity::class.java)) { scenario ->
             onView(withContentDescription("Reorder Bench press"))
                 .perform(scrollTo(), dragExercise(1))
             var saved = LofitRepository(context).data.activeWorkout!!
@@ -3288,7 +3283,7 @@ class WorkoutFlowTest {
         val intent =
             Intent(instrumentation.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        withMainActivity(intent) { scenario ->
             onView(withContentDescription("Set 1 weight")).check(matches(isDisplayed()))
             onView(withContentDescription("Set 1 side: Both")).check(matches(withText("B")))
             onView(withText("Goal")).check(matches(isDisplayed()))
@@ -3470,7 +3465,7 @@ class WorkoutFlowTest {
         repository.save()
         val intent =
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        withMainActivity(intent) { scenario ->
             onView(withText("Side")).check(doesNotExist())
             onView(withText("Set")).check(matches(isDisplayed()))
             lateinit var setButton: MaterialButton

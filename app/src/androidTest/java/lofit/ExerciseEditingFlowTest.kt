@@ -86,7 +86,7 @@ class ExerciseEditingFlowTest {
 
     @Test
     fun cardioDraftSurvivesRecreationAndOnlySavesOnConfirmation() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_exercises)
             onView(withText("Create custom exercise")).perform(scrollTo(), tap())
             onView(withHint("Exercise name")).perform(replaceText("Cardio movement"))
@@ -145,7 +145,7 @@ class ExerciseEditingFlowTest {
 
     @Test
     fun switchingDrawerScreensClosesKeyboard() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
                 onView(withHint("Search name or muscle")).perform(systemTap(), replaceText("bench"))
@@ -160,7 +160,7 @@ class ExerciseEditingFlowTest {
 
     @Test
     fun openingEditorClosesKeyboardAndAllowsTypingAgain() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
                 onView(withHint("Search name or muscle")).perform(systemTap(), replaceText("bench"))
@@ -176,7 +176,7 @@ class ExerciseEditingFlowTest {
     @Test
     fun menuShowsRemoveFirstAndOpeningOrCancellingDoesNotChangeWorkout() {
         val before = active()
-        launch().use {
+        launch().useMainActivity {
             onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
             val positions =
                 listOf(
@@ -211,7 +211,7 @@ class ExerciseEditingFlowTest {
 
     @Test
     fun insertAboveKeepsSelectionOrderAndUndoThenInsertBelowUsesAnchor() {
-        launch().use {
+        launch().useMainActivity {
             chooseAction("Plank", "Add exercise above")
             onView(withText("Add above Plank")).check(matches(isDisplayed()))
             search("Dumbbell Bicep Curl")
@@ -262,7 +262,7 @@ class ExerciseEditingFlowTest {
             saveHistory()
         }
         val before = active()
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             chooseAction("Bench press", "Replace exercise")
             search("Dumbbell Bicep Curl")
             onView(withContentDescription("Replace with Dumbbell Bicep Curl"))
@@ -336,7 +336,7 @@ class ExerciseEditingFlowTest {
     fun replaceRemainingKeepsLoggedSetsOnOriginalAndUndoRestoresPendingSets() {
         seedLoggedBench(count = 1)
         val before = active()
-        launch().use {
+        launch().useMainActivity {
             chooseAction("Bench press", "Replace exercise")
             search("Unweighted press")
             onView(withText("Replace remaining")).perform(scrollTo(), tap())
@@ -359,7 +359,7 @@ class ExerciseEditingFlowTest {
         seedLoggedBench()
         val before = active()
         val expected = before.exercises.first().copy(exerciseId = catalogId("compatible-press"))
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             chooseAction("Bench press", "Replace exercise")
             listOf("Timed press", "Asymmetric press", "Unweighted press").forEach { name ->
                 search(name)
@@ -384,7 +384,7 @@ class ExerciseEditingFlowTest {
     fun compatibleReplacementKeepsBothLoggedAndPendingSets() {
         seedLoggedBench(count = 1)
         val before = active()
-        launch().use {
+        launch().useMainActivity {
             chooseAction("Bench press", "Replace exercise")
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
@@ -410,7 +410,7 @@ class ExerciseEditingFlowTest {
             save()
         }
         val before = active()
-        launch().use {
+        launch().useMainActivity {
             chooseAction("Bench press", "Replace exercise")
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
@@ -477,7 +477,7 @@ class ExerciseEditingFlowTest {
             saveHistory()
         }
         val activeBefore = active()
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_history)
             onView(withContentDescription("Edit Past holds")).perform(scrollTo(), setupButtonClick)
             chooseAction("Original hold", "Replace exercise")
@@ -514,7 +514,7 @@ class ExerciseEditingFlowTest {
             save()
         }
         val activeBefore = active()
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             chooseAction("Bench press", "Add exercise above")
@@ -560,7 +560,7 @@ class ExerciseEditingFlowTest {
             saveHistory()
         }
         val activeBefore = active()
-        launch().use {
+        launch().useMainActivity {
             openTestScreen(R.string.nav_history)
             onView(withContentDescription("Edit Past workout"))
                 .perform(scrollTo(), setupButtonClick)

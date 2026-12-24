@@ -1,7 +1,6 @@
 package lofit
 
 import android.content.Intent
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -49,7 +48,7 @@ class McpSettingsTest {
             Intent(context, MainActivity::class.java)
                 .setAction(Intent.ACTION_MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        withMainActivity(intent) { scenario ->
             openTestScreen(R.string.nav_settings)
             onView(withContentDescription("MCP server")).check(matches(not(isChecked())))
             assertClosed()
@@ -158,7 +157,7 @@ class McpSettingsTest {
             Intent(context, MainActivity::class.java)
                 .setAction(Intent.ACTION_MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        withMainActivity(intent) { scenario ->
             openTestScreen(R.string.nav_settings)
             onView(withText("Port")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withContentDescription("MCP server")).perform(scrollTo(), tap())

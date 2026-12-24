@@ -64,7 +64,7 @@ class ExerciseNotesTest {
 
     @Test
     fun routineAndWorkoutNotesPersistShowAboveSetsAndCarryForwardFromHistory() {
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             openTestScreen(R.string.nav_routines)
             onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Bench press note"))
@@ -161,7 +161,7 @@ class ExerciseNotesTest {
             saveHistory()
             save()
         }
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
             onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
@@ -222,7 +222,7 @@ class ExerciseNotesTest {
                 )
             save()
         }
-        launch().use { scenario ->
+        launch().useMainActivity { scenario ->
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("")))
                 .check(matches(withHint("Old cue")))
