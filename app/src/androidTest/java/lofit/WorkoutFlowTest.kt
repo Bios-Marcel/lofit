@@ -1176,8 +1176,9 @@ class WorkoutFlowTest {
         try {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_settings)).perform(tap())
-            onView(withText("Health data privacy")).perform(scrollTo(), tap())
-            pressBackTo(withText("Health data privacy"))
+            onView(withText("Health data privacy")).perform(scrollTo(), click())
+            pressBack()
+            onView(withText("Health data privacy")).check(matches(isDisplayed()))
             pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
