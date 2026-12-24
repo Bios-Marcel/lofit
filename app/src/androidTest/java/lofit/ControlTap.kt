@@ -89,14 +89,15 @@ private object ControlTap : ViewAction {
                 !list.isAttachedToWindow || !list.isPressed
             }
         }
-        // Wait for the next frame and drain the posted listener and layout work.
-        var frame = false
-        if (root.isAttachedToWindow) root.postOnAnimation { frame = true }
-        awaitCondition(uiController, "frame after tap or window dismissal") {
+        // View posts PerformClick during UP. Queue behind it, then let Espresso drain
+        // the resulting layout work. An unchanged window needn't draw another frame.
+        var delivered = false
+        if (root.isAttachedToWindow) root.post { delivered = true }
+        uiController.loopMainThreadUntilIdle()
+        awaitCondition(uiController, "click delivery and layout or window dismissal") {
             !root.isAttachedToWindow ||
                 root.windowVisibility != View.VISIBLE ||
-                (frame && !root.isLayoutRequested)
+                (delivered && !root.isLayoutRequested)
         }
-        uiController.loopMainThreadUntilIdle()
     }
 }
