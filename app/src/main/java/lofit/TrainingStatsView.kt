@@ -1,6 +1,7 @@
 package lofit
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.button.MaterialButton
 import java.text.DateFormat
 import java.time.DayOfWeek
 import java.time.Instant
@@ -251,24 +253,32 @@ internal class TrainingStatsView(
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(
-                monthButton("‹", "Previous month", -1),
+                monthButton(R.drawable.ic_chevron_left, "Previous month", -1),
                 LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginStart = ui.dp(6) },
             )
             addView(
-                monthButton("›", "Next month", 1),
+                monthButton(R.drawable.ic_chevron_right, "Next month", 1),
                 LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginStart = ui.dp(6) },
             )
         }
 
-    private fun monthButton(label: String, description: String, offset: Long): View =
-        ui.smallButton(label) {
+    private fun monthButton(iconRes: Int, description: String, offset: Long): View =
+        ui.smallButton("") {
                 calendarMonth = calendarMonth.plusMonths(offset)
                 onMonthChanged()
             }
             .apply {
                 contentDescription = description
                 cornerRadius = ui.dp(12)
-                textSize = 24f
+                strokeWidth = ui.dp(1)
+                strokeColor =
+                    ColorStateList.valueOf(
+                        ColorUtils.setAlphaComponent(ui.color(R.color.cream), 54)
+                    )
+                setIconResource(iconRes)
+                iconTint = textColors.withAlpha(204)
+                iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+                iconPadding = 0
                 setPadding(0, 0, 0, 0)
             }
 
