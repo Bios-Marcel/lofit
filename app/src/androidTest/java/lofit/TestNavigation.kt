@@ -1,5 +1,6 @@
 package lofit
 
+import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import androidx.core.view.GravityCompat
@@ -8,8 +9,11 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.*
+import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
 
 internal fun openInsights() = openTestScreen(R.string.nav_insights)
@@ -32,6 +36,17 @@ internal fun openTestScreen(label: Int) {
     // The home screen also has a meal tracking button.
     onView(allOf(withText(label), hasSibling(withText(R.string.lofit_brand))))
         .perform(scrollTo(), setupButtonClick)
+}
+
+/**
+ * Back inside the same activity. Espresso's normal pressBack also waits for an activity transition,
+ * so keep it for windows, the keyboard and leaving the app.
+ */
+internal fun pressBackTo(destination: Matcher<View>) {
+    onView(isRoot()).perform(waitUntil("window focus before Back") { it.hasWindowFocus() })
+    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    onView(isRoot()).perform(waitUntilMatches(hasDescendant(allOf(destination, isDisplayed()))))
+    onView(destination).check(matches(isDisplayed()))
 }
 
 internal fun onMenuItem(label: String) = onView(withText(label)).inRoot(isPlatformPopup())

@@ -1099,8 +1099,7 @@ class WorkoutFlowTest {
                 .forEach { tab ->
                     onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
                     onView(allOf(withText(tab), isClickable())).perform(tap())
-                    pressBack()
-                    onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+                    pressBackTo(withContentDescription("Workout calendar"))
                 }
 
             pressBackUnconditionally()
@@ -1111,8 +1110,7 @@ class WorkoutFlowTest {
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_settings)).perform(tap())
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1138,11 +1136,9 @@ class WorkoutFlowTest {
             onView(withText("Add Exercise")).perform(scrollTo(), tap())
             pressBack()
             checkRoutineName("Unsaved draft")
-            pressBack()
-            onView(withText("Create routine")).check(matches(isDisplayed()))
+            pressBackTo(withText("Create routine"))
             assertTrue(LofitRepository(context).data.routines.isEmpty())
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1161,10 +1157,8 @@ class WorkoutFlowTest {
             onView(allOf(withText(R.string.nav_routines), isClickable())).perform(tap())
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(tap())
-            pressBack()
-            onView(withText("Create routine")).check(matches(isDisplayed()))
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withText("Create routine"))
+            pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1182,10 +1176,8 @@ class WorkoutFlowTest {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_settings)).perform(tap())
             onView(withText("Health data privacy")).perform(scrollTo(), tap())
-            pressBack()
-            onView(withText("Health data privacy")).check(matches(isDisplayed()))
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withText("Health data privacy"))
+            pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -1215,8 +1207,7 @@ class WorkoutFlowTest {
             )
         try {
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(isDisplayed()))
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
             onView(withText("Active workout")).check(matches(isDisplayed()))
             onView(withText("Resume workout"))
                 .check(matches(isDisplayed()))
@@ -1228,8 +1219,7 @@ class WorkoutFlowTest {
             onView(withContentDescription("Set 1 done")).perform(tap())
             val storedState = context.readRepositoryStateText()
 
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
             onView(withContentDescription("Open active workout")).perform(tap())
             onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
@@ -1280,12 +1270,10 @@ class WorkoutFlowTest {
             onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             val workoutId = LofitRepository(context).data.activeWorkout!!.id
             onView(withText("Add exercise")).perform(scrollTo(), tap())
-            pressBack()
-            onView(withText("Add exercise")).check(matches(isDisplayed()))
+            pressBackTo(withText("Add exercise"))
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
 
-            pressBack()
-            onView(withText(R.string.start_workout)).check(matches(isDisplayed()))
+            pressBackTo(withText(R.string.start_workout))
             onView(withText("Resume workout")).check(doesNotExist())
             onView(withText("Discard workout?")).check(doesNotExist())
             assertEquals(null, LofitRepository(context).data.activeWorkout)
@@ -1315,8 +1303,7 @@ class WorkoutFlowTest {
         try {
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             val workoutId = LofitRepository(context).data.activeWorkout!!.id
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
             onView(withText("Resume workout")).check(matches(isDisplayed()))
             pressBackUnconditionally()
             instrumentation.uiAutomation.waitForIdle(100, 5_000)
@@ -1324,8 +1311,7 @@ class WorkoutFlowTest {
 
             context.startActivity(intent)
             onView(withText("Add exercise")).check(matches(isDisplayed()))
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
             onView(withText("Resume workout")).perform(waitForStableLayout(), tap())
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
@@ -1716,8 +1702,7 @@ class WorkoutFlowTest {
         onView(isAssignableFrom(android.widget.EditText::class.java)).check(doesNotExist())
         onView(withText("Finish workout")).check(doesNotExist())
 
-        pressBack()
-        onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+        pressBackTo(withContentDescription("Workout calendar"))
         onView(withText(day.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))))
             .check(matches(isDisplayed()))
         assertEquals(storedState, context.readRepositoryStateText())
@@ -1756,8 +1741,7 @@ class WorkoutFlowTest {
                 .perform(tapAndAwaitDismissal())
             onView(withText(name)).check(matches(isDisplayed()))
             onView(withContentDescription("Workout duration")).check(matches(withText("1:00")))
-            pressBack()
-            onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Workout calendar"))
         }
         assertEquals(storedState, context.readRepositoryStateText())
         instrumentation.runOnMainSync { activity.finish() }
@@ -3055,14 +3039,12 @@ class WorkoutFlowTest {
             assertEquals(first.completedAt, graph.series.points.first().completedAt)
             assertTrue(graph.startedAt < first.completedAt)
         }
-        pressBack()
-        onView(withText("Your best logged set for each exercise.")).check(matches(isDisplayed()))
+        pressBackTo(withText("Your best logged set for each exercise."))
         openTestScreen(R.string.nav_history)
         onView(withContentDescription("View Trend workout")).perform(scrollTo(), tap())
         onView(withContentDescription("View $name trend")).perform(scrollTo(), tap())
         onView(withContentDescription("3 months")).check(matches(isSelected()))
-        pressBack()
-        onView(withContentDescription("Workout duration")).check(matches(isDisplayed()))
+        pressBackTo(withContentDescription("Workout duration"))
         onView(withContentDescription("View $name trend")).perform(scrollTo(), tap())
     }
 
@@ -3699,11 +3681,9 @@ class WorkoutFlowTest {
         onView(withContentDescription("Start set 1 hold")).check(doesNotExist())
         onView(withContentDescription("Options for Bench press")).check(doesNotExist())
         onView(withContentDescription("Delete set 1")).check(doesNotExist())
-        pressBack()
-        onView(withContentDescription("View Past workout")).check(matches(isDisplayed()))
+        pressBackTo(withContentDescription("View Past workout"))
         assertEquals(storedState, context.readRepositoryStateText())
-        pressBack()
-        onView(allOf(withText("Live workout"), isDisplayed())).check(matches(isDisplayed()))
+        pressBackTo(allOf(withText("Live workout"), isDisplayed()))
         instrumentation.runOnMainSync { activity.finish() }
     }
 

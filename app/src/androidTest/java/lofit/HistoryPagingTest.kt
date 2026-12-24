@@ -7,7 +7,6 @@ import android.widget.ScrollView
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -169,8 +168,7 @@ class HistoryPagingTest {
             assertTrue(scrollY > 0)
             onView(withContentDescription("View Paged workout 8")).perform(tap())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
-            pressBack()
-            onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("History page 2 of 3"))
             onView(withContentDescription("View Paged workout 8")).check(matches(isDisplayed()))
             onView(displayedScrollView()).check { view, _ ->
                 assertEquals(scrollY, (view as ScrollView).scrollY)
@@ -188,8 +186,7 @@ class HistoryPagingTest {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
             onView(withText(R.string.nav_settings)).perform(tap())
             onView(withContentDescription("History pages")).check(matches(not(isDisplayed())))
-            pressBack()
-            onView(withContentDescription("History page 2 of 3")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("History page 2 of 3"))
             onView(withContentDescription("View Paged workout 8")).check(matches(isDisplayed()))
             openHistory()
             onView(withContentDescription("History page 1 of 3")).check(matches(isDisplayed()))

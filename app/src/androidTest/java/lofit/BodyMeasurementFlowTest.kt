@@ -7,7 +7,6 @@ import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.*
@@ -74,8 +73,7 @@ class BodyMeasurementFlowTest {
             onView(allOf(withText(R.string.nav_body_measurements), isDisplayed())).perform(tap())
             onView(withText("Progress photos")).perform(tap())
             onView(withText("Add photo")).check(matches(isDisplayed()))
-            pressBack()
-            onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Front body measurements"))
             listOf(
                     "Head",
                     "Under chest / bust",
@@ -164,8 +162,7 @@ class BodyMeasurementFlowTest {
                 .perform(scrollTo(), tap())
             onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(Side.LEFT, LofitRepository(context).bodyMeasurements().single().side)
-            pressBack()
-            onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Front body measurements"))
         }
     }
 }
