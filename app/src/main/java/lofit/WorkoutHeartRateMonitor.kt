@@ -41,6 +41,7 @@ internal class WorkoutHeartRateMonitor(
         gatt.connect(
             sensor,
             onReady = {
+                live.monitorDetected(workoutId)
                 connecting = false
                 silentAt = elapsedTime() + 20_000
             },

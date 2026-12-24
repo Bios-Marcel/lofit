@@ -24,17 +24,22 @@ private const val BATCH_DURATION_MS = 15_000L
 internal class LiveHeartRate(private val save: (Long, List<HeartRateReading>) -> Unit) {
     private val pending = ArrayList<HeartRateReading>(BATCH_SIZE)
     private var readingCount = 0
-    private var workoutId: Long? = null
     private var flushAt = 0L
     private var staleAt = 0L
+    var detectedWorkoutId: Long? = null
+        private set
+
     var bpm: Int? = null
         private set
 
+    fun monitorDetected(id: Long) {
+        if (id == detectedWorkoutId) return
+        disconnect()
+        detectedWorkoutId = id
+    }
+
     fun record(id: Long, value: Int?, time: Long, elapsed: Long) {
-        if (id != workoutId) {
-            disconnect()
-            workoutId = id
-        }
+        monitorDetected(id)
         if (pending.isNotEmpty() && elapsed >= flushAt) flush()
         bpm = value
         if (value == null) return
@@ -51,7 +56,7 @@ internal class LiveHeartRate(private val save: (Long, List<HeartRateReading>) ->
 
     fun flush() {
         if (pending.isEmpty()) return
-        save(requireNotNull(workoutId), pending.toList())
+        save(requireNotNull(detectedWorkoutId), pending.toList())
         pending.clear()
         readingCount = 0
     }
@@ -59,6 +64,5 @@ internal class LiveHeartRate(private val save: (Long, List<HeartRateReading>) ->
     fun disconnect() {
         bpm = null
         flush()
-        workoutId = null
     }
 }

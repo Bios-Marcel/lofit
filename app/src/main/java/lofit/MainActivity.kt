@@ -5059,8 +5059,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateRestBar() {
         if (!::restBar.isInitialized) return
-        val hasWorkout = repository.data.activeWorkout != null
-        if (!hasWorkout) restEndsAt = 0L
+        val workoutId = repository.data.activeWorkout?.id
+        if (workoutId == null) restEndsAt = 0L
         val now = SystemClock.elapsedRealtime()
         if (restEndsAt > 0L && restEndsAt <= now) {
             finishRest()
@@ -5068,7 +5068,7 @@ class MainActivity : AppCompatActivity() {
             updateWorkoutNotification(force = true)
         }
         val resting = restEndsAt > now
-        val onWorkout = hasWorkout && currentScreen == Screen.WORKOUT && route == Route.Root
+        val onWorkout = workoutId != null && currentScreen == Screen.WORKOUT && route == Route.Root
         if (!resting && !onWorkout) {
             restBar.visibility = View.GONE
             return
@@ -5076,7 +5076,7 @@ class MainActivity : AppCompatActivity() {
         restBar.isClickable = !onWorkout
         restBar.bind(
             if (resting) formatRestTime(((restEndsAt - now + 999L) / 1_000L).toInt()) else null,
-            onWorkout && repository.data.heartRateSensor != null,
+            onWorkout && workoutVoice.heartRate.detectedWorkoutId == workoutId,
             workoutVoice.heartRate.bpm,
         )
         restBar.visibility = View.VISIBLE

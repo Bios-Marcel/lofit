@@ -842,7 +842,7 @@ class WorkoutFlowTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("Rest timer overlay"))
-                .check(matches(hasDescendant(withText("— bpm"))))
+                .check(matches(not(hasDescendant(withText("— bpm")))))
             onView(withText("Pair monitor")).check(doesNotExist())
             onView(withText("Forget monitor")).check(doesNotExist())
             openTestScreen(R.string.nav_settings)
@@ -850,6 +850,33 @@ class WorkoutFlowTest {
             onView(withText("Forget monitor")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.heartRateSensor)
             onView(withText("Pair monitor")).perform(scrollTo()).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun restOverlay_keepsHeartRatePlaceholderAfterDisconnect() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val workout = WorkoutSession(name = "Workout")
+        LofitRepository(context).apply {
+            data.activeWorkout = workout
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                WorkoutVoiceService.currentRuntime!!
+                    .heartRate
+                    .record(
+                        workout.id,
+                        123,
+                        System.currentTimeMillis(),
+                        SystemClock.elapsedRealtime(),
+                    )
+            }
+            awaitWindowText("123 bpm")
+            scenario.onActivity { WorkoutVoiceService.currentRuntime!!.heartRate.disconnect() }
+            awaitWindowText("— bpm")
+            onView(withContentDescription("Rest timer overlay"))
+                .check(matches(hasDescendant(withText("— bpm"))))
         }
     }
 

@@ -51,10 +51,11 @@ internal class RestBar(
         addView(skipButton, LayoutParams(ui.dp(64), ui.dp(48)).apply { marginStart = ui.dp(6) })
     }
 
-    fun bind(remaining: String?, paired: Boolean, bpm: Int?) {
-        heartRate.visibility = if (paired) VISIBLE else GONE
+    fun bind(remaining: String?, showHeartRate: Boolean, bpm: Int?) {
+        heartRate.visibility = if (showHeartRate) VISIBLE else GONE
         val rate =
-            if (paired) context.getString(R.string.live_heart_rate, bpm?.toString() ?: "—") else ""
+            if (showHeartRate) context.getString(R.string.live_heart_rate, bpm?.toString() ?: "—")
+            else ""
         if (heartRate.text != rate) heartRate.text = rate
         subtractButton.isEnabled = remaining != null
         skipButton.isEnabled = remaining != null
