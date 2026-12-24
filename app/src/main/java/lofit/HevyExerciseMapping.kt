@@ -163,7 +163,6 @@ internal object HevyExerciseMapping {
                 "crunch-hands-overhead" to "DCF3B31B", // Crunch
                 "crunch-legs-on-exercise-ball" to "DCF3B31B", // Crunch
                 "crunches" to "DCF3B31B", // Crunch
-                "dancers-stretch" to "527DA061", // Stretching
                 "dead-bug" to "D8911FC4", // Dead Bug
                 "deadlift-with-bands" to "99507114", // Deadlift (Band)
                 "decline-barbell-bench-press" to "DA0F0470", // Decline Bench Press (Barbell)
@@ -184,7 +183,6 @@ internal object HevyExerciseMapping {
                 "drag-curl" to "D950429E", // Drag Curl
                 "dumbbell-alternate-bicep-curl" to "37FCC2BB", // Bicep Curl (Dumbbell)
                 "dumbbell-bench-press" to "3601968B", // Bench Press (Dumbbell)
-                "dumbbell-bench-press-with-neutral-grip" to "3601968B", // Bench Press (Dumbbell)
                 "dumbbell-bicep-curl" to "37FCC2BB", // Bicep Curl (Dumbbell)
                 "dumbbell-bulgarian-split-squat" to "B5D3A742", // Bulgarian Split Squat (Dumbbell)
                 "dumbbell-clean" to "ABB00838", // Clean
@@ -406,7 +404,9 @@ internal object HevyExerciseMapping {
                 "bench-press-powerlifting" to "79D0BB3A",
                 "bench-press-with-chains" to "79D0BB3A",
                 "box-squat-with-chains" to "38FC1AB9",
+                "dancers-stretch" to "527DA061",
                 "deadlift-with-chains" to "C6272009",
+                "dumbbell-bench-press-with-neutral-grip" to "3601968B",
                 "floor-press-with-chains" to "D53F2886",
             )
             .mapKeys { catalogId(it.key) }

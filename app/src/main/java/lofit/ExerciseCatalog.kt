@@ -1526,16 +1526,6 @@ object ExerciseCatalog {
                         imageName = "exercise_db_082",
                     ),
                     Exercise(
-                        catalogId("dancers-stretch"),
-                        "Dancer's Stretch",
-                        ExerciseType.TIMED,
-                        false,
-                        "Lower Back",
-                        "Abductors, Glutes",
-                        30,
-                        imageName = "exercise_db_083",
-                    ),
-                    Exercise(
                         catalogId("dynamic-back-stretch"),
                         "Dynamic Back Stretch",
                         ExerciseType.TIMED,
@@ -3544,16 +3534,6 @@ object ExerciseCatalog {
                         "Shoulders, Triceps",
                         30,
                         imageName = "exercise_db_293",
-                    ),
-                    Exercise(
-                        catalogId("dumbbell-bench-press-with-neutral-grip"),
-                        "Dumbbell Bench Press with Neutral Grip",
-                        ExerciseType.REPETITIONS,
-                        false,
-                        "Chest",
-                        "Shoulders, Triceps",
-                        30,
-                        imageName = "exercise_db_294",
                     ),
                     Exercise(
                         catalogId("dumbbell-bicep-curl"),
