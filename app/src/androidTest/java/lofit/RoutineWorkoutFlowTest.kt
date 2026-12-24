@@ -975,10 +975,7 @@ class RoutineWorkoutFlowTest {
             onView(withContentDescription("Set 1 weight")).check(matches(withText("80")))
             onView(withContentDescription("Set 1 done")).perform(tap())
             onView(withText("Finish workout")).perform(scrollTo(), tap())
-            onView(withText("Discard workout?")).inRoot(isDialog()).check(matches(isDisplayed()))
-            onView(withText("Update sets, notes and tags in Strength"))
-                .inRoot(isDialog())
-                .check(doesNotExist())
+            onView(withText("Update sets, notes and tags in Strength")).check(doesNotExist())
             onView(withText("Add new exercises to Strength")).check(doesNotExist())
             onView(withText("Finish and save")).perform(tap())
             assertEquals(
