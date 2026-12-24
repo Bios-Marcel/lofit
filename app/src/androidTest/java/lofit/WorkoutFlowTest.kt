@@ -4337,14 +4337,17 @@ class WorkoutFlowTest {
                         ) {
                             card.alpha < 1f
                         }
-                    for (step in 1..20) {
-                        send(MotionEvent.ACTION_MOVE, startY + (endY - startY) * step / 20)
-                        uiController.loopMainThreadForAtLeast(16)
-                    }
-                    if (longPress && endY != startY + distance)
-                        awaitCondition(uiController, "drag scrolls past the neighboring card") {
+                    // One move also starts edge scrolling. Wait for the preview before releasing.
+                    send(MotionEvent.ACTION_MOVE, endY)
+                    if (longPress) {
+                        awaitCondition(uiController, "neighboring card shifts during drag") {
                             neighbor.translationY != 0f
                         }
+                    } else {
+                        awaitCondition(uiController, "swipe cancels the handle press") {
+                            !view.isPressed
+                        }
+                    }
                     send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, endY)
                     released = true
                 } finally {
