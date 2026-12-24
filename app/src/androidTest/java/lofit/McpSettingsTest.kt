@@ -1,12 +1,8 @@
 package lofit
 
 import android.content.Intent
-import android.view.ViewGroup
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -47,14 +43,6 @@ class McpSettingsTest {
         context.writeRepositoryState(savedState)
     }
 
-    private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
-        scenario.onActivity {
-            val root = it.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(label), isClickable())).perform(click())
-    }
-
     @Test
     fun toggleControlsRealMcpRequestsPersistsAcrossRecreationAndShowsNewRoutines() {
         val intent =
@@ -62,10 +50,10 @@ class McpSettingsTest {
                 .setAction(Intent.ACTION_MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            navigate(scenario, R.string.nav_settings)
+            openTestScreen(R.string.nav_settings)
             onView(withContentDescription("MCP server")).check(matches(not(isChecked())))
             assertClosed()
-            onView(withContentDescription("MCP server")).perform(scrollTo(), click())
+            onView(withContentDescription("MCP server")).perform(scrollTo(), tap())
             assertTrue(LofitRepository(context).data.mcpEnabled)
             onView(withContentDescription("MCP server")).check(matches(isDisplayed()))
             onView(withText(McpHttpServer.URL)).perform(scrollTo()).check(matches(isDisplayed()))
@@ -83,16 +71,16 @@ class McpSettingsTest {
             )
             assertTrue(post("ping", host = "::1").has("result"))
             scenario.recreate()
-            navigate(scenario, R.string.nav_settings)
+            openTestScreen(R.string.nav_settings)
             onView(withContentDescription("MCP server")).check(matches(isChecked()))
             assertEquals(
                 McpTool.entries.size,
                 post("tools/list").getJSONObject("result").getJSONArray("tools").length(),
             )
 
-            onView(withText("MCP tools")).perform(scrollTo(), click())
-            onView(withText("get_routines")).perform(click())
-            onView(withText("Save")).perform(click())
+            onView(withText("MCP tools")).perform(scrollTo(), tap())
+            onView(withText("get_routines")).perform(tap())
+            onView(withText("Save")).perform(tap())
             assertFalse("get_routines" in LofitRepository(context).data.mcpTools)
             val tools = post("tools/list").getJSONObject("result").getJSONArray("tools")
             assertEquals(McpTool.entries.size - 1, tools.length())
@@ -102,12 +90,12 @@ class McpSettingsTest {
                     .getJSONObject("error")
                     .getInt("code"),
             )
-            onView(withText("MCP tools")).perform(scrollTo(), click())
-            onView(withText("get_routines")).perform(click())
-            onView(withText("Save")).perform(click())
+            onView(withText("MCP tools")).perform(scrollTo(), tap())
+            onView(withText("get_routines")).perform(tap())
+            onView(withText("Save")).perform(tap())
             assertTrue(post("tools/call", JSONObject().put("name", "get_routines")).has("result"))
 
-            navigate(scenario, R.string.nav_routines)
+            openTestScreen(R.string.nav_routines)
             val created =
                 post(
                     "tools/call",
@@ -126,8 +114,8 @@ class McpSettingsTest {
             assertFalse(created.getJSONObject("result").getBoolean("isError"))
             onView(withText("MCP strength")).check(matches(isDisplayed()))
             assertEquals("MCP strength", LofitRepository(context).data.routines.single().name)
-            navigate(scenario, R.string.nav_settings)
-            onView(withContentDescription("MCP server")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_settings)
+            onView(withContentDescription("MCP server")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.mcpEnabled)
             assertClosed()
             scenario.recreate()
@@ -171,15 +159,15 @@ class McpSettingsTest {
                 .setAction(Intent.ACTION_MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            navigate(scenario, R.string.nav_settings)
+            openTestScreen(R.string.nav_settings)
             onView(withText("Port")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withContentDescription("MCP server")).perform(scrollTo(), click())
+            onView(withContentDescription("MCP server")).perform(scrollTo(), tap())
             onView(withContentDescription("MCP port")).perform(scrollTo(), replaceText("0"))
-            onView(withText("Apply")).perform(scrollTo(), click())
+            onView(withText("Apply")).perform(scrollTo(), tap())
             assertEquals(McpHttpServer.PORT, LofitRepository(context).data.mcpPort)
             onView(withContentDescription("MCP port"))
                 .perform(scrollTo(), replaceText(port.toString()))
-            onView(withText("Apply")).perform(scrollTo(), click())
+            onView(withText("Apply")).perform(scrollTo(), tap())
             assertEquals(port, LofitRepository(context).data.mcpPort)
             onView(withText("Apply")).check(matches(isDisplayed()))
             onView(withText("http://127.0.0.1:$port/mcp"))
@@ -188,17 +176,17 @@ class McpSettingsTest {
             assertClosed()
             assertTrue(post("ping", port = port).has("result"))
             scenario.recreate()
-            navigate(scenario, R.string.nav_settings)
+            openTestScreen(R.string.nav_settings)
             assertEquals(port, LofitRepository(context).data.mcpPort)
             assertTrue(post("ping", port = port).has("result"))
             ServerSocket(0).use { occupied ->
                 onView(withContentDescription("MCP port"))
                     .perform(scrollTo(), replaceText(occupied.localPort.toString()))
-                onView(withText("Apply")).perform(scrollTo(), click())
+                onView(withText("Apply")).perform(scrollTo(), tap())
                 assertEquals(port, LofitRepository(context).data.mcpPort)
                 assertTrue(post("ping", port = port).has("result"))
             }
-            onView(withContentDescription("MCP server")).perform(scrollTo(), click())
+            onView(withContentDescription("MCP server")).perform(scrollTo(), tap())
             assertClosed(port)
         }
     }

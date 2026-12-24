@@ -3,9 +3,7 @@ package lofit
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
-import android.view.ViewGroup
 import android.widget.Button
-import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -38,10 +36,6 @@ class ExerciseEditingFlowTest {
 
     @Before
     fun resetData() {
-        instrumentation.uiAutomation.grantRuntimePermission(
-            context.packageName,
-            Manifest.permission.RECORD_AUDIO,
-        )
         instrumentation.uiAutomation.grantRuntimePermission(
             context.packageName,
             Manifest.permission.POST_NOTIFICATIONS,
@@ -83,7 +77,7 @@ class ExerciseEditingFlowTest {
     private fun active() = LofitRepository(context).data.activeWorkout!!
 
     private fun chooseAction(exercise: String, action: String) {
-        onView(withContentDescription("Options for $exercise")).perform(scrollTo(), click())
+        openOptionsForSetup(exercise)
         onView(withText(action)).perform(click())
     }
 
@@ -91,24 +85,16 @@ class ExerciseEditingFlowTest {
         onView(withHint("Search name or muscle")).perform(replaceText(query))
     }
 
-    private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(label), isAssignableFrom(Button::class.java))).perform(click())
-    }
-
     @Test
     fun cardioDraftSurvivesRecreationAndOnlySavesOnConfirmation() {
         launch().use { scenario ->
-            navigate(scenario, R.string.nav_exercises)
-            onView(withText("Create custom exercise")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_exercises)
+            onView(withText("Create custom exercise")).perform(scrollTo(), tap())
             onView(withHint("Exercise name")).perform(replaceText("Cardio movement"))
             onView(withText("Cardio"))
                 .perform(scrollTo())
                 .check(matches(not(isChecked())))
-                .perform(click())
+                .perform(tap())
             scenario.recreate()
             onView(withText("Cardio")).check(matches(isChecked()))
             onView(withText("Repetitions")).check(matches(isChecked()))
@@ -118,39 +104,39 @@ class ExerciseEditingFlowTest {
             onView(withText("Primary muscles (optional)"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             val saved =
                 LofitRepository(context).data.exercises.single { it.name == "Cardio movement" }
             assertTrue(saved.cardio)
             assertEquals("", saved.primaryMuscle)
 
-            onView(withText("Custom")).perform(scrollTo(), click())
+            onView(withText("Custom")).perform(scrollTo(), tap())
             onView(withText("Cardio")).check(matches(isDisplayed()))
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withText("Cardio"))
                 .perform(scrollTo())
                 .check(matches(isChecked()))
-                .perform(click())
-            onView(withText("Cancel")).perform(scrollTo(), click())
+                .perform(tap())
+            onView(withText("Cancel")).perform(scrollTo(), tap())
             assertEquals(
                 saved,
                 LofitRepository(context).data.exercises.single { it.id == saved.id },
             )
 
-            onView(withText("Custom")).perform(scrollTo(), click())
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Custom")).perform(scrollTo(), tap())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withText("Cardio"))
                 .perform(scrollTo())
                 .check(matches(isChecked()))
-                .perform(click())
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+                .perform(tap())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertEquals(
                 saved,
                 LofitRepository(context).data.exercises.single { it.id == saved.id },
             )
             onView(withHint("Search primary muscles"))
                 .perform(scrollTo(), replaceText("Core, chest, CORE, "))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertEquals(
                 saved.copy(cardio = false, primaryMuscle = "Core, Chest"),
                 LofitRepository(context).data.exercises.single { it.id == saved.id },
@@ -161,11 +147,13 @@ class ExerciseEditingFlowTest {
     @Test
     fun switchingDrawerScreensClosesKeyboard() {
         launch().use { scenario ->
-            navigate(scenario, R.string.nav_exercises)
+            openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
                 onView(withHint("Search name or muscle")).perform(click(), replaceText("bench"))
                 onView(withHint("Search name or muscle")).perform(keyboard.awaitVisible(true))
-                navigate(scenario, R.string.nav_records)
+                onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
+                onView(allOf(withText(R.string.nav_records), isAssignableFrom(Button::class.java)))
+                    .perform(click())
                 onView(isRoot()).perform(keyboard.awaitVisible(false))
             }
         }
@@ -174,7 +162,7 @@ class ExerciseEditingFlowTest {
     @Test
     fun openingEditorClosesKeyboardAndAllowsTypingAgain() {
         launch().use { scenario ->
-            navigate(scenario, R.string.nav_exercises)
+            openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
                 onView(withHint("Search name or muscle")).perform(click(), replaceText("bench"))
                 onView(withHint("Search name or muscle")).perform(keyboard.awaitVisible(true))
@@ -190,7 +178,7 @@ class ExerciseEditingFlowTest {
     fun menuShowsRemoveFirstAndOpeningOrCancellingDoesNotChangeWorkout() {
         val before = active()
         launch().use {
-            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Options for Bench press")).perform(scrollTo(), tap())
             val positions =
                 listOf(
                         "Remove exercise",
@@ -228,24 +216,23 @@ class ExerciseEditingFlowTest {
             chooseAction("Plank", "Add exercise above")
             onView(withText("Add above Plank")).check(matches(isDisplayed()))
             search("Dumbbell Bicep Curl")
-            onView(withContentDescription("Select Dumbbell Bicep Curl"))
-                .perform(scrollTo(), click())
+            onView(withContentDescription("Select Dumbbell Bicep Curl")).perform(scrollTo(), tap())
             search("Barbell Squat")
-            onView(withContentDescription("Select Barbell Squat")).perform(scrollTo(), click())
-            onView(withContentDescription("Add selected exercises")).perform(click())
+            onView(withContentDescription("Select Barbell Squat")).perform(scrollTo(), tap())
+            onView(withContentDescription("Add selected exercises")).perform(tap())
             assertEquals(
                 listOf("bench-press", "dumbbell-bicep-curl", "barbell-squat", "plank")
                     .map(::catalogId),
                 active().exercises.map { it.exerciseId },
             )
-            onView(withText("Undo")).perform(click())
+            onView(withText("Undo")).perform(tap())
             assertEquals(
                 listOf(catalogId("bench-press"), catalogId("plank")),
                 active().exercises.map { it.exerciseId },
             )
             chooseAction("Bench press", "Add exercise below")
             search("Dumbbell Bicep Curl")
-            onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), tap())
             assertEquals(
                 listOf("bench-press", "dumbbell-bicep-curl", "plank").map(::catalogId),
                 active().exercises.map { it.exerciseId },
@@ -280,7 +267,7 @@ class ExerciseEditingFlowTest {
             chooseAction("Bench press", "Replace exercise")
             search("Dumbbell Bicep Curl")
             onView(withContentDescription("Replace with Dumbbell Bicep Curl"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             val replaced = active()
             assertEquals(
                 listOf("dumbbell-bicep-curl", "plank").map(::catalogId),
@@ -293,7 +280,7 @@ class ExerciseEditingFlowTest {
             assertEquals(45, curl.restSecondsOverride)
             assertEquals("Curl setup", curl.effectiveNote)
             assertTrue(curl.sets.isEmpty())
-            onView(withText("Undo")).perform(click())
+            onView(withText("Undo")).perform(tap())
             assertEquals(before, active())
             scenario.recreate()
             assertEquals(before, active())
@@ -353,7 +340,7 @@ class ExerciseEditingFlowTest {
         launch().use {
             chooseAction("Bench press", "Replace exercise")
             search("Unweighted press")
-            onView(withText("Replace remaining")).perform(scrollTo(), click())
+            onView(withText("Replace remaining")).perform(scrollTo(), tap())
             val updated = active()
             assertEquals(
                 listOf("bench-press", "unweighted-press", "plank").map(::catalogId),
@@ -363,7 +350,7 @@ class ExerciseEditingFlowTest {
             assertEquals(1, updated.exercises.first().plannedSets.size)
             assertEquals(7, updated.exercises[1].plannedSets.single().reps)
             assertEquals(0.0, updated.exercises[1].plannedSets.single().weightKg, 0.0)
-            onView(withText("Undo")).perform(click())
+            onView(withText("Undo")).perform(tap())
             assertEquals(before, active())
         }
     }
@@ -381,14 +368,14 @@ class ExerciseEditingFlowTest {
             }
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(listOf(expected, before.exercises.last()), active().exercises)
-            onView(withText("Undo")).perform(click())
+            onView(withText("Undo")).perform(tap())
             assertEquals(before, active())
             chooseAction("Bench press", "Replace exercise")
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             scenario.recreate()
             assertEquals(listOf(expected, before.exercises.last()), active().exercises)
         }
@@ -402,7 +389,7 @@ class ExerciseEditingFlowTest {
             chooseAction("Bench press", "Replace exercise")
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(
                 listOf(
                     before.exercises.first().copy(exerciseId = catalogId("compatible-press")),
@@ -428,12 +415,12 @@ class ExerciseEditingFlowTest {
             chooseAction("Bench press", "Replace exercise")
             search("Compatible press")
             onView(withContentDescription("Replace with Compatible press"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(
                 before.exercises.first().copy(exerciseId = catalogId("compatible-press")),
                 active().exercises.first(),
             )
-            onView(withText("Undo")).perform(click())
+            onView(withText("Undo")).perform(tap())
             assertEquals(before, active())
         }
     }
@@ -492,14 +479,14 @@ class ExerciseEditingFlowTest {
         }
         val activeBefore = active()
         launch().use { scenario ->
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("Edit Past holds")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Edit Past holds")).perform(scrollTo(), setupButtonClick)
             chooseAction("Original hold", "Replace exercise")
             search("Replacement hold")
             onView(withContentDescription("Replace with Replacement hold"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(finished, LofitRepository(context).data.history.single())
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data.history.single()
             assertEquals(listOf(item.copy(exerciseId = replacement.id)), saved.exercises)
             assertEquals(finished.intervals, saved.intervals)
@@ -528,21 +515,20 @@ class ExerciseEditingFlowTest {
             save()
         }
         val activeBefore = active()
-        launch().use { scenario ->
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Edit")).perform(scrollTo(), click())
+        launch().use {
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             chooseAction("Bench press", "Add exercise above")
             search("Dumbbell Bicep Curl")
-            onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), tap())
             chooseAction("Bench press", "Add exercise below")
             search("Plank")
-            onView(withContentDescription("Add Plank")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
             chooseAction("Bench press", "Replace exercise")
             search("Barbell Squat")
-            onView(withContentDescription("Replace with Barbell Squat"))
-                .perform(scrollTo(), click())
+            onView(withContentDescription("Replace with Barbell Squat")).perform(scrollTo(), tap())
             assertEquals(routine, LofitRepository(context).data.routines.single())
-            onView(withText("Save routine")).perform(scrollTo(), click())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data.routines.single()
             assertEquals(
                 listOf("dumbbell-bicep-curl", "barbell-squat", "plank").map(::catalogId),
@@ -575,18 +561,19 @@ class ExerciseEditingFlowTest {
             saveHistory()
         }
         val activeBefore = active()
-        launch().use { scenario ->
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("Edit Past workout")).perform(scrollTo(), click())
+        launch().use {
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Edit Past workout"))
+                .perform(scrollTo(), setupButtonClick)
             chooseAction("Bench press", "Add exercise below")
             search("Plank")
-            onView(withContentDescription("Add Plank")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
             chooseAction("Bench press", "Replace exercise")
             search("Dumbbell Bicep Curl")
             onView(withContentDescription("Replace with Dumbbell Bicep Curl"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             assertEquals(finished, LofitRepository(context).data.history.single())
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data.history.single()
             assertEquals(
                 listOf("dumbbell-bicep-curl", "plank").map(::catalogId),

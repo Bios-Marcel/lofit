@@ -13,8 +13,6 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.core.content.FileProvider
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
@@ -23,7 +21,6 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
-import org.hamcrest.Matchers.allOf
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -56,12 +53,8 @@ class ExercisePicturesTest {
                     .setAction(Intent.ACTION_MAIN)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(click())
-        onView(withText("Create custom exercise")).perform(scrollTo(), click())
+        openTestScreen(R.string.nav_exercises)
+        onView(withText("Create custom exercise")).perform(scrollTo(), setupButtonClick)
         onView(withHint("Exercise name")).perform(replaceText("My movement"))
         onView(withHint("Search primary muscles")).perform(replaceText("Chest"))
         return scenario
@@ -185,15 +178,8 @@ class ExercisePicturesTest {
 
     @Test
     fun settingsSwitchPicturesAndKeepChoiceAfterRestart() {
-        fun openScreen(scenario: ActivityScenario<MainActivity>, label: Int) {
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-            }
-            onView(allOf(withText(label), isClickable())).perform(click())
-        }
-        fun checkPicture(scenario: ActivityScenario<MainActivity>, gender: BiologicalGender) {
-            openScreen(scenario, R.string.nav_exercises)
+        fun checkPicture(gender: BiologicalGender) {
+            openTestScreen(R.string.nav_exercises)
             onView(withText("All")).perform(scrollTo(), click())
             val examples =
                 ExerciseCatalog.exercises().filter {
@@ -224,15 +210,15 @@ class ExercisePicturesTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             .use { scenario ->
-                checkPicture(scenario, BiologicalGender.MALE)
-                openScreen(scenario, R.string.nav_settings)
+                checkPicture(BiologicalGender.MALE)
+                openTestScreen(R.string.nav_settings)
                 onView(withText("Female")).perform(click())
-                checkPicture(scenario, BiologicalGender.FEMALE)
+                checkPicture(BiologicalGender.FEMALE)
                 scenario.recreate()
-                checkPicture(scenario, BiologicalGender.FEMALE)
-                openScreen(scenario, R.string.nav_settings)
+                checkPicture(BiologicalGender.FEMALE)
+                openTestScreen(R.string.nav_settings)
                 onView(withText("Male")).perform(click())
-                checkPicture(scenario, BiologicalGender.MALE)
+                checkPicture(BiologicalGender.MALE)
             }
     }
 
@@ -269,7 +255,7 @@ class ExercisePicturesTest {
             onView(withContentDescription("${saved.name} illustration"))
                 .check(matches(isAssignableFrom(ImageView::class.java)))
 
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             pick(source(Color.BLUE), "Change picture")
             waitForPicture(scenario)
             onView(withText("Cancel")).perform(scrollTo(), click())
@@ -280,7 +266,7 @@ class ExercisePicturesTest {
             )
             assertColor(Color.RED, original)
 
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             pick(source(Color.GREEN), "Change picture")
             waitForPicture(scenario)
             onView(withText("Save exercise")).perform(scrollTo(), click())
@@ -291,7 +277,7 @@ class ExercisePicturesTest {
             assertColor(Color.GREEN, replacement)
             searchCustomExercise()
 
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Remove picture")).perform(scrollTo(), click())
             scenario.recreate()
             onView(withText("Add picture")).check(matches(isDisplayed()))

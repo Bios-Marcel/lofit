@@ -1,10 +1,7 @@
 package lofit
 
 import android.Manifest
-import android.view.ViewGroup
 import android.widget.EditText
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
@@ -74,14 +71,6 @@ class ExerciseLibraryFilterTest {
         }
     }
 
-    private fun openLibrary(scenario: ActivityScenario<MainActivity>) {
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(click())
-    }
-
     private fun search(query: String) {
         onView(withHint("Search name or muscle")).perform(scrollTo(), replaceText(query))
     }
@@ -93,8 +82,8 @@ class ExerciseLibraryFilterTest {
 
     @Test
     fun recentIsDefaultAndFiltersKeepSearchQuery() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openLibrary(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_exercises)
             onView(withText("Recent")).check(matches(isChecked()))
             exerciseName("Unused curl").check(doesNotExist())
             exerciseName("Plank").check(doesNotExist())
@@ -107,32 +96,32 @@ class ExerciseLibraryFilterTest {
                 assertTrue(recentTop < benchTop)
             }
 
-            onView(withText("Custom")).perform(scrollTo(), click())
+            onView(withText("Custom")).perform(scrollTo(), tap())
             exerciseName("Bench press").check(doesNotExist())
             exerciseName("Recent curl").check(matches(isDisplayed()))
             exerciseName("Unused curl").check(matches(isDisplayed()))
             search("Unused curl")
             exerciseName("Recent curl").check(doesNotExist())
             exerciseName("Unused curl").check(matches(isDisplayed()))
-            onView(withText("Recent")).perform(scrollTo(), click())
+            onView(withText("Recent")).perform(scrollTo(), tap())
             onView(withText("Recent")).check(matches(isChecked()))
             expandedNote().check(matches(isDisplayed()))
             exerciseName("Unused curl").check(matches(isDisplayed()))
-            onView(withText("All")).perform(scrollTo(), click())
+            onView(withText("All")).perform(scrollTo(), tap())
             expandedNote().check(matches(not(isDisplayed())))
             onView(withHint("Search name or muscle")).check(matches(withText("Unused curl")))
             exerciseName("Unused curl").check(matches(isDisplayed()))
             search("Bench press")
             exerciseName("Bench press").check(matches(isDisplayed()))
-            onView(withText("Custom")).perform(scrollTo(), click())
+            onView(withText("Custom")).perform(scrollTo(), tap())
             onView(withText("No matching exercises.")).check(matches(isDisplayed()))
         }
     }
 
     @Test
     fun recentSearchExpandsOnlyWhileThereAreNoRecentMatches() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openLibrary(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_exercises)
             search("Plank")
             onView(withText("Recent")).check(matches(isChecked()))
             expandedNote().check(matches(isDisplayed()))
@@ -171,9 +160,9 @@ class ExerciseLibraryFilterTest {
             }
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openLibrary(scenario)
-            onView(withText("Custom")).perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_exercises)
+            onView(withText("Custom")).perform(scrollTo(), tap())
             listOf("Cycle", "Walk").forEach { name ->
                 search("cardio $name")
                 exerciseName(name).check(matches(isDisplayed()))
@@ -194,18 +183,18 @@ class ExerciseLibraryFilterTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openLibrary(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_exercises)
             onView(withText("Recent")).check(matches(isChecked()))
             onView(withText("No matching exercises.")).check(matches(isDisplayed()))
             expandedNote().check(matches(not(isDisplayed())))
             search("Bench press")
             expandedNote().check(matches(isDisplayed()))
             exerciseName("Bench press").check(matches(isDisplayed()))
-            onView(withText("All")).perform(scrollTo(), click())
+            onView(withText("All")).perform(scrollTo(), tap())
             exerciseName("Bench press").check(matches(isDisplayed()))
             search("")
-            onView(withText("Custom")).perform(scrollTo(), click())
+            onView(withText("Custom")).perform(scrollTo(), tap())
             exerciseName("Recent curl").check(matches(isDisplayed()))
             exerciseName("Unused curl").check(matches(isDisplayed()))
         }

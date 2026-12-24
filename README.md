@@ -142,8 +142,9 @@ without an account.
   your own last sets.
 * **Routine sharing** — In the routine editor, choose **⋮ → Share .routine file**.
   Open the file directly or from **Routines** to preview and save a copy.
-* **Backup and restore** — Save all app data in a ZIP, including progress photos
-  and Hevy credentials. Enter a password to encrypt file contents with AES-256.
+* **Backup and restore** — Save your data in a ZIP, including progress photos
+  and Hevy credentials. LoFit leaves out temporary caches and the bundled speech model.
+  Enter a password to encrypt file contents with AES-256.
   ZIP filenames remain visible. A blank password saves an unencrypted ZIP.
   Restore only backups you trust. Older LoFit backups still import.
 * **Health Connect** — Save body weight at the start of a workout and average

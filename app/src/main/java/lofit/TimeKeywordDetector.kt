@@ -55,18 +55,19 @@ internal class TimeKeywordDetector(context: Context) : VoiceKeywordDetector {
             model.close()
         }
 
-    private companion object {
+    companion object {
         const val MODEL_NAME = "vosk-model-small-en-us-0.15"
+        const val STAGING_NAME = "$MODEL_NAME.tmp"
 
         // Vosk's Android OpenBLAS build shares scratch buffers across models without locking.
         // Loading one model while another decodes can corrupt the decoder and abort the process.
-        val voskLock = Any()
+        private val voskLock = Any()
 
         /** Extract once from the APK, never the network. A failed copy cannot become a model. */
-        fun prepareModel(context: Context): File {
+        private fun prepareModel(context: Context): File {
             val directory = File(context.noBackupFilesDir, MODEL_NAME)
             if (File(directory, ".ready").isFile) return directory
-            val staging = File(context.noBackupFilesDir, "$MODEL_NAME.tmp")
+            val staging = File(context.noBackupFilesDir, STAGING_NAME)
             staging.deleteRecursively()
             check(staging.mkdirs())
             try {

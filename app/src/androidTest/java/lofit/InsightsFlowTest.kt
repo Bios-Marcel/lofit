@@ -195,11 +195,10 @@ class InsightsFlowTest {
     @Test
     fun customDatesApplyToEveryCardAndSurviveRecreationAndPresetSwitches() {
         fun pick(label: String, daysAgo: Long) {
-            onView(withContentDescription(label)).perform(scrollTo(), click())
+            onView(withContentDescription(label)).perform(scrollTo(), tap())
             selectDate(today.minusDays(daysAgo))
         }
-        fun select(label: String) =
-            onView(withContentDescription(label)).perform(scrollTo(), click())
+        fun select(label: String) = onView(withContentDescription(label)).perform(scrollTo(), tap())
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openInsights()
@@ -244,11 +243,10 @@ class InsightsFlowTest {
 
     @Test
     fun cardioGoalsCompareWeeklyMinutesAcrossRangesAndCanBeClearedIndividually() {
-        fun edit() =
-            onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), click())
+        fun edit() = onView(withContentDescription("Edit cardio goals")).perform(scrollTo(), tap())
         fun field(zone: Int) =
             onView(allOf(withHint("No goal"), hasSibling(withText("Zone $zone"))))
-        fun save() = onView(withText("Save")).perform(click())
+        fun save() = onView(withText("Save")).perform(tap())
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             openInsights()
@@ -279,7 +277,7 @@ class InsightsFlowTest {
                 assertTrue(!hasBar(4, 0.4, R.color.sage))
                 assertTrue(hasBar(4, 0.2, R.color.sage))
             }
-            onView(withContentDescription("12 weeks")).perform(scrollTo(), click())
+            onView(withContentDescription("12 weeks")).perform(scrollTo(), tap())
             scenario.recreate()
             onView(withContentDescription("Zone 2, 1 min per week, goal 6 min"))
                 .perform(scrollTo())

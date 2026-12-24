@@ -126,6 +126,8 @@ class WorkoutRecordFeedbackTest {
     fun editedCompletedSet_announcesBothWeightAndVolumeRecords() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            onView(withContentDescription("Dismiss record popup"))
+                .perform(waitUntilMatches(isDisplayed()), click())
             awaitPopupGone()
             onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("90"))
             assertTotals("1/2 sets · 720 kg volume · 2 records")

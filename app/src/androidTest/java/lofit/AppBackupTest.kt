@@ -28,6 +28,8 @@ class AppBackupTest {
         override fun getNoBackupFilesDir() = File(dataDir, "no_backup").apply { mkdirs() }
 
         override fun getCacheDir() = File(dataDir, "cache").apply { mkdirs() }
+
+        override fun getCodeCacheDir() = File(dataDir, "code_cache").apply { mkdirs() }
     }
 
     private val source = DumpContext("backup-source")
@@ -128,14 +130,101 @@ class AppBackupTest {
     }
 
     @Test
+    fun backupsOmitVoiceModelAndRestoreKeepsTheLocalCopy() {
+        seedSource()
+        val model = "no_backup/${TimeKeywordDetector.MODEL_NAME}"
+        val installed = "$model/am/final.mdl"
+        val staging = "$model.tmp/am/final.mdl"
+        val progress = "no_backup/progress-photos/FRONT/1.webp"
+        for (path in listOf(installed, "$model/.ready", staging, progress)) {
+            File(source.dataDir, path).apply {
+                parentFile!!.mkdirs()
+                writeBytes(photo)
+            }
+        }
+        val export = ByteArrayOutputStream()
+        AppBackup(source).write(export)
+        ZipInputStream(export.toByteArray().inputStream()).use { zip ->
+            val names = generateSequence { zip.nextEntry?.name }.toSet()
+            assertTrue(progress in names)
+            assertFalse(names.any { it.startsWith("$model/") || it.startsWith("$model.tmp/") })
+        }
+
+        val local = File(target.dataDir, installed)
+        local.parentFile!!.mkdirs()
+        local.writeText("local")
+        val backups = AppBackup(target)
+        backups.prepare(export.toByteArray().inputStream()).use(backups::restore)
+        assertEquals("local", local.readText())
+        assertArrayEquals(photo, File(target.dataDir, progress).readBytes())
+
+        val older =
+            zip(
+                "databases/data.db" to
+                    source.getDatabasePath(LofitDatabase.DATABASE_NAME).readBytes(),
+                installed to photo,
+                staging to photo,
+                "$model/.ready" to photo,
+            )
+        backups.prepare(older.inputStream()).use(backups::restore)
+        assertEquals("local", local.readText())
+        assertFalse(File(target.dataDir, staging).exists())
+        assertFalse(File(target.dataDir, "$model/.ready").exists())
+    }
+
+    @Test
+    fun backupsSkipCachesAndOlderArchivesLeaveLocalCachesAlone() {
+        seedSource()
+        val cached = "cache/shared-workouts/example.workout"
+        val compiled = "code_cache/example.dex"
+        val durable = "files/cache/example"
+        for (path in listOf(cached, compiled, durable)) {
+            File(source.dataDir, path).apply {
+                parentFile!!.mkdirs()
+                writeBytes(photo)
+            }
+        }
+        val export = ByteArrayOutputStream()
+        AppBackup(source).write(export)
+        ZipInputStream(export.toByteArray().inputStream()).use { zip ->
+            val names = generateSequence { zip.nextEntry?.name }.toSet()
+            assertTrue(durable in names)
+            assertFalse(names.any { it.startsWith("cache/") || it.startsWith("code_cache/") })
+        }
+
+        val local = File(target.dataDir, cached)
+        local.parentFile!!.mkdirs()
+        local.writeText("local")
+        val localCode = File(target.codeCacheDir, "local.dex").apply { writeText("local") }
+        val older =
+            zip(
+                "databases/data.db" to
+                    source.getDatabasePath(LofitDatabase.DATABASE_NAME).readBytes(),
+                cached to photo,
+                compiled to photo,
+                durable to photo,
+            )
+        val backups = AppBackup(target)
+        backups.prepare(older.inputStream()).use { backup ->
+            assertFalse(File(backup.directory, "data/$cached").exists())
+            assertFalse(File(backup.directory, "data/$compiled").exists())
+            backups.restore(backup)
+        }
+        assertEquals("local", local.readText())
+        assertEquals("local", localCode.readText())
+        assertFalse(File(target.dataDir, compiled).exists())
+        assertArrayEquals(photo, File(target.dataDir, durable).readBytes())
+    }
+
+    @Test
     fun passwordProtectsEveryFileAndWrongPasswordKeepsCurrentData() {
         seedSource()
         seedTarget()
+        File(source.cacheDir, "example").writeBytes(photo)
         val files =
             listOf(
                 "no_backup/progress-photos/FRONT/1.webp",
                 "shared_prefs/hevy-export.xml",
-                "cache/example",
                 "files/unknown/future.bin",
             )
         files.forEach { path ->
@@ -149,6 +238,7 @@ class AppBackupTest {
         AppBackup(source).write(export, password)
         val zip = File(target.cacheDir, "test.zip").apply { writeBytes(export.toByteArray()) }
         net.lingala.zip4j.ZipFile(zip).use { archive ->
+            assertFalse(archive.fileHeaders.any { it.fileName.startsWith("cache/") })
             assertTrue(
                 archive.fileHeaders.all {
                     it.isEncrypted &&
@@ -165,6 +255,7 @@ class AppBackupTest {
             assertFalse(File(target.dataDir, files.first()).exists())
         }
         zip.inputStream().use { backups.prepare(it, password) }.use(backups::restore)
+        assertTrue(zip.isFile)
         files.forEach { path -> assertArrayEquals(photo, File(target.dataDir, path).readBytes()) }
         assertEquals("Completed", LofitRepository(target).data.history.single().name)
     }

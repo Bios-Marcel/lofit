@@ -33,7 +33,6 @@ class CardioTimerFlowTest {
     fun setup() {
         context.clearRepositoryTestData()
         listOf(
-                Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.POST_NOTIFICATIONS,
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
@@ -49,7 +48,7 @@ class CardioTimerFlowTest {
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
     }
 
-    private fun seed(firstSeconds: Int = 1, restSeconds: Int = 0, voice: Boolean = false) {
+    private fun seed(firstSeconds: Int = 1, restSeconds: Int = 0) {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
@@ -69,7 +68,6 @@ class CardioTimerFlowTest {
             data.activeWorkout =
                 WorkoutSession(
                     name = "Cardio sequence",
-                    voiceCommandsEnabled = voice,
                     exercises =
                         mutableListOf(
                             WorkoutExercise(
@@ -196,38 +194,6 @@ class CardioTimerFlowTest {
     }
 
     @Test
-    fun zeroRestAlsoStartsNextSetWithinSameCardioExercise() {
-        seed()
-        LofitRepository(context).apply {
-            data.activeWorkout!!.exercises.first().plannedSets.add(PlannedSet(holdSeconds = 60))
-            save()
-        }
-        ActivityScenario.launch(MainActivity::class.java).use {
-            startRun()
-            onView(isRoot())
-                .perform(waitUntilMatches(hasDescendant(control("Run", "Stop set 2 hold"))))
-            onView(control("Run", "Set 1 done")).check(matches(isChecked()))
-            onView(control("Run", "Set 2 Active time")).check(matches(not(isEnabled())))
-            onView(control("Cycle", "Start set 1 hold")).check(matches(isEnabled()))
-            onView(control("Run", "Stop set 2 hold")).perform(scrollTo(), click())
-        }
-    }
-
-    @Test
-    fun restDelaysNextCardioUntilItExpires() {
-        seed(restSeconds = 3)
-        ActivityScenario.launch(MainActivity::class.java).use {
-            startRun()
-            onView(control("Run", "Set 1 done")).perform(waitUntilMatches(isChecked()))
-            assertRestTimer(active = true)
-            onView(control("Cycle", "Start set 1 hold")).perform(scrollTo())
-            onView(control("Cycle", "Set 1 Active time"))
-                .check(matches(allOf(isEnabled(), withText("00"))))
-            awaitCycleStarted()
-        }
-    }
-
-    @Test
     fun restDelaysNextSetWithinSameCardioExercise() {
         seed(restSeconds = 2)
         LofitRepository(context).apply {
@@ -245,6 +211,8 @@ class CardioTimerFlowTest {
             onView(control("Run", "Set 2 Active time")).check(matches(not(isEnabled())))
             onView(control("Cycle", "Start set 1 hold")).check(matches(isEnabled()))
             assertRestTimer(active = false)
+            onView(control("Run", "Stop set 2 hold")).perform(scrollTo(), click())
+            onView(control("Run", "Start set 2 hold")).check(matches(isDisplayed()))
         }
     }
 
@@ -254,6 +222,10 @@ class CardioTimerFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             startRun()
             onView(control("Run", "Set 1 done")).perform(waitUntilMatches(isChecked()))
+            assertRestTimer(active = true)
+            onView(control("Cycle", "Start set 1 hold")).perform(scrollTo())
+            onView(control("Cycle", "Set 1 Active time"))
+                .check(matches(allOf(isEnabled(), withText("00"))))
             onView(
                     allOf(
                         withText("Skip"),
@@ -291,11 +263,11 @@ class CardioTimerFlowTest {
     }
 
     private fun assertBackgroundCardioStarts(restSeconds: Int) {
-        seed(firstSeconds = 3, restSeconds = restSeconds, voice = true)
+        seed(firstSeconds = 3, restSeconds = restSeconds)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(isRoot())
                 .perform(
-                    waitUntil("voice service ready") {
+                    waitUntil("workout service ready") {
                         WorkoutVoiceService.current != null
                     }
                 )

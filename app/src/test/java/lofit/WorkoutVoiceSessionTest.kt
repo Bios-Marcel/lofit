@@ -117,6 +117,26 @@ class WorkoutVoiceSessionTest {
     }
 
     @Test
+    fun warmupHoldStopsAtGoalAndStartsRest() {
+        val set = hold.plannedSets.single()
+        set.type = SetType.WARMUP
+        session.preferredExerciseId = hold.id
+        session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
+        now += 9_999
+        assertFalse(session.tick())
+        assertTrue(session.isRunning(set.id))
+        assertTrue(hold.sets.isEmpty())
+        now++
+        assertTrue(session.tick())
+        assertNull(session.activeHoldPlannedSetId)
+        val logged = hold.sets.single()
+        assertEquals(set.id, logged.plannedSetId)
+        assertEquals(SetType.WARMUP, logged.type)
+        assertEquals(10, logged.holdSeconds)
+        assertEquals(now + 30_000, session.restEndsAt)
+    }
+
+    @Test
     fun timedSetRunsToGoalAndRestExpiresWithoutAnActivity() {
         session.preferredExerciseId = hold.id
         session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
@@ -226,11 +246,16 @@ class WorkoutVoiceSessionTest {
         assertTrue(session.tick())
         assertNull(session.activeHoldPlannedSetId)
         assertEquals(now + 5000, session.restEndsAt)
-        now += 5000
+        now += 4999
+        assertFalse(session.tick())
+        assertNull(session.activeHoldPlannedSetId)
+        assertNull(next.plannedSets.single().actualHoldSeconds)
+        now++
         assertTrue(session.tick())
         assertEquals(next.id, session.activeHoldWorkoutExerciseId)
         assertEquals(next.plannedSets.single().id, session.activeHoldPlannedSetId)
         assertEquals(0, next.plannedSets.single().actualHoldSeconds)
+        assertEquals(0L, session.restEndsAt)
     }
 
     @Test
@@ -346,6 +371,9 @@ class WorkoutVoiceSessionTest {
         val next = addFollowingCardio()
         hold.plannedSets.add(PlannedSet(holdSeconds = 10))
         runHoldToGoal()
+        assertEquals(hold.plannedSets.first().id, hold.sets.single().plannedSetId)
+        assertEquals(0L, session.restEndsAt)
+        assertNull(next.plannedSets.single().actualHoldSeconds)
         assertEquals(hold.id, session.activeHoldWorkoutExerciseId)
         assertEquals(hold.plannedSets[1].id, session.activeHoldPlannedSetId)
         assertEquals(now, session.holdStartedAt)

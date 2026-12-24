@@ -35,6 +35,17 @@ internal class AppBackup(private val context: Context) {
             listOf("ingredients", "recipes", "recipe_items", "meals", "meal_items")
     }
 
+    // Keep local caches and the bundled model out of both export and restore.
+    // Other files under no_backup include irreplaceable progress photos.
+    private val excludedDirectories =
+        listOf(
+                context.cacheDir,
+                context.codeCacheDir,
+                File(context.noBackupFilesDir, TimeKeywordDetector.MODEL_NAME),
+                File(context.noBackupFilesDir, TimeKeywordDetector.STAGING_NAME),
+            )
+            .map { it.relativeTo(context.dataDir).invariantSeparatorsPath }
+
     class PreparedRestore
     internal constructor(
         internal val directory: File,
@@ -51,8 +62,7 @@ internal class AppBackup(private val context: Context) {
     fun withArchive(password: CharArray, save: (File) -> Unit) {
         val work = temporaryDirectory()
         try {
-            // Fold committed WAL pages into a standalone database. Everything else is copied
-            // byte for byte, including private photos, account preferences and caches.
+            // Fold committed WAL pages into a standalone database.
             LofitRepository(context)
             FoodStore(context).use { it.goals() }
             val snapshot = File(work, "snapshot.db")
@@ -92,7 +102,8 @@ internal class AppBackup(private val context: Context) {
             .walkTopDown()
             .onEnter {
                 !Files.isSymbolicLink(it.toPath()) &&
-                    !(it.parentFile == root && it.name.startsWith(WORK))
+                    !(it.parentFile == root && it.name.startsWith(WORK)) &&
+                    it.relativeTo(root).invariantSeparatorsPath !in excludedDirectories
             }
             .onFail { _, error -> throw error }
             .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
@@ -224,6 +235,8 @@ internal class AppBackup(private val context: Context) {
                     }
                 val file = if (name == MANIFEST) manifest else File(staging.dataDir, path)
                 require(extracted.add(name) && !file.exists()) { "Duplicate file in backup" }
+                // LEGACY: Older full backups included caches and the extracted model.
+                if (excludedDirectories.any { path == it || path.startsWith("$it/") }) continue
                 check(entry.uncompressedSize in 0..staging.dataDir.usableSpace) {
                     "Not enough space to unpack the backup"
                 }

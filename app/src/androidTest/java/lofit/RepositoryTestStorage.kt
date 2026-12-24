@@ -33,6 +33,16 @@ internal fun Context.writeRepositoryHistory(history: JSONArray) {
     WorkoutStore(this).use { it.save(history = history) }
 }
 
+/** Persist fixtures before launch so the activity reads them through normal storage. */
+internal fun seedWorkout(vararg exercises: WorkoutExercise) {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    LofitRepository(context).apply {
+        data.activeWorkout =
+            WorkoutSession(name = "Open workout", exercises = exercises.toMutableList())
+        save()
+    }
+}
+
 internal fun Context.seedLegacyRepository(state: String, history: String) {
     WorkoutStore(this).use { it.save(JSONObject(), JSONArray()) }
     legacyRepositoryStateFile.writeText(state)

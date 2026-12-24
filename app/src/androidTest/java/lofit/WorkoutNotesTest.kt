@@ -2,14 +2,10 @@ package lofit
 
 import android.Manifest
 import android.text.InputType
-import android.view.ViewGroup
 import android.widget.EditText
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -17,7 +13,6 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.junit.Assert.*
 import org.junit.Before
@@ -58,18 +53,10 @@ class WorkoutNotesTest {
         }
     }
 
-    private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(label), isClickable())).perform(click())
-    }
-
     @Test
     fun finishSavesMultilineNoteInHistoryAndKeepsItWhenContinued() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note"))
                 .check { view, _ ->
                     val field = view as EditText
@@ -78,23 +65,23 @@ class WorkoutNotesTest {
                     assertTrue(field.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
                 }
                 .perform(scrollTo(), replaceText(note))
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             assertEquals(note, LofitRepository(context).data.history.single().note)
             assertNull(LofitRepository(context).data.activeWorkout)
 
             scenario.recreate()
-            navigate(scenario, R.string.nav_history)
+            openTestScreen(R.string.nav_history)
             onView(withContentDescription("Workout note")).check(doesNotExist())
             onView(withText(note)).check(doesNotExist())
-            onView(withContentDescription("View Strength")).perform(scrollTo(), click())
+            onView(withContentDescription("View Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note"))
                 .check(matches(withText(note)))
                 .check(matches(not(isAssignableFrom(EditText::class.java))))
             pressBack()
-            onView(withContentDescription("Continue Strength")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withContentDescription("Continue Strength")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note")).check(matches(withText(note)))
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             assertEquals(note, LofitRepository(context).data.history.single().note)
         }
     }
@@ -102,21 +89,21 @@ class WorkoutNotesTest {
     @Test
     fun unfinishedNoteSurvivesCancelAndRecreationAndCanBeCleared() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note")).perform(scrollTo(), replaceText(note))
-            onView(withText("Cancel")).perform(scrollTo(), click())
+            onView(withText("Cancel")).perform(scrollTo(), tap())
             scenario.recreate()
             assertEquals(note, LofitRepository(context).data.activeWorkout!!.note)
             assertTrue(LofitRepository(context).data.history.isEmpty())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout note"))
                 .check(matches(withText(note)))
                 .perform(replaceText(""))
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             assertEquals("", LofitRepository(context).data.history.single().note)
-            navigate(scenario, R.string.nav_history)
+            openTestScreen(R.string.nav_history)
             onView(withContentDescription("Workout note")).check(doesNotExist())
-            onView(withContentDescription("View Strength")).perform(scrollTo(), click())
+            onView(withContentDescription("View Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note")).check(doesNotExist())
         }
     }
@@ -132,29 +119,29 @@ class WorkoutNotesTest {
             save()
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("Edit Strength")).perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Edit Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note"))
                 .check(matches(withText(note)))
                 .perform(scrollTo(), replaceText("Discard this"))
-            onView(withText("Discard changes")).perform(scrollTo(), click())
+            onView(withText("Discard changes")).perform(scrollTo(), tap())
             assertEquals(note, LofitRepository(context).data.history.single().note)
             onView(withContentDescription("Workout note")).check(doesNotExist())
 
             val changed = "New note\nAfter editing"
-            onView(withContentDescription("Edit Strength")).perform(scrollTo(), click())
+            onView(withContentDescription("Edit Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note")).perform(scrollTo(), replaceText(changed))
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             assertEquals(changed, LofitRepository(context).data.history.single().note)
             onView(withContentDescription("Workout note")).check(doesNotExist())
-            onView(withContentDescription("View Strength")).perform(scrollTo(), click())
+            onView(withContentDescription("View Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note")).check(matches(withText(changed)))
             pressBack()
 
-            onView(withContentDescription("Edit Strength")).perform(scrollTo(), click())
+            onView(withContentDescription("Edit Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Workout note")).perform(scrollTo(), replaceText(""))
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             assertEquals("", LofitRepository(context).data.history.single().note)
             onView(withContentDescription("Workout note")).check(doesNotExist())
         }

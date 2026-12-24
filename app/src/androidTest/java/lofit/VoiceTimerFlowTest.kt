@@ -31,7 +31,7 @@ class VoiceTimerFlowTest {
 
     @After
     fun stopVoiceService() {
-        instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
+        context.clearRepositoryTestData()
         awaitMicrophone(false)
     }
 

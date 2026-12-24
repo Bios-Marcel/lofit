@@ -31,6 +31,10 @@ class WorkoutVoiceNotificationTest {
         assertTrue(edited.canComplete)
         assertFalse(completed.canComplete)
         assertNotEquals(edited, completed)
+        assertEquals(
+            "All sets done",
+            session.notificationState(data, null, 3000, voiceEnabled = true).setLabel,
+        )
     }
 
     @Test

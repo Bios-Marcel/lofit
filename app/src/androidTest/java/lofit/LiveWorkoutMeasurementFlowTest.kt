@@ -8,8 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.ScrollView
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
@@ -55,7 +53,6 @@ class LiveWorkoutMeasurementFlowTest {
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
         instrumentation.waitForIdleSync()
         listOf(
-                Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
                 Manifest.permission.BLUETOOTH_ADVERTISE,
@@ -176,6 +173,10 @@ class LiveWorkoutMeasurementFlowTest {
 
     @Test
     fun voiceDoneCompletesActiveScaleSetAndKeepsEnteredWeight() {
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.RECORD_AUDIO,
+        )
         LofitRepository(context).apply {
             data.activeWorkout!!.voiceCommandsEnabled = true
             data.activeWorkout!!.exercises.single().plannedSets.single().holdSeconds = 60
@@ -722,15 +723,15 @@ class LiveWorkoutMeasurementFlowTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Edit")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Scale Pull measurement mode")).check(doesNotExist())
             openScaleOption(checked = true)
             onView(withText("Use crane scale")).perform(click())
             openScaleOption(checked = false)
             androidx.test.espresso.Espresso.pressBack()
-            onView(withText("Save routine")).perform(scrollTo(), click())
-            onView(withText("Start")).perform(scrollTo(), click())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
+            onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             openScaleOption(checked = false)
             onView(withText("Use crane scale")).perform(click())
@@ -767,29 +768,29 @@ class LiveWorkoutMeasurementFlowTest {
                 .check(matches(isDisplayed()))
             openScaleOption(checked = true)
             androidx.test.espresso.Espresso.pressBack()
-            navigate(scenario, R.string.nav_settings)
-            onView(withText("Forget scale")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_settings)
+            onView(withText("Forget scale")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.craneScale)
             assertFalse(scanner.running)
-            navigate(scenario, R.string.nav_workout)
-            onView(withText("Resume workout")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_workout)
+            onView(withText("Resume workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             onView(withContentDescription("Set 1 weight")).check(matches(isEnabled()))
             onView(withContentDescription("Start set 1 hold"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), click())
+            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
             onView(withText("Use crane scale")).check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
             scenario.recreate()
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             onView(withContentDescription("Set 1 weight")).check(matches(isEnabled()))
-            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), click())
+            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
             onView(withText("Use crane scale")).check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Edit")).perform(scrollTo(), click())
-            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
+            onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), tap())
             onView(withText("Use crane scale")).check(doesNotExist())
             androidx.test.espresso.Espresso.pressBack()
             val data = LofitRepository(context).data
@@ -801,26 +802,26 @@ class LiveWorkoutMeasurementFlowTest {
     @Test
     fun liveMeasurementRestoresRequiredOptionsWhenEditingExercise() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            navigate(scenario, R.string.nav_exercises)
-            onView(withText("Custom")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_exercises)
+            onView(withText("Custom")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Scale Pull"))
-            onView(withText("Edit")).perform(scrollTo(), click())
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withText("Use crane scale"))
                 .check(matches(isChecked()))
                 .check(matches(isEnabled()))
-            onView(withText("Weighted")).perform(scrollTo(), click())
+            onView(withText("Weighted")).perform(scrollTo(), tap())
             onView(withText("Use crane scale"))
                 .check(matches(not(isChecked())))
                 .check(matches(isEnabled()))
-            onView(withText("Use crane scale")).perform(click())
+            onView(withText("Use crane scale")).perform(tap())
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Use crane scale")).check(matches(isChecked()))
-            onView(withText("Repetitions")).perform(scrollTo(), click())
+            onView(withText("Repetitions")).perform(scrollTo(), tap())
             onView(withText("Use crane scale"))
                 .check(matches(not(isChecked())))
                 .check(matches(isEnabled()))
-            onView(withText("Weighted")).perform(click())
-            onView(withText("Use crane scale")).perform(click())
+            onView(withText("Weighted")).perform(tap())
+            onView(withText("Use crane scale")).perform(tap())
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Timed")).check(matches(isChecked()))
             onView(withText("Use crane scale")).check(matches(isChecked()))
@@ -828,7 +829,7 @@ class LiveWorkoutMeasurementFlowTest {
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Timed")).check(matches(isChecked()))
             onView(withText("Use crane scale")).check(matches(isChecked()))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertTrue(
                 LofitRepository(context)
                     .data
@@ -842,25 +843,25 @@ class LiveWorkoutMeasurementFlowTest {
     @Test
     fun newExerciseLiveMeasurementSelectsTimedAndWeightedAndPersists() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            navigate(scenario, R.string.nav_exercises)
-            onView(withText("Create custom exercise")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_exercises)
+            onView(withText("Create custom exercise")).perform(scrollTo(), tap())
             onView(withHint("Exercise name")).perform(replaceText("Custom live pull"))
             onView(withHint("Search primary muscles")).perform(scrollTo(), replaceText("Forearms"))
             onView(withText("Repetitions")).check(matches(isChecked()))
             onView(withText("Weighted")).check(matches(not(isChecked())))
-            onView(withText("Use crane scale")).perform(scrollTo(), click())
+            onView(withText("Use crane scale")).perform(scrollTo(), tap())
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Timed")).check(matches(isChecked()))
             onView(withText("Use crane scale")).check(matches(isChecked()))
-            onView(withText("Use crane scale")).perform(click())
+            onView(withText("Use crane scale")).perform(tap())
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Timed")).check(matches(isChecked()))
-            onView(withText("Use crane scale")).perform(click())
+            onView(withText("Use crane scale")).perform(tap())
             scenario.recreate()
             onView(withText("Use crane scale")).check(matches(isChecked()))
             onView(withText("Weighted")).check(matches(isChecked()))
             onView(withText("Timed")).check(matches(isChecked()))
-            onView(withText("Save exercise")).perform(scrollTo(), click())
+            onView(withText("Save exercise")).perform(scrollTo(), tap())
             assertTrue(
                 LofitRepository(context)
                     .data
@@ -884,7 +885,7 @@ class LiveWorkoutMeasurementFlowTest {
         }
 
     private fun openScaleOption(checked: Boolean) {
-        onView(withContentDescription("Options for Scale Pull")).perform(scrollTo(), click())
+        openOptionsForSetup("Scale Pull")
         onView(withText("Use crane scale"))
             .check(
                 matches(
@@ -898,13 +899,5 @@ class LiveWorkoutMeasurementFlowTest {
                     )
                 )
             )
-    }
-
-    private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
-        scenario.onActivity {
-            val root = it.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(label), isClickable())).perform(click())
     }
 }

@@ -74,6 +74,19 @@ class SearchTest {
     }
 
     @Test
+    fun exerciseSearchMatchesEveryPartialWordIgnoringCase() {
+        val exercises = AppData().exercisesByRecency()
+        val terms = exercises.associate { it.id to exerciseSearchTerms(it) }
+        fun matches(query: String) =
+            exercises.searchExercises(query, terms, emptyMap()).map { it.name }
+
+        assertTrue("Barbell Squat" in matches("SqUa BARB"))
+        val pushUps = matches("push-up")
+        assertTrue("Push-up" in pushUps)
+        assertFalse("Weighted Push-up" in pushUps)
+    }
+
+    @Test
     fun seatedHipMachinesUseWeightedRepsAndTargetOppositeMuscleGroups() {
         val exercises = ExerciseCatalog.exercises()
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }

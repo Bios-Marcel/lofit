@@ -2,8 +2,6 @@ package lofit
 
 import android.content.Intent
 import android.widget.EditText
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -13,7 +11,6 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -56,14 +53,6 @@ class ExerciseNotesTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
 
-    private fun navigate(scenario: ActivityScenario<MainActivity>, label: Int) {
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(label), isClickable())).perform(click())
-    }
-
     private fun exportedBenchNote(item: WorkoutExercise): String =
         HevyExport(context, HevySettings(context))
             .exerciseNote(
@@ -76,8 +65,8 @@ class ExerciseNotesTest {
     @Test
     fun routineAndWorkoutNotesPersistShowAboveSetsAndCarryForwardFromHistory() {
         launch().use { scenario ->
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Edit")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Bench press note"))
                 .check(matches(withHint("Type note here ...")))
                 .check(isCompletelyAbove(withContentDescription("Set 1 weight")))
@@ -85,14 +74,14 @@ class ExerciseNotesTest {
                     scrollTo(),
                     replaceText("Keep elbows tucked\nSlow descent"),
                 )
-            onView(withText("Save routine")).perform(scrollTo(), click())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
             assertEquals(
                 "Keep elbows tucked\nSlow descent",
                 LofitRepository(context).data.routines.single().exercises.single().note,
             )
             scenario.recreate()
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Start")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Keep elbows tucked\nSlow descent")))
                 .check(isCompletelyAbove(withContentDescription("Set 1 weight")))
@@ -103,11 +92,11 @@ class ExerciseNotesTest {
             scenario.recreate()
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Pause at bottom\nBreathe out")))
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withText("Update sets, notes and tags in Strength"))
                 .check(matches(not(isChecked())))
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             val data = LofitRepository(context).data
             assertEquals(
                 "Pause at bottom\nBreathe out",
@@ -117,20 +106,20 @@ class ExerciseNotesTest {
                 "Keep elbows tucked\nSlow descent",
                 data.routines.single().exercises.single().note,
             )
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("View Strength")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("View Strength")).perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Pause at bottom\nBreathe out")))
                 .check(matches(not(isAssignableFrom(EditText::class.java))))
                 .check(isCompletelyAbove(withContentDescription("Set 1 weight")))
             pressBack()
-            onView(withContentDescription("Options for Strength")).perform(scrollTo(), click())
+            openOptionsForSetup("Strength")
             onView(withText("Derive Routine")).perform(click())
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Pause at bottom\nBreathe out")))
             pressBack()
-            navigate(scenario, R.string.nav_routines)
-            onView(withText("Start")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("")))
                 .check(matches(withHint("Pause at bottom\nBreathe out")))
@@ -138,9 +127,9 @@ class ExerciseNotesTest {
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("")))
                 .check(matches(withHint("Pause at bottom\nBreathe out")))
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             assertEquals(
                 "Pause at bottom\nBreathe out",
                 LofitRepository(context).data.history.last().exercises.single().note,
@@ -168,14 +157,14 @@ class ExerciseNotesTest {
                         ),
                 )
             )
+            data.activeWorkout = WorkoutSession(name = "Open workout")
             saveHistory()
             save()
         }
         launch().use { scenario ->
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Bench press"))
-            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("")))
                 .check(matches(withHint("Pause at bottom")))
@@ -183,9 +172,9 @@ class ExerciseNotesTest {
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("")))
                 .check(matches(withHint("Pause at bottom")))
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             val history = LofitRepository(context).data.history
             val saved = history.last().exercises.single()
             assertEquals("Pause at bottom", saved.note)
@@ -193,21 +182,22 @@ class ExerciseNotesTest {
             assertEquals("", exportedBenchNote(saved))
             assertEquals("Pause at bottom", exportedBenchNote(history.first().exercises.single()))
 
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("Continue Open workout")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Continue Open workout")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             assertEquals(
                 "",
                 exportedBenchNote(LofitRepository(context).data.history.last().exercises.single()),
             )
 
-            navigate(scenario, R.string.nav_history)
-            onView(withContentDescription("Edit Open workout")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Edit Open workout"))
+                .perform(scrollTo(), setupButtonClick)
             onView(withContentDescription("Bench press note"))
                 .check(matches(withText("Pause at bottom")))
                 .perform(scrollTo(), replaceText("Keep a longer pause"))
-            onView(withText("Save changes")).perform(scrollTo(), click())
+            onView(withText("Save changes")).perform(scrollTo(), tap())
             assertEquals(
                 "Keep a longer pause",
                 exportedBenchNote(LofitRepository(context).data.history.last().exercises.single()),
@@ -246,9 +236,9 @@ class ExerciseNotesTest {
                 .check(matches(withText("")))
                 .check(matches(withHint("Old cue")))
                 .perform(scrollTo(), replaceText("Final cue"))
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Finish and save")).perform(scrollTo(), click())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).data.history.last().exercises.single()
             assertEquals("Final cue", saved.note)
             assertEquals("Final cue", exportedBenchNote(saved))

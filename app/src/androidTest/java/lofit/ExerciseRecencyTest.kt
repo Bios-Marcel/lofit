@@ -4,10 +4,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ScrollView
-import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -16,7 +14,6 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.hamcrest.Matchers.allOf
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
@@ -32,9 +29,14 @@ class ExerciseRecencyTest {
     fun resetData() {
         instrumentation.grantWorkoutStartPermissions()
         context.clearRepositoryTestData()
+    }
+
+    private fun seedHistory(workout: Boolean = false, routine: Boolean = false) {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
+            if (workout) data.activeWorkout = WorkoutSession(name = "Open workout")
+            if (routine) data.routines.add(Routine(name = "Recent routine"))
             data.exercises.add(
                 Exercise(
                     catalogId("recent-custom"),
@@ -100,16 +102,16 @@ class ExerciseRecencyTest {
 
     @Test
     fun selectorsKeepHistoryOrderUntilLoggedWorkoutFinishes() {
+        seedHistory(workout = true, routine = true)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
             assertEquals(40, pickerNames(scenario).size)
 
             onView(withContentDescription("Search exercises")).perform(replaceText("Recent curl"))
-            onView(withContentDescription("Add Recent curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Recent curl")).perform(scrollTo(), tap())
             scenario.recreate()
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
             onView(withContentDescription("Search exercises")).perform(replaceText("Chest"))
             assertEquals("Bench press", pickerNames(scenario).first())
@@ -121,35 +123,26 @@ class ExerciseRecencyTest {
             assertEquals("Bench press", pickerNames(scenario).first())
             pressBack()
 
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-            }
-            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
-            onView(withText("Create routine")).perform(scrollTo(), click())
-            editRoutineName("Recent routine")
-            onView(withText("Add Exercise")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
+            onView(withText("Add Exercise")).perform(scrollTo(), tap())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
-            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
-            onView(withText("Save routine")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), tap())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
             scenario.recreate()
             assertEquals(
                 listOf("bench-press", "recent-custom").map(::catalogId),
                 LofitRepository(context).data.exercisesByRecency().take(2).map { it.id },
             )
 
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-            }
-            onView(allOf(withText(R.string.nav_workout), isClickable())).perform(click())
-            onView(withText("Resume workout")).perform(scrollTo(), click())
-            onView(withText("Add set")).perform(scrollTo(), click())
-            onView(withContentDescription("Set 1 done")).perform(scrollTo(), click())
+            openTestScreen(R.string.nav_workout)
+            onView(withText("Resume workout")).perform(scrollTo(), tap())
+            onView(withText("Add set")).perform(scrollTo(), tap())
+            onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             scenario.recreate()
             assertTrue(LofitRepository(context).data.exerciseLastSelectedAt.isEmpty())
-            onView(withText("Finish workout")).perform(scrollTo(), click())
-            onView(withText("Finish and save")).perform(click())
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Finish and save")).perform(tap())
             val data = LofitRepository(context).data
             val completedAt = data.history.single { it.name == "Open workout" }.completedAt!!
             assertEquals(completedAt, data.exerciseLastSelectedAt[catalogId("recent-custom")])
@@ -159,32 +152,32 @@ class ExerciseRecencyTest {
 
     @Test
     fun workoutMultiSelectSurvivesSearchAndAddsOnlyCheckedExercises() {
+        seedHistory(workout = true)
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(org.hamcrest.Matchers.not(isEnabled())))
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
             onView(withContentDescription("Add Bench press")).check(matches(withText("Add")))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises")).check(matches(isEnabled()))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(org.hamcrest.Matchers.not(isEnabled())))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             assertTrue(LofitRepository(context).data.activeWorkout!!.exercises.isEmpty())
 
             onView(withContentDescription("Search exercises")).perform(replaceText("Recent curl"))
-            onView(withContentDescription("Select Recent curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Recent curl")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
             onView(withContentDescription("Select Bench press")).check(matches(isChecked()))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(withText("Add selected (1)")))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises"))
                 .perform(replaceText("no-such-exercise"))
-            onView(withContentDescription("Add selected exercises")).perform(click())
+            onView(withContentDescription("Add selected exercises")).perform(tap())
 
             assertEquals(
                 listOf("recent-custom", "bench-press").map(::catalogId),
@@ -195,7 +188,7 @@ class ExerciseRecencyTest {
             assertTrue(LofitRepository(context).data.exerciseLastSelectedAt.isEmpty())
             onView(withContentDescription("Search exercises"))
                 .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist())
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(org.hamcrest.Matchers.not(isEnabled())))
             pressBack()
@@ -204,8 +197,8 @@ class ExerciseRecencyTest {
 
     @Test
     fun pickerHeaderAndAddSelectedStayVisibleWhileScrollingAndTyping() {
+        seedHistory(workout = true)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
             onView(withText("Add exercise")).perform(scrollTo(), click())
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
             fun buttonTop(): Int {
@@ -298,22 +291,22 @@ class ExerciseRecencyTest {
 
     @Test
     fun singleAddIgnoresCheckedExercisesAndBackCancelsSelection() {
+        seedHistory(workout = true)
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             pressBack()
             assertTrue(LofitRepository(context).data.activeWorkout!!.exercises.isEmpty())
             assertTrue(LofitRepository(context).data.exerciseLastSelectedAt.isEmpty())
 
-            onView(withText("Add exercise")).perform(scrollTo(), click())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(org.hamcrest.Matchers.not(isEnabled())))
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Recent curl"))
-            onView(withContentDescription("Add Recent curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Recent curl")).perform(scrollTo(), tap())
             assertEquals(
                 listOf("recent-custom").map(::catalogId),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { exercise ->
@@ -325,21 +318,17 @@ class ExerciseRecencyTest {
 
     @Test
     fun routineMultiSelectUsesHistoryAndFallsBackToDefaultSets() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-            }
-            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(click())
-            onView(withText("Create routine")).perform(scrollTo(), click())
-            editRoutineName("Multi routine")
-            onView(withText("Add Exercise")).perform(scrollTo(), click())
+        seedHistory(routine = true)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_routines)
+            onView(withText("Edit")).perform(scrollTo(), setupButtonClick)
+            onView(withText("Add Exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
-            onView(withContentDescription("Select Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
             onView(withContentDescription("Search exercises")).perform(replaceText("Plank"))
-            onView(withContentDescription("Select Plank")).perform(scrollTo(), click())
-            onView(withContentDescription("Add selected exercises")).perform(click())
-            onView(withText("Save routine")).perform(scrollTo(), click())
+            onView(withContentDescription("Select Plank")).perform(scrollTo(), tap())
+            onView(withContentDescription("Add selected exercises")).perform(tap())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
 
             val exercises = LofitRepository(context).data.routines.single().exercises
             assertEquals(
@@ -356,6 +345,7 @@ class ExerciseRecencyTest {
 
     @Test
     fun oldDataUsesHistoryAndResetClearsSelectionRecency() {
+        seedHistory()
         val oldState =
             JSONObject(context.readRepositoryStateText()).apply {
                 remove("exerciseLastSelectedAt")

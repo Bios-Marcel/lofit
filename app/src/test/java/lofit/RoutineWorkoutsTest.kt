@@ -252,6 +252,72 @@ class RoutineWorkoutsTest {
     }
 
     @Test
+    fun routineWithoutOwnHistoryRefreshesTargetsAndKeepsSetCounts() {
+        val saved = routine()
+        val bench = saved.exercises.single()
+        bench.plannedSets.first().type = SetType.WARMUP
+        bench.plannedSets.last().type = SetType.FAILURE
+        val plank =
+            RoutineExercise(
+                exerciseId = catalogId("plank"),
+                plannedSets =
+                    mutableListOf(PlannedSet(holdSeconds = 45), PlannedSet(holdSeconds = 60)),
+            )
+        saved.exercises.add(plank)
+        val data = AppData(routines = mutableListOf(saved))
+        fun presses(count: Int, kg: Double, reps: Int) =
+            WorkoutExercise(
+                exerciseId = bench.exerciseId,
+                sets =
+                    MutableList(count) {
+                        LoggedSet(type = SetType.NORMAL, weightKg = kg, reps = reps)
+                    },
+            )
+        fun holds(count: Int, seconds: Int) =
+            WorkoutExercise(
+                exerciseId = plank.exerciseId,
+                sets =
+                    MutableList(count) {
+                        LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = seconds)
+                    },
+            )
+        data.history.add(
+            WorkoutSession(
+                name = saved.name,
+                sourceRoutine = Routine(name = saved.name),
+                completedAt = 500,
+                exercises = mutableListOf(presses(4, 150.0, 1), holds(4, 120)),
+            )
+        )
+        data.history.add(
+            WorkoutSession(
+                name = "Open workout",
+                completedAt = 600,
+                exercises = mutableListOf(presses(5, 200.0, 2), holds(1, 180)),
+            )
+        )
+
+        val workout = data.workoutFromRoutine(saved)
+        val (press, hold) = workout.exercises
+        assertEquals(listOf(3, 2), workout.exercises.map { it.plannedSets.size })
+        assertEquals(
+            listOf(SetType.WARMUP, SetType.NORMAL, SetType.FAILURE),
+            press.plannedSets.map { it.type },
+        )
+        assertEquals(List(3) { 200.0 }, press.plannedSets.map { it.weightKg })
+        assertEquals(List(3) { 2 }, press.plannedSets.map { it.reps })
+        assertEquals(listOf(180, 180), hold.plannedSets.map { it.holdSeconds })
+        assertEquals(
+            listOf("3m00", "3m00"),
+            hold.plannedSets.map { formatExerciseTime(it.holdSeconds) },
+        )
+
+        val openSets = data.lastKnownExercise(bench.exerciseId)!!.plannedSets
+        assertEquals(List(5) { 200.0 }, openSets.map { it.weightKg })
+        assertEquals(List(5) { 2 }, openSets.map { it.reps })
+    }
+
+    @Test
     fun routineWithoutMatchingTagKeepsExactSavedPrescription() {
         val saved = routine()
         saved.exercises.single().tag = "Competition"
@@ -293,9 +359,13 @@ class RoutineWorkoutsTest {
     fun matchingWorkingSetsDoNotUseWarmupLoads() {
         val saved = routine()
         val data = data(saved)
-        data.history.single().exercises.single().sets.last().type = SetType.NORMAL
+        data.history.single().exercises.single().sets.last().apply {
+            type = SetType.NORMAL
+            weightKg = 67.5
+        }
         val sets = data.workoutFromRoutine(saved).exercises.single().plannedSets
-        assertEquals(List(3) { 80.0 }, sets.map { it.weightKg })
+        assertEquals(List(3) { SetType.NORMAL }, sets.map { it.type })
+        assertEquals(List(3) { 67.5 }, sets.map { it.weightKg })
         assertEquals(List(3) { 6 }, sets.map { it.reps })
     }
 
@@ -429,7 +499,22 @@ class RoutineWorkoutsTest {
     }
 
     @Test
-    fun changesAndAdditionsAreIndependentOptInsAndKeepUnchangedRows() {
+    fun decliningBothChangesKeepsTheOriginalRoutine() =
+        checkRoutineChanges(updateSets = false, includeAdded = false)
+
+    @Test
+    fun updatingSetsAloneKeepsTheOriginalExerciseList() =
+        checkRoutineChanges(updateSets = true, includeAdded = false)
+
+    @Test
+    fun addingExercisesAloneKeepsExistingSets() =
+        checkRoutineChanges(updateSets = false, includeAdded = true)
+
+    @Test
+    fun acceptingBothChangesPreservesUnchangedRows() =
+        checkRoutineChanges(updateSets = true, includeAdded = true)
+
+    private fun checkRoutineChanges(updateSets: Boolean, includeAdded: Boolean) {
         val saved = routine()
         saved.exercises.add(
             RoutineExercise(
@@ -439,7 +524,9 @@ class RoutineWorkoutsTest {
         )
         val data = data(saved)
         val workout = data.workoutFromRoutine(saved)
-        workout.exercises.first().plannedSets.add(PlannedSet(weightKg = 85.0, reps = 7))
+        val trained = workout.exercises.first()
+        trained.plannedSets.first().weightKg = 85.0
+        trained.plannedSets.add(PlannedSet(weightKg = 85.0, reps = 7))
         val added =
             WorkoutExercise(
                 exerciseId = catalogId("plank"),
@@ -450,17 +537,21 @@ class RoutineWorkoutsTest {
         val changes = workout.routineChanges(data.routines)!!
         assertEquals(1, changes.changed.size)
         assertEquals(listOf(added), changes.added)
-        changes.apply(updateSets = false, includeAdded = true)
-        assertEquals(3, saved.exercises.first().plannedSets.size)
+        changes.apply(updateSets, includeAdded)
+        val sets = saved.exercises.first().plannedSets
+        assertEquals(if (updateSets) 4 else 3, sets.size)
+        assertEquals(if (updateSets) 85.0 else 60.0, sets.first().weightKg, 0.0)
+        assertEquals(if (updateSets) 85.0 else 60.0, sets.last().weightKg, 0.0)
         assertEquals(30.0, saved.exercises[1].plannedSets.single().weightKg, 0.0)
+        assertEquals(if (includeAdded) 3 else 2, saved.exercises.size)
+        if (!includeAdded) {
+            assertNull(added.sourceRoutineExerciseId)
+            return
+        }
         assertEquals(catalogId("plank"), saved.exercises.last().exerciseId)
         assertEquals(45, saved.exercises.last().plannedSets.single().holdSeconds)
         assertNull(saved.exercises.last().plannedSets.single().actualHoldSeconds)
         assertEquals(saved.exercises.last().id, added.sourceRoutineExerciseId)
-        changes.apply(updateSets = true, includeAdded = false)
-        assertEquals(4, saved.exercises.first().plannedSets.size)
-        assertEquals(85.0, saved.exercises.first().plannedSets.last().weightKg, 0.0)
-        assertEquals(30.0, saved.exercises[1].plannedSets.single().weightKg, 0.0)
     }
 
     @Test

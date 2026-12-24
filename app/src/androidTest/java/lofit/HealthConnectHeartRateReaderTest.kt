@@ -14,9 +14,6 @@ import android.health.connect.datatypes.Record
 import android.health.connect.datatypes.WeightRecord
 import android.health.connect.datatypes.units.Mass
 import android.os.OutcomeReceiver
-import android.view.ViewGroup
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -94,9 +91,9 @@ class HealthConnectHeartRateReaderTest {
                     .build(),
             )
         ) {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(MainActivity::class.java).use {
                 awaitAverage("Morning", 100.0)
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 awaitRequestFinished()
                 assertEquals(
                     72.0,
@@ -106,8 +103,8 @@ class HealthConnectHeartRateReaderTest {
             }
         }
         withRecords(listOf(record(start.plusSeconds(30), listOf(0L to 140L)))) {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                openHistory(scenario)
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openTestScreen(R.string.nav_history)
                 awaitRequestFinished()
                 assertEquals(
                     100.0,
@@ -151,14 +148,14 @@ class HealthConnectHeartRateReaderTest {
             saveWorkoutChange()
         }
         val before = context.readRepositoryHistory().toString()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             withRecords(
                 listOf(
                     record(start.minusSeconds(1), listOf(0L to 90L, 1L to 130L, 61L to 160L)),
                     record(start.plusSeconds(90), listOf(0L to 100L, 30L to 170L, 90L to 200L)),
                 )
             ) {
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 onView(withContentDescription("Options for Intervals")).perform(scrollTo(), click())
                 onView(withText("Heart rate data")).perform(click())
                 val first = "${times.format(start)} · 130 bpm · Zone 2"
@@ -185,7 +182,7 @@ class HealthConnectHeartRateReaderTest {
             withRecords(listOf(record(start, listOf(0L to 100L, 30L to 140L)))) {
                 finishWorkout()
                 awaitAverage("Measured", 120.0)
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
                 onView(withContentDescription("View Measured")).perform(scrollTo(), click())
                 onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
@@ -219,7 +216,7 @@ class HealthConnectHeartRateReaderTest {
             withRecords(
                 listOf(record(start, (0L..9L).map { it * 60L to if (it % 2 == 0L) 130L else 170L }))
             ) {
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 updateHistoryHealthData()
                 awaitRequestFinished()
                 val saved = LofitRepository(context).data.history.single()
@@ -263,8 +260,8 @@ class HealthConnectHeartRateReaderTest {
             )
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
             updateHistoryHealthData()
             awaitRequestFinished()
             assertEquals(
@@ -367,7 +364,7 @@ class HealthConnectHeartRateReaderTest {
             data.history.add(WorkoutSession(name = "Sparse", intervals = mutableListOf(interval)))
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             // The needed samples are in an old batch behind a full page of unrelated records.
             val records =
                 listOf(
@@ -382,7 +379,7 @@ class HealthConnectHeartRateReaderTest {
             withRecords(records) {
                 val expected = 80.0 + 80.0 * 60.0 / 210.0
                 assertEquals(expected, read(listOf(interval)).getOrThrow()!!, 0.000001)
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 updateHistoryHealthData()
                 awaitRequestFinished()
                 assertEquals(
@@ -425,10 +422,10 @@ class HealthConnectHeartRateReaderTest {
             data.bodyMetricsEnabled = false
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             withRecords(listOf(record(start, listOf(10L to 120L)))) {
                 finishWorkout()
-                openHistory(scenario)
+                openTestScreen(R.string.nav_history)
                 onView(withContentDescription("History options")).check(doesNotExist())
                 onView(withText("Update health data")).check(doesNotExist())
                 val workout = LofitRepository(context).data.history.single()
@@ -475,14 +472,6 @@ class HealthConnectHeartRateReaderTest {
     private fun finishWorkout() {
         onView(withText("Finish workout")).perform(scrollTo(), click())
         onView(withText("Finish and save")).perform(scrollTo(), click())
-    }
-
-    private fun openHistory(scenario: ActivityScenario<MainActivity>) {
-        scenario.onActivity { activity ->
-            (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as DrawerLayout)
-                .openDrawer(GravityCompat.START, false)
-        }
-        onView(withText(R.string.nav_history)).perform(click())
     }
 
     private fun awaitAverage(name: String, average: Double) {

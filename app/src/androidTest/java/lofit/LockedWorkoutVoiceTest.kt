@@ -43,7 +43,6 @@ class LockedWorkoutVoiceTest {
     fun setup() {
         context.clearRepositoryTestData()
         listOf(
-                Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.POST_NOTIFICATIONS,
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
@@ -57,7 +56,6 @@ class LockedWorkoutVoiceTest {
             data.bodyMetricsEnabled = false
             data.activeWorkout =
                 WorkoutSession(
-                    voiceCommandsEnabled = true,
                     name = "Locked workout",
                     defaultRestSeconds = 60,
                     exercises =
@@ -80,7 +78,7 @@ class LockedWorkoutVoiceTest {
     @After
     fun cleanup() {
         wake()
-        instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
+        context.clearRepositoryTestData()
         await { !microphoneRunning() }
     }
 
@@ -120,8 +118,30 @@ class LockedWorkoutVoiceTest {
         return background
     }
 
+    private fun enableVoice() {
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.RECORD_AUDIO,
+        )
+        LofitRepository(context).apply {
+            data.activeWorkout!!.voiceCommandsEnabled = true
+            save()
+        }
+    }
+
     private fun ready() {
-        onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
+        onView(withContentDescription("Set 1 done"))
+            .perform(
+                scrollTo(),
+                waitForStableLayout(),
+                waitUntil("workout service ready") {
+                    WorkoutVoiceService.current != null
+                },
+            )
+    }
+
+    private fun voiceReady() {
+        ready()
         await { microphoneRunning() }
     }
 
@@ -228,7 +248,8 @@ class LockedWorkoutVoiceTest {
         onView(withText("Skip")).perform(click())
         onView(withText("Complete Set")).perform(click())
         onView(withText("Skip")).perform(click())
-        onView(withText("All sets done")).check(matches(isDisplayed()))
+        onView(withText("All 2 sets done")).check(matches(isDisplayed()))
+        assertFalse(microphoneRunning())
         onView(withText("Complete Set")).check(matches(withEffectiveVisibility(Visibility.GONE)))
         assertLockedRest(active = false)
         onView(withText("+15s")).perform(click())
@@ -271,7 +292,6 @@ class LockedWorkoutVoiceTest {
                 )
             data.exercises.add(run)
             data.activeWorkout!!.apply {
-                voiceCommandsEnabled = false
                 exercises.clear()
                 exercises.add(
                     WorkoutExercise(
@@ -324,7 +344,6 @@ class LockedWorkoutVoiceTest {
     fun liveHeartRateAboveRestAndOnLockScreenClearsOnContactLoss() = withSwipeLock {
         LofitRepository(context).apply {
             data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
-            data.activeWorkout!!.voiceCommandsEnabled = false
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -346,10 +365,6 @@ class LockedWorkoutVoiceTest {
 
     @Test
     fun wakingLockedWorkoutOffersSetAndRestControlsWithoutVoice() = withSwipeLock {
-        LofitRepository(context).apply {
-            data.activeWorkout!!.voiceCommandsEnabled = false
-            save()
-        }
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), waitForStableLayout())
@@ -499,8 +514,9 @@ class LockedWorkoutVoiceTest {
 
     @Test
     fun lockedScreenIgnoresSetValuesAndStillAcceptsDoneAndSkip() {
+        enableVoice()
         ActivityScenario.launch(MainActivity::class.java).use {
-            ready()
+            voiceReady()
             lock()
             speak("lessac-set-decimal")
             speak("lessac-done", VoiceCommand.DONE)
@@ -519,7 +535,8 @@ class LockedWorkoutVoiceTest {
 
     @Test
     fun serviceKeepsListeningAfterActivityDestructionAndNewScreenUsesSameWorkout() {
-        ActivityScenario.launch(MainActivity::class.java).use { ready() }
+        enableVoice()
+        ActivityScenario.launch(MainActivity::class.java).use { voiceReady() }
         await { background() && microphoneRunning() }
         command(VoiceCommand.DONE)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -534,6 +551,7 @@ class LockedWorkoutVoiceTest {
 
     @Test
     fun lockedTimerReachesGoalAndRestCanBeSkipped() {
+        enableVoice()
         LofitRepository(context).apply {
             data.activeWorkout!!.exercises.apply {
                 clear()
@@ -547,7 +565,7 @@ class LockedWorkoutVoiceTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            ready()
+            voiceReady()
             lock()
             speak("time-natural", VoiceCommand.TIME)
             await { LofitRepository(context).data.activeWorkout!!.setCount() == 1 }
@@ -564,7 +582,8 @@ class LockedWorkoutVoiceTest {
     @Test
     fun notificationActionsWorkWithoutActivity() {
         ActivityScenario.launch(MainActivity::class.java).use { ready() }
-        await { background() && microphoneRunning() }
+        await { background() }
+        assertFalse(microphoneRunning())
         val manager = context.getSystemService(NotificationManager::class.java)
         fun action(label: String): android.app.PendingIntent? =
             manager.activeNotifications

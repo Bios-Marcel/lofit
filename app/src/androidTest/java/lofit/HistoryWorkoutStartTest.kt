@@ -3,11 +3,8 @@ package lofit
 import android.net.wifi.WifiManager
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.ViewGroup
 import android.widget.GridLayout
 import android.widget.ListView
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -75,14 +72,6 @@ class HistoryWorkoutStartTest {
         }
     }
 
-    private fun openHistory(scenario: ActivityScenario<MainActivity>) {
-        scenario.onActivity { activity ->
-            val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            (root.getChildAt(0) as DrawerLayout).openDrawer(GravityCompat.START, false)
-        }
-        onView(allOf(withText(R.string.nav_history), isClickable())).perform(click())
-    }
-
     private fun benchField(description: String) =
         allOf(
             withContentDescription(description),
@@ -98,10 +87,10 @@ class HistoryWorkoutStartTest {
         val historyBefore = context.readRepositoryHistory().toString()
         val source = LofitRepository(context).data.history.single()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
+            openTestScreen(R.string.nav_history)
             if (fromDetails)
-                onView(withContentDescription("View Push day")).perform(scrollTo(), click())
-            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+                onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), tap())
             onView(withText("Heart rate data")).check(doesNotExist())
             var deriveBottom = 0
             onView(withText("Derive Routine")).check { view, _ ->
@@ -185,10 +174,9 @@ class HistoryWorkoutStartTest {
                 assertEquals(900_000L, totals.getValue(it).sumOf { entry -> entry.value })
             }
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
-            onView(withContentDescription("Options for Demo · Zone 2 + 4"))
-                .perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
+            openOptionsForSetup("Demo · Zone 2 + 4")
             onView(withText("Heart rate data")).perform(click())
             onView(isAssignableFrom(ListView::class.java)).check { view, _ ->
                 val list = view as ListView
@@ -217,24 +205,24 @@ class HistoryWorkoutStartTest {
             finishSensorHeartRate(workout)
             saveHistory()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
             val graph = withContentDescription("Heart rate graph")
             val header = onView(withText("♥ 121 bpm · average"))
             fun checkToggle() {
                 onView(graph).check(doesNotExist())
-                header.perform(scrollTo(), click())
+                header.perform(scrollTo(), tap())
                 onView(isRoot()).perform(waitUntilMatches(hasDescendant(graph)))
                 onView(graph).check(matches(isDisplayed())).check { view, _ ->
                     assertEquals("Minimum 100 bpm, maximum 140 bpm", view.stateDescription)
                 }
-                header.perform(click())
+                header.perform(tap())
                 onView(graph).check(matches(not(isDisplayed())))
-                header.perform(click())
+                header.perform(tap())
                 onView(graph).check(matches(isDisplayed()))
             }
             checkToggle()
-            onView(withContentDescription("View Push day")).perform(scrollTo(), click())
+            onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
             checkToggle()
         }
     }
@@ -249,16 +237,16 @@ class HistoryWorkoutStartTest {
             }
             saveWorkoutChange()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
             onView(withText("♥ 150 bpm · average")).check(matches(not(isClickable())))
-            onView(withContentDescription("View Push day")).perform(scrollTo(), click())
-            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+            onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            openOptionsForSetup("Push day")
             onView(withText("Heart rate data")).perform(click())
             onView(withText("Saved average · 150 bpm")).check(matches(isDisplayed()))
             onView(withText("15:00 · 130 bpm")).check(matches(isDisplayed()))
             onView(withText("15:00 · 170 bpm")).check(matches(isDisplayed()))
-            onView(withText("Close")).perform(click())
+            onView(withText("Close")).perform(tap())
             onView(withText("Push day")).check(matches(isDisplayed()))
         }
     }
@@ -269,9 +257,9 @@ class HistoryWorkoutStartTest {
             data.debugMode = true
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
-            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
+            openOptionsForSetup("Push day")
             onView(withText("Heart rate data")).perform(click())
             onView(withText("No saved heart rate data")).check(matches(isDisplayed()))
         }
@@ -291,18 +279,17 @@ class HistoryWorkoutStartTest {
             saveHistory()
             save()
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
             if (fromDetails)
-                onView(withContentDescription("View Push day")).perform(scrollTo(), click())
-            val options = onView(withContentDescription("Options for Push day"))
-            options.perform(scrollTo(), click())
+                onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            openOptionsForSetup("Push day")
             val clearLabel = if (location == null) "Clear Wi-Fi" else "Clear Wi-Fi and location"
             onView(withText(clearLabel)).perform(click())
             val saved = LofitRepository(context).data.history.single()
             assertNull(saved.startWifiName)
             assertNull(saved.startLocation)
-            options.perform(scrollTo(), click())
+            openOptionsForSetup("Push day")
             onView(withText("Set current Wi-Fi")).check(matches(isDisplayed()))
         }
     }
@@ -378,7 +365,7 @@ class HistoryWorkoutStartTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .check(doesNotExist())
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
+            onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             val active = LofitRepository(context).data.activeWorkout!!
             assertNull(active.startWifiName)
             assertNull(active.startLocation)
@@ -393,7 +380,7 @@ class HistoryWorkoutStartTest {
             save()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withText(R.string.start_workout)).perform(scrollTo(), click())
+            onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             assertEquals(wifiName, LofitRepository(context).data.activeWorkout!!.startWifiName)
         }
     }
@@ -421,9 +408,9 @@ class HistoryWorkoutStartTest {
             save()
         }
         val wifiName = connectedWifiName()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
-            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
+            openOptionsForSetup("Push day")
             onView(withText("Set current Wi-Fi")).perform(click())
             val saved = LofitRepository(context).data.history.single()
             assertEquals(wifiName, saved.startWifiName)
@@ -435,7 +422,7 @@ class HistoryWorkoutStartTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             onView(withText("Suggest workout")).perform(click())
             onView(withText("Bench press")).check(doesNotExist())
             checkWorkoutGrid(280, twoColumns = false)
@@ -460,11 +447,11 @@ class HistoryWorkoutStartTest {
             onView(withText("Core")).check(matches(not(isChecked())))
             frontMap.perform(tapMuscle(MuscleMapSide.FRONT, 331f, 516f))
             onView(withText("Abdominals")).check(matches(not(isChecked())))
-            onView(withText("Back")).perform(click()).check(matches(isChecked()))
+            onView(withText("Back")).perform(tap()).check(matches(isChecked()))
             frontMap.check(doesNotExist())
             backMap.perform(tapMuscle(MuscleMapSide.BACK, 1062f, 575f))
             onView(withText("Core")).check(matches(isChecked()))
-            onView(withText("Show exercises")).perform(click())
+            onView(withText("Show exercises")).perform(tap())
             scenario.recreate()
             onView(withText("Plank")).check(matches(isDisplayed()))
             onView(withText("Bench press")).check(doesNotExist())
@@ -473,11 +460,11 @@ class HistoryWorkoutStartTest {
             onView(withText("Back")).check(matches(isChecked()))
             backMap.check(matches(isDisplayed()))
             onView(withText("Core")).check(matches(isChecked()))
-            onView(withText("Chest")).check(matches(not(isChecked()))).perform(scrollTo(), click())
-            onView(withText("Show exercises")).perform(click())
+            onView(withText("Chest")).check(matches(not(isChecked()))).perform(scrollTo(), tap())
+            onView(withText("Show exercises")).perform(tap())
             checkWorkoutGrid(332, twoColumns = true)
             checkWorkoutGrid(300, twoColumns = false)
-            onView(withText("Start workout")).perform(click())
+            onView(withText("Start workout")).perform(tap())
             onView(withContentDescription("Workout timer")).check(matches(isDisplayed()))
             val active = LofitRepository(context).data.activeWorkout!!
             assertEquals(wifiName, active.startWifiName)
@@ -496,9 +483,9 @@ class HistoryWorkoutStartTest {
             save()
         }
         val historyBefore = context.readRepositoryHistory().toString()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openHistory(scenario)
-            onView(withContentDescription("Options for Push day")).perform(scrollTo(), click())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openTestScreen(R.string.nav_history)
+            openOptionsForSetup("Push day")
             onView(withText("Start new workout")).perform(click())
 
             onView(withContentDescription("Workout timer")).check(matches(isDisplayed()))

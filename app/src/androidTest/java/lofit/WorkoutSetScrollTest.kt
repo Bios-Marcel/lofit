@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -38,9 +39,15 @@ class WorkoutSetScrollTest {
     @Before
     fun setup() {
         context.clearRepositoryTestData()
-        listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS).forEach {
-            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it)
-        }
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    }
+
+    @After
+    fun stopWorkout() {
+        context.clearRepositoryTestData()
     }
 
     private fun seed(
@@ -48,6 +55,7 @@ class WorkoutSetScrollTest {
         rest: Int = 0,
         count: Int = 20,
         cardio: Boolean = false,
+        voice: Boolean = false,
     ) {
         LofitRepository(context).apply {
             data.onboardingComplete = true
@@ -69,7 +77,7 @@ class WorkoutSetScrollTest {
             }
             data.activeWorkout =
                 WorkoutSession(
-                    voiceCommandsEnabled = true,
+                    voiceCommandsEnabled = voice,
                     name = "Scroll workout",
                     defaultRestSeconds = rest,
                     exercises =
@@ -301,7 +309,11 @@ class WorkoutSetScrollTest {
 
     @Test
     fun voiceCompletion_revealsHiddenNextRow() {
-        seed()
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.RECORD_AUDIO,
+        )
+        seed(voice = true)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             row(10).perform(position(0f), waitForStableLayout())
             scenario.onActivity {

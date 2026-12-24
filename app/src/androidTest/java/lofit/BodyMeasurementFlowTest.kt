@@ -72,7 +72,7 @@ class BodyMeasurementFlowTest {
                     .openDrawer(GravityCompat.START, false)
             }
             onView(allOf(withText(R.string.nav_body_measurements), isDisplayed())).perform(click())
-            onView(withText("Progress photos")).perform(click())
+            onView(withText("Progress photos")).perform(tap())
             onView(withText("Add photo")).check(matches(isDisplayed()))
             pressBack()
             onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
@@ -89,8 +89,8 @@ class BodyMeasurementFlowTest {
                 .forEach {
                     onView(withContentDescription("Track $it")).check(doesNotExist())
                 }
-            onView(withContentDescription("Track Upper arm")).perform(scrollTo(), click())
-            onView(withText("Save measurement")).perform(scrollTo(), click())
+            onView(withContentDescription("Track Upper arm")).perform(scrollTo(), tap())
+            onView(withText("Save measurement")).perform(scrollTo(), tap())
             assertTrue(LofitRepository(context).bodyMeasurements().isEmpty())
             onView(withContentDescription("Left Upper arm in centimeters"))
                 .perform(scrollTo(), replaceText("32,5"))
@@ -119,8 +119,8 @@ class BodyMeasurementFlowTest {
                         }
                     }
                 )
-            onView(withText("OK")).perform(click())
-            onView(withText("Save measurement")).perform(scrollTo(), click())
+            onView(withText("OK")).perform(tap())
+            onView(withText("Save measurement")).perform(scrollTo(), tap())
             val saved = LofitRepository(context).bodyMeasurements()
             assertEquals(listOf(32.5, 33.5), saved.map { it.centimeters })
             assertEquals(listOf(Side.LEFT, Side.RIGHT), saved.map { it.side })
@@ -138,7 +138,7 @@ class BodyMeasurementFlowTest {
             scenario.recreate()
             onView(withText("Upper arm")).check(matches(isDisplayed()))
             onView(withContentDescription("Edit measurement ${saved.first().id}"))
-                .perform(scrollTo(), click())
+                .perform(scrollTo(), tap())
             onView(withContentDescription("Edit circumference in centimeters"))
                 .perform(replaceText("31"))
             closeSoftKeyboard()
@@ -148,8 +148,8 @@ class BodyMeasurementFlowTest {
             val cancelButton = withText(android.R.string.cancel)
             onView(cancelButton).check(isCompletelyRightOf(todayButton))
             onView(withText(android.R.string.ok)).check(isCompletelyRightOf(cancelButton))
-            onView(todayButton).perform(click())
-            onView(withText("Save")).perform(click())
+            onView(todayButton).perform(tap())
+            onView(withText("Save")).perform(tap())
             val edited = LofitRepository(context).bodyMeasurements().first()
             assertEquals(31.0, edited.centimeters, 0.0)
             assertEquals(
@@ -157,8 +157,8 @@ class BodyMeasurementFlowTest {
                 edited.measuredAt,
             )
             onView(withContentDescription("Delete measurement ${saved.last().id}"))
-                .perform(scrollTo(), click())
-            onView(allOf(withText("Delete"), isDisplayed())).perform(click())
+                .perform(scrollTo(), tap())
+            onView(allOf(withText("Delete"), isDisplayed())).perform(tap())
             assertEquals(Side.LEFT, LofitRepository(context).bodyMeasurements().single().side)
             pressBack()
             onView(withContentDescription("Front body measurements")).check(matches(isDisplayed()))
