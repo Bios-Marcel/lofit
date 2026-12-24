@@ -10,7 +10,6 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.GeneralLocation
 import androidx.test.espresso.action.ViewActions.actionWithAssertions
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 
 /**
@@ -50,7 +49,7 @@ private object ControlTap : ViewAction {
         check(constraints.matches(view)) { "Control moved out of view" }
         // The IME is a separate window. Let Android route the tap if it could cover the target.
         if (root.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true) {
-            click().perform(uiController, view)
+            systemTap().perform(uiController, view)
             return
         }
         val list =

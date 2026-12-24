@@ -426,7 +426,7 @@ class FoodFlowTest {
                 Intent(context, FoodEditorActivity::class.java)
                     .putExtra("section", FoodSection.INGREDIENTS.name)
             ActivityScenario.launch<FoodEditorActivity>(editor).use { scenario ->
-                onView(withText("Scan nutrition label")).perform(scrollTo(), click())
+                onView(withText("Scan nutrition label")).perform(scrollTo(), systemTap())
                 onView(isRoot())
                     .perform(
                         waitUntil("label scan finished", timeoutMillis = 15_000) { root ->
@@ -474,7 +474,7 @@ class FoodFlowTest {
                 // A rescan must clear stale OCR values while retaining manual corrections.
                 printedSalt = ""
                 printedFiber = "<0,5 g"
-                onView(withText("Scan nutrition label")).perform(scrollTo(), click())
+                onView(withText("Scan nutrition label")).perform(scrollTo(), systemTap())
                 onView(isRoot())
                     .perform(
                         waitUntil("unreadable salt cleared", timeoutMillis = 15_000) { root ->
@@ -533,7 +533,7 @@ class FoodFlowTest {
             addIngredient.perform(scrollTo(), tap())
             val search = onView(withHint("Search items")).inRoot(isDialog())
             search.perform(
-                click(),
+                systemTap(),
                 waitUntil("item search keyboard") {
                     ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime()) ==
                         true
@@ -640,7 +640,7 @@ class FoodFlowTest {
                 selectFoodTab("Items")
                 val search = onView(withHint("Search items"))
                 search.perform(
-                    click(),
+                    systemTap(),
                     waitUntil("item keyboard") {
                         ViewCompat.getRootWindowInsets(it)
                             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -673,7 +673,7 @@ class FoodFlowTest {
                     .check(isCompletelyAbove(withText("Free meal")))
                     .check(isCompletelyAbove(withText("Cancel")))
                 picker.perform(
-                    click(),
+                    systemTap(),
                     waitUntil("picker keyboard") {
                         ViewCompat.getRootWindowInsets(it)
                             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -714,7 +714,7 @@ class FoodFlowTest {
 
             search.perform(
                 waitForStableLayout(),
-                click(),
+                systemTap(),
                 waitUntil("recipe search keyboard") {
                     ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime()) ==
                         true
@@ -758,7 +758,7 @@ class FoodFlowTest {
                 .check(matches(withText("75")))
                 .perform(
                     scrollTo(),
-                    click(),
+                    systemTap(),
                     waitUntil("weight keyboard") {
                         ViewCompat.getRootWindowInsets(it)
                             ?.isVisible(WindowInsetsCompat.Type.ime()) == true

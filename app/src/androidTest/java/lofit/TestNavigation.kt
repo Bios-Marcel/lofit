@@ -61,8 +61,8 @@ internal fun openOptionsForSetup(name: String) {
 
 /**
  * Enter a prerequisite screen or menu through its normal button listener. This skips touch
- * dispatch, so use tap() for ordinary controls under test and click() for keyboard or focus
- * changes.
+ * dispatch, so use tap() for ordinary controls under test and systemTap() when input needs to go
+ * through Android.
  */
 internal val setupButtonClick =
     object : ViewAction {

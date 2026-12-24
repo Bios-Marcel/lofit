@@ -1077,7 +1077,7 @@ class WorkoutFlowTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            onView(withContentDescription(R.string.home_open_navigation)).perform(click())
+            onView(withContentDescription(R.string.home_open_navigation)).perform(systemTap())
             onView(isAssignableFrom(DrawerLayout::class.java))
                 .perform(
                     waitUntilMatches(
@@ -2216,10 +2216,10 @@ class WorkoutFlowTest {
                         )
                     ),
                 )
-            onView(addSet).perform(scrollTo(), click()).check(matches(isCompletelyDisplayed()))
+            onView(addSet).perform(scrollTo(), systemTap()).check(matches(isCompletelyDisplayed()))
         }
 
-        onView(withText("Add exercise")).perform(scrollTo(), click())
+        onView(withText("Add exercise")).perform(scrollTo(), systemTap())
         onView(withHint("Search name or muscle")).perform(replaceText("dumbbell bicep curl"))
 
         val root = activity.window.decorView
@@ -2237,7 +2237,8 @@ class WorkoutFlowTest {
         }
         instrumentation.runOnMainSync { root.viewTreeObserver.addOnDrawListener(listener) }
         try {
-            onView(withContentDescription("Add Dumbbell Bicep Curl")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Dumbbell Bicep Curl"))
+                .perform(scrollTo(), systemTap())
             assertTrue("Workout never drew", drawn.await(5, TimeUnit.SECONDS))
             val (scrollY, bottom) = firstPosition.get()
             assertTrue("Workout must exceed the viewport", bottom > 0)
@@ -4059,16 +4060,16 @@ class WorkoutFlowTest {
                 }
 
                 onView(withContentDescription("Set 1 weight"))
-                    .perform(scrollTo(), click(), replaceText("5"))
+                    .perform(scrollTo(), systemTap(), replaceText("5"))
                 assertKeyboardVisible(true)
                 onView(withContentDescription("Set 1 done"))
-                    .perform(scrollTo(), waitForStableLayout(), click())
+                    .perform(scrollTo(), waitForStableLayout(), systemTap())
                 onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
                 assertKeyboardVisible(false)
                 onView(withContentDescription("Rest timer overlay"))
                     .check(matches(isCompletelyDisplayed()))
 
-                onView(withContentDescription("Set 1 weight")).perform(scrollTo(), click())
+                onView(withContentDescription("Set 1 weight")).perform(scrollTo(), systemTap())
                 assertKeyboardVisible(true)
                 onView(withContentDescription("Rest timer overlay"))
                     .check(matches(isCompletelyDisplayed()))
@@ -4086,9 +4087,9 @@ class WorkoutFlowTest {
                             location[1] + view.height <= decor.height - keyboard,
                         )
                     }
-                onView(withText("+15")).perform(click())
+                onView(withText("+15")).perform(systemTap())
                 assertKeyboardVisible(true)
-                onView(withText("Skip")).perform(click())
+                onView(withText("Skip")).perform(systemTap())
                 assertRestTimer(active = false)
             }
         }
@@ -4186,7 +4187,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("Set 1 Active time"))
             .check(matches(isEnabled()))
             .perform(
-                click(),
+                systemTap(),
                 waitUntil("duration keyboard opens") {
                     ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime()) ==
                         true

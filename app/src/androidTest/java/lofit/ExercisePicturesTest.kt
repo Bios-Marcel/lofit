@@ -87,7 +87,7 @@ class ExercisePicturesTest {
                 true,
             )
         try {
-            onView(withContentDescription(label)).perform(scrollTo(), click())
+            onView(withContentDescription(label)).perform(scrollTo(), systemTap())
             assertEquals(1, monitor.hits)
         } finally {
             instrumentation.removeMonitor(monitor)

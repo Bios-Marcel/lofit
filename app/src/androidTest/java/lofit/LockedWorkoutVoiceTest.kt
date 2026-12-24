@@ -242,20 +242,20 @@ class LockedWorkoutVoiceTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         val notification = manager.activeNotifications.single { it.id == 1 }.notification
         notification.contentIntent.send()
-        onView(withText("Complete Set")).perform(waitForStableLayout(), click())
+        onView(withText("Complete Set")).perform(waitForStableLayout(), systemTap())
         assertLockedRest(active = true)
         assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
         assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
-        onView(withText("Skip")).perform(click())
-        onView(withText("Complete Set")).perform(click())
-        onView(withText("Skip")).perform(click())
+        onView(withText("Skip")).perform(systemTap())
+        onView(withText("Complete Set")).perform(systemTap())
+        onView(withText("Skip")).perform(systemTap())
         onView(withText("All 2 sets done")).check(matches(isDisplayed()))
         assertFalse(microphoneRunning())
         onView(withText("Complete Set")).check(matches(withEffectiveVisibility(Visibility.GONE)))
         assertLockedRest(active = false)
-        onView(withText("+15s")).perform(click())
+        onView(withText("+15s")).perform(systemTap())
         assertLockedRest(active = true)
-        onView(withText("Skip")).perform(click())
+        onView(withText("Skip")).perform(systemTap())
         assertLockedRest(active = false)
         onView(withText("Open workout")).perform(click())
         await { !background() }
@@ -325,11 +325,11 @@ class LockedWorkoutVoiceTest {
             onView(withText("Target Zone 3 · 120–136 bpm")).check(matches(isDisplayed()))
             onView(zone).check(matches(isDisplayed()))
             checkColor(R.color.cream)
-            onView(withText("Complete Set")).perform(click())
+            onView(withText("Complete Set")).perform(systemTap())
             assertLockedRest(active = true)
             onView(withText("Target Zone 3 · 120–136 bpm")).check(doesNotExist())
             checkColor(R.color.cream)
-            onView(withText("Skip")).perform(click())
+            onView(withText("Skip")).perform(systemTap())
             checkColor(R.color.heart_rate_red)
             val nextTarget = withText("Target Zone 2 · 103–119 bpm")
             onView(nextTarget).check(matches(isDisplayed()))
@@ -384,10 +384,10 @@ class LockedWorkoutVoiceTest {
                 val gapDp = (location[1] - headingBottom) / view.resources.displayMetrics.density
                 assertTrue("Header gap was $gapDp dp", gapDp in 0f..4f)
             }
-            onView(withText("+15s")).perform(click())
+            onView(withText("+15s")).perform(systemTap())
             assertLockedRest(active = true)
             assertEquals(positions, lockedControlPositions())
-            onView(withText("−15s")).perform(click())
+            onView(withText("−15s")).perform(systemTap())
             assertLockedRest(active = false)
             assertEquals(positions, lockedControlPositions())
             assertEquals(0, LofitRepository(context).data.activeWorkout!!.setCount())
@@ -395,7 +395,7 @@ class LockedWorkoutVoiceTest {
                 .perform(
                     // The notification shade can still intercept taps as the screen wakes.
                     waitForStableLayout(),
-                    click(),
+                    systemTap(),
                     waitUntil("locked keyboard visible") {
                         it.rootWindowInsets.isVisible(WindowInsets.Type.ime())
                     },
@@ -404,7 +404,7 @@ class LockedWorkoutVoiceTest {
             onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("10"))
             onView(withText("+15s")).check(matches(isCompletelyDisplayed()))
             onView(withText("Open workout")).check(matches(isCompletelyDisplayed()))
-            onView(withText("Complete Set")).perform(scrollTo(), click())
+            onView(withText("Complete Set")).perform(scrollTo(), systemTap())
             val stored = LofitRepository(context).data.activeWorkout!!.exercises.single()
             assertEquals(52.5, stored.sets.single().weightKg, 0.0)
             assertEquals(10, stored.sets.single().reps)
@@ -419,11 +419,11 @@ class LockedWorkoutVoiceTest {
             }
             val original = deadline()
             assertTrue(original > SystemClock.elapsedRealtime())
-            onView(withText("+15s")).perform(click())
+            onView(withText("+15s")).perform(systemTap())
             assertEquals(original + 15000, deadline())
-            onView(withText("−15s")).perform(click())
+            onView(withText("−15s")).perform(systemTap())
             assertEquals(original, deadline())
-            onView(withText("Skip")).perform(click())
+            onView(withText("Skip")).perform(systemTap())
             assertEquals(0L, deadline())
             assertLockedRest(active = false)
             assertTrue(keyguard.isKeyguardLocked)
@@ -504,7 +504,7 @@ class LockedWorkoutVoiceTest {
             sleepAndWakeLocked()
             onView(withContentDescription("Set 1 Goal time")).perform(replaceText("45"))
             onView(withContentDescription("Set 1 Active time")).perform(replaceText("42"))
-            onView(withText("Complete Set")).perform(click())
+            onView(withText("Complete Set")).perform(systemTap())
             val item = LofitRepository(context).data.activeWorkout!!.exercises.single()
             assertEquals(45, item.plannedSets.single().holdSeconds)
             assertEquals(42, item.sets.single().holdSeconds)

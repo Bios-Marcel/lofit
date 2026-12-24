@@ -247,7 +247,7 @@ class ExerciseRecencyTest {
             assertEquals(headerTop, headerPositions())
 
             onView(withContentDescription("Search exercises"))
-                .perform(click(), replaceText("Recent curl"))
+                .perform(systemTap(), replaceText("Recent curl"))
             val deadline = android.os.SystemClock.uptimeMillis() + 5_000
             var keyboardVisible = false
             while (!keyboardVisible && android.os.SystemClock.uptimeMillis() < deadline) {
@@ -279,7 +279,7 @@ class ExerciseRecencyTest {
                     location[1] + button.height <= decor.height - keyboard,
                 )
             }
-            onView(withContentDescription("Add selected exercises")).perform(click())
+            onView(withContentDescription("Add selected exercises")).perform(systemTap())
             assertEquals(
                 listOf("bench-press").map(::catalogId),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { exercise ->

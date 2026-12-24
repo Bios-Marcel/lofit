@@ -74,7 +74,7 @@ class BackupFlowTest {
                             as DrawerLayout)
                         .openDrawer(GravityCompat.START, false)
                 }
-                onView(withText(R.string.nav_settings)).perform(click())
+                onView(withText(R.string.nav_settings)).perform(systemTap())
                 onView(withText("Create backup")).perform(scrollTo(), click())
                 if (password.isNotEmpty())
                     onView(withHint("Password (optional)")).perform(replaceText(password))

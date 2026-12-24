@@ -661,11 +661,12 @@ class RoutineWorkoutFlowTest {
     fun addingExerciseToWorkoutClosesSearchKeyboard() {
         seedWorkout()
         launch().use { scenario ->
-            onView(withText("Add exercise")).perform(scrollTo(), click())
-            onView(withHint("Search name or muscle")).perform(click(), replaceText("Bench press"))
+            onView(withText("Add exercise")).perform(scrollTo(), systemTap())
+            onView(withHint("Search name or muscle"))
+                .perform(systemTap(), replaceText("Bench press"))
             assertKeyboardVisible(scenario, true)
 
-            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), systemTap())
 
             assertKeyboardVisible(scenario, false)
             onView(withText("Bench press")).check(matches(isDisplayed()))
@@ -677,12 +678,13 @@ class RoutineWorkoutFlowTest {
     fun addingExerciseToRoutineClosesSearchKeyboard() {
         launch().use { scenario ->
             openTestScreen(R.string.nav_routines)
-            onView(withText("Create routine")).perform(click())
-            onView(withText("Add Exercise")).perform(scrollTo(), click())
-            onView(withHint("Search name or muscle")).perform(click(), replaceText("Bench press"))
+            onView(withText("Create routine")).perform(systemTap())
+            onView(withText("Add Exercise")).perform(scrollTo(), systemTap())
+            onView(withHint("Search name or muscle"))
+                .perform(systemTap(), replaceText("Bench press"))
             assertKeyboardVisible(scenario, true)
 
-            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), systemTap())
 
             assertKeyboardVisible(scenario, false)
             onView(withText("New routine")).check(matches(isDisplayed()))
@@ -694,9 +696,9 @@ class RoutineWorkoutFlowTest {
     fun routinePickerReturnsAtBottomOnFirstDrawForAddAndBack() {
         launch().use { scenario ->
             openTestScreen(R.string.nav_routines)
-            onView(withText("Create routine")).perform(click())
-            onView(withText("Add Exercise")).perform(scrollTo(), click())
-            onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+            onView(withText("Create routine")).perform(systemTap())
+            onView(withText("Add Exercise")).perform(scrollTo(), systemTap())
+            onView(withContentDescription("Add Bench press")).perform(scrollTo(), systemTap())
 
             fun checkFirstDrawAtBottom(returnFromPicker: () -> Unit) {
                 val drawn = CountDownLatch(1)
@@ -729,11 +731,11 @@ class RoutineWorkoutFlowTest {
                 onView(withText("Cancel")).check(matches(isCompletelyDisplayed()))
             }
 
-            onView(withText("Add Exercise")).perform(scrollTo(), click())
+            onView(withText("Add Exercise")).perform(scrollTo(), systemTap())
             checkFirstDrawAtBottom {
-                onView(withContentDescription("Add Bench press")).perform(scrollTo(), click())
+                onView(withContentDescription("Add Bench press")).perform(scrollTo(), systemTap())
             }
-            onView(withText("Add Exercise")).perform(click())
+            onView(withText("Add Exercise")).perform(systemTap())
             checkFirstDrawAtBottom { pressBack() }
         }
     }

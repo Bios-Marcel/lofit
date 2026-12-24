@@ -8,7 +8,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -149,11 +148,11 @@ class ExerciseEditingFlowTest {
         launch().use { scenario ->
             openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
-                onView(withHint("Search name or muscle")).perform(click(), replaceText("bench"))
+                onView(withHint("Search name or muscle")).perform(systemTap(), replaceText("bench"))
                 onView(withHint("Search name or muscle")).perform(keyboard.awaitVisible(true))
                 onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
                 onView(allOf(withText(R.string.nav_records), isAssignableFrom(Button::class.java)))
-                    .perform(click())
+                    .perform(systemTap())
                 onView(isRoot()).perform(keyboard.awaitVisible(false))
             }
         }
@@ -164,11 +163,11 @@ class ExerciseEditingFlowTest {
         launch().use { scenario ->
             openTestScreen(R.string.nav_exercises)
             KeyboardMonitor(scenario).use { keyboard ->
-                onView(withHint("Search name or muscle")).perform(click(), replaceText("bench"))
+                onView(withHint("Search name or muscle")).perform(systemTap(), replaceText("bench"))
                 onView(withHint("Search name or muscle")).perform(keyboard.awaitVisible(true))
-                onView(withText("Create custom exercise")).perform(scrollTo(), click())
+                onView(withText("Create custom exercise")).perform(scrollTo(), systemTap())
                 onView(withHint("Exercise name")).perform(keyboard.awaitVisible(false))
-                onView(withHint("Exercise name")).perform(click(), replaceText("Custom press"))
+                onView(withHint("Exercise name")).perform(systemTap(), replaceText("Custom press"))
                 onView(withHint("Exercise name")).perform(keyboard.awaitVisible(true))
             }
         }

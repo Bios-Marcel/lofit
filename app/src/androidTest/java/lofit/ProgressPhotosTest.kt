@@ -272,7 +272,7 @@ class ProgressPhotosTest {
             onView(withText("Voice hints")).check(matches(isChecked()))
             onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText("Center torso"))))
             onView(withText("Take photo"))
-                .perform(waitUntil("camera ready", 15000) { it.isEnabled }, click())
+                .perform(waitUntil("camera ready", 15000) { it.isEnabled }, systemTap())
             onView(isRoot()).perform(waitUntil("photo saved", 15000) { front.list().isNotEmpty() })
             onView(withText("Delete")).perform(waitUntilMatches(isEnabled()))
             assertTrue(front.list().single().decode(480).height > 0)

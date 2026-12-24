@@ -21,7 +21,7 @@ internal fun editRoutineName(name: String, expectedName: String? = null) {
     if (expectedName != null) field.check(matches(withText(expectedName)))
     // Let the keyboard open before Done so a late resize cannot move the next tap.
     field.perform(
-        click(),
+        systemTap(),
         waitUntil("routine keyboard opens") {
             it.rootWindowInsets.isVisible(WindowInsets.Type.ime())
         },
