@@ -43,24 +43,16 @@ internal class CraneScaleScreens(
         val selected = data().craneScale
         addView(ui.metaText(selected?.name ?: "No scale selected"))
         selected?.let { addView(ui.metaText(it.address)) }
-        val selectScale =
-            ui.actionButton(
-                if (selected == null) "Select scale" else "Change scale",
-                secondary = true,
-            ) {
-                chooseScale()
-            }
         addView(
-            if (selected == null) selectScale
-            else
-                ui.horizontalActions(
-                    selectScale,
-                    ui.actionButton("Forget scale", secondary = true) {
-                        data().craneScale = null
-                        save()
-                        onRefresh()
-                    },
-                ),
+            if (selected == null) {
+                ui.actionButton("Select scale", secondary = true) { chooseScale() }
+            } else {
+                ui.actionButton("Forget scale", secondary = true) {
+                    data().craneScale = null
+                    save()
+                    onRefresh()
+                }
+            },
             buttonLayout(),
         )
     }
