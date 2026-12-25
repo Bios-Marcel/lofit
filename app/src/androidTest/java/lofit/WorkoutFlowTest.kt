@@ -4033,6 +4033,39 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun weightField_firstTapSelectsAllAndSecondTapPlacesCursor() {
+        seedWorkout(
+            WorkoutExercise(
+                exerciseId = catalogId("bench-press"),
+                plannedSets = mutableListOf(PlannedSet(weightKg = 120.5, reps = 8)),
+            )
+        )
+        withMainActivity { scenario ->
+            KeyboardMonitor(scenario).use { keyboard ->
+                onView(withContentDescription("Set 1 weight"))
+                    .perform(
+                        scrollTo(),
+                        systemTap(),
+                        keyboard.awaitVisible(true),
+                        waitForStableLayout(),
+                    )
+                    .check { view, _ ->
+                        val field = view as EditText
+                        assertEquals(0, field.selectionStart)
+                        assertEquals(field.length(), field.selectionEnd)
+                    }
+                    .perform(systemTap())
+                    .check { view, _ ->
+                        val field = view as EditText
+                        val offset = field.getOffsetForPosition(field.width / 2f, field.height / 2f)
+                        assertEquals(offset, field.selectionStart)
+                        assertEquals(offset, field.selectionEnd)
+                    }
+            }
+        }
+    }
+
+    @Test
     fun completingSet_closesKeyboardAndRestStaysAboveReopenedKeyboard() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         LofitRepository(context).apply {

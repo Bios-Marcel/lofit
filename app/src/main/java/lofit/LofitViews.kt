@@ -1063,7 +1063,6 @@ internal class LofitViews(
         textField(hint).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setSelectAllOnFocus(true)
-            setOnClickListener { selectAll() }
         }
 
     fun exerciseTimeField(
@@ -1087,7 +1086,6 @@ internal class LofitViews(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_DONE
             setSelectAllOnFocus(true)
-            setOnClickListener { selectAll() }
             setText(displayValue())
 
             var normalizing = false
@@ -1125,7 +1123,6 @@ internal class LofitViews(
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             if (signed) inputType = inputType or InputType.TYPE_NUMBER_FLAG_SIGNED
             setSelectAllOnFocus(true)
-            setOnClickListener { selectAll() }
         }
 
     private fun fieldBackground(focused: Boolean) =
