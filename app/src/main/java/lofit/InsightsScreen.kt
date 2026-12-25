@@ -178,7 +178,6 @@ internal class InsightsScreen(
 
     private fun cardioCard(period: InsightsPeriod): View =
         ui.card(horizontalPadding = 14, cornerRadius = 12) {
-            val minutes = period.weeklyCardioMinutes(repository.data)
             val goals = repository.data.weeklyCardioGoals
             addView(
                 LinearLayout(context).apply {
@@ -187,7 +186,7 @@ internal class InsightsScreen(
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
                             addView(ui.titleText("Cardio").apply { isAccessibilityHeading = true })
-                            addView(ui.metaText("Minutes per week"))
+                            if (goals.isNotEmpty()) addView(ui.metaText("Minutes per week"))
                         },
                         LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
                     )
@@ -200,45 +199,46 @@ internal class InsightsScreen(
                 },
                 withBottomMargin(6),
             )
+            if (goals.isEmpty()) return@card
+            val zones =
+                period.weeklyCardioMinutes(repository.data).mapNotNull { (zone, average) ->
+                    goals[zone]?.let { CardioZoneProgress(zone, average, it) }
+                }
             addView(
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER
                     addView(
                         ui.metaText("■ Average").apply { setTextColor(ui.color(R.color.coral)) }
                     )
-                    if (goals.isNotEmpty()) {
-                        addView(
-                            ui.metaText("■ Goal"),
-                            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                                marginStart = ui.dp(16)
-                            },
-                        )
-                    }
+                    addView(
+                        ui.metaText("■ Goal"),
+                        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                            marginStart = ui.dp(16)
+                        },
+                    )
                 },
                 withBottomMargin(6),
             )
-            addView(CardioZoneChart(context, minutes, goals), chartSize())
+            addView(CardioZoneChart(context, zones), chartSize())
             val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
             val labels = LinearLayout(context)
-            for ((zone, average) in minutes) {
+            for ((zone, average, goalMinutes) in zones) {
                 val value =
                     if (average > 0 && average < 0.1) "<${format.format(0.1)}"
                     else format.format(average)
-                val goal = goals[zone]?.let(wholeNumber::format)
+                val goal = wholeNumber.format(goalMinutes)
                 labels.addView(
                     LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_HORIZONTAL
-                        contentDescription =
-                            "Zone $zone, $value min per week, " +
-                                (goal?.let { "goal $it min" } ?: "no goal")
+                        contentDescription = "Zone $zone, $value min per week, goal $goal min"
                         addView(
                             ui.metaText("Zone $zone").apply {
                                 setTextColor(ui.color(R.color.cream))
                             }
                         )
                         addView(ui.metaText(value).apply { setTextColor(ui.color(R.color.coral)) })
-                        if (goals.isNotEmpty()) addView(ui.metaText(goal ?: "—"))
+                        addView(ui.metaText(goal))
                     },
                     LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
                 )

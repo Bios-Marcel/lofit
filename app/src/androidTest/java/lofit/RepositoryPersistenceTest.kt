@@ -467,6 +467,24 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun cardioGoalsDefaultForNewAndLegacyDataAndStayClearedAfterSave() {
+        val defaults = mapOf(2 to 150, 4 to 75)
+        val repository = LofitRepository(context)
+        assertEquals(defaults, repository.data.weeklyCardioGoals)
+        repository.data.weeklyCardioGoals = emptyMap()
+        repository.save()
+        assertTrue(LofitRepository(context).data.weeklyCardioGoals.isEmpty())
+
+        val root = JSONObject(stored())
+        root.remove("weeklyCardioGoals")
+        store(root.toString())
+        assertEquals(defaults, LofitRepository(context).data.weeklyCardioGoals)
+        root.put("weeklyCardioGoals", JSONObject())
+        store(root.toString())
+        assertEquals(defaults, LofitRepository(context).data.weeklyCardioGoals)
+    }
+
+    @Test
     fun craneScaleSelectionIsOptionalPersistsAndResets() {
         val repository = LofitRepository(context)
         assertNull(repository.data.craneScale)

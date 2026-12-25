@@ -437,7 +437,7 @@ data class AppData(
     var progression: ProgressionSettings = ProgressionSettings(enabled = true),
     var birthDate: LocalDate? = null,
     var heartRateSensor: HeartRateSensor? = null,
-    var weeklyCardioGoals: Map<Int, Int> = emptyMap(),
+    var weeklyCardioGoals: Map<Int, Int> = DefaultData.weeklyCardioGoals(),
 ) {
     fun resumeWorkout(
         workoutId: Long,
@@ -561,4 +561,6 @@ internal fun MutableMap<Long, MutableList<ExerciseRecord>>.appendExerciseRecords
 
 object DefaultData {
     fun exercises(): List<Exercise> = ExerciseCatalog.exercises()
+
+    fun weeklyCardioGoals(): Map<Int, Int> = mapOf(2 to 150, 4 to 75)
 }

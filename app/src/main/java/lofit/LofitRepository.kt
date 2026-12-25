@@ -338,7 +338,8 @@ class LofitRepository(internal val context: Context) {
             put("biologicalGender", data.biologicalGender.name)
             put(
                 "weeklyCardioGoals",
-                JSONObject(data.weeklyCardioGoals.mapKeys { it.key.toString() }),
+                if (data.weeklyCardioGoals.isEmpty()) JSONObject.NULL
+                else JSONObject(data.weeklyCardioGoals.mapKeys { it.key.toString() }),
             )
             put("onboardingComplete", data.onboardingComplete)
             put(
@@ -629,14 +630,7 @@ class LofitRepository(internal val context: Context) {
                     root.optString("biologicalGender", BiologicalGender.MALE.name)
                 ),
             onboardingComplete = root.optBoolean("onboardingComplete", false),
-            weeklyCardioGoals =
-                buildMap {
-                    val goals = root.optJSONObject("weeklyCardioGoals") ?: return@buildMap
-                    for (zone in 1..5) {
-                        val minutes = goals.optInt(zone.toString())
-                        if (minutes > 0) put(zone, minutes)
-                    }
-                },
+            weeklyCardioGoals = decodeWeeklyCardioGoals(root),
             exerciseRecords = decodeRecords(root.optJSONObject("exerciseRecords"), exercises),
             exerciseLastSelectedAt =
                 mutableMapOf<Long, Long>().apply {
@@ -649,6 +643,19 @@ class LofitRepository(internal val context: Context) {
                     }
                 },
         )
+    }
+
+    private fun decodeWeeklyCardioGoals(root: JSONObject): Map<Int, Int> {
+        // LEGACY: Older versions saved an empty object by default. Null means explicitly cleared.
+        if (root.opt("weeklyCardioGoals") === JSONObject.NULL) return emptyMap()
+        val goals = root.optJSONObject("weeklyCardioGoals")
+        if (goals == null || goals.length() == 0) return DefaultData.weeklyCardioGoals()
+        return buildMap {
+            for (zone in 1..5) {
+                val minutes = goals.optInt(zone.toString())
+                if (minutes > 0) put(zone, minutes)
+            }
+        }
     }
 
     private fun decodeRecords(

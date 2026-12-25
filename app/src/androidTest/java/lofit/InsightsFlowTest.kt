@@ -158,7 +158,8 @@ class InsightsFlowTest {
                     .perform(scrollTo())
                     .check(matches(isDisplayed()))
             }
-            for (zone in 1..5) checkMetric("Zone $zone", "0")
+            for (zone in listOf(2, 4)) checkMetric("Zone $zone", "0")
+            for (zone in listOf(1, 3, 5)) onView(withText("Zone $zone")).check(doesNotExist())
             for (label in
                 listOf("Calories", "Protein", "Carbs", "Fat", "Sugar", "Fiber", "Latest weight")) {
                 checkMetric(label, "—")
@@ -251,10 +252,12 @@ class InsightsFlowTest {
 
         withMainActivity { scenario ->
             openInsights()
+            checkMetric("Zone 2", "150")
+            checkMetric("Zone 4", "75")
             edit()
             val save = onView(withText("Save")).inRoot(isDialog())
-            field(2).perform(replaceText("6"))
-            field(4).perform(replaceText("0"))
+            field(2).check(matches(withText("150"))).perform(replaceText("6"))
+            field(4).check(matches(withText("75"))).perform(replaceText("0"))
             save.perform(tap())
             field(4).check(matches(hasErrorText("Enter a positive whole number")))
             field(4).perform(replaceText("2"))
@@ -266,18 +269,18 @@ class InsightsFlowTest {
             onView(isAssignableFrom(CardioZoneChart::class.java)).check { chart, _ ->
                 val bitmap = Bitmap.createBitmap(chart.width, chart.height, Bitmap.Config.ARGB_8888)
                 chart.draw(Canvas(bitmap))
-                fun hasBar(zone: Int, height: Double, color: Int): Boolean {
+                fun hasBar(column: Int, height: Double, color: Int): Boolean {
                     val y = (chart.height * (1 - height)).toInt()
-                    val x = chart.width * (zone - 1) / 5 until chart.width * zone / 5
+                    val x = chart.width * column / 2 until chart.width * (column + 1) / 2
                     return x.any { bitmap.getPixel(it, y) == context.getColor(color) }
                 }
                 // Three minutes reaches halfway up the six-minute goal's scale.
-                assertTrue(hasBar(2, 0.4, R.color.coral))
-                assertTrue(!hasBar(2, 0.6, R.color.coral))
-                assertTrue(hasBar(2, 0.9, R.color.sage))
-                assertTrue(hasBar(4, 0.4, R.color.coral))
-                assertTrue(!hasBar(4, 0.4, R.color.sage))
-                assertTrue(hasBar(4, 0.2, R.color.sage))
+                assertTrue(hasBar(0, 0.4, R.color.coral))
+                assertTrue(!hasBar(0, 0.6, R.color.coral))
+                assertTrue(hasBar(0, 0.9, R.color.sage))
+                assertTrue(hasBar(1, 0.4, R.color.coral))
+                assertTrue(!hasBar(1, 0.4, R.color.sage))
+                assertTrue(hasBar(1, 0.2, R.color.sage))
             }
             onView(withContentDescription("12 weeks")).perform(scrollTo(), tap())
             scenario.recreate()
@@ -289,9 +292,20 @@ class InsightsFlowTest {
             field(4).check(matches(withText("2")))
             save.perform(tapAndAwaitDismissal())
             assertEquals(mapOf(4 to 2), LofitRepository(context).data.weeklyCardioGoals)
-            onView(withContentDescription("Zone 2, 1 min per week, no goal"))
-                .perform(scrollTo())
-                .check(matches(isDisplayed()))
+            onView(withText("Zone 2")).check(doesNotExist())
+            checkMetric("Zone 4", "1")
+            edit()
+            field(4).perform(replaceText(""))
+            save.perform(tapAndAwaitDismissal())
+            scenario.recreate()
+            onView(isAssignableFrom(CardioZoneChart::class.java)).check(doesNotExist())
+            onView(withText("■ Average")).check(doesNotExist())
+            edit()
+            field(3).perform(replaceText("20"))
+            save.perform(tapAndAwaitDismissal())
+            checkMetric("Zone 3", "20")
+            onView(withText("Zone 2")).check(doesNotExist())
+            onView(withText("Zone 4")).check(doesNotExist())
         }
     }
 

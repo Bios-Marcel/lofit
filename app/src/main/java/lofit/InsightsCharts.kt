@@ -140,13 +140,12 @@ internal class InsightsActivityChart(
     }
 }
 
-internal class CardioZoneChart(
-    context: Context,
-    private val averages: Map<Int, Double>,
-    private val goals: Map<Int, Int>,
-) : View(context) {
+internal data class CardioZoneProgress(val zone: Int, val average: Double, val goal: Int)
+
+internal class CardioZoneChart(context: Context, private val zones: List<CardioZoneProgress>) :
+    View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val maximum = maxOf(averages.values.max(), goals.values.maxOrNull()?.toDouble() ?: 0.0)
+    private val maximum = zones.maxOf { maxOf(it.average, it.goal.toDouble()) }
 
     init {
         // The labels below the columns announce both values for each zone.
@@ -155,7 +154,7 @@ internal class CardioZoneChart(
 
     override fun onDraw(canvas: Canvas) {
         val density = resources.displayMetrics.density
-        val step = width / 5f
+        val step = width.toFloat() / zones.size
         val barWidth = min(18 * density, step * .30f)
         val offset = (barWidth + 3 * density) / 2
         val bottom = height - density
@@ -165,7 +164,6 @@ internal class CardioZoneChart(
             val y = bottom * line / 4
             canvas.drawLine(0f, y, width.toFloat(), y, paint)
         }
-        if (maximum == 0.0) return
 
         fun bar(center: Float, minutes: Double, color: Int) {
             if (minutes <= 0.0) return
@@ -181,13 +179,12 @@ internal class CardioZoneChart(
                 paint,
             )
         }
-        val shift = if (goals.isEmpty()) 0f else offset
-        for (zone in 1..5) {
-            val center =
-                step * (if (layoutDirection == LAYOUT_DIRECTION_RTL) 5.5f - zone else zone - .5f)
-            val goal = goals[zone]
-            bar(center - shift, averages.getValue(zone), R.color.coral)
-            if (goal != null) bar(center + shift, goal.toDouble(), R.color.sage)
+        zones.forEachIndexed { index, zone ->
+            val column =
+                if (layoutDirection == LAYOUT_DIRECTION_RTL) zones.lastIndex - index else index
+            val center = step * (column + .5f)
+            bar(center - offset, zone.average, R.color.coral)
+            bar(center + offset, zone.goal.toDouble(), R.color.sage)
         }
     }
 }
