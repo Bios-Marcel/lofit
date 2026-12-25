@@ -108,12 +108,16 @@ internal object HevyExerciseMapping {
                 "brachialis-smr" to "527DA061", // Stretching
                 "butt-lift-bridge" to "CDA23948", // Glute Bridge
                 "butterfly" to "9DCE2D64", // Butterfly (Pec Deck)
+                "cable-biceps-curl" to "ADA8623C", // Bicep Curl (Cable)
                 "cable-chest-press" to "99C1F2AD", // Bench Press (Cable)
                 "cable-crossover" to "651F844C", // Cable Fly Crossovers
                 "cable-crunch" to "23A48484", // Cable Crunch
                 "cable-hammer-curls-rope-attachment" to "36E8F14E", // Hammer Curl (Cable)
+                "cable-hip-abduction" to "C469EA70", // Hip Abduction (Cable)
                 "cable-hip-adduction" to "22578A94", // Hip Adduction (Cable)
                 "cable-incline-triceps-extension" to "21310F5F", // Triceps Extension (Cable)
+                "cable-lat-pulldown" to "6A6C31A5", // Lat Pulldown (Cable)
+                "cable-lateral-raise" to "BE289E45", // Lateral Raise (Cable)
                 "cable-lying-triceps-extension" to "21310F5F", // Triceps Extension (Cable)
                 "cable-one-arm-tricep-extension" to
                     "552AB030", // Single Arm Triceps Pushdown (Cable)
@@ -122,6 +126,7 @@ internal object HevyExerciseMapping {
                 "cable-rope-overhead-triceps-extension" to
                     "B5EFBF9C", // Overhead Triceps Extension (Cable)
                 "cable-rope-rear-delt-rows" to "C315DC2A", // Rear Delt Reverse Fly (Cable)
+                "cable-rope-triceps-pushdown" to "94B7239B", // Triceps Rope Pushdown
                 "cable-russian-twists" to "2982AA23", // Russian Twist (Weighted)
                 "cable-seated-crunch" to "23A48484", // Cable Crunch
                 "cable-seated-lateral-raise" to "BE289E45", // Lateral Raise (Cable)
@@ -252,6 +257,7 @@ internal object HevyExerciseMapping {
                 "hanging-leg-raise" to "F8356514", // Hanging Leg Raise
                 "hanging-pike" to "F8356514", // Hanging Leg Raise
                 "high-cable-curls" to "582ADA23", // Overhead Curl (Cable)
+                "high-to-low-cable-woodchop" to "A2D838BD", // Cable Twist (Up to down)
                 "hip-abduction-machine" to "F4B4C6EE", // Hip Abduction (Machine)
                 "hip-adduction-machine" to "8BEBFED6", // Hip Adduction (Machine)
                 "hip-circles-prone" to "79EF4E4F", // Warm Up
@@ -300,6 +306,7 @@ internal object HevyExerciseMapping {
                 "leverage-shrug" to "19A38071", // Shrug (Machine)
                 "low-cable-crossover" to "293483AD", // Low Cable Fly Crossovers
                 "low-cable-triceps-extension" to "21310F5F", // Triceps Extension (Cable)
+                "low-to-high-cable-woodchop" to "92D858EA", // Cable Twist (Down to up)
                 "lower-back-curl" to "527DA061", // Stretching
                 "lower-back-smr" to "527DA061", // Stretching
                 "lying-bent-leg-groin" to "527DA061", // Stretching
@@ -323,6 +330,18 @@ internal object HevyExerciseMapping {
                 "on-your-back-quad-stretch" to "527DA061", // Stretching
                 "on-your-side-quad-stretch" to "527DA061", // Stretching
                 "one-arm-against-wall" to "527DA061", // Stretching
+                "one-arm-bayesian-cable-curl" to "2DBCA395", // Behind the Back Curl (Cable)
+                "one-arm-cable-biceps-curl" to "B33B526E", // Single Arm Curl (Cable)
+                "one-arm-cable-chest-press" to "99C1F2AD", // Bench Press (Cable)
+                "one-arm-cable-fly" to "8372BBCC", // Single Arm Cable Crossover
+                "one-arm-cable-front-raise" to "DBB91A3C", // Front Raise (Cable)
+                "one-arm-cable-hammer-curl" to "36E8F14E", // Hammer Curl (Cable)
+                "one-arm-cable-lateral-raise" to "DE68C825", // Single Arm Lateral Raise (Cable)
+                "one-arm-cable-overhead-triceps-extension" to
+                    "B5EFBF9C", // Overhead Triceps Extension (Cable)
+                "one-arm-cable-rear-delt-fly" to "9264ADA1", // Reverse Fly Single Arm (Cable)
+                "one-arm-cable-row" to "D0C4A899", // Single Arm Cable Row
+                "one-arm-cable-triceps-kickback" to "EC3B69A3", // Triceps Kickback (Cable)
                 "one-arm-dumbbell-row" to "F1E57334", // Dumbbell Row
                 "one-arm-flat-bench-dumbbell-flye" to "12017185", // Chest Fly (Dumbbell)
                 "one-arm-incline-lateral-raise" to "422B08F1", // Lateral Raise (Dumbbell)
@@ -336,6 +355,8 @@ internal object HevyExerciseMapping {
                 "one-arm-kettlebell-swings" to "F8A0FCCA", // Kettlebell Swing
                 "one-arm-lat-pulldown" to "2EE45F81", // Single Arm Lat Pulldown
                 "one-arm-long-bar-row" to "D7D7FCCE", // Landmine Row
+                "one-arm-straight-arm-cable-pulldown" to
+                    "D2387AB1", // Straight Arm Lat Pulldown (Cable)
                 "one-handed-hang" to "B9380898", // Dead Hang
                 "one-knee-to-chest" to "527DA061", // Stretching
                 "one-legged-cable-kickback" to "ACB2751D", // Standing Cable Glute Kickbacks
@@ -352,6 +373,7 @@ internal object HevyExerciseMapping {
                 "reverse-grip-triceps-pushdown" to "8B5BED30", // Reverse Grip Triceps Pushdown
                 "reverse-hyperextension" to "7C0028C3", // Reverse Hyperextension
                 "reverse-machine-flyes" to "D8281C62", // Rear Delt Reverse Fly (Machine)
+                "seated-cable-row" to "0393F233", // Seated Cable Row - V Grip (Cable)
                 "side-bridge" to "E3EDA509", // Side Plank
                 "incline-dumbbell-bench-press" to "07B38369", // Incline Bench Press (Dumbbell)
                 "incline-dumbbell-y-raise" to "F21D5693", // Chest Supported Y Raise (Dumbbell)
@@ -368,6 +390,7 @@ internal object HevyExerciseMapping {
                 "seated-leg-raise" to "0482DA98", // Leg Raise Parallel Bars
                 "single-leg-calf-raise" to "238BA231", // Single Leg Standing Calf Raise
                 "spiderman-push-up" to "392887AA", // Push Up
+                "straight-arm-cable-pulldown" to "D2387AB1", // Straight Arm Lat Pulldown (Cable)
                 "wall-push-up" to "392887AA", // Push Up
                 "wall-sit" to "C8706C80", // Wall Sit
                 "wide-grip-push-up" to "392887AA", // Push Up

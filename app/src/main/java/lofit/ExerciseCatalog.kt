@@ -4428,30 +4428,155 @@ object ExerciseCatalog {
                         else -> exercise
                     }
                 }
-        return exercises + bodyweightHipExercises()
+        return exercises + bodyweightHipExercises() + cableExercises()
     }
 
-    private fun bodyweightHipExercises(): List<Exercise> {
-        fun movement(
-            id: String,
-            name: String,
-            primary: String,
-            secondary: String = "",
-            type: ExerciseType = ExerciseType.REPETITIONS,
-            asymmetric: Boolean = true,
-            weighted: Boolean = true,
-        ) =
-            Exercise(
-                catalogId(id),
-                name,
-                type,
-                asymmetric,
-                primary,
-                secondary,
-                imageName = "exercise_" + id.replace('-', '_'),
-                weighted = weighted,
-            )
+    private fun cableExercises() =
+        listOf(
+            movement(
+                "seated-cable-row",
+                "Seated Cable Row",
+                "Middle back, Lats",
+                "Biceps, Rear deltoids",
+                asymmetric = false,
+            ),
+            movement(
+                "one-arm-cable-row",
+                "One-Arm Cable Row",
+                "Lats, Middle back",
+                "Biceps, Rear deltoids",
+            ),
+            movement(
+                "cable-lat-pulldown",
+                "Cable Lat Pulldown",
+                "Lats",
+                "Biceps, Middle back",
+                asymmetric = false,
+            ),
+            movement(
+                "straight-arm-cable-pulldown",
+                "Straight-Arm Cable Pulldown",
+                "Lats",
+                "Triceps, Rear deltoids",
+                asymmetric = false,
+            ),
+            movement(
+                "one-arm-straight-arm-cable-pulldown",
+                "Straight-Arm Cable Pulldown (One Arm)",
+                "Lats",
+                "Triceps, Rear deltoids",
+            ),
+            movement(
+                "cable-biceps-curl",
+                "Cable Biceps Curl",
+                "Biceps",
+                "Brachialis, Forearms",
+                asymmetric = false,
+            ),
+            movement(
+                "one-arm-cable-biceps-curl",
+                "One-Arm Cable Biceps Curl",
+                "Biceps",
+                "Brachialis, Forearms",
+            ),
+            movement(
+                "one-arm-bayesian-cable-curl",
+                "One-Arm Bayesian Cable Curl",
+                "Biceps",
+                "Brachialis, Forearms",
+            ),
+            movement(
+                "one-arm-cable-hammer-curl",
+                "One-Arm Cable Hammer Curl",
+                "Brachialis, Brachioradialis",
+                "Biceps",
+            ),
+            movement(
+                "cable-rope-triceps-pushdown",
+                "Cable Rope Triceps Pushdown",
+                "Triceps",
+                asymmetric = false,
+            ),
+            movement(
+                "one-arm-cable-overhead-triceps-extension",
+                "One-Arm Cable Overhead Triceps Extension",
+                "Triceps",
+            ),
+            movement("one-arm-cable-triceps-kickback", "One-Arm Cable Triceps Kickback", "Triceps"),
+            movement(
+                "cable-lateral-raise",
+                "Cable Lateral Raise",
+                "Lateral deltoids",
+                "Traps",
+                asymmetric = false,
+            ),
+            movement(
+                "one-arm-cable-lateral-raise",
+                "One-Arm Cable Lateral Raise",
+                "Lateral deltoids",
+                "Traps",
+            ),
+            movement(
+                "one-arm-cable-front-raise",
+                "One-Arm Cable Front Raise",
+                "Front deltoids",
+                "Upper chest",
+            ),
+            movement(
+                "one-arm-cable-rear-delt-fly",
+                "One-Arm Cable Rear Delt Fly",
+                "Rear deltoids",
+                "Rhomboids, Traps",
+            ),
+            movement(
+                "one-arm-cable-shoulder-press",
+                "One-Arm Cable Shoulder Press",
+                "Shoulders",
+                "Triceps, Core",
+            ),
+            movement(
+                "one-arm-cable-chest-press",
+                "One-Arm Cable Chest Press",
+                "Chest",
+                "Front deltoids, Triceps, Core",
+            ),
+            movement("one-arm-cable-fly", "One-Arm Cable Fly", "Chest", "Front deltoids"),
+            movement("cable-hip-abduction", "Cable Hip Abduction", "Abductors", "Glutes"),
+            movement(
+                "high-to-low-cable-woodchop",
+                "High-to-Low Cable Woodchop",
+                "Obliques",
+                "Abdominals, Shoulders",
+            ),
+            movement(
+                "low-to-high-cable-woodchop",
+                "Low-to-High Cable Woodchop",
+                "Obliques",
+                "Abdominals, Shoulders",
+            ),
+        )
 
+    private fun movement(
+        id: String,
+        name: String,
+        primary: String,
+        secondary: String = "",
+        type: ExerciseType = ExerciseType.REPETITIONS,
+        asymmetric: Boolean = true,
+        weighted: Boolean = true,
+    ) =
+        Exercise(
+            catalogId(id),
+            name,
+            type,
+            asymmetric,
+            primary,
+            secondary,
+            imageName = "exercise_" + id.replace('-', '_'),
+            weighted = weighted,
+        )
+
+    private fun bodyweightHipExercises(): List<Exercise> {
         return buildList {
             add(movement("side-lying-leg-raise", "Side-lying leg raise", "Abductors", "Glutes"))
             add(

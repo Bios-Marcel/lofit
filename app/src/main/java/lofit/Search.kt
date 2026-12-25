@@ -82,9 +82,39 @@ internal fun List<Exercise>.searchExercises(
         .rankByRecency(phrase, lastUsedAt, Exercise::id, Exercise::name)
 }
 
+private val oneArm = Regex("""\b(one|single)[ -]arm\b""", RegexOption.IGNORE_CASE)
+
+private val cableSearchTerms =
+    mapOf(
+            "face-pull" to "Cable rope",
+            "one-arm-lat-pulldown" to "Cable",
+            "close-grip-front-lat-pulldown" to "Cable",
+            "full-range-of-motion-lat-pulldown" to "Cable",
+            "kneeling-single-arm-high-pulley-row" to "Cable",
+            "pallof-press" to "Cable",
+            "pallof-press-with-rotation" to "Cable",
+            "pull-through" to "Cable",
+            "reverse-grip-triceps-pushdown" to "Cable",
+            "cable-tricep-extension" to "Straight bar pushdown pressdown",
+            "cable-one-arm-tricep-extension" to "Pushdown pressdown",
+            "cable-rope-triceps-pushdown" to "Pressdown",
+            "cable-crossover" to "Chest fly",
+            "low-cable-crossover" to "Chest fly low-to-high",
+            "one-arm-cable-fly" to "Crossover",
+            "one-arm-cable-rear-delt-fly" to "Reverse fly",
+            "one-arm-cable-row" to "Seated",
+            "seated-cable-row" to "V-grip",
+            "straight-arm-cable-pulldown" to "Pullover",
+            "one-arm-straight-arm-cable-pulldown" to "Pullover",
+            "one-arm-bayesian-cable-curl" to "Behind the back",
+        )
+        .mapKeys { catalogId(it.key) }
+
 internal fun exerciseSearchTerms(exercise: Exercise): String =
     listOf(
             exercise.type.label,
+            cableSearchTerms[exercise.id],
+            "One-arm single-arm".takeIf { oneArm.containsMatchIn(exercise.name) },
             "Pushups".takeIf { exercise.name.contains("push-up", ignoreCase = true) },
             "Scapular".takeIf { exercise.id == catalogId("serratus-push-up") },
             "Seated leg outer thigh".takeIf { exercise.id == catalogId("hip-abduction-machine") },
