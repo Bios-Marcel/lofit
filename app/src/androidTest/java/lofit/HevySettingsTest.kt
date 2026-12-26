@@ -3,6 +3,7 @@ package lofit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -44,7 +45,7 @@ class HevySettingsTest {
                         assertEquals("POST", method)
                         assertEquals("/auth/refresh_token", path)
                         assertEquals("old-access", bearer)
-                        assertEquals("old-refresh", body!!.getString("refresh_token"))
+                        assertEquals("old-refresh", JSONObject(body!!).getString("refresh_token"))
                         HevyResponse(
                             200,
                             """{"access_token":"new-access","refresh_token":"new-refresh"}""",

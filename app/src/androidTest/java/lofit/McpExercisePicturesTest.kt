@@ -70,7 +70,7 @@ class McpExercisePicturesTest {
     }
 
     private fun request(args: JSONObject): JSONObject =
-        protocol.handle(
+        protocol.handleJson(
             JSONObject()
                 .put("jsonrpc", "2.0")
                 .put("id", 1)

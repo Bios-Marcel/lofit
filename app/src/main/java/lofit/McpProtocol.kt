@@ -2,10 +2,13 @@ package lofit
 
 import android.graphics.ImageDecoder
 import java.util.Base64
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONStringer
 import org.json.JSONTokener
+
+// A tool executes once. Only its output fields are written twice, for text and structured content.
+internal typealias McpResult = JSONStringer.() -> Unit
 
 /** Invoked on the UI thread, so reads and writes share the UI's repository and ordering. */
 internal class McpProtocol(
@@ -14,7 +17,7 @@ internal class McpProtocol(
     private val beforeWrite: (McpTool, JSONObject) -> Unit = { _, _ -> },
     private val onDataChanged: (McpTool) -> Unit = {},
 ) {
-    fun handle(body: String): JSONObject? {
+    fun handle(body: String): String? {
         val request =
             try {
                 val tokens = JSONTokener(body)
@@ -41,40 +44,24 @@ internal class McpProtocol(
                     request.opt("params") as? JSONObject
                         ?: throw RpcFailure(-32602, "Expected object params")
                 else JSONObject()
-            val result =
-                when (request.getString("method")) {
-                    "initialize" -> {
-                        val version =
-                            params.opt("protocolVersion") as? String
-                                ?: throw RpcFailure(-32602, "protocolVersion required")
-                        if (
-                            params.opt("capabilities") !is JSONObject ||
-                                params.opt("clientInfo") !is JSONObject
-                        ) {
-                            throw RpcFailure(-32602, "capabilities and clientInfo required")
-                        }
-                        JSONObject().apply {
-                            put(
-                                "protocolVersion",
-                                version.takeIf { it in McpHttpServer.PROTOCOL_VERSIONS }
-                                    ?: McpHttpServer.PROTOCOL_VERSIONS.last(),
-                            )
-                            put(
-                                "capabilities",
-                                JSONObject().put("tools", JSONObject().put("listChanged", false)),
-                            )
-                            put(
-                                "serverInfo",
-                                JSONObject().put("name", "lofit").put("version", "1.0"),
-                            )
-                        }
+            jsonObject {
+                key("jsonrpc").value("2.0")
+                key("id").value(id)
+                key("result").objectValue {
+                    when (request.getString("method")) {
+                        "initialize" -> initialize(params)
+                        "ping" -> Unit
+                        "tools/list" ->
+                            key("tools").arrayValue {
+                                enabledTools().forEach { tool ->
+                                    objectValue { toolDefinition(tool) }
+                                }
+                            }
+                        "tools/call" -> callTool(params)
+                        else -> throw RpcFailure(-32601, "Method not found")
                     }
-                    "ping" -> JSONObject()
-                    "tools/list" -> JSONObject().put("tools", toolDefinitions())
-                    "tools/call" -> callTool(params)
-                    else -> throw RpcFailure(-32601, "Method not found")
                 }
-            JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result)
+            }
         } catch (failure: RpcFailure) {
             error(id, failure.code, failure.message.orEmpty())
         } catch (_: Exception) {
@@ -87,9 +74,28 @@ internal class McpProtocol(
 
     private fun enabledTools() = McpTool.entries.filter { it.key in data.mcpTools }
 
-    private fun toolDefinitions() = JSONArray(enabledTools().map { it.definition() })
+    private fun JSONStringer.initialize(params: JSONObject) {
+        val version =
+            params.opt("protocolVersion") as? String
+                ?: throw RpcFailure(-32602, "protocolVersion required")
+        if (params.opt("capabilities") !is JSONObject || params.opt("clientInfo") !is JSONObject) {
+            throw RpcFailure(-32602, "capabilities and clientInfo required")
+        }
+        key("protocolVersion")
+            .value(
+                version.takeIf { it in McpHttpServer.PROTOCOL_VERSIONS }
+                    ?: McpHttpServer.PROTOCOL_VERSIONS.last()
+            )
+        key("capabilities").objectValue {
+            key("tools").objectValue { key("listChanged").value(false) }
+        }
+        key("serverInfo").objectValue {
+            key("name").value("lofit")
+            key("version").value("1.0")
+        }
+    }
 
-    private fun callTool(params: JSONObject): JSONObject {
+    private fun JSONStringer.callTool(params: JSONObject) {
         val name = params.opt("name") as? String ?: throw RpcFailure(-32602, "Tool name required")
         val tool =
             enabledTools().find { it.key == name }
@@ -99,23 +105,18 @@ internal class McpProtocol(
                 params.opt("arguments") as? JSONObject
                     ?: throw RpcFailure(-32602, "Expected object arguments")
             else JSONObject()
-        return try {
-            if (!tool.readOnly) beforeWrite(tool, arguments)
-            val result =
+        val result: McpResult =
+            try {
+                if (!tool.readOnly) beforeWrite(tool, arguments)
                 when (tool) {
                     McpTool.GET_ROUTINES ->
-                        page(
-                            arguments,
-                            "routines",
-                            data.routines,
-                            repository::encodeRoutine,
-                        )
+                        page(arguments, "routines", data.routines) { routineFields(it) }
                     McpTool.GET_EXERCISES ->
                         page(
                             arguments,
                             "exercises",
                             data.exercises.filter { !it.retired },
-                            repository::encodeExercise,
+                            JSONStringer::exerciseFields,
                         )
                     McpTool.GET_HISTORY ->
                         page(
@@ -125,10 +126,9 @@ internal class McpProtocol(
                                 it.completedAt ?: it.startedAt
                             },
                         ) {
-                            repository
-                                .encodeWorkout(it)
-                                .put("startedAt", it.startedAt)
-                                .put("completedAt", it.completedAt ?: JSONObject.NULL)
+                            workoutFields(it)
+                            key("startedAt").value(it.startedAt)
+                            key("completedAt").value(it.completedAt)
                         }
                     McpTool.CREATE_ROUTINE -> saveRoutine(arguments, false)
                     McpTool.EDIT_ROUTINE -> saveRoutine(arguments, true)
@@ -152,39 +152,42 @@ internal class McpProtocol(
                     McpTool.DELETE_ITEM,
                     McpTool.DELETE_RECIPE -> food(tool, arguments)
                 }
-            if (!tool.readOnly) onDataChanged(tool)
-            JSONObject()
-                .put("content", textContent(result.toString()))
-                .put("structuredContent", result)
-                .put("isError", false)
-        } catch (failure: IllegalArgumentException) {
-            JSONObject()
-                .put("content", textContent(failure.message ?: "Invalid arguments"))
-                .put("isError", true)
-        }
+            } catch (failure: IllegalArgumentException) {
+                textContent(failure.message ?: "Invalid arguments")
+                key("isError").value(true)
+                return
+            }
+        textContent(jsonObject(result))
+        key("structuredContent").objectValue(result)
+        key("isError").value(false)
+        if (!tool.readOnly) onDataChanged(tool)
     }
 
     private fun <T> page(
         args: JSONObject,
-        key: String,
+        field: String,
         items: List<T>,
-        encode: (T) -> JSONObject,
-    ): JSONObject {
+        encode: JSONStringer.(T) -> Unit,
+    ): McpResult {
         args.only("offset", "limit")
         val offset = args.integer("offset", 0)
         val limit = args.integer("limit", 100, 1, 200)
         val slice = items.drop(offset).take(limit)
-        return JSONObject()
-            .put(key, JSONArray().apply { slice.forEach { put(encode(it)) } })
-            .put("total", items.size)
-            .put("nextOffset", (offset + slice.size).takeIf { it < items.size } ?: JSONObject.NULL)
+        val total = items.size
+        return {
+            key(field).arrayValue { slice.forEach { objectValue { encode(it) } } }
+            key("total").value(total)
+            key("nextOffset").value((offset + slice.size).takeIf { it < total })
+        }
     }
 
     private fun food(tool: McpTool, args: JSONObject) =
         FoodStore(repository.context).use { store ->
             when (tool) {
-                McpTool.GET_ITEMS -> page(args, "items", store.ingredients(), Ingredient::toMcp)
-                McpTool.GET_RECIPES -> page(args, "recipes", store.recipes(), FoodRecipe::toMcp)
+                McpTool.GET_ITEMS ->
+                    page(args, "items", store.ingredients(), JSONStringer::ingredientFields)
+                McpTool.GET_RECIPES ->
+                    page(args, "recipes", store.recipes(), JSONStringer::recipeFields)
                 McpTool.ADD_ITEM,
                 McpTool.EDIT_ITEM -> store.writeItem(args, tool == McpTool.EDIT_ITEM)
                 McpTool.ADD_RECIPE,
@@ -218,9 +221,9 @@ internal class McpProtocol(
             }
         }
 
-    private fun deleted(id: Long) = JSONObject().put("deletedId", id)
+    private fun deleted(id: Long): McpResult = { key("deletedId").value(id) }
 
-    private fun saveRoutine(args: JSONObject, edit: Boolean): JSONObject {
+    private fun saveRoutine(args: JSONObject, edit: Boolean): McpResult {
         val index =
             if (edit) {
                 val id = args.id("routineId")
@@ -237,10 +240,10 @@ internal class McpProtocol(
             if (existing == null) data.routines.remove(routine) else data.routines[index] = existing
             throw failure
         }
-        return JSONObject().put("routine", repository.encodeRoutine(routine))
+        return { key("routine").objectValue { routineFields(routine) } }
     }
 
-    private fun deleteRoutine(args: JSONObject): JSONObject {
+    private fun deleteRoutine(args: JSONObject): McpResult {
         args.only("routineId")
         val id = args.id("routineId")
         val index = data.routines.indexOfFirst { it.id == id }
@@ -255,20 +258,23 @@ internal class McpProtocol(
         return deleted(id)
     }
 
-    private fun activeResult(): JSONObject {
-        val workout =
-            data.activeWorkout ?: return JSONObject().put("activeWorkout", JSONObject.NULL)
-        val encoded = repository.encodeWorkout(workout)
-        // The editable plan does not need the session's location or sensor data.
-        val plan = JSONObject().put("startedAt", workout.startedAt)
-        for (field in
-            listOf("id", "name", "note", "defaultRestSeconds", "autoStartCardio", "exercises")) {
-            plan.put(field, encoded.get(field))
+    private fun activeResult(): McpResult {
+        val workout = data.activeWorkout ?: return { key("activeWorkout").value(null) }
+        // Keep location and sensor data out of the editable plan.
+        return {
+            key("activeWorkout").objectValue {
+                key("startedAt").value(workout.startedAt)
+                key("id").value(workout.id)
+                key("name").value(workout.name)
+                key("note").value(workout.note)
+                key("defaultRestSeconds").value(workout.defaultRestSeconds)
+                key("autoStartCardio").value(workout.autoStartCardio)
+                workoutExercises(workout)
+            }
         }
-        return JSONObject().put("activeWorkout", plan)
     }
 
-    private fun changeActiveWorkout(args: JSONObject, delete: Boolean): JSONObject {
+    private fun changeActiveWorkout(args: JSONObject, delete: Boolean): McpResult {
         if (delete) args.only("workoutId")
         val id = args.id("workoutId")
         val old =
@@ -285,7 +291,7 @@ internal class McpProtocol(
         return if (delete) deleted(id) else activeResult()
     }
 
-    private fun deleteHistory(args: JSONObject): JSONObject {
+    private fun deleteHistory(args: JSONObject): McpResult {
         args.only("workoutId")
         val id = args.id("workoutId")
         val index = data.history.indexOfFirst { it.id == id }
@@ -300,7 +306,7 @@ internal class McpProtocol(
         return deleted(id)
     }
 
-    private fun deleteExercise(args: JSONObject): JSONObject {
+    private fun deleteExercise(args: JSONObject): McpResult {
         args.only("exerciseId")
         val id = args.id("exerciseId")
         val index = data.exercises.indexOfFirst { it.id == id && it.custom }
@@ -374,7 +380,7 @@ internal class McpProtocol(
         )
     }
 
-    private fun createExercise(args: JSONObject): JSONObject {
+    private fun createExercise(args: JSONObject): McpResult {
         args.only(
             "name",
             "type",
@@ -394,10 +400,10 @@ internal class McpProtocol(
             data.exercises.remove(exercise)
             throw failure
         }
-        return JSONObject().put("exercise", repository.encodeExercise(exercise))
+        return { key("exercise").objectValue { exerciseFields(exercise) } }
     }
 
-    private fun editExercise(args: JSONObject): JSONObject {
+    private fun editExercise(args: JSONObject): McpResult {
         args.only(
             "exerciseId",
             "name",
@@ -453,17 +459,26 @@ internal class McpProtocol(
                 old != exercise.imageFile && data.exercises.none { it.imageFile == old }
             }
             ?.let(pictures::delete)
-        return JSONObject().put("exercise", repository.encodeExercise(exercise))
+        return { key("exercise").objectValue { exerciseFields(exercise) } }
     }
 
-    private fun textContent(text: String) =
-        JSONArray().put(JSONObject().put("type", "text").put("text", text))
+    private fun JSONStringer.textContent(text: String) {
+        key("content").arrayValue {
+            objectValue {
+                key("type").value("text")
+                key("text").value(text)
+            }
+        }
+    }
 
-    private fun error(id: Any?, code: Int, message: String) =
-        JSONObject()
-            .put("jsonrpc", "2.0")
-            .put("id", id ?: JSONObject.NULL)
-            .put("error", JSONObject().put("code", code).put("message", message))
+    private fun error(id: Any?, code: Int, message: String) = jsonObject {
+        key("jsonrpc").value("2.0")
+        key("id").value(id)
+        key("error").objectValue {
+            key("code").value(code)
+            key("message").value(message)
+        }
+    }
 
     private class RpcFailure(val code: Int, message: String) : Exception(message)
 }

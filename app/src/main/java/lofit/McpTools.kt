@@ -2,6 +2,7 @@ package lofit
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONStringer
 
 internal enum class McpTool(val description: String) {
     GET_ROUTINES("Read saved routines with exercises, planned sets and notes."),
@@ -79,52 +80,50 @@ internal enum class McpTool(val description: String) {
     }
 }
 
-internal fun McpTool.definition(): JSONObject {
-    val schema =
-        when (this) {
-            McpTool.GET_ROUTINES,
-            McpTool.GET_EXERCISES,
-            McpTool.GET_HISTORY,
-            McpTool.GET_ITEMS,
-            McpTool.GET_RECIPES ->
-                objectSchema(
-                    JSONObject(
-                        """{
+internal fun JSONStringer.toolDefinition(tool: McpTool) {
+    key("name").value(tool.key)
+    key("description").value(tool.description)
+    key("inputSchema").value(tool.inputSchema())
+    key("annotations").objectValue {
+        key("readOnlyHint").value(tool.readOnly)
+        key("destructiveHint").value(tool.destructive)
+        key("idempotentHint").value(tool.readOnly)
+        key("openWorldHint").value(false)
+    }
+}
+
+private fun McpTool.inputSchema(): JSONObject =
+    when (this) {
+        McpTool.GET_ROUTINES,
+        McpTool.GET_EXERCISES,
+        McpTool.GET_HISTORY,
+        McpTool.GET_ITEMS,
+        McpTool.GET_RECIPES ->
+            objectSchema(
+                JSONObject(
+                    """{
                 "offset":{"type":"integer","minimum":0,"default":0},
                 "limit":{"type":"integer","minimum":1,"maximum":200,"default":100}
             }"""
-                    )
                 )
-            McpTool.GET_ACTIVE_WORKOUT -> objectSchema(JSONObject())
-            McpTool.CREATE_ROUTINE,
-            McpTool.EDIT_ROUTINE,
-            McpTool.EDIT_ACTIVE_WORKOUT -> planSchema(this)
-            McpTool.CREATE_EXERCISE,
-            McpTool.EDIT_EXERCISE -> exerciseSchema(this == McpTool.EDIT_EXERCISE)
-            McpTool.ADD_ITEM,
-            McpTool.EDIT_ITEM -> itemSchema(this == McpTool.EDIT_ITEM)
-            McpTool.ADD_RECIPE,
-            McpTool.EDIT_RECIPE -> recipeSchema(this == McpTool.EDIT_RECIPE)
-            McpTool.DELETE_EXERCISE -> idSchema("exerciseId")
-            McpTool.DELETE_ROUTINE -> idSchema("routineId")
-            McpTool.DELETE_ACTIVE_WORKOUT,
-            McpTool.DELETE_HISTORY -> idSchema("workoutId")
-            McpTool.DELETE_ITEM -> idSchema("itemId")
-            McpTool.DELETE_RECIPE -> idSchema("recipeId")
-        }
-    return JSONObject()
-        .put("name", key)
-        .put("description", description)
-        .put("inputSchema", schema)
-        .put(
-            "annotations",
-            JSONObject()
-                .put("readOnlyHint", readOnly)
-                .put("destructiveHint", destructive)
-                .put("idempotentHint", readOnly)
-                .put("openWorldHint", false),
-        )
-}
+            )
+        McpTool.GET_ACTIVE_WORKOUT -> objectSchema(JSONObject())
+        McpTool.CREATE_ROUTINE,
+        McpTool.EDIT_ROUTINE,
+        McpTool.EDIT_ACTIVE_WORKOUT -> planSchema(this)
+        McpTool.CREATE_EXERCISE,
+        McpTool.EDIT_EXERCISE -> exerciseSchema(this == McpTool.EDIT_EXERCISE)
+        McpTool.ADD_ITEM,
+        McpTool.EDIT_ITEM -> itemSchema(this == McpTool.EDIT_ITEM)
+        McpTool.ADD_RECIPE,
+        McpTool.EDIT_RECIPE -> recipeSchema(this == McpTool.EDIT_RECIPE)
+        McpTool.DELETE_EXERCISE -> idSchema("exerciseId")
+        McpTool.DELETE_ROUTINE -> idSchema("routineId")
+        McpTool.DELETE_ACTIVE_WORKOUT,
+        McpTool.DELETE_HISTORY -> idSchema("workoutId")
+        McpTool.DELETE_ITEM -> idSchema("itemId")
+        McpTool.DELETE_RECIPE -> idSchema("recipeId")
+    }
 
 private fun objectSchema(properties: JSONObject, vararg required: String) =
     JSONObject()

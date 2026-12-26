@@ -68,7 +68,7 @@ class LofitRepository(internal val context: Context) {
     fun saveWorkoutChange() = saveState(encodeHistory(data.history))
 
     private fun saveState(
-        history: JSONArray? = null,
+        history: List<String>? = null,
         additionalWrites: SQLiteDatabase.() -> Unit = {},
     ) {
         cancelDeferredSave()
@@ -97,13 +97,15 @@ class LofitRepository(internal val context: Context) {
     }
 
     private fun enqueueStateSave(
-        history: JSONArray? = null,
+        history: List<String>? = null,
         additionalWrites: SQLiteDatabase.() -> Unit = {},
     ) {
         savePending = false
         val snapshot = data.stateSnapshot()
         stateWrite = writer.submit {
-            WorkoutStore(context).use { it.save(encode(snapshot), history, additionalWrites) }
+            WorkoutStore(context).use {
+                it.saveEncoded(encode(snapshot), history, additionalWrites)
+            }
         }
     }
 
@@ -119,7 +121,7 @@ class LofitRepository(internal val context: Context) {
     }
 
     fun saveHistory() {
-        WorkoutStore(context).use { it.save(history = encodeHistory(data.history)) }
+        WorkoutStore(context).use { it.saveEncoded(history = encodeHistory(data.history)) }
     }
 
     fun latestBodyWeight(): BodyWeightMeasurement? = BodyStore(context).use { it.latestWeight() }
@@ -138,7 +140,10 @@ class LofitRepository(internal val context: Context) {
             if (workout === data.activeWorkout) saveState(additionalWrites = writeWeight)
             else
                 WorkoutStore(context).use {
-                    it.save(history = encodeHistory(data.history), additionalWrites = writeWeight)
+                    it.saveEncoded(
+                        history = encodeHistory(data.history),
+                        additionalWrites = writeWeight,
+                    )
                 }
         } catch (failure: Exception) {
             workout.bodyWeightKg = previous
@@ -165,7 +170,7 @@ class LofitRepository(internal val context: Context) {
         flushPendingSave()
         val fresh = AppData()
         WorkoutStore(context).use {
-            it.save(encode(fresh), JSONArray()) {
+            it.saveEncoded(encode(fresh), emptyList()) {
                 clearBodyData()
                 delete("workout_heart_rates", null, null)
             }
@@ -196,7 +201,7 @@ class LofitRepository(internal val context: Context) {
                 }
                 val root =
                     if (hasLegacyState) JSONObject(legacyState.readFully().toString(Charsets.UTF_8))
-                    else encode(AppData())
+                    else legacyDefaults()
                 validateSchema(root)
                 val history = JSONArray(legacyHistory.readFully().toString(Charsets.UTF_8))
                 val ids = LegacyIds(context).apply { readLinks(store.readableDatabase) }
@@ -274,254 +279,37 @@ class LofitRepository(internal val context: Context) {
         file.baseFile.exists() || File("${file.baseFile.path}.bak").exists()
 
     private fun encode(data: AppData) =
-        JSONObject().apply {
-            put("schemaVersion", SCHEMA_VERSION)
+        WorkoutStore.EncodedState(
+            settings = encodeSettings(data, SCHEMA_VERSION),
+            exercises = data.exercises.map(::encodeExercise),
+            routines = data.routines.map { routine -> jsonObject { routineFields(routine) } },
+            records = data.exerciseRecords.mapValues { encodeRecords(it.value) },
+            recency = data.exerciseLastSelectedAt,
+            activeWorkout = data.activeWorkout?.let { encodeWorkout(it) },
+        )
+
+    private fun encodeHistory(history: List<WorkoutSession>) = history.map {
+        encodeWorkout(it, includeExerciseOptions = false)
+    }
+
+    // LEGACY: A history-only file needs a mutable default state for ID conversion.
+    private fun legacyDefaults(): JSONObject {
+        val defaults = AppData()
+        return JSONObject().apply {
+            encodeSettings(defaults, SCHEMA_VERSION).forEach { (name, payload) ->
+                put(name, JSONArray(payload).get(0))
+            }
             put(
                 "exercises",
-                JSONArray().apply { data.exercises.forEach { put(encodeExercise(it)) } },
-            )
-            put("routines", JSONArray().apply { data.routines.forEach { put(encodeRoutine(it)) } })
-            put(
-                "exerciseRecords",
-                JSONObject().apply {
-                    data.exerciseRecords.forEach { (exerciseId, records) ->
-                        put(
-                            exerciseId.toString(),
-                            JSONArray().apply {
-                                records.forEach { record ->
-                                    put(
-                                        JSONObject().apply {
-                                            put("set", encodeLoggedSet(record.set))
-                                            record.volumeSet?.let {
-                                                put("volumeSet", encodeLoggedSet(it))
-                                            }
-                                            record.bodyweightRepsSet?.let {
-                                                put("bodyweightRepsSet", encodeLoggedSet(it))
-                                            }
-                                        }
-                                    )
-                                }
-                            },
-                        )
+                JSONArray(
+                    jsonArray {
+                        defaults.exercises.forEach { objectValue { exerciseFields(it) } }
                     }
-                },
+                ),
             )
-            put("activeWorkout", data.activeWorkout?.let(::encodeWorkout) ?: JSONObject.NULL)
-            put("soundCuesEnabled", data.soundCuesEnabled)
-            put("lockScreenControlsEnabled", data.lockScreenControlsEnabled)
-            put("recordCelebrationsEnabled", data.recordCelebrationsEnabled)
-            put("progression", data.progression.encode())
-            put("suggestedWorkoutsEnabled", data.suggestedWorkoutsEnabled)
-            put("suggestedWorkoutLookback", data.suggestedWorkoutLookback)
-            put("suggestedWorkoutSets", data.suggestedWorkoutSets)
-            put("debugMode", data.debugMode)
-            put("mcpEnabled", data.mcpEnabled)
-            put("mcpPort", data.mcpPort)
-            put("mcpTools", JSONArray(data.mcpTools))
-            put(
-                "craneScale",
-                data.craneScale?.let {
-                    JSONObject().put("address", it.address).put("name", it.name)
-                } ?: JSONObject.NULL,
-            )
-            data.heartRateSensor?.let {
-                put(
-                    "heartRateSensor",
-                    JSONObject()
-                        .put("address", it.address)
-                        .put("name", it.name)
-                        .put("bonded", it.bonded),
-                )
-            }
-            put("bodyMetricsEnabled", data.bodyMetricsEnabled ?: JSONObject.NULL)
-            data.birthDate?.let { put("birthDate", it.toString()) }
-            put("biologicalGender", data.biologicalGender.name)
-            put(
-                "weeklyCardioGoals",
-                if (data.weeklyCardioGoals.isEmpty()) JSONObject.NULL
-                else JSONObject(data.weeklyCardioGoals.mapKeys { it.key.toString() }),
-            )
-            put("onboardingComplete", data.onboardingComplete)
-            put(
-                "exerciseLastSelectedAt",
-                JSONObject(data.exerciseLastSelectedAt.mapKeys { it.key.toString() }),
-            )
+            put("routines", JSONArray())
         }
-
-    private fun encodeHistory(history: List<WorkoutSession>) =
-        JSONArray().apply {
-            history.forEach { put(encodeWorkout(it, includeExerciseOptions = false)) }
-        }
-
-    internal fun encodeExercise(exercise: Exercise) =
-        JSONObject().apply {
-            put("id", exercise.id)
-            put("name", exercise.name)
-            put("type", exercise.type.name)
-            put("asymmetric", exercise.asymmetric)
-            put("primaryMuscle", exercise.primaryMuscle)
-            put("secondaryMuscles", exercise.secondaryMuscles)
-            put("minimumHoldSeconds", exercise.minimumHoldSeconds)
-            put("weighted", exercise.weighted)
-            put("cardio", exercise.cardio)
-            put("liveMeasurement", exercise.supportsLiveMeasurement)
-            put("custom", exercise.custom)
-            put("imageResource", exercise.imageResource ?: JSONObject.NULL)
-            put("imageName", exercise.imageName ?: JSONObject.NULL)
-            put("imageFile", exercise.imageFile ?: JSONObject.NULL)
-        }
-
-    internal fun encodeRoutine(routine: Routine) =
-        encodeRoutine(routine, includeExerciseOptions = true)
-
-    private fun encodeRoutine(routine: Routine, includeExerciseOptions: Boolean): JSONObject =
-        JSONObject().apply {
-            put("id", routine.id)
-            put("name", routine.name)
-            put("defaultRestSeconds", routine.defaultRestSeconds)
-            put("autoStartCardio", routine.autoStartCardio)
-            put(
-                "exercises",
-                JSONArray().apply {
-                    routine.exercises.forEach { item ->
-                        put(
-                            JSONObject().apply {
-                                put("id", item.id)
-                                put("exerciseId", item.exerciseId)
-                                put(
-                                    "restSecondsOverride",
-                                    item.restSecondsOverride ?: JSONObject.NULL,
-                                )
-                                put("note", item.note)
-                                put("tag", item.tag)
-                                put("progressionOverride", item.progressionOverride?.encode())
-                                if (includeExerciseOptions) {
-                                    put("manualMeasurement", item.manualMeasurement)
-                                    put("pauseEverySecondSet", item.pauseEverySecondSet)
-                                    putSuperset(item.superset)
-                                }
-                                put("plannedSets", encodePlannedSets(item.plannedSets))
-                            }
-                        )
-                    }
-                },
-            )
-        }
-
-    internal fun encodeWorkout(workout: WorkoutSession) =
-        encodeWorkout(workout, includeExerciseOptions = true)
-
-    private fun encodeWorkout(
-        workout: WorkoutSession,
-        includeExerciseOptions: Boolean,
-    ): JSONObject =
-        JSONObject().apply {
-            put("id", workout.id)
-            workout.demoLabel?.let { put("demoLabel", it) }
-            put("name", workout.name)
-            put("note", workout.note)
-            put("firstSetLoggedTime", workout.firstSetLoggedTime ?: JSONObject.NULL)
-            if (workout.firstSetLoggedTime != null)
-                put("firstSetHoldSeconds", workout.firstSetHoldSeconds)
-            put("lastSetLoggedTime", workout.lastSetLoggedTime ?: JSONObject.NULL)
-            workout.startWifiName?.let { put("startWifiName", it) }
-            workout.startLocation?.let {
-                put("latitude", it.latitude)
-                put("longitude", it.longitude)
-            }
-            put("bodyWeightKg", workout.bodyWeightKg?.let(::roundBodyWeight) ?: JSONObject.NULL)
-            put("averageHeartRateBpm", workout.averageHeartRateBpm ?: JSONObject.NULL)
-            if (workout.hasSensorHeartRate) put("hasSensorHeartRate", true)
-            workout.heartRateProgress?.let {
-                put(
-                    "heartRateProgress",
-                    JSONObject().apply {
-                        put("lastTime", it.lastTime)
-                        put("lastBpm", it.lastBpm)
-                        put("count", it.count)
-                        put("totalBpm", it.totalBpm)
-                    },
-                )
-            }
-            if (workout.heartRateMillisByBpm.isNotEmpty()) {
-                put(
-                    "heartRateMillisByBpm",
-                    JSONObject(workout.heartRateMillisByBpm.mapKeys { it.key.toString() }),
-                )
-            }
-            put(
-                "sourceRoutine",
-                workout.sourceRoutine?.let { encodeRoutine(it, includeExerciseOptions) }
-                    ?: JSONObject.NULL,
-            )
-            put(
-                "intervals",
-                JSONArray().apply {
-                    workout.intervals.forEach { interval ->
-                        put(
-                            JSONObject().apply {
-                                put("startedAt", interval.startedAt)
-                                put("endedAt", interval.endedAt ?: JSONObject.NULL)
-                            }
-                        )
-                    }
-                },
-            )
-            put("defaultRestSeconds", workout.defaultRestSeconds)
-            put("autoStartCardio", workout.autoStartCardio)
-            put("voiceCommandsEnabled", workout.voiceCommandsEnabled)
-            put(
-                "exercises",
-                JSONArray().apply {
-                    workout.exercises.forEach { item ->
-                        put(
-                            JSONObject().apply {
-                                put("id", item.id)
-                                put("exerciseId", item.exerciseId)
-                                put(
-                                    "restSecondsOverride",
-                                    item.restSecondsOverride ?: JSONObject.NULL,
-                                )
-                                put(
-                                    "sourceRoutineExerciseId",
-                                    item.sourceRoutineExerciseId ?: JSONObject.NULL,
-                                )
-                                put("note", item.note)
-                                if (item.noteCarriedForward) put("noteCarriedForward", true)
-                                put("tag", item.tag)
-                                if (includeExerciseOptions) {
-                                    put("manualMeasurement", item.manualMeasurement)
-                                    put("pauseEverySecondSet", item.pauseEverySecondSet)
-                                    putSuperset(item.superset)
-                                }
-                                put("previousNote", item.previousNote)
-                                put("plannedSets", encodePlannedSets(item.plannedSets))
-                                put(
-                                    "sets",
-                                    JSONArray().apply {
-                                        item.sets.forEach { set ->
-                                            put(encodeLoggedSet(set))
-                                        }
-                                    },
-                                )
-                            }
-                        )
-                    }
-                },
-            )
-        }
-
-    private fun encodeLoggedSet(set: LoggedSet) =
-        JSONObject().apply {
-            if (set.id != 0L) put("id", set.id)
-            put("type", set.type.name)
-            if (set.weightKg != 0.0) put("weightKg", set.weightKg)
-            if (set.reps != 0) put("reps", set.reps)
-            if (set.holdSeconds != 0) put("holdSeconds", set.holdSeconds)
-            put("side", set.side.name)
-            if (set.completedAt != 0L) put("completedAt", set.completedAt)
-            set.plannedSetId?.takeIf { it != 0L }?.let { put("plannedSetId", it) }
-        }
+    }
 
     private fun decode(root: JSONObject, history: MutableList<WorkoutSession>): AppData {
         val savedExercises = root.getJSONArray("exercises").mapObjects(::decodeExercise)
@@ -873,25 +661,6 @@ class LofitRepository(internal val context: Context) {
             plannedSetId = set.optLong("plannedSetId", 0L).takeIf { it != 0L },
         )
 
-    private fun encodePlannedSets(sets: List<PlannedSet>) =
-        JSONArray().apply {
-            sets.forEach { set ->
-                put(
-                    JSONObject().apply {
-                        put("id", set.id)
-                        put("type", set.type.name)
-                        put("weightKg", set.weightKg)
-                        put("reps", set.reps)
-                        put("holdSeconds", set.holdSeconds)
-                        put("actualHoldSeconds", set.actualHoldSeconds ?: JSONObject.NULL)
-                        set.targetZone?.let { put("targetZone", it) }
-                        set.previousHoldSeconds?.let { put("previousHoldSeconds", it) }
-                        put("side", set.side.name)
-                    }
-                )
-            }
-        }
-
     private fun decodePlannedSets(value: JSONArray): MutableList<PlannedSet> =
         value
             .mapObjects { set ->
@@ -970,43 +739,6 @@ private fun Routine.storageCopy(): Routine =
 
 internal fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T): List<T> =
     (0 until length()).map { transform(getJSONObject(it)) }
-
-private fun ProgressionRule.encode(kind: ProgressionKind) =
-    JSONObject().apply {
-        put("step", step)
-        if (kind.weighted) {
-            put("minimum", minimum)
-            put("maximum", maximum)
-            put("weightStep", weightStep)
-            put("gradual", gradual)
-        }
-    }
-
-internal fun ProgressionOverride.encode() =
-    rule.encode(kind).apply {
-        put("kind", kind.name)
-        put("sessions", sessions)
-    }
-
-private fun ProgressionSettings.encode() =
-    JSONObject().apply {
-        put("enabled", enabled)
-        put("sessions", sessions)
-        rules.forEach { (kind, rule) -> put(kind.name, rule.encode(kind)) }
-        put(
-            "overrides",
-            JSONArray().apply {
-                overrides.forEach { (key, custom) ->
-                    put(
-                        custom.encode().apply {
-                            put("exerciseId", key.exerciseId)
-                            put("tag", key.tag)
-                        }
-                    )
-                }
-            },
-        )
-    }
 
 private fun JSONObject.progressionRule(kind: ProgressionKind) =
     ProgressionRule(

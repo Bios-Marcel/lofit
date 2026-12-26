@@ -55,7 +55,7 @@ class IdMigrationTest {
 
     @Test
     fun upgradePreservesRelationsSamplesAndJson() {
-        val history = LofitRepository(context).encodeWorkout(workout).put("id", oldId).toString()
+        val history = JSONObject(encodeWorkout(workout)).put("id", oldId).toString()
         context.clearRepositoryTestData()
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             val amounts = FoodMetric.inputs.joinToString { "${it.name} REAL NOT NULL DEFAULT 1" }
@@ -310,11 +310,7 @@ class IdMigrationTest {
 
     @Test
     fun separateWeightsKeepTheirWorkoutLinkWhenFoodOpensFirst() {
-        val history =
-            LofitRepository(context)
-                .encodeWorkout(workout)
-                .put("id", oldId)
-                .put("bodyWeightKg", 72.0)
+        val history = JSONObject(encodeWorkout(workout)).put("id", oldId).put("bodyWeightKg", 72.0)
         context.seedLegacyRepository(
             """{"schemaVersion":6,"soundCuesEnabled":true,"exercises":[],"routines":[]}""",
             JSONArray().put(history).toString(),

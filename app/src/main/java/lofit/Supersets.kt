@@ -1,6 +1,7 @@
 package lofit
 
 import org.json.JSONObject
+import org.json.JSONStringer
 
 /** The group ID belongs to the prescription, not to the catalog movement or a logged set. */
 data class Superset(val id: Long = newId(), val restSeconds: Int)
@@ -13,10 +14,10 @@ interface ExercisePlan {
     var superset: Superset?
 }
 
-internal fun JSONObject.putSuperset(value: Superset?) {
+internal fun JSONStringer.putSuperset(value: Superset?) {
     if (value != null) {
-        put("supersetId", value.id)
-        put("roundRest", value.restSeconds)
+        key("supersetId").value(value.id)
+        key("roundRest").value(value.restSeconds)
     }
 }
 

@@ -122,71 +122,58 @@ data class SharedWorkoutPlan(
                         requireNotNull(catalog.firstOrNull { it.id == item.exerciseId })
                     }
                     .distinctBy { it.id }
-            val root =
-                JSONObject()
-                    .put("version", 1)
-                    .apply { if (isRoutine) put("kind", "routine") }
-                    .put("name", routine.name)
-                    .put("rest", routine.defaultRestSeconds)
-                    .put("autoStartCardio", routine.autoStartCardio)
-                    .put(
-                        "movements",
-                        JSONArray().apply {
-                            movements.forEach { e ->
-                                put(
-                                    JSONObject()
-                                        .put("id", e.id)
-                                        .put("name", e.name)
-                                        .put("type", e.type.name)
-                                        .put("asymmetric", e.asymmetric)
-                                        .put("primary", e.primaryMuscle)
-                                        .put("secondary", e.secondaryMuscles)
-                                        .put("hold", e.minimumHoldSeconds)
-                                        .put("weighted", e.weighted)
-                                        .put("cardio", e.cardio)
-                                        .put("liveMeasurement", e.supportsLiveMeasurement)
-                                )
+            val root = jsonObject {
+                key("version").value(1)
+                if (isRoutine) key("kind").value("routine")
+                key("name").value(routine.name)
+                key("rest").value(routine.defaultRestSeconds)
+                key("autoStartCardio").value(routine.autoStartCardio)
+                key("movements").arrayValue {
+                    movements.forEach { e ->
+                        objectValue {
+                            key("id").value(e.id)
+                            key("name").value(e.name)
+                            key("type").value(e.type.name)
+                            key("asymmetric").value(e.asymmetric)
+                            key("primary").value(e.primaryMuscle)
+                            key("secondary").value(e.secondaryMuscles)
+                            key("hold").value(e.minimumHoldSeconds)
+                            key("weighted").value(e.weighted)
+                            key("cardio").value(e.cardio)
+                            key("liveMeasurement").value(e.supportsLiveMeasurement)
+                        }
+                    }
+                }
+                key("exercises").arrayValue {
+                    routine.exercises.forEach { item ->
+                        objectValue {
+                            key("movement").value(item.exerciseId)
+                            key("note").value(item.note)
+                            item.progressionOverride?.let {
+                                key("progressionOverride").objectValue { progressionFields(it) }
                             }
-                        },
-                    )
-                    .put(
-                        "exercises",
-                        JSONArray().apply {
-                            routine.exercises.forEach { item ->
-                                put(
-                                    JSONObject()
-                                        .put("movement", item.exerciseId)
-                                        .put("note", item.note)
-                                        .put(
-                                            "progressionOverride",
-                                            item.progressionOverride?.encode(),
-                                        )
-                                        .put("tag", item.tag)
-                                        .put("manualMeasurement", item.manualMeasurement)
-                                        .apply { putSuperset(item.superset) }
-                                        .put("pauseEverySecondSet", item.pauseEverySecondSet)
-                                        .put("rest", item.restSecondsOverride ?: JSONObject.NULL)
-                                        .put(
-                                            "sets",
-                                            JSONArray().apply {
-                                                item.plannedSets.forEach { s ->
-                                                    put(
-                                                        JSONObject()
-                                                            .put("type", s.type.name)
-                                                            .put("weight", s.weightKg)
-                                                            .put("reps", s.reps)
-                                                            .put("hold", s.holdSeconds)
-                                                            .put("side", s.side.name)
-                                                            .put("targetZone", s.targetZone)
-                                                    )
-                                                }
-                                            },
-                                        )
-                                )
+                            item.tag?.let { key("tag").value(it) }
+                            key("manualMeasurement").value(item.manualMeasurement)
+                            putSuperset(item.superset)
+                            key("pauseEverySecondSet").value(item.pauseEverySecondSet)
+                            key("rest").value(item.restSecondsOverride)
+                            key("sets").arrayValue {
+                                item.plannedSets.forEach { s ->
+                                    objectValue {
+                                        key("type").value(s.type.name)
+                                        key("weight").value(s.weightKg)
+                                        key("reps").value(s.reps)
+                                        key("hold").value(s.holdSeconds)
+                                        key("side").value(s.side.name)
+                                        s.targetZone?.let { key("targetZone").value(it) }
+                                    }
+                                }
                             }
-                        },
-                    )
-            return root.toString().toByteArray(Charsets.UTF_8).also {
+                        }
+                    }
+                }
+            }
+            return root.toByteArray(Charsets.UTF_8).also {
                 require(it.size <= MAX_BYTES) { "Workout plan is too large to share" }
                 decode(it) // Apply the same bounds on both ends.
             }

@@ -1,7 +1,7 @@
 package lofit
 
-import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONStringer
 
 internal val FoodMetric.mcpField: String
     get() =
@@ -11,34 +11,32 @@ internal val FoodMetric.mcpField: String
             else -> name.lowercase() + "Per100g"
         }
 
-internal fun Ingredient.toMcp() =
-    JSONObject().apply {
-        put("id", id)
-        put("name", name)
-        put("defaultPortionGrams", defaultPortionGrams ?: JSONObject.NULL)
-        FoodMetric.inputs.forEach { put(it.mcpField, product.getValue(it)) }
-    }
+internal fun JSONStringer.ingredientFields(item: Ingredient) {
+    key("id").value(item.id)
+    key("name").value(item.name)
+    key("defaultPortionGrams").value(item.defaultPortionGrams)
+    FoodMetric.inputs.forEach { key(it.mcpField).value(item.product.getValue(it)) }
+}
 
-internal fun FoodRecipe.toMcp() =
-    JSONObject().apply {
-        put("id", id)
-        put("name", name)
-        put(
-            "items",
-            JSONArray(
-                items.map {
-                    JSONObject().put("itemId", it.ingredientId).put("grams", it.grams)
-                }
-            ),
-        )
+internal fun JSONStringer.recipeFields(recipe: FoodRecipe) {
+    key("id").value(recipe.id)
+    key("name").value(recipe.name)
+    key("items").arrayValue {
+        recipe.items.forEach {
+            objectValue {
+                key("itemId").value(it.ingredientId)
+                key("grams").value(it.grams)
+            }
+        }
     }
+}
 
 private fun JSONObject.positive(key: String) =
     number(key).also {
         require(it > 0) { "$key must be positive" }
     }
 
-internal fun FoodStore.writeItem(args: JSONObject, edit: Boolean): JSONObject {
+internal fun FoodStore.writeItem(args: JSONObject, edit: Boolean): McpResult {
     val fields = FoodMetric.inputs.map { it.mcpField } + listOf("name", "defaultPortionGrams")
     args.only(*(if (edit) fields + "itemId" else fields).toTypedArray())
     val old =
@@ -72,10 +70,10 @@ internal fun FoodStore.writeItem(args: JSONObject, edit: Boolean): JSONObject {
             portion,
         )
     save(item)
-    return JSONObject().put("item", item.toMcp())
+    return { key("item").objectValue { ingredientFields(item) } }
 }
 
-internal fun FoodStore.writeRecipe(args: JSONObject, edit: Boolean): JSONObject {
+internal fun FoodStore.writeRecipe(args: JSONObject, edit: Boolean): McpResult {
     val old =
         if (edit) {
             args.only("recipeId", "name", "items")
@@ -100,5 +98,5 @@ internal fun FoodStore.writeRecipe(args: JSONObject, edit: Boolean): JSONObject 
         }
     val recipe = FoodRecipe(old?.id ?: newId(), args.title(old?.name), items)
     save(recipe)
-    return JSONObject().put("recipe", recipe.toMcp())
+    return { key("recipe").objectValue { recipeFields(recipe) } }
 }

@@ -24,7 +24,7 @@ class McpProtocolTest {
     }
 
     private fun request(method: String, params: JSONObject = JSONObject()): JSONObject =
-        protocol.handle(
+        protocol.handleJson(
             JSONObject()
                 .put("jsonrpc", "2.0")
                 .put("id", "test")
@@ -112,10 +112,12 @@ class McpProtocolTest {
         assertFalse(
             tools.getJSONObject(5).getJSONObject("annotations").getBoolean("idempotentHint")
         )
-        assertNull(protocol.handle("""{"jsonrpc":"2.0","method":"notifications/initialized"}"""))
+        assertNull(
+            protocol.handleJson("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
+        )
         // Even a tools/call notification must never perform a write.
         assertNull(
-            protocol.handle(
+            protocol.handleJson(
                 JSONObject()
                     .put("jsonrpc", "2.0")
                     .put("method", "tools/call")
@@ -599,7 +601,7 @@ class McpProtocolTest {
         val before = repository.data.exercises.toList()
         listOf("create_exercise", "edit_exercise").forEach { name ->
             assertNull(
-                protocol.handle(
+                protocol.handleJson(
                     JSONObject()
                         .put("jsonrpc", "2.0")
                         .put("method", "tools/call")
@@ -624,12 +626,12 @@ class McpProtocolTest {
 
     @Test
     fun malformedRequestsReturnJsonRpcErrors() {
-        assertEquals(-32700, protocol.handle("{")!!.getJSONObject("error").getInt("code"))
-        assertEquals(-32600, protocol.handle("[]")!!.getJSONObject("error").getInt("code"))
+        assertEquals(-32700, protocol.handleJson("{")!!.getJSONObject("error").getInt("code"))
+        assertEquals(-32600, protocol.handleJson("[]")!!.getJSONObject("error").getInt("code"))
         assertEquals(
             -32600,
             protocol
-                .handle("""{"jsonrpc":"1.0","id":1,"method":"ping"}""")!!
+                .handleJson("""{"jsonrpc":"1.0","id":1,"method":"ping"}""")!!
                 .getJSONObject("error")
                 .getInt("code"),
         )
@@ -658,7 +660,12 @@ class McpProtocolTest {
     private fun success(name: String, args: JSONObject = JSONObject()): JSONObject {
         val result = call(name, args)
         assertFalse(result.toString(), result.getBoolean("isError"))
-        return result.getJSONObject("structuredContent")
+        val structured = result.getJSONObject("structuredContent")
+        assertEquals(
+            structured.toString(),
+            result.getJSONArray("content").getJSONObject(0).getString("text"),
+        )
+        return structured
     }
 
     @Test
@@ -889,3 +896,5 @@ class McpProtocolTest {
         assertEquals(0, changes)
     }
 }
+
+internal fun McpProtocol.handleJson(body: String): JSONObject? = handle(body)?.let(::JSONObject)

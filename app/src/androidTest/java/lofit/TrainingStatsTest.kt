@@ -25,6 +25,7 @@ class TrainingStatsTest {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
+            data.weeklyCardioGoals = mapOf(1 to 30)
             val cardio =
                 Exercise(
                     catalogId("custom-run"),

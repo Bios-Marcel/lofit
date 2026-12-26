@@ -7,6 +7,7 @@ import java.time.Instant
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONStringer
 
 /** Credentials stay in private app preferences, outside workout files and shared plans. */
 class HevySettings(context: Context, preferenceName: String = "hevy-export") {
@@ -75,12 +76,12 @@ internal data class HevyResponse(val status: Int, val body: String) {
 
 internal class HevySession(
     private val settings: HevySettings,
-    private val send: (String, String, JSONObject?, String?, String?, Boolean) -> HevyResponse,
+    private val send: (String, String, String?, String?, String?, Boolean) -> HevyResponse,
 ) {
     fun request(
         method: String,
         path: String,
-        body: JSONObject?,
+        body: String?,
         key: String?,
         bearer: Boolean,
     ): HevyResponse {
@@ -95,7 +96,7 @@ internal class HevySession(
             send(
                 "POST",
                 "/auth/refresh_token",
-                JSONObject().put("refresh_token", settings.refreshToken),
+                jsonObject { key("refresh_token").value(settings.refreshToken) },
                 null,
                 settings.accessToken,
                 true,
@@ -128,91 +129,49 @@ class HevyExport(private val context: Context, private val settings: HevySetting
         val templates = loadBundledTemplates()
         var accountTemplatesLoaded = false
         val exercises = catalog.associateBy { it.id }
-        val hevyExercises = JSONArray()
-        workout.exercises
-            .filter { it.sets.isNotEmpty() }
-            .forEach { item ->
-                val exercise = exercises[item.exerciseId] ?: error("Exercise missing from library")
-                HevyExerciseMapping.setGroups(exercise, item.sets).forEach { sets ->
-                    if (
-                        !accountTemplatesLoaded &&
-                            HevyExerciseMapping.find(exercise, sets, templates) == null
-                    ) {
-                        // LEGACY: Account templates still cover custom exercises and missing
-                        // defaults.
-                        if (key == null) appendPrivateTemplates(bearer!!, templates)
-                        else templates.addAll(loadPublicTemplates(key))
-                        accountTemplatesLoaded = true
-                    }
-                    val template = resolveTemplate(exercise, sets, templates, key, bearer)
-                    hevyExercises.put(
-                        JSONObject().apply {
-                            put("exercise_template_id", template.id)
-                            put("notes", exerciseNote(exercise, item, sets, template))
-                            put(
-                                "sets",
-                                encodeSets(exercise, sets, template, privateApi = key == null),
-                            )
-                            if (key == null) {
-                                put("title", template.title)
-                                put(
-                                    "rest_timer_seconds",
-                                    item.restSeconds(workout.defaultRestSeconds),
-                                )
-                                put("volume_doubling_enabled", false)
-                                put("superset_id", JSONObject.NULL)
+        // The private Hevy API uses a client-supplied UUID.
+        val externalId = if (key == null) UUID.randomUUID().toString() else null
+        val body =
+            hevyWorkoutJson(workout, externalId) {
+                workout.exercises
+                    .filter { it.sets.isNotEmpty() }
+                    .forEach { item ->
+                        val exercise =
+                            exercises[item.exerciseId] ?: error("Exercise missing from library")
+                        HevyExerciseMapping.setGroups(exercise, item.sets).forEach { sets ->
+                            if (
+                                !accountTemplatesLoaded &&
+                                    HevyExerciseMapping.find(exercise, sets, templates) == null
+                            ) {
+                                // LEGACY: Account templates still cover custom exercises and
+                                // missing
+                                // defaults.
+                                if (key == null) appendPrivateTemplates(bearer!!, templates)
+                                else templates.addAll(loadPublicTemplates(key))
+                                accountTemplatesLoaded = true
+                            }
+                            val template = resolveTemplate(exercise, sets, templates, key, bearer)
+                            objectValue {
+                                key("exercise_template_id").value(template.id)
+                                key("notes").value(exerciseNote(exercise, item, sets, template))
+                                key("sets")
+                                    .hevySets(exercise, sets, template, privateApi = key == null)
+                                if (key == null) {
+                                    key("title").value(template.title)
+                                    key("rest_timer_seconds")
+                                        .value(item.restSeconds(workout.defaultRestSeconds))
+                                    key("volume_doubling_enabled").value(false)
+                                    key("superset_id").value(null)
+                                }
                             }
                         }
-                    )
-                }
+                    }
             }
-        if (key == null) {
-            // The private Hevy API uses a client-supplied UUID.
-            val externalId = UUID.randomUUID().toString()
-            val body =
-                JSONObject().apply {
-                    put("share_to_strava", false)
-                    put(
-                        "workout",
-                        JSONObject().apply {
-                            put("workout_id", externalId)
-                            put("title", workout.name)
-                            put("description", "")
-                            put("start_time", workout.startedAt / 1000)
-                            put("end_time", workout.completedAt!! / 1000)
-                            put("exercises", hevyExercises)
-                            put("apple_watch", false)
-                            put("wearos_watch", false)
-                            put(
-                                "biometrics",
-                                JSONObject()
-                                    .put("heart_rate_samples", JSONArray())
-                                    .put("total_calories", 0),
-                            )
-                            put("gym", JSONObject.NULL)
-                            put("is_biometrics_public", false)
-                            put("is_private", false)
-                            put("media", JSONArray())
-                            put("routine_id", JSONObject.NULL)
-                            put("trainer_program_id", JSONObject.NULL)
-                        },
-                    )
-                }
+        if (externalId != null) {
             request("POST", "/v2/workout", body, bearer = bearer).requireSuccess()
             settings.markExported(workout, externalId)
             return "Exported to Hevy"
         }
-        val body =
-            JSONObject()
-                .put(
-                    "workout",
-                    JSONObject().apply {
-                        put("title", workout.name)
-                        put("start_time", Instant.ofEpochMilli(workout.startedAt).toString())
-                        put("end_time", Instant.ofEpochMilli(workout.completedAt!!).toString())
-                        put("exercises", hevyExercises)
-                    },
-                )
         val response =
             request(
                     if (remoteId == null) "POST" else "PUT",
@@ -231,45 +190,6 @@ class HevyExport(private val context: Context, private val settings: HevySetting
         }
         return if (remoteId == null) "Exported to Hevy" else "Updated on Hevy"
     }
-
-    private fun encodeSets(
-        exercise: Exercise,
-        sets: List<LoggedSet>,
-        template: HevyTemplate,
-        privateApi: Boolean,
-    ): JSONArray =
-        JSONArray().apply {
-            sets.forEachIndexed { index, set ->
-                put(
-                    JSONObject().apply {
-                        val weight = HevyExerciseMapping.weight(exercise, template, set)
-                        put("type", set.type.name.lowercase())
-                        if (privateApi) {
-                            put("index", index)
-                            put("weight_kg", weight ?: JSONObject.NULL)
-                            put(
-                                "reps",
-                                if (exercise.type.tracksDuration) JSONObject.NULL else set.reps,
-                            )
-                            put(
-                                "duration_seconds",
-                                if (exercise.type.tracksDuration) set.holdSeconds
-                                else JSONObject.NULL,
-                            )
-                            put("distance_meters", JSONObject.NULL)
-                            put("rpe", JSONObject.NULL)
-                            put("custom_metric", JSONObject.NULL)
-                            put("completed_at", Instant.ofEpochMilli(set.completedAt).toString())
-                        } else {
-                            if (exercise.type.tracksDuration)
-                                put("duration_seconds", set.holdSeconds)
-                            else put("reps", set.reps)
-                            weight?.let { put("weight_kg", it) }
-                        }
-                    }
-                )
-            }
-        }
 
     internal fun exerciseNote(
         exercise: Exercise,
@@ -392,15 +312,16 @@ class HevyExport(private val context: Context, private val settings: HevySetting
             ?.let {
                 return it
             }
-        val exerciseBody =
-            JSONObject().apply {
-                put("title", name)
-                put("exercise_type", type)
-                put("muscle_group", "other")
-                put("equipment_category", "other")
-                put("other_muscles", JSONArray())
+        val body = jsonObject {
+            fun JSONStringer.templateFields() {
+                key("title").value(name)
+                key("exercise_type").value(type)
+                key("muscle_group").value("other")
+                key("equipment_category").value("other")
+                key("other_muscles").array().endArray()
             }
-        val body = if (key == null) JSONObject().put("exercise", exerciseBody) else exerciseBody
+            if (key == null) key("exercise").objectValue { templateFields() } else templateFields()
+        }
         val response =
             request(
                     "POST",
@@ -431,7 +352,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
     private fun request(
         method: String,
         path: String,
-        body: JSONObject? = null,
+        body: String? = null,
         key: String? = null,
         bearer: String? = null,
     ): HevyResponse {
@@ -441,7 +362,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
     private fun requestRaw(
         method: String,
         path: String,
-        body: JSONObject? = null,
+        body: String? = null,
         key: String? = null,
         bearer: String? = null,
         refresh: Boolean = false,
@@ -469,7 +390,7 @@ class HevyExport(private val context: Context, private val settings: HevySetting
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
                 connection.outputStream.use {
-                    it.write(body.toString().toByteArray(Charsets.UTF_8))
+                    it.write(body.toByteArray(Charsets.UTF_8))
                 }
             }
             val status = connection.responseCode
@@ -477,6 +398,71 @@ class HevyExport(private val context: Context, private val settings: HevySetting
             return HevyResponse(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
         } finally {
             connection.disconnect()
+        }
+    }
+}
+
+internal fun hevyWorkoutJson(
+    workout: WorkoutSession,
+    externalId: String?,
+    exercises: JSONStringer.() -> Unit,
+): String = jsonObject {
+    val end = checkNotNull(workout.completedAt)
+    if (externalId != null) key("share_to_strava").value(false)
+    key("workout").objectValue {
+        if (externalId != null) key("workout_id").value(externalId)
+        key("title").value(workout.name)
+        if (externalId != null) {
+            key("description").value("")
+            key("start_time").value(workout.startedAt / 1000)
+            key("end_time").value(end / 1000)
+        } else {
+            key("start_time").value(Instant.ofEpochMilli(workout.startedAt).toString())
+            key("end_time").value(Instant.ofEpochMilli(end).toString())
+        }
+        key("exercises").arrayValue(exercises)
+        if (externalId != null) {
+            key("apple_watch").value(false)
+            key("wearos_watch").value(false)
+            key("biometrics").objectValue {
+                key("heart_rate_samples").array().endArray()
+                key("total_calories").value(0)
+            }
+            key("gym").value(null)
+            key("is_biometrics_public").value(false)
+            key("is_private").value(false)
+            key("media").array().endArray()
+            key("routine_id").value(null)
+            key("trainer_program_id").value(null)
+        }
+    }
+}
+
+internal fun JSONStringer.hevySets(
+    exercise: Exercise,
+    sets: List<LoggedSet>,
+    template: HevyTemplate,
+    privateApi: Boolean,
+) = arrayValue {
+    sets.forEachIndexed { index, set ->
+        objectValue {
+            val weight = HevyExerciseMapping.weight(exercise, template, set)
+            key("type").value(set.type.name.lowercase())
+            if (privateApi) {
+                key("index").value(index)
+                key("weight_kg").value(weight)
+                key("reps").value(set.reps.takeUnless { exercise.type.tracksDuration })
+                key("duration_seconds")
+                    .value(set.holdSeconds.takeIf { exercise.type.tracksDuration })
+                key("distance_meters").value(null)
+                key("rpe").value(null)
+                key("custom_metric").value(null)
+                key("completed_at").value(Instant.ofEpochMilli(set.completedAt).toString())
+            } else {
+                if (exercise.type.tracksDuration) key("duration_seconds").value(set.holdSeconds)
+                else key("reps").value(set.reps)
+                weight?.let { key("weight_kg").value(it) }
+            }
         }
     }
 }

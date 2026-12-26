@@ -109,7 +109,7 @@ class RetiredExercisePersistenceTest {
 
         val protocol = McpProtocol(loaded, ExercisePictures(context))
         val response =
-            protocol.handle(
+            protocol.handleJson(
                 JSONObject()
                     .put("jsonrpc", "2.0")
                     .put("id", "retired-selection")

@@ -25,9 +25,31 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
         }
     }
 
+    data class EncodedState(
+        val settings: Map<String, String>,
+        val exercises: List<String>,
+        val routines: List<String>,
+        val records: Map<Long, String>,
+        val recency: Map<Long, Long>,
+        val activeWorkout: String?,
+    )
+
+    // LEGACY: Migrated documents may contain fields unknown to current models. Preserve them.
     fun save(
         state: JSONObject? = null,
         history: JSONArray? = null,
+        additionalWrites: SQLiteDatabase.() -> Unit = {},
+    ) {
+        saveEncoded(
+            state?.let(::legacyState),
+            history?.mapObjects { it.toString() },
+            additionalWrites,
+        )
+    }
+
+    fun saveEncoded(
+        state: EncodedState? = null,
+        history: List<String>? = null,
         additionalWrites: SQLiteDatabase.() -> Unit = {},
     ) {
         writableDatabase.writeData {
@@ -122,8 +144,7 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
             }
         }
 
-    private fun SQLiteDatabase.writeState(state: JSONObject) {
-        delete("workout_settings", null, null)
+    private fun legacyState(state: JSONObject): EncodedState {
         val sections =
             setOf(
                 "exercises",
@@ -132,49 +153,69 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
                 "exerciseLastSelectedAt",
                 "activeWorkout",
             )
-        for (key in state.keys()) {
-            if (key in sections) continue
+        val settings = buildMap {
+            for (key in state.keys()) {
+                if (key !in sections) put(key, jsonArray { value(state.get(key)) })
+            }
+        }
+        return EncodedState(
+            settings,
+            state.optJSONArray("exercises")?.mapObjects { it.toString() }.orEmpty(),
+            state.optJSONArray("routines")?.mapObjects { it.toString() }.orEmpty(),
+            buildMap {
+                state.optJSONObject("exerciseRecords")?.let { records ->
+                    for (id in records.keys()) put(id.toLong(), records.getJSONArray(id).toString())
+                }
+            },
+            buildMap {
+                state.optJSONObject("exerciseLastSelectedAt")?.let { recency ->
+                    for (id in recency.keys()) put(id.toLong(), recency.getLong(id))
+                }
+            },
+            state.optJSONObject("activeWorkout")?.toString(),
+        )
+    }
+
+    private fun SQLiteDatabase.writeState(state: EncodedState) {
+        delete("workout_settings", null, null)
+        for ((key, payload) in state.settings) {
             execSQL(
                 "INSERT INTO workout_settings (name, value) VALUES (?, ?)",
-                arrayOf(key, JSONArray().put(state.get(key)).toString()),
+                arrayOf(key, payload),
             )
         }
-        writeList("exercise_catalog", state.optJSONArray("exercises") ?: JSONArray())
-        writeList("workout_routines", state.optJSONArray("routines") ?: JSONArray())
+        writeList("exercise_catalog", state.exercises)
+        writeList("workout_routines", state.routines)
 
         delete("exercise_records", null, null)
-        state.optJSONObject("exerciseRecords")?.let { records ->
-            for (id in records.keys()) {
-                execSQL(
-                    "INSERT INTO exercise_records (exercise_id, payload) VALUES (?, ?)",
-                    arrayOf<Any>(id.toLong(), records.getJSONArray(id).toString()),
-                )
-            }
+        for ((id, payload) in state.records) {
+            execSQL(
+                "INSERT INTO exercise_records (exercise_id, payload) VALUES (?, ?)",
+                arrayOf<Any>(id, payload),
+            )
         }
         delete("exercise_recency", null, null)
-        state.optJSONObject("exerciseLastSelectedAt")?.let { recency ->
-            for (id in recency.keys()) {
-                execSQL(
-                    "INSERT INTO exercise_recency (exercise_id, selected_at) VALUES (?, ?)",
-                    arrayOf<Any>(id.toLong(), recency.getLong(id)),
-                )
-            }
+        for ((id, time) in state.recency) {
+            execSQL(
+                "INSERT INTO exercise_recency (exercise_id, selected_at) VALUES (?, ?)",
+                arrayOf(id, time),
+            )
         }
         delete("active_workout", null, null)
-        state.optJSONObject("activeWorkout")?.let {
+        state.activeWorkout?.let {
             insertOrThrow(
                 "active_workout",
                 null,
                 ContentValues().apply {
                     put("id", 1)
-                    put("payload", it.toString())
+                    put("payload", it)
                 },
             )
         }
     }
 
-    private fun SQLiteDatabase.writeList(table: String, records: JSONArray) {
-        delete(table, "position >= ?", arrayOf(records.length().toString()))
+    private fun SQLiteDatabase.writeList(table: String, records: List<String>) {
+        delete(table, "position >= ?", arrayOf(records.size.toString()))
         // Most entries are unchanged on a frequent state save.
         compileStatement(
                 """
@@ -185,9 +226,9 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
                     .trimIndent()
             )
             .use { statement ->
-                for (index in 0 until records.length()) {
+                for (index in records.indices) {
                     statement.bindLong(1, index.toLong())
-                    statement.bindString(2, records.getJSONObject(index).toString())
+                    statement.bindString(2, records[index])
                     statement.execute()
                 }
             }

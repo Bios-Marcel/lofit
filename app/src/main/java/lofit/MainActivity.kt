@@ -1400,7 +1400,7 @@ class MainActivity : AppCompatActivity() {
             McpHttpServer(port) { body ->
                 val task = FutureTask {
                     check(mcpServer === server && repository.data.mcpEnabled && !isDestroyed)
-                    protocol.handle(body)?.toString()
+                    protocol.handle(body)
                 }
                 handler.post(task)
                 try {
