@@ -14,7 +14,7 @@ VERY IMPORTANT, IF I AM PLAYING A GAME ON STEAM OR ANY OTHER GAME YOU CAN DETECT
 ## Testing
 
 - Test on emulator if started.
-- Default to two emulators for parallel tests, including releases: `./scripts/test-sharded.py --shards 2`. Use another count only when requested.
+- Run only one emulator at a time, including releases. Use `./scripts/test-sharded.py --shards 1`. Reuse an existing test emulator with `--serial SERIAL`.
 
 ### Test speed
 
@@ -25,7 +25,7 @@ VERY IMPORTANT, IF I AM PLAYING A GAME ON STEAM OR ANY OTHER GAME YOU CAN DETECT
 - Keep test-speed changes in test code. Do not add production hooks or use reflection into private UI state to skip setup.
 - Await observable conditions with bounded timeouts instead of fixed sleeps. Do not shorten timeouts or remove synchronization merely to make tests faster.
 - Prefer JVM tests for pure logic; use emulator tests where Android or UI behavior matters.
-- Measure speed changes with the same suite, two shards, and profiling mode. Report single-run differences as observed, not guaranteed. Espresso wait samples include intentional synchronization, not just wasted time.
+- Measure speed changes with the same suite, one shard, and profiling mode. Report single-run differences as observed, not guaranteed. Espresso wait samples include intentional synchronization, not just wasted time.
 
 ## Formatting
 
