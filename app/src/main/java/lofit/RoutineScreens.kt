@@ -2,6 +2,7 @@ package lofit
 
 import android.content.Context
 import android.view.Gravity
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -87,9 +88,8 @@ internal class RoutineScreens(
                 empty.isVisible = results.routines.isEmpty()
                 cards.update(results.routines) { routine ->
                     ui.card {
-                        addView(ui.titleText(routine.name))
                         addView(
-                            ui.estimatedWorkoutTime(routine.estimatedWorkoutSeconds(exercisesById))
+                            routineHeader(routine, routine.estimatedWorkoutSeconds(exercisesById))
                         )
                         addView(muscleMaps(routine))
                         addView(
@@ -97,9 +97,6 @@ internal class RoutineScreens(
                                 ui.actionButton("Start") { onStart(routine) },
                                 ui.actionButton("Edit", secondary = true) {
                                     onEdit(routine, currentSearch())
-                                },
-                                ui.actionButton("Delete", secondary = true) {
-                                    onDelete(routine.id)
                                 },
                             )
                         )
@@ -109,6 +106,32 @@ internal class RoutineScreens(
             search.doAfterTextChanged { updateResults() }
             filters.setOnCheckedChangeListener { _, _ -> updateResults() }
             updateResults()
+        }
+
+    private fun routineHeader(routine: Routine, estimatedSeconds: Long): View =
+        LinearLayout(activityContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                LinearLayout(activityContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(ui.titleText(routine.name))
+                    addView(ui.estimatedWorkoutTime(estimatedSeconds))
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(
+                routineMenuButton("Options for ${routine.name}") {
+                    add("Share").setOnMenuItemClickListener {
+                        onShare(routine)
+                        true
+                    }
+                    add("Delete").setOnMenuItemClickListener {
+                        onDelete(routine.id)
+                        true
+                    }
+                },
+                LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginStart = ui.dp(12) },
+            )
         }
 
     fun routineEditorScreen(
@@ -123,8 +146,7 @@ internal class RoutineScreens(
         val needsTarget = importing?.canSave == false
         return ui.page(
             draft.name,
-            headerEnd =
-                if (needsTarget) null else routineMenuButton(draft, canShare = importing == null),
+            headerEnd = if (needsTarget) null else editorMenuButton(draft),
             titleEditor =
                 if (needsTarget) null
                 else TitleEditor("Routine name", "New routine") { draft.name = it },
@@ -384,30 +406,27 @@ internal class RoutineScreens(
         return false
     }
 
-    private fun routineMenuButton(draft: Routine, canShare: Boolean) =
+    private fun editorMenuButton(draft: Routine) =
+        routineMenuButton("Routine options") {
+            add("Auto-start cardio").apply {
+                isCheckable = true
+                isChecked = draft.autoStartCardio
+                setOnMenuItemClickListener {
+                    draft.autoStartCardio = !isChecked
+                    true
+                }
+            }
+        }
+
+    private fun routineMenuButton(description: String, buildMenu: Menu.() -> Unit) =
         ui.smallButton("⋮") {}
             .apply {
                 textSize = 20f
                 minimumWidth = ui.dp(48)
-                contentDescription = "Routine options"
+                contentDescription = description
                 setOnClickListener {
                     PopupMenu(activityContext, this, Gravity.END).apply {
-                        menu.add("Auto-start cardio").apply {
-                            isCheckable = true
-                            isChecked = draft.autoStartCardio
-                            setOnMenuItemClickListener {
-                                draft.autoStartCardio = !isChecked
-                                true
-                            }
-                        }
-                        if (canShare) {
-                            menu
-                                .add("Share ${WorkoutPlanFile.ROUTINE_EXTENSION} file")
-                                .setOnMenuItemClickListener {
-                                    if (hasName(draft)) onShare(draft)
-                                    true
-                                }
-                        }
+                        menu.buildMenu()
                         show()
                     }
                 }

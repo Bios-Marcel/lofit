@@ -149,7 +149,8 @@ without an account.
 * **Workout sharing** — In an active workout, choose **⋮ → Share .workout file**.
   Open the file directly or tap **Open .workout file** on Home. Preview
   the plan and start with the shared sets or your own last sets.
-* **Routine sharing** — In the routine editor, choose **⋮ → Share .routine file**.
+* **Routine sharing** — In **Routines**, choose **⋮ → Share** on a saved routine
+  to send a `.routine` file.
   Open the file directly or from **Routines** to edit it and save a new copy.
   **Merge** suggests an exact name match and lets you pick any saved routine.
   For matching exercises with the same tag, choose the saved or imported

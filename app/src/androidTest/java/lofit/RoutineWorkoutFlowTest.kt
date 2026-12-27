@@ -382,7 +382,7 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
-    fun routineEditorSharesDraftViaFileWithoutSavingOrStarting() {
+    fun routineCardSharesSavedRoutineWithoutStarting() {
         val monitor =
             instrumentation.addMonitor(
                 IntentFilter(Intent.ACTION_CHOOSER),
@@ -394,13 +394,10 @@ class RoutineWorkoutFlowTest {
             )
         try {
             launch().useMainActivity {
-                editRoutine()
-                editRoutineName("My draft")
-                onView(withContentDescription("Routine options")).perform(tap())
-                onMenuItem("Share via Bluetooth").check(doesNotExist())
-                selectMenuItem("Share .routine file")
+                openTestScreen(R.string.nav_routines)
+                onView(withContentDescription("Options for Strength")).perform(scrollTo(), tap())
+                selectMenuItem("Share")
                 assertEquals(1, monitor.hits)
-                checkRoutineName("My draft")
                 val data = LofitRepository(context).data
                 assertEquals("Strength", data.routines.single().name)
                 assertNull(data.activeWorkout)
@@ -411,10 +408,30 @@ class RoutineWorkoutFlowTest {
     }
 
     @Test
+    fun routineCardDeleteRequiresConfirmationAndOnlyRemovesSelectedRoutine() {
+        LofitRepository(context).apply {
+            data.routines.add(Routine(name = "Cardio"))
+            save()
+        }
+        launch().useMainActivity {
+            openTestScreen(R.string.nav_routines)
+            onView(withText("All")).perform(scrollTo(), tap())
+            onView(withText("Delete")).check(doesNotExist())
+            onView(withContentDescription("Options for Cardio")).perform(scrollTo(), tap())
+            selectMenuItem("Delete")
+            assertEquals(2, LofitRepository(context).data.routines.size)
+            onView(withText("Delete routine")).perform(scrollTo(), tap())
+            assertEquals("Strength", LofitRepository(context).data.routines.single().name)
+        }
+    }
+
+    @Test
     fun routineAutoStartMenuSavesAndWorkoutsInheritAnIndependentSetting() {
         launch().useMainActivity { scenario ->
             editRoutine()
             onView(withContentDescription("Routine options")).perform(tap())
+            onMenuItem("Share").check(doesNotExist())
+            onMenuItem("Share .routine file").check(doesNotExist())
             selectMenuItem("Auto-start cardio")
             onView(withText("Save routine")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.routines.single().autoStartCardio)

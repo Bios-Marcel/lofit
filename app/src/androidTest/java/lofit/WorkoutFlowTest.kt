@@ -1557,6 +1557,7 @@ class WorkoutFlowTest {
             fun checkImportMenu() {
                 onView(withContentDescription("Routine options")).perform(tap())
                 onMenuItem("Auto-start cardio").check(matches(isDisplayed()))
+                onMenuItem("Share").check(doesNotExist())
                 onMenuItem("Share .routine file").check(doesNotExist())
                 dismissMenuWithBack()
             }
