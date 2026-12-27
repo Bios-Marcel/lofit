@@ -13,14 +13,14 @@ data class SharedWorkoutPlan(
     val exercises: List<Exercise>,
     val isRoutine: Boolean = false,
 ) {
-    private fun mapMovements(data: AppData): Map<Long, Long> {
+    private fun mapMovements(catalog: MutableList<Exercise>): Map<Long, Long> {
         val referenced = routine.exercises.map { it.exerciseId }.toSet()
         return exercises
             .filter { it.id in referenced }
             .associate { remote ->
                 val local =
-                    data.exercises.firstOrNull { candidate -> sameMovement(candidate, remote) }
-                        ?: remote.copy(id = newId(), custom = true).also(data.exercises::add)
+                    catalog.firstOrNull { sameMovement(it, remote) }
+                        ?: remote.copy(id = newId(), custom = true).also(catalog::add)
                 remote.id to local.id
             }
     }
@@ -28,8 +28,10 @@ data class SharedWorkoutPlan(
     private fun Superset.localCopy(groups: MutableMap<Long, Long>) =
         copy(id = groups.getOrPut(id) { newId() })
 
-    fun saveRoutineIn(data: AppData) {
-        val mapped = mapMovements(data)
+    internal fun prepareRoutine(data: AppData): RoutineImport {
+        // Stage new movements until the user accepts the corresponding exercises.
+        val catalog = data.exercises.toMutableList()
+        val mapped = mapMovements(catalog)
         val groups = mutableMapOf<Long, Long>()
         val rows =
             routine.exercises.map { item ->
@@ -40,12 +42,18 @@ data class SharedWorkoutPlan(
                     plannedSets = item.plannedSets.map { it.freshCopy() }.toMutableList(),
                 )
             }
-        data.routines.add(routine.copy(id = newId(), exercises = rows.toMutableList()))
+        return RoutineImport(
+            routine.copy(id = newId(), exercises = rows.toMutableList()),
+            catalog.associateBy { it.id },
+            data.routines.firstOrNull { it.name == routine.name },
+        )
     }
+
+    fun saveRoutineIn(data: AppData) = prepareRoutine(data).saveIn(data)
 
     fun startIn(data: AppData, useLastKnownSets: Boolean = false): WorkoutSession {
         check(data.activeWorkout == null) { "Finish or discard the active workout first" }
-        val mapped = mapMovements(data)
+        val mapped = mapMovements(data.exercises)
         val groups = mutableMapOf<Long, Long>()
         return WorkoutSession(
             name = routine.name,

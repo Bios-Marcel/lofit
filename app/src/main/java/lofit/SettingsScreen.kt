@@ -388,14 +388,6 @@ internal class SettingsScreen(
             }
         }
 
-    private fun progressionSummary(kind: ProgressionKind, rule: ProgressionRule): String {
-        val range = if (kind.weighted) "${rule.minimum}–${rule.maximum} ${kind.unit} · " else ""
-        val weight = if (kind.weighted) " · +${formatWeight(rule.weightStep)} kg" else ""
-        val unit = if (kind.unit == "seconds") "s" else if (rule.step == 1) " rep" else " reps"
-        val mode = if (rule.gradual) "\nOne set at a time" else ""
-        return "$range+${rule.step}$unit$weight$mode"
-    }
-
     fun editExerciseProgression(
         exercise: Exercise,
         tag: String?,

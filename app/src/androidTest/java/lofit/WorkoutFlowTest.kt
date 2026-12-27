@@ -1368,7 +1368,7 @@ class WorkoutFlowTest {
                 Intent(Intent.ACTION_VIEW).setDataAndType(uri, share.type),
                 routine.name,
             )
-            onView(withText("Save routine")).inRoot(isDialog()).perform(tap())
+            onView(withText("Save routine")).inRoot(not(isDialog())).perform(scrollTo(), tap())
             switchAwayAndBack()
             awaitWindowText(routine.name)
             onView(withText(routine.name)).check(matches(isDisplayed()))
@@ -1393,7 +1393,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun routineFile_previewAndSaveCopyWithoutChangingActiveWorkout() {
+    fun routineFile_opensEditorAndSavesChangesWithoutChangingActiveWorkout() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         seedWorkout(WorkoutExercise(exerciseId = catalogId("bench-press")))
@@ -1408,18 +1408,7 @@ class WorkoutFlowTest {
             )
         val share = WorkoutPlanFile.shareIntent(context, routine, before.exercises)
         val uri = share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
-        val monitor =
-            instrumentation.addMonitor(
-                IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    addDataType("*/*")
-                },
-                android.app.Instrumentation.ActivityResult(
-                    android.app.Activity.RESULT_OK,
-                    Intent().setData(uri),
-                ),
-                true,
-            )
+        val monitor = monitorRoutineFile(uri)
         val activity =
             instrumentation.startActivitySync(
                 Intent(context, MainActivity::class.java)
@@ -1431,7 +1420,11 @@ class WorkoutFlowTest {
             onView(withText("Open .routine file")).perform(scrollTo(), tap())
             awaitWindowText(routine.name)
             assertEquals(1, monitor.hits)
-            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            onView(withContentDescription("Bench press note"))
+                .inRoot(not(isDialog()))
+                .check(matches(withText("Pause")))
+            onView(withText("Cancel")).perform(scrollTo(), tap())
+            onView(withText("Open .routine file")).check(matches(isDisplayed()))
             assertTrue(LofitRepository(context).data.routines.isEmpty())
             instrumentation.runOnMainSync {
                 activity.startActivity(
@@ -1442,16 +1435,193 @@ class WorkoutFlowTest {
                 )
             }
             awaitWindowText(routine.name)
-            onView(withText("Save routine")).inRoot(isDialog()).perform(tap())
+            onView(withContentDescription("Set 1 weight")).perform(scrollTo(), replaceText("42"))
+            onView(withText("Add set")).perform(scrollTo(), tap())
+            onView(withText("Add Exercise")).perform(scrollTo(), tap())
+            onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
+            onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
+            assertTrue(LofitRepository(context).data.routines.isEmpty())
+            onView(withText("Save routine")).inRoot(not(isDialog())).perform(scrollTo(), tap())
             onView(withText(routine.name)).check(matches(isDisplayed()))
             val saved = LofitRepository(context).data
             assertEquals(before.activeWorkout?.id, saved.activeWorkout?.id)
-            val row = saved.routines.single().exercises.single()
+            val rows = saved.routines.single().exercises
+            assertEquals(
+                listOf(catalogId("bench-press"), catalogId("plank")),
+                rows.map { it.exerciseId },
+            )
+            val row = rows.first()
             assertEquals(catalogId("bench-press"), row.exerciseId)
             assertEquals("Pause", row.note)
+            assertEquals(42.0, row.plannedSets.first().weightKg, 0.0)
+            assertEquals(4, row.plannedSets.size)
         } finally {
             instrumentation.removeMonitor(monitor)
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun routineFile_mergeSuggestsExactNameAndCanKeepSetsInAnotherRoutine() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = LofitRepository(context)
+        val bench = catalogId("bench-press")
+        val saved =
+            RoutineExercise(
+                exerciseId = bench,
+                note = "Local",
+                plannedSets = mutableListOf(PlannedSet(weightKg = 55.0)),
+            )
+        val other =
+            Routine(
+                name = "push",
+                exercises =
+                    mutableListOf(
+                        saved,
+                        RoutineExercise(exerciseId = catalogId("pull-up")),
+                        RoutineExercise(exerciseId = catalogId("wall-push-up")),
+                    ),
+            )
+        val exact =
+            Routine(name = "Push", exercises = mutableListOf(RoutineExercise(exerciseId = bench)))
+        repository.data.routines.addAll(listOf(other, exact))
+        repository.save()
+        val incoming =
+            Routine(
+                name = "Push",
+                exercises =
+                    mutableListOf(
+                        RoutineExercise(exerciseId = bench, note = "Shared"),
+                        RoutineExercise(exerciseId = catalogId("push-up")),
+                        RoutineExercise(exerciseId = catalogId("diamond-push-up")),
+                    ),
+            )
+
+        withRoutineImport(incoming) { scenario ->
+            onView(withText("Create new")).check(matches(isChecked()))
+            onView(withText("Merge")).perform(tap())
+            onView(allOf(withText("Push"), isAssignableFrom(MaterialButton::class.java)))
+                .perform(tap())
+            selectMenuItem("push")
+            onView(withContentDescription("Imported Bench press")).check(matches(isChecked()))
+            onView(withContentDescription("Saved Bench press")).perform(scrollTo(), tap())
+            onView(withContentDescription("Bench press note")).check(matches(withText("Local")))
+            onView(withText("Add Diamond push-up"))
+                .check(matches(isChecked()))
+                .perform(scrollTo(), tap())
+            onView(withText("Remove Pull-up"))
+                .check(matches(not(isChecked())))
+                .perform(scrollTo(), tap())
+            scenario.recreate()
+            onView(withText("Merge")).check(matches(isChecked()))
+            onView(withContentDescription("Saved Bench press")).check(matches(isChecked()))
+            onView(withText("Add Push-up")).check(matches(isChecked()))
+            onView(withText("Remove Wall push-up")).check(matches(not(isChecked())))
+            onView(withText("Add Diamond push-up")).check(matches(not(isChecked())))
+            onView(withText("Remove Pull-up")).check(matches(isChecked()))
+            assertEquals(other, LofitRepository(context).data.routines.single { it.id == other.id })
+            onView(withText("Save routine")).perform(scrollTo(), tap())
+            val routines = LofitRepository(context).data.routines
+            assertEquals(2, routines.size)
+            assertEquals(exact, routines.single { it.id == exact.id })
+            val merged = routines.single { it.id == other.id }
+            assertEquals(
+                listOf(bench, catalogId("wall-push-up"), catalogId("push-up")),
+                merged.exercises.map { it.exerciseId },
+            )
+            assertEquals(saved, merged.exercises.first())
+        }
+    }
+
+    @Test
+    fun routineFile_mergeWithoutNameMatchRequiresChoosingARoutine() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val target =
+            Routine(
+                name = "Local",
+                exercises = mutableListOf(RoutineExercise(exerciseId = catalogId("bench-press"))),
+            )
+        LofitRepository(context).apply {
+            data.routines.add(target)
+            save()
+        }
+        val incoming =
+            Routine(
+                name = "Shared",
+                exercises =
+                    mutableListOf(
+                        RoutineExercise(exerciseId = catalogId("bench-press"), note = "New")
+                    ),
+            )
+        withRoutineImport(incoming) { scenario ->
+            fun checkImportMenu() {
+                onView(withContentDescription("Routine options")).perform(tap())
+                onMenuItem("Auto-start cardio").check(matches(isDisplayed()))
+                onMenuItem("Share .routine file").check(doesNotExist())
+                dismissMenuWithBack()
+            }
+            checkImportMenu()
+            onView(withText("Merge")).perform(tap())
+            onView(withText("Save routine")).check(doesNotExist())
+            onView(withText("Choose routine")).perform(tap())
+            selectMenuItem("Local")
+            checkImportMenu()
+            onView(withContentDescription("Bench press note")).check(matches(withText("New")))
+            val weight =
+                allOf(
+                    withContentDescription("Set 1 weight"),
+                    isAssignableFrom(EditText::class.java),
+                )
+            onView(weight).perform(scrollTo(), replaceText("75"))
+            onView(withContentDescription("Saved Bench press")).perform(scrollTo(), tap())
+            onView(weight).check(matches(withText("0")))
+            scenario.recreate()
+            onView(withContentDescription("Imported Bench press")).perform(scrollTo(), tap())
+            onView(weight).check(matches(withText("75")))
+            onView(withText("Save routine")).perform(scrollTo(), tap())
+            val saved = LofitRepository(context).data.routines.single()
+            assertEquals(target.id, saved.id)
+            assertEquals("New", saved.exercises.single().note)
+            assertEquals(75.0, saved.exercises.single().plannedSets.first().weightKg, 0.0)
+        }
+    }
+
+    private fun monitorRoutineFile(uri: Uri) =
+        InstrumentationRegistry.getInstrumentation()
+            .addMonitor(
+                IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addDataType("*/*")
+                },
+                android.app.Instrumentation.ActivityResult(
+                    android.app.Activity.RESULT_OK,
+                    Intent().setData(uri),
+                ),
+                true,
+            )
+
+    private fun withRoutineImport(
+        routine: Routine,
+        test: (ActivityScenario<MainActivity>) -> Unit,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val share =
+            WorkoutPlanFile.shareIntent(
+                instrumentation.targetContext,
+                routine,
+                DefaultData.exercises(),
+            )
+        val monitor =
+            monitorRoutineFile(share.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!)
+        try {
+            withMainActivity { scenario ->
+                openTestScreen(R.string.nav_routines)
+                onView(withText("Open .routine file")).perform(scrollTo(), tap())
+                awaitWindowText("Create new")
+                test(scenario)
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
         }
     }
 

@@ -150,7 +150,11 @@ without an account.
   Open the file directly or tap **Open .workout file** on Home. Preview
   the plan and start with the shared sets or your own last sets.
 * **Routine sharing** — In the routine editor, choose **⋮ → Share .routine file**.
-  Open the file directly or from **Routines** to preview and save a copy.
+  Open the file directly or from **Routines** to edit it and save a new copy.
+  **Merge** suggests an exact name match and lets you pick any saved routine.
+  For matching exercises with the same tag, choose the saved or imported
+  version and edit its sets. Check or uncheck individual additions and removals,
+  then tap **Save routine**.
 * **Backup and restore** — Save your data in a ZIP, including progress photos
   and Hevy credentials. LoFit leaves out temporary caches and the bundled speech model.
   Enter a password to encrypt file contents with AES-256.

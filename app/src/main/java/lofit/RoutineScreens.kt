@@ -111,13 +111,29 @@ internal class RoutineScreens(
             updateResults()
         }
 
-    fun routineEditorScreen(draft: Routine?, originalId: Long?): View {
+    fun routineEditorScreen(
+        draft: Routine?,
+        originalId: Long?,
+        importing: RoutineImport? = null,
+    ): View {
         if (draft == null) return routinesScreen()
+        val options = importing?.let {
+            RoutineImportControls(activityContext, ui, sets, it, redraw)
+        }
+        val needsTarget = importing?.canSave == false
         return ui.page(
             draft.name,
-            headerEnd = routineMenuButton(draft),
-            titleEditor = TitleEditor("Routine name", "New routine") { draft.name = it },
+            headerEnd =
+                if (needsTarget) null else routineMenuButton(draft, canShare = importing == null),
+            titleEditor =
+                if (needsTarget) null
+                else TitleEditor("Routine name", "New routine") { draft.name = it },
         ) { body ->
+            options?.addDestination(body, data().routines)
+            if (needsTarget) {
+                body.addView(ui.actionButton("Cancel", secondary = true) { onCancel(originalId) })
+                return@page
+            }
             body.addView(
                 ui.restInput(draft.defaultRestSeconds) { seconds ->
                     draft.defaultRestSeconds = seconds
@@ -148,12 +164,13 @@ internal class RoutineScreens(
                 )
             }
             body.addView(exerciseCards)
-            val catalog = data().exercises.associateBy { it.id }
+            val catalog = importing?.catalog ?: data().exercises.associateBy { it.id }
             fun createSuperset(item: RoutineExercise) {
                 SupersetPicker(
                         activityContext,
                         ui,
-                        data(),
+                        if (importing == null) data()
+                        else data().copy(exercises = catalog.values.toMutableList()),
                         draft.exercises,
                         item,
                         libraryPlan = { movement ->
@@ -175,6 +192,7 @@ internal class RoutineScreens(
                 lateinit var handle: View
                 fun editor(item: RoutineExercise, group: SupersetCard<RoutineExercise>?): View {
                     val movement = catalog.getValue(item.exerciseId)
+                    val change = options?.changeFor(item)
                     return ui.card(horizontalPadding = 0) {
                         if (group == null)
                             addView(
@@ -213,6 +231,16 @@ internal class RoutineScreens(
                                 ),
                                 ui.insetCardLayoutParams(),
                             )
+                        if (change != null) {
+                            if (change.change == RoutineImport.Change.EDIT) {
+                                options.addVariant(this, change, movement, imported = false)
+                                if (change.accepted)
+                                    options.addVariant(this, change, movement, imported = true)
+                            } else {
+                                options.addInclusion(this, change, movement)
+                                if (!change.included) return@card
+                            }
+                        }
                         if (group == null || item.note.isNotBlank())
                             addView(
                                 ui.exerciseNote(item.note, movement) { item.note = it },
@@ -284,21 +312,24 @@ internal class RoutineScreens(
                             addRoutineSetRow(plannedSet, setIndex)
                         }
                         addView(setRows)
-                        if (group != null) return@card
-                        addView(
-                            sets.addSetButton {
-                                nextPlannedSets(item.plannedSets, movement).forEach { next ->
-                                    item.plannedSets.add(next)
-                                    addRoutineSetRow(next, item.plannedSets.lastIndex)
+                        if (group == null) {
+                            addView(
+                                sets.addSetButton {
+                                    nextPlannedSets(item.plannedSets, movement).forEach { next ->
+                                        item.plannedSets.add(next)
+                                        addRoutineSetRow(next, item.plannedSets.lastIndex)
+                                    }
                                 }
-                            }
-                        )
-                        addView(
-                            ui.restOverrideInput(item.restSecondsOverride) { seconds ->
-                                item.restSecondsOverride = seconds
-                            },
-                            ui.insetCardLayoutParams(),
-                        )
+                            )
+                            addView(
+                                ui.restOverrideInput(item.restSecondsOverride) { seconds ->
+                                    item.restSecondsOverride = seconds
+                                },
+                                ui.insetCardLayoutParams(),
+                            )
+                        }
+                        if (change?.change == RoutineImport.Change.EDIT && !change.accepted)
+                            options.addVariant(this, change, movement, imported = true)
                     }
                 }
                 if (block.size == 2) {
@@ -353,7 +384,7 @@ internal class RoutineScreens(
         return false
     }
 
-    private fun routineMenuButton(draft: Routine) =
+    private fun routineMenuButton(draft: Routine, canShare: Boolean) =
         ui.smallButton("⋮") {}
             .apply {
                 textSize = 20f
@@ -369,12 +400,14 @@ internal class RoutineScreens(
                                 true
                             }
                         }
-                        menu
-                            .add("Share ${WorkoutPlanFile.ROUTINE_EXTENSION} file")
-                            .setOnMenuItemClickListener {
-                                if (hasName(draft)) onShare(draft)
-                                true
-                            }
+                        if (canShare) {
+                            menu
+                                .add("Share ${WorkoutPlanFile.ROUTINE_EXTENSION} file")
+                                .setOnMenuItemClickListener {
+                                    if (hasName(draft)) onShare(draft)
+                                    true
+                                }
+                        }
                         show()
                     }
                 }

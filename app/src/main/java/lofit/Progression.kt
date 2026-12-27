@@ -42,6 +42,14 @@ enum class ProgressionKind(val label: String, val defaults: ProgressionRule) {
     }
 }
 
+internal fun progressionSummary(kind: ProgressionKind, rule: ProgressionRule): String {
+    val range = if (kind.weighted) "${rule.minimum}–${rule.maximum} ${kind.unit} · " else ""
+    val weight = if (kind.weighted) " · +${formatWeight(rule.weightStep)} kg" else ""
+    val unit = if (kind.unit == "seconds") "s" else if (rule.step == 1) " rep" else " reps"
+    val mode = if (rule.gradual) "\nOne set at a time" else ""
+    return "$range+${rule.step}$unit$weight$mode"
+}
+
 data class ProgressionKey(val exerciseId: Long, val tag: String?)
 
 data class ProgressionOverride(

@@ -71,6 +71,8 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
@@ -85,6 +87,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal class RoutineImportState : ViewModel() {
+    var draft: RoutineImport? = null
+}
 
 class MainActivity : AppCompatActivity() {
     private companion object {
@@ -137,13 +143,20 @@ class MainActivity : AppCompatActivity() {
             val anchorName: String? = null,
             val anchorExerciseId: Long? = null,
             val placement: ExercisePlacement? = null,
-            val routineEditor: RoutineEditor? = null,
+            val routineEditor: Route? = null,
         ) : Route()
 
         data class RoutineEditor(
             val originalId: Long?,
             val returnScrollY: Int? = null,
             val returnSearch: RoutineSearch = RoutineSearch(),
+        ) : Route()
+
+        data class ImportRoutine(
+            val draft: RoutineImport,
+            val file: ByteArray,
+            val returnRoute: Route,
+            val returnScrollY: Int,
         ) : Route()
 
         data class ExerciseEditor(val exerciseId: Long?) : Route()
@@ -365,6 +378,14 @@ class MainActivity : AppCompatActivity() {
     private var historyPage = 0
     private var route: Route = Route.Root
     private var routineDraft: Routine? = null
+    private val routineImport: Route.ImportRoutine?
+        get() =
+            (route as? Route.ImportRoutine)
+                ?: (route as? Route.ExercisePicker)?.routineEditor as? Route.ImportRoutine
+
+    private val editingRoutine: Routine?
+        get() = routineImport?.draft?.editor ?: routineDraft
+
     private var historyEditDraft: WorkoutSession? = null
     private var exerciseEditUndo: Snackbar? = null
     private val recordNotifications = WorkoutRecordNotifications()
@@ -459,7 +480,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val planFileWorker = Executors.newSingleThreadExecutor()
     private var planFileGeneration = 0
-    private var pendingImportedPlan: SharedWorkoutPlan? = null
+    private var pendingImportedPlan: WorkoutPlanFile.Preview? = null
     private val openPlanFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(::importPlanFile)
@@ -685,6 +706,22 @@ class MainActivity : AppCompatActivity() {
             insights.restoreState(savedInstanceState)
         }
         savedInstanceState?.getBundle("workoutSuggestion")?.let(::restoreWorkoutSuggestion)
+        savedInstanceState?.getBundle("routineImport")?.let { state ->
+            val file = requireNotNull(state.getByteArray("file"))
+            val retained = ViewModelProvider(this)[RoutineImportState::class.java]
+            val draft =
+                retained.draft
+                    ?: SharedWorkoutPlan.decodeTransfer(file).prepareRoutine(repository.data)
+            retained.draft = null
+            if (state.getBoolean("fromRoutines")) currentScreen = Screen.ROUTINES
+            val target = repository.data.routines.firstOrNull { it.id == state.getLong("target") }
+            if (target != null) {
+                draft.select(target)
+                draft.merging = state.getBoolean("merging")
+                state.getLongArray("selection")?.let { draft.restoreSelection(it.toSet()) }
+            } else if (draft.target == null) draft.merging = state.getBoolean("merging")
+            route = Route.ImportRoutine(draft, file, route, state.getInt("returnScrollY"))
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         onBackPressedDispatcher.addCallback(
             this,
@@ -740,7 +777,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         handler.post(tick)
-        handlePlanFileIntent(intent)
+        if (route !is Route.ImportRoutine) handlePlanFileIntent(intent)
     }
 
     override fun onStart() {
@@ -756,6 +793,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPostResume() {
         super.onPostResume()
         activityResumed = true
+        ViewModelProvider(this)[RoutineImportState::class.java].draft = null
         workoutVoice.foreground = true
         workoutVoice.failed = false
         workoutVoice.serviceFailed = false
@@ -846,6 +884,22 @@ class MainActivity : AppCompatActivity() {
         }
         (route as? Route.BodyMeasurementDetail)?.let {
             outState.putString("measurementBodyPart", it.bodyPart.name)
+        }
+        routineImport?.let { page ->
+            val draft = page.draft
+            // Keep unsaved field edits and both variants across configuration changes.
+            ViewModelProvider(this)[RoutineImportState::class.java].draft = draft
+            outState.putBundle(
+                "routineImport",
+                Bundle().apply {
+                    putByteArray("file", page.file)
+                    putBoolean("fromRoutines", currentScreen == Screen.ROUTINES)
+                    putBoolean("merging", draft.merging)
+                    draft.target?.let { putLong("target", it.id) }
+                    putLongArray("selection", draft.selection())
+                    putInt("returnScrollY", page.returnScrollY)
+                },
+            )
         }
         (route as? Route.WorkoutSuggestion)?.let { draft ->
             outState.putBundle(
@@ -1111,7 +1165,10 @@ class MainActivity : AppCompatActivity() {
         exerciseEditUndo = null
         content.setPadding(0, 0, 0, 0)
         exerciseScreens.clearPicturePreview()
-        if (route !is Route.ExerciseEditor) {
+        if (
+            route !is Route.ExerciseEditor &&
+                (route as? Route.ImportRoutine)?.returnRoute !is Route.ExerciseEditor
+        ) {
             pictureGeneration++
             exerciseDraft?.getString("imageFile")?.let(::deleteUnsavedPicture)
             exerciseDraft?.getString("pendingPicture")?.let {
@@ -1155,6 +1212,8 @@ class MainActivity : AppCompatActivity() {
             when (val activeRoute = route) {
                 Route.Root -> rootScreen(routineSearch)
                 is Route.ExercisePicker -> exercisePickerScreen(activeRoute)
+                is Route.ImportRoutine ->
+                    routines.routineEditorScreen(activeRoute.draft.editor, null, activeRoute.draft)
                 is Route.RoutineEditor ->
                     routines.routineEditorScreen(routineDraft, activeRoute.originalId)
                 is Route.ExerciseEditor ->
@@ -1361,6 +1420,7 @@ class MainActivity : AppCompatActivity() {
                             val id = args.id("routineId")
                             require(
                                 routineDraft?.id != id &&
+                                    routineImport?.draft?.target?.id != id &&
                                     previousScreens.none { it.routineDraft?.id == id }
                             ) {
                                 "Routine is open in the editor"
@@ -1375,6 +1435,9 @@ class MainActivity : AppCompatActivity() {
                             val id = args.id("exerciseId")
                             require(
                                 (route as? Route.ExerciseEditor)?.exerciseId != id &&
+                                    editingRoutine?.exercises.orEmpty().none {
+                                        it.exerciseId == id
+                                    } &&
                                     routineDraft?.exercises.orEmpty().none {
                                         it.exerciseId == id
                                     } &&
@@ -2367,7 +2430,7 @@ class MainActivity : AppCompatActivity() {
         val exerciseId =
             when (target) {
                 PickerTarget.ROUTINE ->
-                    routineDraft?.exercises?.firstOrNull { it.id == anchorId }?.exerciseId
+                    editingRoutine?.exercises?.firstOrNull { it.id == anchorId }?.exerciseId
                 PickerTarget.WORKOUT ->
                     repository.data.activeWorkout
                         ?.exercises
@@ -2386,7 +2449,7 @@ class MainActivity : AppCompatActivity() {
                 anchorName = exerciseId?.let(::exercise)?.name,
                 anchorExerciseId = exerciseId,
                 placement = placement,
-                routineEditor = route as? Route.RoutineEditor,
+                routineEditor = route.takeIf { target == PickerTarget.ROUTINE },
             )
         render()
     }
@@ -2539,7 +2602,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 PickerTarget.ROUTINE -> {
-                    val draft = routineDraft ?: return
+                    val draft = editingRoutine ?: return
                     val anchorIndex = draft.exercises.indexOfFirst { it.id == picker.anchorId }
                     if (picker.placement != null && anchorIndex < 0) return
                     val anchor = draft.exercises.getOrNull(anchorIndex)
@@ -3667,21 +3730,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun Routine.editableCopy(): Routine =
-        copy(
-            exercises =
-                exercises
-                    .map { item ->
-                        item.copy(
-                            plannedSets =
-                                item.plannedSets
-                                    .map { it.copy(actualHoldSeconds = null) }
-                                    .toMutableList()
-                        )
-                    }
-                    .toMutableList()
-        )
-
     private fun openRoutineEditor(existing: Routine?, search: RoutineSearch) {
         routineDraft = existing?.editableCopy() ?: Routine(name = "")
         route =
@@ -3694,6 +3742,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveRoutineDraft(originalId: Long?) {
+        routineImport?.let { page ->
+            if (
+                page.draft.merging &&
+                    repository.data.routines.none { it.id == page.draft.target?.id }
+            ) {
+                page.draft.merging = false
+                Toast.makeText(
+                        this,
+                        "That routine was deleted. Choose another routine.",
+                        Toast.LENGTH_LONG,
+                    )
+                    .show()
+                render()
+                return
+            }
+            page.draft.saveIn(repository.data)
+            repository.save()
+            route = page.returnRoute
+            openScreen(Screen.ROUTINES, RoutineSearch(recentOnly = false))
+            return
+        }
         val draft = routineDraft ?: return
         if (originalId == null) {
             repository.data.routines.add(draft)
@@ -3714,6 +3783,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cancelRoutineEditor(originalId: Long?) {
+        if (route is Route.ImportRoutine) return navigateBack()
         val editing = originalId != null
         val original = repository.data.routines.firstOrNull { it.id == originalId }
         val needsConfirmation =
@@ -3910,7 +3980,8 @@ class MainActivity : AppCompatActivity() {
         val generation = ++planFileGeneration
         planFileWorker.execute {
             val plan = runCatching {
-                requireNotNull(contentResolver.openInputStream(uri)).use(WorkoutPlanFile::decode)
+                requireNotNull(contentResolver.openInputStream(uri))
+                    .use(WorkoutPlanFile::readPreview)
             }
                 .getOrNull()
             handler.post {
@@ -3936,9 +4007,9 @@ class MainActivity : AppCompatActivity() {
     private fun showPendingImportedPlan() {
         // A fast file read can finish before onPostResume, where Lifecycle may still be STARTED.
         if (!repository.data.onboardingComplete || !activityResumed) return
-        pendingImportedPlan?.let { plan ->
+        pendingImportedPlan?.let { file ->
             pendingImportedPlan = null
-            if (plan.isRoutine) previewRoutine(plan) else previewWorkout(plan)
+            if (file.plan.isRoutine) openImportedRoutine(file) else previewWorkout(file.plan)
         }
     }
 
@@ -4014,24 +4085,17 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-    private fun previewRoutine(plan: SharedWorkoutPlan) {
-        val body = planPreviewBody(plan)
-        val dialog = showPlanPreviewDialog("Import routine", body)
-        body.addView(
-            ui.actionButton("Save routine") {
-                dialog.dismiss()
-                plan.saveRoutineIn(repository.data)
-                repository.save()
-                openScreen(Screen.ROUTINES, RoutineSearch(recentOnly = false))
-            },
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply {
-                    topMargin = ui.dp(12)
-                },
-        )
+    private fun openImportedRoutine(file: WorkoutPlanFile.Preview) {
+        planPreviewDialog?.dismiss()
+        val previous = route as? Route.ImportRoutine
+        route =
+            Route.ImportRoutine(
+                file.plan.prepareRoutine(repository.data),
+                file.bytes,
+                previous?.returnRoute ?: route,
+                previous?.returnScrollY ?: (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0,
+            )
+        render()
     }
 
     private fun previewWorkout(plan: SharedWorkoutPlan) {
@@ -4856,6 +4920,7 @@ class MainActivity : AppCompatActivity() {
         val previousRoute = route
         route =
             when (previousRoute) {
+                is Route.ImportRoutine -> previousRoute.returnRoute
                 is Route.ExerciseTrend -> previousRoute.returnRoute
                 is Route.WorkoutSuggestion ->
                     if (previousRoute.preview) previousRoute.copy(preview = false) else Route.Root
@@ -4884,6 +4949,7 @@ class MainActivity : AppCompatActivity() {
         render(
             restoreScrollY =
                 when (previousRoute) {
+                    is Route.ImportRoutine -> previousRoute.returnScrollY
                     is Route.Confirm -> previousRoute.returnScrollY
                     is Route.ExercisePicker -> previousRoute.returnScrollY
                     is Route.RoutineEditor -> previousRoute.returnScrollY
@@ -5565,6 +5631,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun exercise(id: Long): Exercise? =
         repository.data.exercises.firstOrNull { it.id == id }
+            ?: routineImport?.draft?.catalog?.get(id)
 
     private fun loggedSetFor(item: WorkoutExercise, plannedSet: PlannedSet): LoggedSet? =
         item.sets.firstOrNull { it.plannedSetId == plannedSet.id }

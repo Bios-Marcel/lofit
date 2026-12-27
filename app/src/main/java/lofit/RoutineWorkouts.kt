@@ -120,10 +120,25 @@ fun WorkoutSession.captureRoutineBaseline(): Routine? =
                 .toMutableList()
     )
 
+internal fun Routine.editableCopy(): Routine =
+    copy(
+        exercises =
+            exercises
+                .map { item ->
+                    item.copy(
+                        plannedSets =
+                            item.plannedSets
+                                .map { it.copy(actualHoldSeconds = null) }
+                                .toMutableList()
+                    )
+                }
+                .toMutableList()
+    )
+
 internal fun PlannedSet.freshCopy() =
     copy(id = newId(), actualHoldSeconds = null, previousHoldSeconds = null)
 
-private fun List<PlannedSet>.prescription() = map {
+internal fun List<PlannedSet>.prescription() = map {
     listOf(it.type, it.weightKg, it.reps, it.holdSeconds, it.side, it.targetZone)
 }
 

@@ -22,8 +22,14 @@ object WorkoutPlanFile {
     fun encode(routine: Routine, catalog: List<Exercise>): ByteArray =
         SharedWorkoutPlan.compressForTransfer(SharedWorkoutPlan.encode(routine, catalog))
 
-    fun decode(input: InputStream): SharedWorkoutPlan =
-        SharedWorkoutPlan.decodeTransfer(input.readNBytes(SharedWorkoutPlan.MAX_TRANSFER_BYTES + 1))
+    internal class Preview(val bytes: ByteArray) {
+        val plan = SharedWorkoutPlan.decodeTransfer(bytes)
+    }
+
+    internal fun readPreview(input: InputStream) =
+        Preview(input.readNBytes(SharedWorkoutPlan.MAX_TRANSFER_BYTES + 1))
+
+    fun decode(input: InputStream): SharedWorkoutPlan = readPreview(input).plan
 
     fun shareIntent(context: Context, workout: WorkoutSession, catalog: List<Exercise>): Intent =
         shareIntent(context, workout.name, EXTENSION, MIME_TYPE, encode(workout, catalog))
