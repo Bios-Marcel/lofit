@@ -1,7 +1,5 @@
 # Agent Rules
 
-VERY IMPORTANT, IF I AM PLAYING A GAME ON STEAM OR ANY OTHER GAME YOU CAN DETECT GENERICALLY, DO NOT 
-
 ## interaction with me
 
 - Minimum output, no summaries
@@ -10,6 +8,7 @@ VERY IMPORTANT, IF I AM PLAYING A GAME ON STEAM OR ANY OTHER GAME YOU CAN DETECT
 - Say result, test status, blocker only, no midway status updates, unless asked
 - No long plans. No filler
 - If you want to show me an image or webpage, open using `xdg-open`
+- After finishing / changing an app feature., deploy to physical phone if attached.
 
 ## Testing
 
