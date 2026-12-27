@@ -205,7 +205,7 @@ class HealthConnectHeartRateReaderTest {
                 WorkoutSession(
                     name = "Old average",
                     startedAt = start.toEpochMilli(),
-                    completedAt = start.plusSeconds(600).toEpochMilli(),
+                    completedAt = start.plusSeconds(1200).toEpochMilli(),
                     averageHeartRateBpm = 145.0,
                 )
             )
@@ -213,14 +213,16 @@ class HealthConnectHeartRateReaderTest {
         }
         withMainActivity { scenario ->
             withRecords(
-                listOf(record(start, (0L..9L).map { it * 60L to if (it % 2 == 0L) 130L else 170L }))
+                listOf(
+                    record(start, (0L..19L).map { it * 60L to if (it % 2 == 0L) 130L else 170L })
+                )
             ) {
                 openTestScreen(R.string.nav_history)
                 updateHistoryHealthData()
                 awaitRequestFinished()
                 val saved = LofitRepository(context).data.history.single()
                 assertEquals(150.0, saved.averageHeartRateBpm!!, 0.0)
-                assertEquals(mapOf(130 to 300_000L, 170 to 300_000L), saved.heartRateMillisByBpm)
+                assertEquals(mapOf(130 to 600_000L, 170 to 600_000L), saved.heartRateMillisByBpm)
                 scenario.recreate()
                 if (YearMonth.from(day) != YearMonth.now()) {
                     onView(withContentDescription("Previous month")).perform(tap())

@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 internal const val HEART_RATE_NEARBY_WINDOW_MILLIS = 120_000L
 
 private const val MAX_SAMPLE_DURATION_MILLIS = 60_000L
-internal const val MIN_ZONE_MILLIS = 5 * 60_000L
+internal const val MIN_ZONE_MILLIS = 10 * 60_000L
 
 internal fun heartRateMaximum(
     day: LocalDate,

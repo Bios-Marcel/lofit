@@ -185,26 +185,26 @@ class WorkoutHeartRateTest {
     }
 
     @Test
-    fun zonesUseAgeOnWorkoutDayAndRequireFiveTotalMinutesInEachZone() {
+    fun zonesUseAgeOnWorkoutDayAndRequireTenTotalMinutesInEachZone() {
         val day = LocalDate.of(2026, 8, 15)
         val workout = workout(3_600_000)
         workout.averageHeartRateBpm = 130.0
         assertTrue(workout.heartRateZones(day, day.minusYears(20)).isEmpty())
         workout.heartRateMillisByBpm =
             mapOf(
-                99 to 400_000L,
-                100 to 300_000L,
-                120 to 180_000L,
-                139 to 120_000L,
-                140 to 299_999L,
-                160 to 300_000L,
-                180 to 300_000L,
+                99 to 600_000L,
+                100 to 600_000L,
+                120 to 360_000L,
+                139 to 240_000L,
+                140 to 599_999L,
+                160 to 600_000L,
+                180 to 600_000L,
             )
         assertTrue(workout.heartRateZones(day, null).isEmpty())
         assertTrue(workout.heartRateZones(day, day.plusDays(1)).isEmpty())
         val birthday = day.minusYears(20)
         assertEquals(listOf(1, 2, 4, 5), workout.heartRateZones(day, birthday))
-        workout.heartRateMillisByBpm = mapOf(120 to 300_000L)
+        workout.heartRateMillisByBpm = mapOf(120 to 600_000L)
         assertEquals(listOf(1), workout.heartRateZones(day.minusDays(1), birthday))
         assertEquals(listOf(2), workout.heartRateZones(day, birthday))
     }

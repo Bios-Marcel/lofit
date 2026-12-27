@@ -174,7 +174,7 @@ class CalendarCardioTest {
         fun measured(name: String, hour: Int, bpm: Int) =
             workout(name, day, hour, catalogId("bench-press")).apply {
                 intervals[0] = WorkoutInterval(startedAt, startedAt + 900_000)
-                heartRateMillisByBpm = mapOf(bpm to 300_000L, 150 to 180_000L)
+                heartRateMillisByBpm = mapOf(bpm to 600_000L, 150 to 300_000L)
             }
         saveWorkouts(measured("Morning", 9, 130), measured("Evening", 18, 170))
         withMainActivity {

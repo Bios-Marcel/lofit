@@ -164,7 +164,7 @@ without an account.
 * **Health Connect** — Save body weight at the start of a workout and average
   heart rate across training intervals. Add a birth date during onboarding or
   in Settings to show heart rate zones beside the calendar heart. Each number
-  marks at least five minutes in that zone in one workout, including separate
+  marks at least ten minutes in that zone in one workout, including separate
   stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90% of estimated maximum
   heart rate. Using age on the workout date, Lofit estimates maximum BPM as
   [220 − age](https://pmc.ncbi.nlm.nih.gov/articles/PMC7523886/) for male profiles
