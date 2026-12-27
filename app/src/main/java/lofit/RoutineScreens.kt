@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -70,11 +71,7 @@ internal class RoutineScreens(
             val lastUsedAt = appData.routineLastUsedAt()
             val expandedNote = ui.metaText("")
             body.addView(expandedNote)
-            val empty =
-                ui.emptyText(
-                    if (appData.routines.isEmpty()) "No routines saved."
-                    else "No matching routines."
-                )
+            val empty = ui.emptyText("")
             body.addView(empty)
             val cards = SearchResultRows(activityContext, Routine::id)
             body.addView(cards)
@@ -86,10 +83,17 @@ internal class RoutineScreens(
                     if (selection.query.isBlank()) "No recent routines. Showing all routines."
                     else "No matches in Recent. Searching all routines."
                 empty.isVisible = results.routines.isEmpty()
+                empty.text =
+                    if (appData.routines.isEmpty()) "No routines saved."
+                    else "No matching routines."
                 cards.update(results.routines) { routine ->
                     ui.card {
                         addView(
-                            routineHeader(routine, routine.estimatedWorkoutSeconds(exercisesById))
+                            routineHeader(
+                                routine,
+                                routine.estimatedWorkoutSeconds(exercisesById),
+                                ::updateResults,
+                            )
                         )
                         addView(muscleMaps(routine))
                         addView(
@@ -108,7 +112,7 @@ internal class RoutineScreens(
             updateResults()
         }
 
-    private fun routineHeader(routine: Routine, estimatedSeconds: Long): View =
+    private fun routineHeader(routine: Routine, estimatedSeconds: Long, refresh: () -> Unit): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(
@@ -126,7 +130,17 @@ internal class RoutineScreens(
                         true
                     }
                     add("Delete").setOnMenuItemClickListener {
-                        onDelete(routine.id)
+                        AlertDialog.Builder(activityContext)
+                            .setTitle("Delete routine?")
+                            .setMessage(
+                                "“${routine.name}” will be removed. Workout history is unaffected."
+                            )
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete routine") { _, _ ->
+                                onDelete(routine.id)
+                                refresh()
+                            }
+                            .show()
                         true
                     }
                 },

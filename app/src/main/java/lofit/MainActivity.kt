@@ -127,7 +127,6 @@ class MainActivity : AppCompatActivity() {
     private enum class ConfirmAction {
         FINISH_WORKOUT,
         DELETE_EXERCISE,
-        DELETE_ROUTINE,
     }
 
     private sealed class Route {
@@ -279,8 +278,8 @@ class MainActivity : AppCompatActivity() {
             },
             onOpenFile = { openPlanFile.launch(arrayOf("*/*")) },
             onDelete = { id ->
-                route = Route.Confirm(ConfirmAction.DELETE_ROUTINE, id)
-                render()
+                repository.data.routines.removeAll { it.id == id }
+                repository.save()
             },
             onAddExercise = {
                 openExercisePicker(PickerTarget.ROUTINE)
@@ -3468,12 +3467,6 @@ class MainActivity : AppCompatActivity() {
                         "The custom exercise will be removed from routines and the library.",
                         "Delete exercise",
                     )
-                ConfirmAction.DELETE_ROUTINE ->
-                    Triple(
-                        "Delete routine?",
-                        "The routine will be removed. Workout history is unaffected.",
-                        "Delete routine",
-                    )
             }
         return ui.page(title, message) { body ->
             if (confirm.action == ConfirmAction.FINISH_WORKOUT) {
@@ -3565,8 +3558,6 @@ class MainActivity : AppCompatActivity() {
                                     routine.exercises.removeAll { it.exerciseId == id }
                                 }
                             }
-                        ConfirmAction.DELETE_ROUTINE ->
-                            repository.data.routines.removeAll { it.id == confirm.targetId }
                     }
                     val finished = finishedWorkout
                     if (finished == null) {

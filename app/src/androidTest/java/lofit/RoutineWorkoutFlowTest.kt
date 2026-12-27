@@ -419,8 +419,13 @@ class RoutineWorkoutFlowTest {
             onView(withText("Delete")).check(doesNotExist())
             onView(withContentDescription("Options for Cardio")).perform(scrollTo(), tap())
             selectMenuItem("Delete")
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertEquals(2, LofitRepository(context).data.routines.size)
-            onView(withText("Delete routine")).perform(scrollTo(), tap())
+            onView(withContentDescription("Options for Cardio")).perform(scrollTo(), tap())
+            selectMenuItem("Delete")
+            onView(withText("Delete routine")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            onView(withContentDescription("Options for Cardio")).check(doesNotExist())
+            onView(withText("All")).check(matches(isChecked()))
             assertEquals("Strength", LofitRepository(context).data.routines.single().name)
         }
     }
