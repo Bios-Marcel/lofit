@@ -173,6 +173,49 @@ class AppBackupTest {
     }
 
     @Test
+    fun archivesOnlyUserDataAndLeavesLocalRuntimesAloneOnRestore() {
+        seedSource()
+        val excluded =
+            listOf(
+                "no_backup/qwen3-asr-0.6b-int8-2026-03-25/decoder.int8.onnx",
+                "no_backup/voice-runtimes/sherpa/library.so",
+                "no_backup/progress-photos-saved/FRONT/1.jpg",
+                "app_dxmaker_cache/temp.dex",
+                "unrelated.bin",
+            )
+        for (path in excluded) {
+            for (context in listOf(source, target)) {
+                File(context.dataDir, path).apply {
+                    parentFile!!.mkdirs()
+                    writeText(if (context === source) "old" else "local")
+                }
+            }
+        }
+        val progress = mutableListOf<Int>()
+        AppBackup(source).withArchive(charArrayOf(), { progress.add(it) }) { file ->
+            net.lingala.zip4j.ZipFile(file).use { zip ->
+                assertTrue(zip.fileHeaders.none { it.fileName in excluded })
+            }
+        }
+        assertTrue(progress.any { it in 1..99 })
+        assertTrue(progress.zipWithNext().all { (a, b) -> a < b })
+        assertEquals(100, progress.last())
+
+        val older =
+            zip(
+                "databases/data.db" to
+                    source.getDatabasePath(LofitDatabase.DATABASE_NAME).readBytes(),
+                *excluded.map { it to photo }.toTypedArray(),
+            )
+        val backups = AppBackup(target)
+        backups.prepare(older.inputStream()).use { prepared ->
+            excluded.forEach { assertFalse(File(prepared.directory, "data/$it").exists()) }
+            backups.restore(prepared)
+        }
+        excluded.forEach { assertEquals("local", File(target.dataDir, it).readText()) }
+    }
+
+    @Test
     fun backupsSkipCachesAndOlderArchivesLeaveLocalCachesAlone() {
         seedSource()
         val cached = "cache/shared-workouts/example.workout"

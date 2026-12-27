@@ -5,6 +5,7 @@ import android.text.InputType
 import android.util.Log
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -83,7 +84,7 @@ internal class BackupActions(
     }
 
     private fun write(uri: Uri, password: CharArray) {
-        begin("Creating backup…")
+        val bar = begin("Preparing backup…")
         try {
             flush()
         } catch (error: Exception) {
@@ -93,7 +94,22 @@ internal class BackupActions(
         }
         worker.execute {
             val result = runCatching {
-                backups.withArchive(password) { archive ->
+                backups.withArchive(
+                    password,
+                    { percent ->
+                        activity.runOnUiThread {
+                            if (!bar.isAttachedToWindow) return@runOnUiThread
+                            progress?.setTitle("Creating backup… $percent%")
+                            bar.isIndeterminate = false
+                            bar.progress = percent
+                        }
+                    },
+                ) { archive ->
+                    activity.runOnUiThread {
+                        if (!bar.isAttachedToWindow) return@runOnUiThread
+                        progress?.setTitle("Saving backup…")
+                        bar.isIndeterminate = true
+                    }
                     checkNotNull(activity.contentResolver.openOutputStream(uri, "wt")).use { output
                         ->
                         archive.inputStream().use { it.copyTo(output) }
@@ -160,8 +176,24 @@ internal class BackupActions(
         }
     }
 
-    private fun begin(title: String) {
-        progress = AlertDialog.Builder(activity).setTitle(title).setCancelable(false).show()
+    private fun begin(title: String): ProgressBar {
+        val inset = (24 * activity.resources.displayMetrics.density).toInt()
+        val bar =
+            ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                isIndeterminate = true
+            }
+        progress =
+            AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setView(
+                    FrameLayout(activity).apply {
+                        setPadding(inset, inset / 2, inset, inset)
+                        addView(bar)
+                    }
+                )
+                .setCancelable(false)
+                .show()
+        return bar
     }
 
     private fun finish(message: String, error: Throwable? = null) {

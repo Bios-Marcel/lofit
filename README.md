@@ -156,8 +156,9 @@ without an account.
   For matching exercises with the same tag, choose the saved or imported
   version and edit its sets. Check or uncheck individual additions and removals,
   then tap **Save routine**.
-* **Backup and restore** — Save your data in a ZIP, including progress photos
-  and Hevy credentials. LoFit leaves out temporary caches and the bundled speech model.
+* **Backup and restore** — Save your databases, app files, preferences and progress
+  photos in a ZIP. This includes Hevy credentials. LoFit skips caches, speech
+  models and voice runtimes, including those from older versions.
   Enter a password to encrypt file contents with AES-256.
   ZIP filenames remain visible. A blank password saves an unencrypted ZIP.
   Restore only backups you trust. Older LoFit backups still import.

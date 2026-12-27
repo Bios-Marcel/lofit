@@ -30,21 +30,19 @@ internal class AppBackup(private val context: Context) {
             )
         private const val DATABASE = "databases/data.db"
         private val dbFiles = setOf(DATABASE, "$DATABASE-wal", "$DATABASE-shm", "$DATABASE-journal")
+        // Only progress photos are user data in no_backup. Other builds also put large
+        // downloaded speech models and native runtimes there.
+        private val backupRoots =
+            listOf("databases", "files", "shared_prefs", "no_backup/progress-photos")
+
+        private fun included(path: String) = backupRoots.any {
+            path == it || path.startsWith("$it/")
+        }
+
         private const val WORK = ".lofit-backup-"
         private val foodTables =
             listOf("ingredients", "recipes", "recipe_items", "meals", "meal_items")
     }
-
-    // Keep local caches and the bundled model out of both export and restore.
-    // Other files under no_backup include irreplaceable progress photos.
-    private val excludedDirectories =
-        listOf(
-                context.cacheDir,
-                context.codeCacheDir,
-                File(context.noBackupFilesDir, TimeKeywordDetector.MODEL_NAME),
-                File(context.noBackupFilesDir, TimeKeywordDetector.STAGING_NAME),
-            )
-            .map { it.relativeTo(context.dataDir).invariantSeparatorsPath }
 
     class PreparedRestore
     internal constructor(
@@ -59,7 +57,7 @@ internal class AppBackup(private val context: Context) {
     fun write(output: OutputStream, password: CharArray = charArrayOf()) =
         withArchive(password) { file -> file.inputStream().use { it.copyTo(output) } }
 
-    fun withArchive(password: CharArray, save: (File) -> Unit) {
+    fun withArchive(password: CharArray, onProgress: (Int) -> Unit = {}, save: (File) -> Unit) {
         val work = temporaryDirectory()
         try {
             // Fold committed WAL pages into a standalone database.
@@ -69,9 +67,20 @@ internal class AppBackup(private val context: Context) {
             LofitDatabase(context).use {
                 it.writableDatabase.execSQL("VACUUM INTO ?", arrayOf(snapshot.path))
             }
+            val entries = buildList {
+                add(DATABASE to snapshot)
+                for (file in dataFiles(context.dataDir)) {
+                    val name = file.relativeTo(context.dataDir).invariantSeparatorsPath
+                    if (name !in dbFiles) add(name to file)
+                }
+            }
+            val total = entries.sumOf { it.second.length() }.coerceAtLeast(1)
+            var written = 0L
+            var lastPercent = -1
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             val complete = File(work, "dump.zip")
             ZipOutputStream(complete.outputStream().buffered(), password).use { archive ->
-                fun add(name: String, file: File) {
+                for ((name, file) in entries) {
                     val params =
                         ZipParameters().apply {
                             fileNameInZip = name
@@ -82,15 +91,23 @@ internal class AppBackup(private val context: Context) {
                             }
                         }
                     archive.putNextEntry(params)
-                    file.inputStream().use { it.copyTo(archive) }
+                    file.inputStream().use { input ->
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            archive.write(buffer, 0, count)
+                            written += count
+                            val percent = (written * 100 / total).coerceAtMost(99).toInt()
+                            if (percent > lastPercent) {
+                                lastPercent = percent
+                                onProgress(percent)
+                            }
+                        }
+                    }
                     archive.closeEntry()
                 }
-                add(DATABASE, snapshot)
-                for (file in dataFiles(context.dataDir)) {
-                    val name = file.relativeTo(context.dataDir).invariantSeparatorsPath
-                    if (name !in dbFiles) add(name, file)
-                }
             }
+            onProgress(100)
             save(complete)
         } finally {
             work.deleteRecursively()
@@ -101,12 +118,18 @@ internal class AppBackup(private val context: Context) {
         root
             .walkTopDown()
             .onEnter {
+                val path = it.relativeTo(root).invariantSeparatorsPath
                 !Files.isSymbolicLink(it.toPath()) &&
-                    !(it.parentFile == root && it.name.startsWith(WORK)) &&
-                    it.relativeTo(root).invariantSeparatorsPath !in excludedDirectories
+                    (it == root ||
+                        included(path) ||
+                        backupRoots.any { dir -> dir.startsWith("$path/") })
             }
             .onFail { _, error -> throw error }
-            .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
+            .filter {
+                it.isFile &&
+                    !Files.isSymbolicLink(it.toPath()) &&
+                    included(it.relativeTo(root).invariantSeparatorsPath)
+            }
 
     fun prepare(input: InputStream, password: CharArray = charArrayOf()): PreparedRestore {
         val directory = temporaryDirectory()
@@ -235,8 +258,8 @@ internal class AppBackup(private val context: Context) {
                     }
                 val file = if (name == MANIFEST) manifest else File(staging.dataDir, path)
                 require(extracted.add(name) && !file.exists()) { "Duplicate file in backup" }
-                // LEGACY: Older full backups included caches and the extracted model.
-                if (excludedDirectories.any { path == it || path.startsWith("$it/") }) continue
+                // LEGACY: Older full backups also included caches, models and native runtimes.
+                if (name != MANIFEST && !included(path)) continue
                 check(entry.uncompressedSize in 0..staging.dataDir.usableSpace) {
                     "Not enough space to unpack the backup"
                 }
