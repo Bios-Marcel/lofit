@@ -3108,11 +3108,8 @@ class MainActivity : AppCompatActivity() {
                                 true
                             }
                         }
-                        val hevyWorkoutId = hevySettings.remoteWorkoutId(workout)
-                        if (
-                            workout.setCount() > 0 &&
-                                (hevyWorkoutId == null || hevySettings.apiKey.isNotBlank())
-                        ) {
+                        if (workout.setCount() > 0 && hevySettings.canExport(workout)) {
+                            val hevyWorkoutId = hevySettings.remoteWorkoutId(workout)
                             menu
                                 .add(
                                     if (hevyWorkoutId == null) "Export to Hevy"
@@ -3469,20 +3466,18 @@ class MainActivity : AppCompatActivity() {
                     )
             }
         return ui.page(title, message) { body ->
-            if (confirm.action == ConfirmAction.FINISH_WORKOUT) {
-                repository.data.activeWorkout?.let { workout ->
-                    body.addView(
-                        ui.workoutNote(workout.note) {
-                            workout.note = it
-                            repository.saveDeferred()
-                        }
-                    )
-                }
-            }
-            val routineChanges =
-                if (confirm.action == ConfirmAction.FINISH_WORKOUT)
-                    repository.data.activeWorkout?.routineChanges(repository.data.routines)
+            val finishingWorkout =
+                if (confirm.action == ConfirmAction.FINISH_WORKOUT) repository.data.activeWorkout
                 else null
+            finishingWorkout?.let { workout ->
+                body.addView(
+                    ui.workoutNote(workout.note) {
+                        workout.note = it
+                        repository.saveDeferred()
+                    }
+                )
+            }
+            val routineChanges = finishingWorkout?.routineChanges(repository.data.routines)
             fun updateChoice(label: String): CheckBox =
                 CheckBox(this).apply {
                     text = label
@@ -3511,8 +3506,9 @@ class MainActivity : AppCompatActivity() {
                         updateChoice("Add new exercises to ${it.routine.name}")
                     }
             val exportToHevy =
-                if (confirm.action == ConfirmAction.FINISH_WORKOUT) updateChoice("Export to Hevy")
-                else null
+                finishingWorkout?.takeIf(hevySettings::canExport)?.let {
+                    updateChoice("Export to Hevy")
+                }
             body.addView(
                 ui.actionButton(buttonLabel) {
                     var finishedWorkout: WorkoutSession? = null

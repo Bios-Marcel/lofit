@@ -1239,7 +1239,6 @@ class WorkoutFlowTest {
             onView(isAssignableFrom(DrawerLayout::class.java))
                 .perform(waitUntilMatches(hasDescendant(withText("Finish workout"))))
             onView(withText("Finish workout")).perform(scrollTo(), tap())
-            onView(withText("Export to Hevy")).check(matches(not(isChecked())))
             onView(withText("Finish and save")).perform(tap())
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
             onView(withContentDescription("Open active workout")).check(doesNotExist())
@@ -2426,6 +2425,61 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun finishWorkout_hevyExportRequiresCredentials() {
+        val settings = HevySettings(InstrumentationRegistry.getInstrumentation().targetContext)
+        val originalKey = settings.apiKey
+        val originalAccess = settings.accessToken
+        val originalRefresh = settings.refreshToken
+        val plan = PlannedSet(weightKg = 60.0, reps = 5)
+        seedWorkout(
+            WorkoutExercise(
+                exerciseId = catalogId("bench-press"),
+                plannedSets = mutableListOf(plan),
+                sets =
+                    mutableListOf(
+                        LoggedSet(
+                            type = SetType.NORMAL,
+                            weightKg = 60.0,
+                            reps = 5,
+                            plannedSetId = plan.id,
+                        )
+                    ),
+            )
+        )
+        try {
+            settings.apiKey = ""
+            settings.saveTokenPair("", "")
+            withMainActivity {
+                onView(withText("Finish workout")).perform(scrollTo(), tap())
+                onView(withText("Export to Hevy")).check(doesNotExist())
+                onView(withText("Cancel")).perform(scrollTo(), tap())
+
+                settings.saveTokenPair("test-access", "")
+                onView(withText("Finish workout")).perform(scrollTo(), tap())
+                onView(withText("Export to Hevy")).check(matches(not(isChecked())))
+                onView(withText("Cancel")).perform(scrollTo(), tap())
+
+                settings.saveTokenPair("", "")
+                settings.apiKey = "test-key"
+                onView(withText("Finish workout")).perform(scrollTo(), tap())
+                onView(withText("Export to Hevy")).check(matches(not(isChecked())))
+                onView(withText("Finish and save")).perform(scrollTo(), tap())
+
+                openTestScreen(R.string.nav_history)
+                openOptionsForSetup("Open workout")
+                onMenuItem("Export to Hevy").check(matches(isDisplayed()))
+                pressBack()
+                settings.apiKey = ""
+                openOptionsForSetup("Open workout")
+                onMenuItem("Export to Hevy").check(doesNotExist())
+            }
+        } finally {
+            settings.apiKey = originalKey
+            settings.saveTokenPair(originalAccess, originalRefresh)
+        }
+    }
+
+    @Test
     fun finishWorkout_requiresDoneSetAndUpdatesAfterChanges() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         seedWorkout(
@@ -3562,7 +3616,6 @@ class WorkoutFlowTest {
         onView(withContentDescription("Back muscle map")).check(matches(isDisplayed()))
         onView(withText("Bench press")).check(doesNotExist())
         openOptionsForSetup("Push day")
-        onMenuItem("Export to Hevy").check(matches(isDisplayed()))
         selectMenuItem("Derive Routine")
 
         checkRoutineName("Push day")

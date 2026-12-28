@@ -42,6 +42,9 @@ class HevySettings(context: Context, preferenceName: String = "hevy-export") {
 
     fun remoteWorkoutId(workout: WorkoutSession) = preferences.getString(key(workout), null)
 
+    fun canExport(workout: WorkoutSession): Boolean =
+        apiKey.isNotBlank() || (accessToken.isNotBlank() && remoteWorkoutId(workout) == null)
+
     fun markExported(workout: WorkoutSession, remoteId: String) =
         preferences.edit().putString(key(workout), remoteId).apply()
 
