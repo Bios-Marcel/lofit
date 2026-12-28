@@ -156,8 +156,9 @@ without an account.
   Exercises follow the file order. Saved extras stay after their previous
   match or before the first match. With no matches, extras go at the end.
   Supersets stay together.
-  For matching exercises with the same tag, choose the saved or imported
-  version and edit its sets. Check or uncheck individual additions and removals,
+  For matching exercises with the same tag, editing a set automatically
+  selects that version. Set edits made in **Create new** carry over to
+  **Merge**. Check or uncheck individual additions and removals,
   then tap **Save routine**.
 * **Backup and restore** — Save your databases, app files, preferences and progress
   photos in a ZIP. This includes Hevy credentials. LoFit skips caches, speech

@@ -5,9 +5,30 @@ internal class RoutineImport(
     val catalog: Map<Long, Exercise>,
     suggested: Routine?,
 ) {
-    var merging = false
     private val createDraft = incoming.editableCopy()
     private val merges = mutableMapOf<Long, Merge>()
+    private val source = incoming.editableCopy()
+
+    var merging = false
+        set(value) {
+            if (value && !field) applyCreateSetEdits()
+            field = value
+        }
+
+    // Compare in the same block order as compare(), independent of any card reordering.
+    private fun applyCreateSetEdits() {
+        val byId = createDraft.exercises.associateBy { it.id }
+        source.exercises.exerciseBlocks().flatten().forEachIndexed { index, original ->
+            val edited = byId[original.id]?.plannedSets ?: return@forEachIndexed
+            if (edited.prescription() == original.plannedSets.prescription()) return@forEachIndexed
+            original.plannedSets.replaceWithCopiesOf(edited)
+            for (state in merges.values) {
+                val row = state.rows[index]
+                row.updateImportedSets(edited)
+                choose(state, row, true)
+            }
+        }
+    }
 
     private inner class Merge(val target: Routine) {
         val rows = compare(target.editableCopy())
@@ -36,7 +57,7 @@ internal class RoutineImport(
     }
 
     class Row(val saved: RoutineExercise?, val imported: RoutineExercise?) {
-        val change =
+        var change =
             when {
                 saved == null -> Change.ADD
                 imported == null -> Change.REMOVE
@@ -45,6 +66,13 @@ internal class RoutineImport(
                     Change.EDIT
                 else -> null
             }
+            private set
+
+        fun updateImportedSets(sets: List<PlannedSet>) {
+            requireNotNull(imported).plannedSets.replaceWithCopiesOf(sets)
+            if (change == null) change = Change.EDIT
+        }
+
         var accepted = change != null && imported != null
         val item
             get() =
@@ -64,9 +92,10 @@ internal class RoutineImport(
         merge = merges.getOrPut(routine.id) { Merge(routine) }
     }
 
-    fun choose(row: Row, accepted: Boolean) {
+    fun choose(row: Row, accepted: Boolean) = choose(requireNotNull(merge), row, accepted)
+
+    private fun choose(state: Merge, row: Row, accepted: Boolean) {
         if (row.change == null || row.accepted == accepted) return
-        val state = requireNotNull(merge)
         val items = state.editor.exercises
         val index = items.indexOfFirst { it === row.item }
         val regroup =
@@ -102,7 +131,7 @@ internal class RoutineImport(
         val remaining = routine.exercises.toMutableList()
         // Match repeated movements once each, in order, within the same tag.
         val matches =
-            incoming.editableCopy().exercises.map { item ->
+            source.editableCopy().exercises.map { item ->
                 val index = remaining.indexOfFirst {
                     it.exerciseId == item.exerciseId && it.tag == item.tag
                 }
@@ -194,4 +223,9 @@ internal class RoutineImport(
             saved.exercises.addAll(result.exercises)
         } else data.routines.add(result)
     }
+}
+
+private fun MutableList<PlannedSet>.replaceWithCopiesOf(sets: List<PlannedSet>) {
+    clear()
+    sets.mapTo(this) { it.copy() }
 }

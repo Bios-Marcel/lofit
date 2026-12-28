@@ -207,6 +207,42 @@ class WorkoutPlanFileCodecTest {
     }
 
     @Test
+    fun createSetEditsFollowRepeatedRowsIntoExistingAndNewMergeTargets() {
+        fun routine() =
+            Routine(
+                name = "Pair",
+                exercises = MutableList(2) { RoutineExercise(exerciseId = movement.id) },
+            )
+        val saved = routine()
+        val other = routine()
+        val data =
+            AppData(exercises = mutableListOf(movement), routines = mutableListOf(saved, other))
+        val draft =
+            SharedWorkoutPlan(routine(), listOf(movement), isRoutine = true).prepareRoutine(data)
+        draft.editor.exercises.reverse()
+        val sets = draft.editor.exercises.first().plannedSets
+        sets.clear()
+        sets.add(PlannedSet(holdSeconds = 47, side = Side.LEFT))
+        draft.merging = true
+        assertEquals(listOf(null, RoutineImport.Change.EDIT), draft.rows.map { it.change })
+        assertEquals(saved.exercises.first(), draft.result().exercises.first())
+        assertEquals(sets, draft.result().exercises.last().plannedSets)
+        draft.choose(draft.rows.last(), false)
+        draft.merging = false
+        draft.merging = true
+        assertEquals(saved, draft.result())
+        draft.merging = false
+        sets.single().holdSeconds = 55
+        draft.merging = true
+        assertTrue(draft.rows.last().accepted)
+        assertEquals(sets, draft.result().exercises.last().plannedSets)
+        draft.select(other)
+        draft.saveIn(data)
+        assertEquals(sets, other.exercises.last().plannedSets)
+        assertEquals(3, saved.exercises.last().plannedSets.size)
+    }
+
+    @Test
     fun mergeMovesExtrasWithTheirPreviousMatchAndKeepsImportedOrder() {
         fun row(tag: String) = RoutineExercise(exerciseId = movement.id, tag = tag)
         val saved =

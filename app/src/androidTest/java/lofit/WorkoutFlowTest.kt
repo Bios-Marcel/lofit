@@ -1533,6 +1533,96 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun routineFile_editingEitherVariantSelectsItAndSavesAdjustedSets() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun routine(weight: Double) =
+            Routine(
+                name = "Push",
+                exercises =
+                    mutableListOf(
+                        RoutineExercise(
+                            exerciseId = catalogId("bench-press"),
+                            plannedSets = mutableListOf(PlannedSet(weightKg = weight)),
+                        )
+                    ),
+            )
+        val saved = routine(50.0)
+        LofitRepository(context).apply {
+            data.routines.add(saved)
+            save()
+        }
+        withRoutineImport(routine(60.0)) { scenario ->
+            val weight = onView(withContentDescription("Set 1 weight"))
+            weight.perform(scrollTo(), replaceText("65"))
+            onView(withText("Merge")).perform(scrollTo(), tap())
+            weight.check(matches(withText("65")))
+            onView(withContentDescription("Saved Set 1 weight"))
+                .perform(scrollTo(), replaceText("55"))
+            onView(withContentDescription("Saved Bench press")).check(matches(isChecked()))
+            weight.check(matches(withText("55")))
+            KeyboardMonitor(scenario).use { keyboard ->
+                onView(withContentDescription("Imported Set 1 weight"))
+                    .perform(
+                        scrollTo(),
+                        systemTap(),
+                        keyboard.awaitVisible(true),
+                        scrollTo(),
+                        replaceText("72.5"),
+                    )
+                weight
+                    .perform(keyboard.awaitVisible(true))
+                    .check { field, _ -> assertTrue(field.hasFocus()) }
+                    .perform(closeSoftKeyboard(), keyboard.awaitVisible(false))
+            }
+            onView(withContentDescription("Imported Bench press")).check(matches(isChecked()))
+            scenario.recreate()
+            weight.check(matches(withText("72.5")))
+            onView(withContentDescription("Saved Set 1 weight")).check(matches(withText("55")))
+            assertEquals(saved, LofitRepository(context).data.routines.single())
+            onView(withText("Save routine")).perform(scrollTo(), tap())
+            val merged = LofitRepository(context).data.routines.single()
+            assertEquals(saved.id, merged.id)
+            assertEquals(72.5, merged.exercises.single().plannedSets.single().weightKg, 0.0)
+        }
+    }
+
+    @Test
+    fun routineFile_editingImportedSupersetSelectsItsRound() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun routine(reps: Int): Routine {
+            val pair = Superset(restSeconds = 30)
+            return Routine(
+                name = "Pair",
+                exercises =
+                    mutableListOf(
+                        RoutineExercise(
+                            exerciseId = catalogId("bench-press"),
+                            superset = pair,
+                            plannedSets = MutableList(2) { PlannedSet(reps = reps) },
+                        ),
+                        RoutineExercise(exerciseId = catalogId("push-up"), superset = pair),
+                    ),
+            )
+        }
+        LofitRepository(context).apply {
+            data.routines.add(routine(8))
+            save()
+        }
+        withRoutineImport(routine(10)) {
+            onView(withText("Merge")).perform(tap())
+            onView(withContentDescription("Saved Bench press")).perform(scrollTo(), tap())
+            onView(withContentDescription("Imported Set 2 Repetitions"))
+                .perform(scrollTo(), replaceText("12"))
+            onView(withContentDescription("Imported Bench press")).check(matches(isChecked()))
+            onView(withContentDescription("Round 2")).check(matches(isSelected()))
+            onView(withText("Save routine")).perform(scrollTo(), tap())
+            val rows = LofitRepository(context).data.routines.single().exercises
+            assertEquals(listOf(10, 12), rows.first().plannedSets.map { it.reps })
+            assertEquals(rows.first().superset, rows.last().superset)
+        }
+    }
+
+    @Test
     fun routineFile_mergeWithoutNameMatchRequiresChoosingARoutine() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val target =

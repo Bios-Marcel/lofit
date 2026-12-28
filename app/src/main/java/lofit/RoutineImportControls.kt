@@ -1,11 +1,15 @@
 package lofit
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.doOnPreDraw
 import com.google.android.material.button.MaterialButton
 
 /** Import choices embedded in the regular routine editor. */
@@ -14,6 +18,7 @@ internal class RoutineImportControls(
     private val ui: LofitViews,
     private val sets: PlannedSetViews,
     private val draft: RoutineImport,
+    private val selectedRounds: MutableMap<Long, Int>,
     private val redraw: () -> Unit,
 ) {
     fun addDestination(body: LinearLayout, routines: List<Routine>) {
@@ -87,7 +92,29 @@ internal class RoutineImportControls(
         )
     }
 
-    /** The selected variant uses the normal editable fields at this position. */
+    private data class Field(val setId: Long, val weight: Boolean)
+
+    fun bindField(field: EditText, set: PlannedSet, weight: Boolean) {
+        field.tag = Field(set.id, weight)
+    }
+
+    // Switching variants rebuilds the card. Keep partial input and the cursor across that redraw.
+    private fun redrawKeepingInput(input: EditText?, key: Field) {
+        if (input == null) return redraw()
+        val root = input.rootView
+        val text = input.text.toString()
+        val cursor = input.selectionStart
+        redraw()
+        val field = root.findViewWithTag<EditText>(key) ?: return
+        if (!field.requestFocus()) return
+        field.setText(text)
+        field.setSelection(cursor.coerceIn(0, field.length()))
+        field.doOnPreDraw {
+            field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height), true)
+            context.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
+        }
+    }
+
     fun addVariant(
         body: LinearLayout,
         row: RoutineImport.Row,
@@ -140,7 +167,33 @@ internal class RoutineImportControls(
         if (selected) return
         body.addView(sets.plannedSetHeader(movement))
         item.plannedSets.forEachIndexed { index, set ->
-            body.addView(sets.plannedSetEditor(movement, set, index, readOnly = true))
+            var weight: EditText? = null
+            lateinit var amount: EditText
+            body.addView(
+                sets.plannedSetEditor(
+                    movement,
+                    set,
+                    index,
+                    onWeightReady = { weight = it },
+                    onAmountReady = { amount = it },
+                    onChanged = {
+                        if (row.accepted == imported) return@plannedSetEditor
+                        draft.choose(row, imported)
+                        if (item.superset != null) {
+                            val pair =
+                                draft.editor.exercises.exerciseBlocks().firstOrNull { block ->
+                                    block.size == 2 && block.any { it === item }
+                                }
+                            if (pair != null) selectedRounds[pair.first().id] = index
+                        }
+                        val focused =
+                            weight?.takeIf { it.hasFocus() } ?: amount.takeIf { it.hasFocus() }
+                        redrawKeepingInput(focused, Field(set.id, focused === weight))
+                    },
+                )
+            )
+            weight?.let { it.contentDescription = "$label ${it.contentDescription}" }
+            amount.contentDescription = "$label ${amount.contentDescription}"
         }
         item.restSecondsOverride?.let {
             body.addView(

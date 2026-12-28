@@ -155,7 +155,7 @@ internal class RoutineScreens(
     ): View {
         if (draft == null) return routinesScreen()
         val options = importing?.let {
-            RoutineImportControls(activityContext, ui, sets, it, redraw)
+            RoutineImportControls(activityContext, ui, sets, it, selectedRounds, redraw)
         }
         val needsTarget = importing?.canSave == false
         return ui.page(
@@ -311,6 +311,12 @@ internal class RoutineScreens(
                                     movement,
                                     plannedSet,
                                     setIndex,
+                                    onWeightReady = {
+                                        options?.bindField(it, plannedSet, weight = true)
+                                    },
+                                    onAmountReady = {
+                                        options?.bindField(it, plannedSet, weight = false)
+                                    },
                                     onRemove =
                                         if (group != null) null
                                         else
