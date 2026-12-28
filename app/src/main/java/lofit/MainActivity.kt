@@ -4892,6 +4892,7 @@ class MainActivity : AppCompatActivity() {
         }
         currentScreen = screen
         if (screen == Screen.FOOD) foodScreens.enterLogging()
+        if (screen == Screen.RECORDS) records.resetSearch()
         if (screen == Screen.HISTORY) historyPage = 0
         route = Route.Root
         routineDraft = null

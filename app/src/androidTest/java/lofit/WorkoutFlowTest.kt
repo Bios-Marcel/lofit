@@ -41,6 +41,7 @@ import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.swipeLeft
 import androidx.test.espresso.action.ViewActions.swipeRight
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -3396,7 +3397,7 @@ class WorkoutFlowTest {
             assertEquals(first.completedAt, graph.series.points.first().completedAt)
             assertTrue(graph.startedAt < first.completedAt)
         }
-        pressBackTo(withText("Your best logged set for each exercise."))
+        pressBackTo(withHint("Search records"))
         openTestScreen(R.string.nav_history)
         onView(withContentDescription("View Trend workout")).perform(scrollTo(), tap())
         onView(withContentDescription("View $name trend")).perform(scrollTo(), tap())
@@ -3409,18 +3410,30 @@ class WorkoutFlowTest {
     fun records_listsHighestWeightLongestHoldAndSetVolume() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val repository = LofitRepository(instrumentation.targetContext)
+        val now = System.currentTimeMillis()
         repository.data.history.add(
             WorkoutSession(
                 name = "Records",
-                completedAt = 200,
+                startedAt = now - 5000,
+                completedAt = now,
                 exercises =
                     mutableListOf(
                         loggedWorkoutExercise(
                             exerciseId = catalogId("bench-press"),
                             sets =
                                 mutableListOf(
-                                    LoggedSet(type = SetType.NORMAL, weightKg = 60.0, reps = 8),
-                                    LoggedSet(type = SetType.NORMAL, weightKg = 82.5, reps = 2),
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = 60.0,
+                                        reps = 8,
+                                        completedAt = now - 4000,
+                                    ),
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = 82.5,
+                                        reps = 2,
+                                        completedAt = now - 3000,
+                                    ),
                                 ),
                         ),
                         loggedWorkoutExercise(
@@ -3431,11 +3444,13 @@ class WorkoutFlowTest {
                                         type = SetType.NORMAL,
                                         weightKg = 0.0,
                                         holdSeconds = 30,
+                                        completedAt = now - 2000,
                                     ),
                                     LoggedSet(
                                         type = SetType.NORMAL,
                                         weightKg = 0.0,
                                         holdSeconds = 125,
+                                        completedAt = now - 1000,
                                     ),
                                 ),
                         ),
@@ -3452,13 +3467,26 @@ class WorkoutFlowTest {
 
         openTestScreen(R.string.nav_records)
 
-        onView(withText("Your best logged set for each exercise.")).check(matches(isDisplayed()))
+        val search = withHint("Search records")
+        onView(search).check(matches(isCompletelyDisplayed()))
+        onView(withText("2m05")).check(isCompletelyAbove(withText("82.5 kg")))
         onView(withText("82.5 kg")).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withText("480 kg")).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withText("Highest set volume")).perform(scrollTo()).check(matches(isDisplayed()))
+        onView(withContentDescription("View Bench press trend")).check(isCompletelyAbove(search))
+        onView(search).perform(replaceText("chest BENCH"))
+        onView(withText("82.5 kg")).check(matches(isDisplayed()))
+        onView(withText("2m05")).check(doesNotExist())
+        onView(search).perform(replaceText("unknown"))
+        onView(withText("No matching records.")).check(matches(isDisplayed()))
+        onView(search).perform(replaceText("plank"))
+        onView(withText("82.5 kg")).check(doesNotExist())
         onView(withText("2m05")).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withContentDescription("View Plank trend")).perform(scrollTo(), tap())
         onView(withText("2m05")).check(matches(isDisplayed()))
+        pressBackTo(search)
+        onView(search).check(matches(withText("plank"))).perform(replaceText(""))
+        onView(withText("2m05")).check(isCompletelyAbove(withText("82.5 kg")))
     }
 
     @Test

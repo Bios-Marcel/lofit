@@ -533,7 +533,11 @@ data class AppData(
         exerciseRecords.values
             .mapNotNull { it.lastOrNull() }
             .filterNot { it.exercise.cardio }
-            .sortedBy { it.exercise.name.lowercase() }
+            .sortedWith(
+                compareByDescending(ExerciseRecord::recordedAt).thenBy {
+                    it.exercise.name.lowercase()
+                }
+            )
 
     fun recordSetIds(workout: WorkoutSession): Set<Long> {
         // LEGACY: Set crowns stay deduplicated when one set earns multiple record types.

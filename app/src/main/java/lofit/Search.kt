@@ -12,6 +12,10 @@ internal class SearchQuery(query: String) {
     fun matches(vararg values: String): Boolean = words.all { word ->
         values.any { it.contains(word, ignoreCase = true) }
     }
+
+    // LEGACY: Each word can match a different field, including muscles and tracking terms.
+    fun matches(exercise: Exercise, searchTerms: String): Boolean =
+        matches(exercise.name, exercise.primaryMuscle, exercise.secondaryMuscles, searchTerms)
 }
 
 // The best match goes next to the search field. Ties keep the source priority
@@ -70,15 +74,7 @@ internal fun List<Exercise>.searchExercises(
     val phrase = query.trim()
     if (phrase.isEmpty()) return this
     val searchQuery = SearchQuery(phrase)
-    // LEGACY: Each word can match a different field, including muscles and tracking terms.
-    return filter { exercise ->
-            searchQuery.matches(
-                exercise.name,
-                exercise.primaryMuscle,
-                exercise.secondaryMuscles,
-                searchTerms.getValue(exercise.id),
-            )
-        }
+    return filter { exercise -> searchQuery.matches(exercise, searchTerms.getValue(exercise.id)) }
         .rankByRecency(phrase, lastUsedAt, Exercise::id, Exercise::name)
 }
 

@@ -34,6 +34,25 @@ class WorkoutRecordsTest {
         )
 
     @Test
+    fun records_orderByNewestBestAcrossMetrics() {
+        val curl = bench.copy(id = catalogId("curl"), name = "Curl")
+        val data = AppData(exercises = mutableListOf(bench, curl))
+        fun log(exercise: Exercise, time: Long, weight: Double, reps: Int) {
+            val logged = set.copy(id = time, completedAt = time, weightKg = weight, reps = reps)
+            val item = WorkoutExercise(exerciseId = exercise.id, sets = mutableListOf(logged))
+            data.recordWorkout(WorkoutSession(name = "Records", exercises = mutableListOf(item)))
+        }
+
+        log(curl, 1, 25.0, 2)
+        log(bench, 2, 80.0, 5)
+        assertEquals(listOf(bench, curl), data.oneRepMaxes().map { it.exercise })
+
+        log(curl, 3, 20.0, 8)
+        log(bench, 4, 60.0, 3)
+        assertEquals(listOf(curl, bench), data.oneRepMaxes().map { it.exercise })
+    }
+
+    @Test
     fun cardioNeverEarnsRecordsOrShowsOldBests() {
         bench.cardio = true
         assertTrue(data.oneRepMaxes().isEmpty())
