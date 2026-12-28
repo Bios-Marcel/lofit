@@ -13,16 +13,15 @@ internal class RestBar(
     add: () -> Unit,
     skip: () -> Unit,
 ) : LinearLayout(context) {
+    private var resting: Boolean? = null
     private val time =
         TextView(context).apply {
             textSize = 18f
-            setTextColor(ui.color(R.color.cream))
             setTypeface(typeface, Typeface.BOLD)
         }
     private val heartRate =
         TextView(context).apply {
             textSize = 16f
-            setTextColor(ui.color(R.color.cream))
             visibility = GONE
         }
     private val subtractButton = ui.smallButton("−15", subtract)
@@ -32,7 +31,6 @@ internal class RestBar(
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(ui.dp(14), ui.dp(8), ui.dp(10), ui.dp(8))
-        setBackgroundColor(ui.color(R.color.coral_dark))
         contentDescription = "Rest timer overlay"
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         addView(
@@ -52,13 +50,23 @@ internal class RestBar(
     }
 
     fun bind(remaining: String?, showHeartRate: Boolean, bpm: Int?) {
+        val active = remaining != null
+        if (resting != active) {
+            resting = active
+            setBackgroundColor(
+                context.getColor(if (active) R.color.coral_dark else R.color.rest_idle)
+            )
+            val textColor = context.getColor(if (active) R.color.cream else R.color.charcoal)
+            time.setTextColor(textColor)
+            heartRate.setTextColor(textColor)
+            subtractButton.isEnabled = active
+            skipButton.isEnabled = active
+        }
         heartRate.visibility = if (showHeartRate) VISIBLE else GONE
         val rate =
             if (showHeartRate) context.getString(R.string.live_heart_rate, bpm?.toString() ?: "—")
             else ""
         if (heartRate.text != rate) heartRate.text = rate
-        subtractButton.isEnabled = remaining != null
-        skipButton.isEnabled = remaining != null
         val label = "Rest ${remaining ?: "00"}"
         if (time.text != label) time.text = label
     }
