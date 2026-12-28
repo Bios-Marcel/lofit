@@ -14,6 +14,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -105,12 +106,20 @@ internal class FoodScreens(
 
     fun page(): View {
         val dateControls = if (isLogging) dayControls(LocalDate.now()) else null
+        val itemList = if (tab == Tab.ITEMS) FoodItemList(context, ui, refresh) else null
         return column().apply {
             setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(4))
             addView(
-                ui.titleText(context.getString(R.string.nav_meal_tracking)).apply {
-                    textSize = 26f
-                    isAccessibilityHeading = true
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(
+                        ui.titleText(context.getString(R.string.nav_meal_tracking)).apply {
+                            textSize = 26f
+                            isAccessibilityHeading = true
+                        },
+                        LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                    )
+                    itemList?.addControls(this)
                 },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     bottomMargin = ui.dp(12)
@@ -120,7 +129,7 @@ internal class FoodScreens(
                 when (tab) {
                     Tab.LOGGING -> logging(checkNotNull(dateControls))
                     Tab.RECIPES -> recipes()
-                    Tab.ITEMS -> ingredients()
+                    Tab.ITEMS -> ingredients(checkNotNull(itemList))
                 }
             addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(bottomControls(dateControls))
@@ -255,16 +264,21 @@ internal class FoodScreens(
         )
     }
 
-    private fun ingredients() =
+    private fun ingredients(itemList: FoodItemList) =
         column().apply {
             val items = store.ingredients()
-            val results = column().apply { gravity = Gravity.BOTTOM }
+            val results =
+                column().apply {
+                    gravity = if (itemList.startAtBottom) Gravity.BOTTOM else Gravity.TOP
+                }
+            fun ScrollView.showFirstResult() =
+                scrollTo(0, if (itemList.startAtBottom) results.height else 0)
             val list =
                 ScrollView(context).apply {
                     isFillViewport = true
                     addView(results)
                     addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
-                        if (bottom != oldBottom) scrollTo(0, results.height)
+                        if (bottom != oldBottom) showFirstResult()
                     }
                 }
             addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -272,7 +286,7 @@ internal class FoodScreens(
             addView(search, ui.foodSpacing())
             fun filter() {
                 results.removeAllViews()
-                val matches = items.foodSearchResults(query, Ingredient::name)
+                val matches = itemList.results(items, query)
                 if (matches.isEmpty())
                     results.addView(
                         ui.card(cornerRadius = 14) {
@@ -302,11 +316,7 @@ internal class FoodScreens(
                                         addView(
                                             column().apply {
                                                 addView(ui.titleText(item.name))
-                                                addView(
-                                                    ui.metaText(
-                                                        foodDetails(item.product, per100g = true)
-                                                    )
-                                                )
+                                                itemList.detailsView(item)?.let { addView(it) }
                                             }
                                         )
                                     }
@@ -319,20 +329,16 @@ internal class FoodScreens(
             search.doAfterTextChanged {
                 query = it.toString()
                 filter()
-                list.doOnPreDraw { list.scrollTo(0, results.height) }
+                list.doOnPreDraw { list.showFirstResult() }
             }
             filter()
         }
 
-    private fun foodDetails(
-        amounts: FoodAmounts,
-        per100g: Boolean = false,
-        freeEntry: Boolean = false,
-    ): String {
+    private fun foodDetails(amounts: FoodAmounts, freeEntry: Boolean = false): String {
         val energy = FoodMetric.CALORIES.format(FoodMetric.CALORIES.valueIn(amounts))
         return buildList {
                 if (!freeEntry) add(FoodMetric.WEIGHT.format(amounts.getValue(FoodMetric.WEIGHT)))
-                add(if (per100g) "$energy / 100 g" else energy)
+                add(energy)
                 val price = amounts.getValue(FoodMetric.PRICE)
                 if (!freeEntry || price > 0) add("Price ${FoodMetric.PRICE.format(price)}")
             }
@@ -360,12 +366,7 @@ internal class FoodScreens(
     }
 
     private fun mealHistory(today: LocalDate) =
-        ui.card(horizontalPadding = 12, cornerRadius = 18) {
-            addView(
-                ui.titleText(StatisticsCard.LOGGED_MEALS.label).apply {
-                    isAccessibilityHeading = true
-                }
-            )
+        column().apply {
             val rows = column()
             addView(rows)
 
@@ -530,17 +531,7 @@ internal class FoodScreens(
     private fun logging(dateControls: View): View =
         ui.pagedContent(
             "Nutrition statistics",
-            StatisticsCard.entries.map { card ->
-                card.label to
-                    {
-                        when (card) {
-                            StatisticsCard.DAILY_TOTALS -> dailyPage()
-                            StatisticsCard.LOGGED_MEALS -> loggedMealsPage()
-                            StatisticsCard.CALORIE_BALANCE -> calorieBalancePage()
-                            StatisticsCard.TRENDS -> trendsPage()
-                        }
-                    }
-            },
+            StatisticsCard.entries.map { card -> card.label to { statisticsPage(card) } },
             statisticsCard.ordinal,
         ) {
             statisticsCard = StatisticsCard.entries[it]
@@ -596,35 +587,40 @@ internal class FoodScreens(
             addArrow("›", "Next day", day.plusDays(1))
         }
 
-    private fun dailyPage() = scrollPage { body ->
-        val today = LocalDate.now()
-        body.addView(
-            ui.card(cornerRadius = 18) {
+    private fun statisticsPage(card: StatisticsCard) =
+        ui.card(horizontalPadding = 12, cornerRadius = 18) {
+            val today = LocalDate.now()
+            if (card != StatisticsCard.DAILY_TOTALS) {
                 addView(
-                    FoodDailyTotalsView(
-                        context,
-                        ui,
-                        store.dailyTotals(selectedDay(today)),
-                        store.goals(),
-                        defaultProteinGoal,
-                    )
+                    ui.titleText(card.label).apply {
+                        isAccessibilityHeading = true
+                        setPadding(0, 0, 0, ui.dp(6))
+                    }
                 )
             }
-        )
-    }
-
-    private fun loggedMealsPage() = scrollPage { it.addView(mealHistory(LocalDate.now())) }
-
-    private fun calorieBalancePage() = scrollPage { body ->
-        val day = selectedDay(LocalDate.now())
-        val amounts = store.dailyTotals(day)
-        body.addView(
-            ui.card(cornerRadius = 18) {
-                addView(ui.titleText(StatisticsCard.CALORIE_BALANCE.label))
-                addView(foodCalorieBalance(context, ui, amounts), ui.foodSpacing())
-            }
-        )
-    }
+            val content =
+                when (card) {
+                    StatisticsCard.DAILY_TOTALS ->
+                        FoodDailyTotalsView(
+                            context,
+                            ui,
+                            store.dailyTotals(selectedDay(today)),
+                            store.goals(),
+                            defaultProteinGoal,
+                        )
+                    StatisticsCard.LOGGED_MEALS -> mealHistory(today)
+                    StatisticsCard.CALORIE_BALANCE ->
+                        foodCalorieBalance(context, ui, store.dailyTotals(selectedDay(today)))
+                    StatisticsCard.TRENDS -> trends(today)
+                }
+            addView(
+                ScrollView(context).apply {
+                    isFillViewport = true
+                    addView(content)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f),
+            )
+        }
 
     private fun editGoals() {
         val goals = store.goals()
@@ -716,56 +712,51 @@ internal class FoodScreens(
         }
     }
 
-    private fun trendsPage() = scrollPage { body ->
-        body.addView(
-            ui.card(cornerRadius = 18) {
-                val today = LocalDate.now()
-                val totals = store.dailyTotals(span, today)
-                val start = span.firstDay(today) ?: totals.keys.firstOrNull() ?: today
-                addView(ui.titleText("Trends"))
-                addView(
-                    ui.trendSpanSelector(FoodSpan.entries, span) {
-                        span = it
-                        refresh()
+    private fun trends(today: LocalDate) =
+        column().apply {
+            val totals = store.dailyTotals(span, today)
+            val start = span.firstDay(today) ?: totals.keys.firstOrNull() ?: today
+            addView(
+                ui.trendSpanSelector(FoodSpan.entries, span) {
+                    span = it
+                    refresh()
+                }
+            )
+            val plot = FrameLayout(context)
+            addView(plot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+            fun draw() {
+                plot.removeAllViews()
+                plot.addView(
+                    when {
+                        selected.isEmpty() -> ui.emptyText("Select a value to graph.")
+                        totals.isEmpty() -> ui.emptyText("No meals in this span.")
+                        else -> FoodGraphView(context, totals, start, today, selected.toSet())
                     }
                 )
-                val plot = column()
-                addView(plot)
-                fun draw() {
-                    plot.removeAllViews()
-                    plot.addView(
-                        when {
-                            selected.isEmpty() -> ui.emptyText("Select a value to graph.")
-                            totals.isEmpty() -> ui.emptyText("No meals in this span.")
-                            else -> FoodGraphView(context, totals, start, today, selected.toSet())
-                        }
-                    )
-                }
-                FoodMetric.entries.chunked(2).forEach { pair ->
-                    addView(
-                        LinearLayout(context).apply {
-                            for (metric in pair) {
-                                addView(
-                                    CheckBox(context).apply {
-                                        text = metric.label
-                                        setTextColor(ui.color(R.color.cream))
-                                        buttonTintList = ColorStateList.valueOf(metric.graphColor)
-                                        minHeight = ui.dp(48)
-                                        isChecked = metric in selected
-                                        setOnCheckedChangeListener { _, checked ->
-                                            if (checked) selected.add(metric)
-                                            else selected.remove(metric)
-                                            draw()
-                                        }
-                                    },
-                                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
-                                )
-                            }
-                        }
-                    )
-                }
-                draw()
             }
-        )
-    }
+            FoodMetric.entries.chunked(2).forEach { pair ->
+                addView(
+                    LinearLayout(context).apply {
+                        for (metric in pair) {
+                            addView(
+                                CheckBox(context).apply {
+                                    text = metric.label
+                                    setTextColor(ui.color(R.color.cream))
+                                    buttonTintList = ColorStateList.valueOf(metric.graphColor)
+                                    minHeight = ui.dp(48)
+                                    isChecked = metric in selected
+                                    setOnCheckedChangeListener { _, checked ->
+                                        if (checked) selected.add(metric)
+                                        else selected.remove(metric)
+                                        draw()
+                                    }
+                                },
+                                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+                            )
+                        }
+                    }
+                )
+            }
+            draw()
+        }
 }

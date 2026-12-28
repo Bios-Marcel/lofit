@@ -26,7 +26,10 @@ internal fun foodCalorieBalance(context: Context, ui: LofitViews, amounts: FoodA
     val percent = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(CaloriePie(context, shares), LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(220)))
+        addView(
+            CaloriePie(context, shares),
+            LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(220), 1f),
+        )
         shares.forEach { (metric, share) ->
             addView(
                 LinearLayout(context).apply {

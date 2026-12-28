@@ -38,6 +38,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.espresso.util.TreeIterables
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.card.MaterialCardView
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
@@ -54,6 +55,10 @@ import org.junit.runner.RunWith
 class FoodFlowTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = FoodStore(context)
+    private val itemPreferences = context.getSharedPreferences("food_item_list", 0)
+    private val originalDetails = itemPreferences.getStringSet("details", null)
+    private val originalSort = itemPreferences.getString("sort", null)
+    private val originalHighest = itemPreferences.getBoolean("highestFirst", false)
     private var original: org.json.JSONObject? = null
     // Load the saved ID sequence before allocating ingredients, even when this test runs first.
     private val suffix = store.reserveDraftId().toString()
@@ -83,6 +88,7 @@ class FoodFlowTest {
         instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
         instrumentation.waitForIdleSync()
         original = context.readRepositoryState()
+        itemPreferences.edit().clear().apply()
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.activeWorkout = null
@@ -96,6 +102,12 @@ class FoodFlowTest {
 
     @After
     fun restore() {
+        itemPreferences
+            .edit()
+            .putStringSet("details", originalDetails)
+            .putString("sort", originalSort)
+            .putBoolean("highestFirst", originalHighest)
+            .apply()
         context.writeRepositoryState(original)
         store
             .ingredients()
@@ -175,6 +187,19 @@ class FoodFlowTest {
         withMainActivity {
             openTestScreen(R.string.nav_meal_tracking)
             selectFoodTab("Items")
+            val price = FoodMetric.PRICE.format(2.0)
+            onView(
+                    allOf(
+                        hasSibling(withText(oats.name)),
+                        withSubstring("$price per 100 g protein"),
+                    )
+                )
+                .perform(scrollTo())
+                .check(matches(isCompletelyDisplayed()))
+                .check(matches(not(withSubstring("Price $price"))))
+                .check(matches(not(withSubstring("500 g"))))
+            onView(allOf(hasSibling(withText(rice.name)), withSubstring("per 100 g protein")))
+                .check(doesNotExist())
             onView(withText(oats.name)).perform(scrollTo(), systemTap())
             checkPrices(protein = 2.0, calories = 0.14, stacked = true)
             onView(withHint("Product weight (g)")).perform(scrollTo(), replaceText("250"))
@@ -187,6 +212,81 @@ class FoodFlowTest {
             onView(withContentDescription("${rice.name} weight (g)"))
                 .perform(scrollTo(), replaceText("100"))
             checkPrices(protein = 8.0, calories = 0.33, stacked = false)
+        }
+    }
+
+    @Test
+    fun itemDetailsAndSortPersistAndWorkWithSearch() {
+        store.save(oats.copy(product = oats.product + (FoodMetric.PROTEIN to 20.0)))
+        store.save(
+            rice.copy(
+                product =
+                    rice.product +
+                        mapOf(
+                            FoodMetric.PROTEIN to 10.0,
+                            FoodMetric.PRICE to 1.5,
+                        )
+            )
+        )
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_meal_tracking)
+            selectFoodTab("Items")
+            onView(withHint("Search items")).perform(replaceText(suffix))
+            val info = withContentDescription("Item details")
+            val sort = withContentDescription("Sort items")
+            onView(sort).check(isCompletelyRightOf(info))
+            onView(info).perform(tap())
+            fun option(name: String) = onView(withText(name)).inRoot(isDialog())
+            option("Calories per 100 g").perform(tap())
+            option("Product price").perform(tap())
+            option("Price per 100 kcal").perform(tap())
+            option("Apply").perform(tapAndAwaitDismissal())
+
+            fun sortBy(label: String, reverse: Boolean = false) {
+                onView(sort).perform(tap())
+                option(label).perform(tap())
+                if (reverse) option("Highest first").perform(tap())
+                option("Apply").perform(tapAndAwaitDismissal())
+            }
+            val oatsRow = withText(oats.name)
+            val riceRow = withText(rice.name)
+            sortBy("Calories per 100 g")
+            onView(riceRow).check(isCompletelyAbove(oatsRow))
+            sortBy("Price per 100 g protein")
+            onView(oatsRow).check(isCompletelyAbove(riceRow))
+            sortBy("Price per 100 kcal")
+            onView(riceRow).check(isCompletelyAbove(oatsRow))
+            sortBy("Price per 100 kcal", reverse = true)
+            scenario.recreate()
+            onView(oatsRow).check(isCompletelyAbove(riceRow))
+            onView(withHint("Search items")).check(matches(withText(suffix)))
+            onView(allOf(hasSibling(oatsRow), withSubstring("per 100 kcal")))
+                .check(matches(withSubstring("${FoodMetric.PRICE.format(0.14)} per 100 kcal")))
+                .check(matches(withSubstring("Price ${FoodMetric.PRICE.format(2.0)}")))
+                .check(matches(not(withSubstring("kcal / 100 g"))))
+        }
+    }
+
+    @Test
+    fun proteinPriceSortStartsWithPricedItemsAboveZeroProteinItems() {
+        store.save(oats.copy(product = oats.product + (FoodMetric.PROTEIN to 20.0)))
+        val extras = List(16) { rice.copy(id = newId(), name = "Another ${rice.name} $it") }
+        try {
+            extras.forEach { store.save(it) }
+            withMainActivity {
+                openTestScreen(R.string.nav_meal_tracking)
+                selectFoodTab("Items")
+                onView(withHint("Search items")).perform(replaceText(suffix))
+                onView(withContentDescription("Sort items")).perform(tap())
+                onView(withText("Price per 100 g protein")).inRoot(isDialog()).perform(tap())
+                onView(withText("Apply")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                onView(withText(oats.name))
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(withText(extras.first().name)))
+                onView(withText(rice.name)).check(matches(not(isDisplayed())))
+            }
+        } finally {
+            extras.forEach { store.deleteIngredient(it.id) }
         }
     }
 
@@ -572,7 +672,8 @@ class FoodFlowTest {
         val recent = CookedMeal(newId(), "Recent meal $suffix", today.minusDays(6), emptyList())
         val older = CookedMeal(newId(), "Older meal $suffix", today.minusDays(7), emptyList())
         val oldest = CookedMeal(newId(), "Oldest meal $suffix", today.minusDays(30), emptyList())
-        val meals = listOf(recent, older, oldest)
+        val todayMeals = List(16) { CookedMeal(newId(), "Meal $it $suffix", today, emptyList()) }
+        val meals = todayMeals + listOf(recent, older, oldest)
         meals.forEach(store::log)
         try {
             withMainActivity { scenario ->
@@ -595,7 +696,11 @@ class FoodFlowTest {
                 onView(isAssignableFrom(FoodDailyTotalsView::class.java))
                     .check(matches(not(isDisplayed())))
                 onView(withContentDescription("Previous day")).check(matches(not(isDisplayed())))
+                onView(withText(recent.name)).check(matches(not(isDisplayed())))
                 onView(withText(recent.name)).perform(scrollTo()).check(matches(isDisplayed()))
+                onView(withText("Logged meals"))
+                    .check(matches(isCompletelyDisplayed()))
+                    .check(isCompletelyAbove(displayedScrollView()))
                 onView(withText(older.name)).check(doesNotExist())
                 val more = onView(withText("Show more"))
                 more.perform(scrollTo(), tap())
@@ -1177,6 +1282,48 @@ class FoodFlowTest {
                 )
             }
             store.saveGoals(originalGoals)
+        }
+    }
+
+    @Test
+    fun nutritionCardsFillThePagerAndScrollBelowTheirHeadings() {
+        val meal =
+            CookedMeal(
+                newId(),
+                porridge,
+                LocalDate.now(),
+                listOf(CookedItem(oats.name, oats.portion(100.0))),
+            )
+        store.log(meal)
+        try {
+            withMainActivity {
+                openTestScreen(R.string.nav_meal_tracking)
+                val pages = listOf("Daily totals", "Logged meals", "Calorie balance", "Trends")
+                pages.forEachIndexed { index, title ->
+                    if (index > 0) {
+                        onView(withContentDescription("$title, page ${index + 1} of 4"))
+                            .perform(tap())
+                        onView(withText(title))
+                            .perform(waitForStableLayout())
+                            .check(isCompletelyAbove(displayedScrollView()))
+                    }
+                    onView(withContentDescription("Nutrition statistics")).check { pager, failure ->
+                        if (failure != null) throw failure
+                        val card =
+                            TreeIterables.breadthFirstViewTraversal(pager)
+                                .filterIsInstance<MaterialCardView>()
+                                .single { hasDescendant(displayedScrollView()).matches(it) }
+                        assertEquals(title, pager.height, card.height)
+                        assertTrue(title, isCompletelyDisplayed().matches(card))
+                    }
+                }
+                onView(allOf(withText("Calories"), isAssignableFrom(CheckBox::class.java)))
+                    .perform(scrollTo())
+                    .check(matches(isCompletelyDisplayed()))
+                onView(withText("Trends")).check(matches(isCompletelyDisplayed()))
+            }
+        } finally {
+            store.deleteMeal(meal.id)
         }
     }
 

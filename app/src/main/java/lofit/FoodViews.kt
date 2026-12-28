@@ -132,9 +132,7 @@ internal class FoodUnitPrices(context: Context, ui: LofitViews, stacked: Boolean
     }
 
     private fun FoodAmountView.showRate(price: Double, amount: Double) {
-        val cost =
-            if (price > 0 && amount > 0 && amount.isFinite()) price / (amount / 100) else null
-        val rate = cost?.takeIf { it.isFinite() }
+        val rate = pricePer100(price, amount)
         value.text = rate?.let(FoodMetric.PRICE::format).orEmpty()
         visibility = if (rate == null) GONE else VISIBLE
     }

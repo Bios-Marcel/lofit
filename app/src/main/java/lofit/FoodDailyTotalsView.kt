@@ -86,13 +86,14 @@ internal class FoodDailyTotalsView(
                     )
                 }
             },
-            LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(6) },
+            LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f).apply { bottomMargin = ui.dp(6) },
         )
     }
 
     private fun tile(metric: FoodMetric) =
         LinearLayout(context).apply {
             orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             background =
                 GradientDrawable().apply {
                     cornerRadius = ui.dp(16).toFloat()

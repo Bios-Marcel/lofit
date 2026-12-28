@@ -85,6 +85,11 @@ internal enum class FoodMetric(
 
 internal typealias FoodAmounts = Map<FoodMetric, Double>
 
+internal fun pricePer100(price: Double, amount: Double): Double? {
+    if (price <= 0 || amount <= 0 || !amount.isFinite()) return null
+    return (price / (amount / 100)).takeIf { it.isFinite() }
+}
+
 internal data class FoodGoals(
     val calories: Int?,
     val protein: Int?,
@@ -107,6 +112,11 @@ internal data class Ingredient(
 ) {
     val portionGrams: Double
         get() = defaultPortionGrams ?: product.getValue(FoodMetric.WEIGHT)
+
+    fun pricePer100Of(metric: FoodMetric): Double? {
+        val packAmount = metric.valueIn(product) * (product.getValue(FoodMetric.WEIGHT) / 100)
+        return pricePer100(product.getValue(FoodMetric.PRICE), packAmount)
+    }
 
     fun portion(grams: Double): FoodAmounts =
         FoodMetric.inputs.associateWith { metric ->
