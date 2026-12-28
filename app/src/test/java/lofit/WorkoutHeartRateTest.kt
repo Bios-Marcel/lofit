@@ -177,11 +177,25 @@ class WorkoutHeartRateTest {
         assertEquals("Below Zone 1 · <86 bpm", heartRateZoneLabel(0, maximum))
         assertEquals("Zone 1 · 86–102 bpm", heartRateZoneLabel(1, maximum))
         assertEquals("Zone 5 · 154+ bpm", heartRateZoneLabel(5, maximum))
+        assertEquals(0..85, heartRateZoneRange(0, maximum))
+        assertEquals(120..136, heartRateZoneRange(3, maximum))
+        assertEquals(154..171, heartRateZoneRange(5, maximum))
         for ((index, lower) in listOf(86, 103, 120, 137, 154).withIndex()) {
             assertEquals(index, heartRateZone(lower - 1, maximum))
             assertEquals(index + 1, heartRateZone(lower, maximum))
         }
         assertEquals(5, heartRateZone(190, maximum))
+    }
+
+    @Test
+    fun fakeBpmCyclesThroughEveryZoneInBothDirections() {
+        val fake = FakeHeartRate(1L, 171, start)
+        val cycle = (0..110).map { fake.bpmAt(start + it * 250L) }
+        val rising = cycle.take(56)
+        assertEquals(rising.sorted(), rising)
+        assertEquals((0..5).toList(), rising.map { heartRateZone(it, fake.maximum) }.distinct())
+        assertEquals(rising.reversed(), cycle.takeLast(56))
+        assertEquals(rising[1], fake.bpmAt(start + 111 * 250L))
     }
 
     @Test

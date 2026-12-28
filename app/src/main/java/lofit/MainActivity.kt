@@ -3824,6 +3824,24 @@ class MainActivity : AppCompatActivity() {
                                 true
                             }
                         }
+                        if (repository.data.debugMode) {
+                            menu.add("Enable fake HRM").apply {
+                                isCheckable = true
+                                isChecked = workoutVoice.fakeHeartRate != null
+                                setOnMenuItemClickListener {
+                                    workoutVoice.fakeHeartRate =
+                                        if (isChecked) null
+                                        else
+                                            FakeHeartRate(
+                                                workout.id,
+                                                workout.heartRateMaximum(repository.data) ?: 190,
+                                                SystemClock.elapsedRealtime(),
+                                            )
+                                    updateRestBar()
+                                    true
+                                }
+                            }
+                        }
                         if (
                             workout.exercises.isNotEmpty() &&
                                 workout.exercises.all { exercise(it.exerciseId)?.cardio == true }
@@ -5028,8 +5046,10 @@ class MainActivity : AppCompatActivity() {
         restBar.isClickable = !onWorkout
         restBar.bind(
             if (resting) formatRestTime(((restEndsAt - now + 999L) / 1_000L).toInt()) else null,
-            onWorkout && workoutVoice.heartRate.detectedWorkoutId == workoutId,
-            workoutVoice.heartRate.bpm,
+            onWorkout &&
+                (workoutVoice.fakeHeartRate != null ||
+                    workoutVoice.heartRate.detectedWorkoutId == workoutId),
+            workoutVoice.displayBpm(now),
         )
         restBar.visibility = View.VISIBLE
     }
@@ -5148,10 +5168,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateTimerVoice() {
         if (isDestroyed || !activityResumed || !::workoutVoice.isInitialized) return
+        if (!repository.data.debugMode) workoutVoice.fakeHeartRate = null
         if (
             repository.data.activeWorkout?.completedAt != null ||
                 repository.data.activeWorkout == null
         ) {
+            workoutVoice.fakeHeartRate = null
             WorkoutVoiceService.stop()
             return
         }

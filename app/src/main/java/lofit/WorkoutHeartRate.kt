@@ -1,6 +1,8 @@
 package lofit
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.TreeMap
 import kotlin.math.roundToInt
@@ -9,6 +11,11 @@ internal const val HEART_RATE_NEARBY_WINDOW_MILLIS = 120_000L
 
 private const val MAX_SAMPLE_DURATION_MILLIS = 60_000L
 internal const val MIN_ZONE_MILLIS = 10 * 60_000L
+
+internal fun WorkoutSession.heartRateMaximum(data: AppData): Int? {
+    val day = Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+    return heartRateMaximum(day, data.birthDate, data.biologicalGender)
+}
 
 internal fun heartRateMaximum(
     day: LocalDate,
@@ -30,13 +37,20 @@ internal fun heartRateMaximum(
 // Zones begin at 50%, 60%, 70%, 80% and 90% of maximum heart rate.
 internal fun heartRateZone(bpm: Int, maximum: Int): Int = (bpm * 10 / maximum - 4).coerceIn(0, 5)
 
-internal fun heartRateZoneLabel(zone: Int, maximum: Int): String {
+internal fun heartRateZoneRange(zone: Int, maximum: Int): IntRange {
     // Round each lower bound up to the first whole BPM in that zone.
     fun start(number: Int) = (maximum * (number + 4) + 9) / 10
+    val low = if (zone == 0) 0 else start(zone)
+    val high = if (zone == 5) maximum else start(zone + 1) - 1
+    return low..high
+}
+
+internal fun heartRateZoneLabel(zone: Int, maximum: Int): String {
+    val range = heartRateZoneRange(zone, maximum)
     return when (zone) {
-        0 -> "Below Zone 1 · <${start(1)} bpm"
-        5 -> "Zone 5 · ${start(5)}+ bpm"
-        else -> "Zone $zone · ${start(zone)}–${start(zone + 1) - 1} bpm"
+        0 -> "Below Zone 1 · <${range.last + 1} bpm"
+        5 -> "Zone 5 · ${range.first}+ bpm"
+        else -> "Zone $zone · ${range.first}–${range.last} bpm"
     }
 }
 

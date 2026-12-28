@@ -16,8 +16,6 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import java.time.Instant
-import java.time.ZoneId
 import kotlin.math.abs
 
 internal const val ACTION_OPEN_WORKOUT = "lofit.action.OPEN_WORKOUT"
@@ -70,9 +68,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
 
         val data = service.runtime.repository.data
         val ui = LofitViews(this, ExercisePictures(this)) { data.biologicalGender }
-        val day =
-            Instant.ofEpochMilli(workout.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-        val maximum = heartRateMaximum(day, data.birthDate, data.biologicalGender)
+        val maximum = service.runtime.fakeHeartRate?.maximum ?: workout.heartRateMaximum(data)
         val exercise =
             ui.titleText("").apply {
                 textSize = 30f
@@ -91,6 +87,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 setTextColor(ui.color(R.color.coral))
             }
         val holdTimer = largeTimer()
+        val restLabel = ui.metaText("Rest").apply { gravity = Gravity.CENTER }
         val restTimer = largeTimer()
         val elapsed =
             Chronometer(this).apply {
@@ -104,28 +101,50 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             ui.titleText("").apply {
                 gravity = Gravity.CENTER
                 textSize = 24f
-                isVisible = false
             }
-        fun zoneText() =
+        fun zoneBound(alignment: Int) =
+            ui.metaText("").apply {
+                gravity = alignment
+                textSize = 16f
+                setTextColor(ui.color(R.color.white))
+            }
+        val low = zoneBound(Gravity.END)
+        val high = zoneBound(Gravity.START)
+        val heartRateRow =
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                isBaselineAligned = false
+                isVisible = false
+                addView(low, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(
+                    heartRate,
+                    LinearLayout.LayoutParams(-2, -2).apply {
+                        marginStart = ui.dp(14)
+                        marginEnd = ui.dp(14)
+                    },
+                )
+                addView(high, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        val targetLabel =
             ui.metaText("").apply {
                 gravity = Gravity.CENTER
                 textSize = 18f
                 isVisible = false
             }
-        val zoneLabel = zoneText()
-        val targetLabel = zoneText()
         fun renderHeartRate(bpm: Int?, target: Int?) {
-            heartRate.isVisible = bpm != null
+            heartRateRow.isVisible = bpm != null
             heartRate.text = bpm?.let { getString(R.string.live_heart_rate, it.toString()) }
-            zoneLabel.isVisible = bpm != null && maximum != null
-            targetLabel.isVisible = zoneLabel.isVisible && target != null
+            targetLabel.isVisible = bpm != null && maximum != null && target != null
             if (bpm == null || maximum == null) {
-                zoneLabel.text = null
+                low.text = null
+                high.text = null
                 targetLabel.text = null
                 return
             }
             val zone = heartRateZone(bpm, maximum)
-            zoneLabel.text = heartRateZoneLabel(zone, maximum)
+            val range = heartRateZoneRange(zone, maximum)
+            low.text = range.first.toString()
+            high.text = if (zone == 5) "${range.last}+" else range.last.toString()
             targetLabel.text = target?.let { "Target ${heartRateZoneLabel(it, maximum)}" }
             val color =
                 when {
@@ -169,8 +188,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                     )
                     addView(holdTimer)
                     addView(elapsed)
-                    addView(heartRate)
-                    addView(zoneLabel)
+                    addView(heartRateRow)
                     addView(targetLabel)
                 }
             // Let the workout details take spare height so the rest timer stays by its buttons.
@@ -180,7 +198,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(24) },
             )
             body.addView(
-                ui.metaText("Rest").apply { gravity = Gravity.CENTER },
+                restLabel,
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(24) },
             )
             body.addView(restTimer)
@@ -231,6 +249,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             holdTimer.isVisible = !resting && state.hold != null
             elapsed.isVisible = !resting && state.hold == null
             complete.isVisible = WorkoutControl.COMPLETE in state.controls
+            restLabel.isVisible = resting
             restTimer.isVisible = resting
             restTimer.text = state.rest
             renderHeartRate(service.lockScreenBpm.value, state.targetZone)

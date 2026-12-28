@@ -32,6 +32,11 @@ internal class WorkoutVoiceRuntime(val repository: LofitRepository) {
     val session =
         WorkoutVoiceSession({ repository.data }, repository::save, SystemClock::elapsedRealtime)
     val heartRate = LiveHeartRate(repository::saveHeartRates)
+    var fakeHeartRate: FakeHeartRate? = null
+        get() = field?.takeIf { it.workoutId == repository.data.activeWorkout?.id }
+
+    fun displayBpm(now: Long) = fakeHeartRate?.bpmAt(now) ?: heartRate.bpm
+
     var foreground = false
     var foregroundTarget: WorkoutVoiceTarget? = null
     var onCommand: ((VoiceCommand, WorkoutVoiceTarget) -> Unit)? = null
@@ -328,7 +333,8 @@ class WorkoutVoiceService : Service() {
                 type and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0
             }
         monitor.update(sensor, workout.id, now)
-        if (currentBpm.value != runtime.heartRate.bpm) currentBpm.value = runtime.heartRate.bpm
+        val bpm = runtime.displayBpm(now)
+        if (currentBpm.value != bpm) currentBpm.value = bpm
         val timerRunning =
             runtime.session.restEndsAt > now || runtime.session.activeHoldPlannedSetId != null
         if (voiceTarget == null && !timerRunning) {

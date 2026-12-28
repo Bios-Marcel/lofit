@@ -1,6 +1,19 @@
 package lofit
 
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 data class HeartRateSensor(val address: String, val name: String, val bonded: Boolean)
+
+/** Display only. Keep simulated readings out of sensor history. */
+internal class FakeHeartRate(val workoutId: Long, val maximum: Int, private val startedAt: Long) {
+    fun bpmAt(now: Long): Int {
+        // Sweep from 45% to 100% and back, one percentage point per workout tick.
+        val step = ((now - startedAt) / 250L % 110).toInt()
+        val percent = 100 - abs(step - 55)
+        return (maximum * percent / 100.0).roundToInt()
+    }
+}
 
 // Bluetooth Heart Rate Measurement (0x2A37). Energy and RR intervals follow the BPM field.
 internal fun heartRateBpm(value: ByteArray): Int? {

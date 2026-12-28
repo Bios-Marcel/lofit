@@ -16,6 +16,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.swipeUp
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyRightOf
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -27,6 +28,7 @@ import androidx.test.runner.lifecycle.Stage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDate
+import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
@@ -210,7 +212,7 @@ class LockedWorkoutVoiceTest {
         onView(withText("Skip"))
             .perform(waitUntil("rest controls active=$active") { it.isEnabled == active })
         onView(withContentDescription("Rest timer overlay")).check(doesNotExist())
-        onView(withText("Rest")).check(matches(isDisplayed()))
+        onView(withText("Rest")).check(matches(if (active) isDisplayed() else not(isDisplayed())))
         if (!active) onView(withText("00s")).check(doesNotExist())
         for (label in listOf("−15s", "+15s", "Skip")) {
             onView(withText(label))
@@ -316,9 +318,23 @@ class LockedWorkoutVoiceTest {
             sleepAndWakeLocked()
             onView(withContentDescription("Set 1 target zone: 4")).check(matches(isDisplayed()))
             reading(131)
-            val zone = withText("Zone 3 · 120–136 bpm")
-            onView(isRoot()).perform(waitUntilMatches(hasDescendant(zone)))
-            onView(zone).check(matches(isDisplayed()))
+            val bpm = withText("131 bpm")
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(bpm)))
+            onView(withText("Zone 3 · 120–136 bpm")).check(doesNotExist())
+            var bpmSize = 0f
+            onView(bpm).check(isCompletelyRightOf(withText("120"))).check { view, _ ->
+                bpmSize = (view as TextView).textSize
+            }
+            onView(withText("136")).check(isCompletelyRightOf(bpm))
+            for (bound in listOf("120", "136")) {
+                onView(withText(bound)).check(matches(isDisplayed())).check { view, _ ->
+                    assertEquals(
+                        context.getColor(R.color.white),
+                        (view as TextView).currentTextColor,
+                    )
+                    assertTrue(view.textSize < bpmSize)
+                }
+            }
             onView(withText("Target Zone 4 · 137–153 bpm")).check(matches(isDisplayed()))
             checkColor(R.color.record_yellow)
             onView(withContentDescription("Set 1 target zone: 4")).perform(systemTap())
@@ -327,7 +343,8 @@ class LockedWorkoutVoiceTest {
             onView(withText("Target Zone 3 · 120–136 bpm"))
                 .inRoot(not(isDialog()))
                 .check(matches(isDisplayed()))
-            onView(zone).check(matches(isDisplayed()))
+            onView(withText("120")).check(matches(isDisplayed()))
+            onView(withText("136")).check(matches(isDisplayed()))
             checkColor(R.color.cream)
             onView(withText("Complete Set")).perform(systemTap())
             assertLockedRest(active = true)
@@ -340,10 +357,60 @@ class LockedWorkoutVoiceTest {
             val nextTarget = withText("Target Zone 2 · 103–119 bpm")
             onView(nextTarget).check(matches(isDisplayed()))
             reading(null)
-            onView(isRoot()).perform(waitUntilMatches(not(hasDescendant(zone))))
+            onView(isRoot()).perform(waitUntilMatches(not(hasDescendant(bpm))))
+            onView(withText("120")).check(doesNotExist())
+            onView(withText("136")).check(doesNotExist())
             onView(nextTarget).check(doesNotExist())
             val sets = LofitRepository(context).data.activeWorkout!!.exercises.single().plannedSets
             assertEquals(listOf(3, 2), sets.map { it.targetZone })
+        }
+    }
+
+    @Test
+    fun workoutMenuHidesFakeHrmWhenDebugModeIsOff() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+            onMenuItem("Auto-start cardio").check(matches(isDisplayed()))
+            onMenuItem("Enable fake HRM").check(doesNotExist())
+            dismissMenuWithBack()
+        }
+    }
+
+    @Test
+    fun fakeBpmCyclesOnWorkoutAndLockScreenWithoutASensor() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.debugMode = true
+            save()
+        }
+        val rate = withText(endsWith(" bpm"))
+        fun checkChangingRate() {
+            onView(isRoot()).perform(waitUntilMatches(hasDescendant(rate)))
+            var first: String? = null
+            onView(rate)
+                .check(matches(isDisplayed()))
+                .perform(
+                    waitUntil("BPM changes") { view ->
+                        val text = (view as TextView).text.toString()
+                        if (first == null) first = text
+                        text != first
+                    }
+                )
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ready()
+            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+            selectMenuItem("Enable fake HRM")
+            checkChangingRate()
+            sleepAndWakeLocked()
+            checkChangingRate()
+            onView(withText("Open workout")).perform(systemTap())
+            await { !background() }
+            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+            selectMenuItem("Enable fake HRM")
+            onView(isRoot()).perform(waitUntilMatches(not(hasDescendant(rate))))
+            instrumentation.runOnMainSync {
+                assertNull(WorkoutVoiceService.current!!.runtime.heartRate.detectedWorkoutId)
+            }
         }
     }
 
@@ -360,7 +427,7 @@ class LockedWorkoutVoiceTest {
             onView(withContentDescription("Rest timer overlay"))
                 .perform(waitUntilMatches(hasDescendant(withText("122 bpm"))))
             sleepAndWakeLocked()
-            onView(withText("Rest")).check(matches(isDisplayed()))
+            onView(withText("Rest")).check(matches(not(isDisplayed())))
             reading(131)
             onView(isRoot()).perform(waitUntilMatches(hasDescendant(withText("131 bpm"))))
             onView(withText("131 bpm")).check(matches(isDisplayed()))
