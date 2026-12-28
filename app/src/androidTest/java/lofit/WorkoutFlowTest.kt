@@ -1490,8 +1490,8 @@ class WorkoutFlowTest {
                 name = "Push",
                 exercises =
                     mutableListOf(
-                        RoutineExercise(exerciseId = bench, note = "Shared"),
                         RoutineExercise(exerciseId = catalogId("push-up")),
+                        RoutineExercise(exerciseId = bench, note = "Shared"),
                         RoutineExercise(exerciseId = catalogId("diamond-push-up")),
                     ),
             )
@@ -1525,10 +1525,10 @@ class WorkoutFlowTest {
             assertEquals(exact, routines.single { it.id == exact.id })
             val merged = routines.single { it.id == other.id }
             assertEquals(
-                listOf(bench, catalogId("wall-push-up"), catalogId("push-up")),
+                listOf(catalogId("push-up"), bench, catalogId("wall-push-up")),
                 merged.exercises.map { it.exerciseId },
             )
-            assertEquals(saved, merged.exercises.first())
+            assertEquals(saved, merged.exercises[1])
         }
     }
 

@@ -133,23 +133,36 @@ internal class RoutineImport(
     private fun orderedRows(saved: Routine, rows: List<Row>): MutableList<RoutineExercise> {
         val positions = saved.exercises.mapIndexed { index, row -> row.id to index }.toMap()
         val savedGroups = saved.exercises.mapNotNull { it.superset }.toSet()
+        val importedIds = rows.mapNotNull { it.imported?.id }.toSet()
         val blocks =
             rows
                 .map { it.item }
                 .exerciseBlocks()
-                .sortedBy { block ->
-                    block.minOf { positions[it.id] ?: Int.MAX_VALUE }
+                .filter { block -> block.any { it.id in importedIds } }
+                .map { block ->
+                    block.toMutableList().apply {
+                        if (first().superset in savedGroups) sortBy { positions[it.id] }
+                    }
                 }
-        val exercises = mutableListOf<RoutineExercise>()
-        for (block in blocks) {
-            val first = block.first()
-            when {
-                first.superset in savedGroups ->
-                    exercises.addAll(block.sortedBy { positions[it.id] })
-                else -> exercises.addAll(block)
+        val blockById = blocks.flatMap { block -> block.map { it.id to block } }.toMap()
+        val items = rows.associate { it.item.id to it.item }
+
+        // Keep each run of extras after its previous match. Leading extras go before
+        // the first match, or at the bottom if the routines have nothing in common.
+        val leading = mutableListOf<RoutineExercise>()
+        var previous: MutableList<RoutineExercise>? = null
+        for (savedItem in saved.exercises) {
+            val block = blockById[savedItem.id]
+            if (block == null) {
+                (previous ?: leading).add(items.getValue(savedItem.id))
+            } else {
+                if (previous == null) block.addAll(0, leading)
+                previous = block
             }
         }
-        return exercises
+        val ordered = blocks.flatten().toMutableList()
+        if (previous == null) ordered.addAll(leading)
+        return ordered
     }
 
     fun result(): Routine {

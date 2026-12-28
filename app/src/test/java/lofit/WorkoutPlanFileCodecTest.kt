@@ -142,7 +142,7 @@ class WorkoutPlanFileCodecTest {
     }
 
     @Test
-    fun mergeUpdatesMatchingRowsInPlaceAndKeepsUnrelatedRowsAndRoutineSettings() {
+    fun mergeFollowsFileOrderAndKeepsUnrelatedRowsAndRoutineSettings() {
         val local = movement.copy(id = catalogId("local"))
         val other = movement.copy(name = "Other hold", id = catalogId("other"))
         val savedPair = Superset(restSeconds = 10)
@@ -207,6 +207,75 @@ class WorkoutPlanFileCodecTest {
     }
 
     @Test
+    fun mergeMovesExtrasWithTheirPreviousMatchAndKeepsImportedOrder() {
+        fun row(tag: String) = RoutineExercise(exerciseId = movement.id, tag = tag)
+        val saved =
+            Routine(
+                name = "Mine",
+                exercises = mutableListOf(row("A"), row("B"), row("C"), row("D")),
+            )
+        val (a, b, c, d) = saved.exercises
+        val incoming =
+            Routine(name = saved.name, exercises = mutableListOf(row("C"), row("New"), row("A")))
+        val data = AppData(exercises = mutableListOf(movement), routines = mutableListOf(saved))
+        val draft =
+            SharedWorkoutPlan(incoming, listOf(movement), isRoutine = true)
+                .prepareRoutine(data)
+                .apply { merging = true }
+
+        assertEquals(listOf("C", "D", "New", "A", "B"), draft.editor.exercises.map { it.tag })
+        assertEquals(listOf(a, b, c, d), saved.exercises)
+        draft.choose(draft.rows.single { it.change == RoutineImport.Change.ADD }, false)
+        draft.saveIn(data)
+        assertEquals(listOf(c, d, a, b), saved.exercises)
+    }
+
+    @Test
+    fun mergeKeepsConsecutiveExtrasBeforeFirstMatchOrAtBottomWithoutMatches() {
+        fun row(tag: String) = RoutineExercise(exerciseId = movement.id, tag = tag)
+        val saved = Routine(name = "Mine", exercises = mutableListOf(row("A"), row("B"), row("C")))
+        val data = AppData(exercises = mutableListOf(movement), routines = mutableListOf(saved))
+        fun mergedTags(vararg tags: String): List<String?> {
+            val incoming =
+                Routine(name = saved.name, exercises = tags.mapTo(mutableListOf(), ::row))
+            val draft =
+                SharedWorkoutPlan(incoming, listOf(movement), isRoutine = true)
+                    .prepareRoutine(data)
+                    .apply { merging = true }
+            return draft.result().exercises.map { it.tag }
+        }
+
+        assertEquals(listOf("New", "A", "B", "C", "Last"), mergedTags("New", "C", "Last"))
+        assertEquals(listOf("New", "Last", "A", "B", "C"), mergedTags("New", "Last"))
+    }
+
+    @Test
+    fun keepingASavedSupersetMovesBothPartnersToTheImportedPosition() {
+        val group = Superset(restSeconds = 15)
+        val first = RoutineExercise(exerciseId = movement.id, tag = "First", superset = group)
+        val second = RoutineExercise(exerciseId = movement.id, tag = "Second", superset = group)
+        val solo = RoutineExercise(exerciseId = movement.id)
+        val saved = Routine(name = "Mine", exercises = mutableListOf(first, second, solo))
+        val incoming =
+            Routine(
+                name = saved.name,
+                exercises = mutableListOf(solo, second.copy(superset = null)),
+            )
+        val data = AppData(exercises = mutableListOf(movement), routines = mutableListOf(saved))
+        val draft =
+            SharedWorkoutPlan(incoming, listOf(movement), isRoutine = true)
+                .prepareRoutine(data)
+                .apply { merging = true }
+        val edit = draft.rows.single { it.saved?.id == second.id }
+        draft.choose(edit, false)
+        assertEquals(listOf(solo, first, second), draft.result().exercises)
+        draft.choose(edit, true)
+        val unpaired = draft.result().exercises
+        assertEquals(listOf(solo.id, first.id, second.id), unpaired.map { it.id })
+        assertTrue(unpaired.all { it.superset == null })
+    }
+
+    @Test
     fun mergeCanKeepSavedPrescriptionsAndAddOnlyUnmatchedOccurrences() {
         val local = movement.copy(id = catalogId("local"))
         val saved =
@@ -235,13 +304,13 @@ class WorkoutPlanFileCodecTest {
         draft.saveIn(data)
 
         assertEquals(3, target.exercises.size)
-        assertEquals(saved, target.exercises.first())
+        assertEquals(saved, target.exercises[1])
         assertEquals(50, saved.plannedSets.single().holdSeconds)
         assertEquals("Slow", saved.note)
         assertEquals(75, saved.restSecondsOverride)
         assertTrue(saved.manualMeasurement)
-        assertEquals("Light", target.exercises[1].tag)
-        assertNull(target.exercises[1].superset)
+        assertEquals("Light", target.exercises.first().tag)
+        assertNull(target.exercises.first().superset)
         assertEquals("Extra", target.exercises.last().note)
     }
 

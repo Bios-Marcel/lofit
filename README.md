@@ -153,6 +153,9 @@ without an account.
   to send a `.routine` file.
   Open the file directly or from **Routines** to edit it and save a new copy.
   **Merge** suggests an exact name match and lets you pick any saved routine.
+  Exercises follow the file order. Saved extras stay after their previous
+  match or before the first match. With no matches, extras go at the end.
+  Supersets stay together.
   For matching exercises with the same tag, choose the saved or imported
   version and edit its sets. Check or uncheck individual additions and removals,
   then tap **Save routine**.
