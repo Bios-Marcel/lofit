@@ -182,9 +182,20 @@ class HealthConnectHeartRateReaderTest {
                 finishWorkout()
                 awaitAverage("Measured", 120.0)
                 openTestScreen(R.string.nav_history)
-                onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
+                fun checkGraph() {
+                    onView(withContentDescription("Heart rate, page 3 of 3"))
+                        .perform(scrollTo(), tap())
+                    val graph = withContentDescription("Heart rate graph")
+                    onView(isRoot()).perform(waitUntilMatches(hasDescendant(graph)))
+                    onView(graph).perform(waitUntilMatches(isDisplayed()))
+                    onView(withText("♥ 120 bpm")).check(matches(isDisplayed()))
+                }
+                checkGraph()
                 onView(withContentDescription("View Measured")).perform(scrollTo(), tap())
-                onView(withText("♥ 120 bpm · average")).check(matches(isDisplayed()))
+                checkGraph()
+                onView(withContentDescription("Options for Measured")).perform(scrollTo(), tap())
+                selectMenuItem("Edit")
+                checkGraph()
                 scenario.recreate()
                 assertEquals(
                     120.0,
@@ -388,7 +399,7 @@ class HealthConnectHeartRateReaderTest {
                     LofitRepository(context).data.history.single().averageHeartRateBpm!!,
                     0.000001,
                 )
-                onView(withText("♥ 103 bpm · average")).check(matches(isDisplayed()))
+                onView(withText("♥ 103 bpm")).check(matches(isDisplayed()))
             }
         }
     }

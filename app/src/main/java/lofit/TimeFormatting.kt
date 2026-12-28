@@ -8,6 +8,9 @@ internal fun formatExerciseTime(totalSeconds: Int, showSecondsUnit: Boolean = fa
 internal fun formatRestTime(totalSeconds: Int, showSecondsUnit: Boolean = false): String =
     formatDuration(totalSeconds, minuteThreshold = 60, showSecondsUnit = showSecondsUnit)
 
+internal fun formatMinutesSeconds(totalSeconds: Int): String =
+    String.format(Locale.getDefault(), "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+
 private fun formatDuration(
     totalSeconds: Int,
     minuteThreshold: Int,

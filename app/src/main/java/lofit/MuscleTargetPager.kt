@@ -19,6 +19,7 @@ class MuscleTargetPager(
     context: Context,
     workload: MuscleWorkload,
     gender: BiologicalGender,
+    heartRatePage: View? = null,
 ) : LinearLayout(context) {
     private val cream = ContextCompat.getColor(context, R.color.cream)
     private val sage = ContextCompat.getColor(context, R.color.sage)
@@ -29,6 +30,7 @@ class MuscleTargetPager(
     private val percentages = mutableListOf<TextView>()
     private val bars = mutableListOf<ProgressBar>()
     private val pager: ViewPager
+    private val heartRate = heartRatePage?.let { FrameLayout(context).apply { addView(it) } }
 
     var currentPage: Int
         get() = pager.currentItem
@@ -82,7 +84,12 @@ class MuscleTargetPager(
                     )
                 }
             }
-        val pages = listOf(maps, chart)
+        val pages =
+            buildList<Pair<String, View>> {
+                add("Muscle maps" to maps)
+                add("Muscle targeting" to chart)
+                heartRate?.let { add("Heart rate" to it) }
+            }
         pager =
             ViewPager(context).apply {
                 contentDescription = "Muscle visualization pages"
@@ -93,7 +100,7 @@ class MuscleTargetPager(
                         override fun isViewFromObject(view: View, item: Any) = view === item
 
                         override fun instantiateItem(container: ViewGroup, position: Int): Any =
-                            pages[position].also {
+                            pages[position].second.also {
                                 container.addView(it)
                             }
 
@@ -101,8 +108,7 @@ class MuscleTargetPager(
                             container.removeView(item as View)
                         }
 
-                        override fun getPageTitle(position: Int) =
-                            if (position == 0) "Muscle maps" else "Muscle targeting"
+                        override fun getPageTitle(position: Int) = pages[position].first
                     }
             }
         // Leave enough room for the anatomy and for larger system text.
@@ -113,22 +119,21 @@ class MuscleTargetPager(
                 pageHeight(context),
             ),
         )
-        val dots =
-            listOf("Muscle maps", "Muscle targeting").mapIndexed { index, name ->
-                FrameLayout(context).apply {
-                    contentDescription = "$name, page ${index + 1} of 2"
-                    isFocusable = true
-                    setOnClickListener { pager.setCurrentItem(index, true) }
-                    addView(
-                        View(context).apply {
-                            background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
-                        },
-                        FrameLayout.LayoutParams(dp(8), dp(8), Gravity.CENTER),
-                    )
-                }
+        val dots = pages.mapIndexed { index, (name, _) ->
+            FrameLayout(context).apply {
+                contentDescription = "$name, page ${index + 1} of ${pages.size}"
+                isFocusable = true
+                setOnClickListener { pager.setCurrentItem(index, true) }
+                addView(
+                    View(context).apply {
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+                    },
+                    FrameLayout.LayoutParams(dp(8), dp(8), Gravity.CENTER),
+                )
             }
+        }
         fun selectPage(position: Int) {
-            pager.stateDescription = "Page ${position + 1} of 2"
+            pager.stateDescription = "Page ${position + 1} of ${pages.size}"
             dots.forEachIndexed { index, dot ->
                 dot.isSelected = index == position
                 (dot.getChildAt(0).background as GradientDrawable).setColor(
@@ -153,9 +158,14 @@ class MuscleTargetPager(
         bindChart(workload)
     }
 
-    fun bind(workload: MuscleWorkload) {
+    fun bind(workload: MuscleWorkload, heartRatePage: View? = null) {
         maps.bind(workload)
         bindChart(workload)
+        if (heartRatePage != null) requireNotNull(heartRate).addView(heartRatePage)
+    }
+
+    internal fun releaseHeartRatePage() {
+        heartRate?.removeAllViews()
     }
 
     private fun bindChart(workload: MuscleWorkload) {
@@ -196,32 +206,10 @@ internal class MuscleMapPair(
     workload: MuscleWorkload,
     gender: BiologicalGender,
 ) : LinearLayout(context) {
-    private val maps = mutableListOf<MuscleMapView>()
+    private val maps = MuscleMapSide.entries.map { MuscleMapView(context, it, workload, gender) }
 
     init {
-        gravity = Gravity.CENTER
-        listOf("Front" to MuscleMapSide.FRONT, "Back" to MuscleMapSide.BACK).forEach { (label, side)
-            ->
-            addView(
-                LinearLayout(context).apply {
-                    orientation = VERTICAL
-                    gravity = Gravity.CENTER
-                    addView(
-                        TextView(context).apply {
-                            text = label
-                            textSize = 13f
-                            setTextColor(ContextCompat.getColor(context, R.color.sage))
-                            gravity = Gravity.CENTER
-                        }
-                    )
-                    addView(
-                        MuscleMapView(context, side, workload, gender).also { maps.add(it) },
-                        LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f),
-                    )
-                },
-                LayoutParams(0, LayoutParams.MATCH_PARENT, 1f),
-            )
-        }
+        maps.forEach { addView(it, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)) }
     }
 
     fun bind(workload: MuscleWorkload) = maps.forEach { it.bind(workload) }

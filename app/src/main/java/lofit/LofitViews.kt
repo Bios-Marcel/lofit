@@ -68,6 +68,7 @@ internal class LofitViews(
                 setPadding(dp(14), dp(10), dp(14), dp(20))
             }
         if (title != null || subtitle != null || headerEnd != null) {
+            val centered = subtitle == null && headerEnd != null && headerEnd !is TextView
             body.addView(
                 LinearLayout(activityContext).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -81,7 +82,7 @@ internal class LofitViews(
                                     else
                                         titleText(title).apply {
                                             textSize = 26f
-                                            setPadding(0, dp(5), 0, 0)
+                                            if (!centered) setPadding(0, dp(5), 0, 0)
                                         }
                                 )
                                 baselineAlignedChildIndex = 0
@@ -101,7 +102,7 @@ internal class LofitViews(
                                 )
                                 .apply {
                                     marginStart = dp(12)
-                                    bottomMargin = dp(5)
+                                    if (!centered) bottomMargin = dp(5)
                                 },
                         )
                     }
@@ -859,6 +860,16 @@ internal class LofitViews(
             textSize = 18f
             setTextColor(color(R.color.cream))
             setTypeface(typeface, Typeface.BOLD)
+        }
+
+    fun recordCount(count: Int): TextView =
+        titleText(count.toString()).apply {
+            contentDescription = formatRecordCount(count)
+            setTextColor(color(if (count > 0) R.color.record_yellow else R.color.sage))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_crown, 0, 0, 0)
+            compoundDrawableTintList = ColorStateList.valueOf(currentTextColor)
+            compoundDrawablePadding = dp(4)
+            setPaddingRelative(dp(8), 0, 0, 0)
         }
 
     fun sectionTitle(value: String): TextView =

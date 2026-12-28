@@ -20,7 +20,8 @@ internal class LazyMuscleMaps(
 ) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
     private val placeholder = MuscleMapPlaceholder(context, gender)
     private val slots = mutableListOf<Slot>()
-    private val pool = ArrayDeque<MuscleTargetPager>()
+    private val musclePagers = ArrayDeque<MuscleTargetPager>()
+    private val heartRatePagers = ArrayDeque<MuscleTargetPager>()
     private val visibleRect = Rect()
     private lateinit var scroll: ScrollView
     private var observer: ViewTreeObserver? = null
@@ -30,7 +31,8 @@ internal class LazyMuscleMaps(
         if (scroll.isAttachedToWindow) updateVisibleSlots()
     }
 
-    fun slot(workload: () -> MuscleWorkload): View = Slot(workload).also { slots.add(it) }
+    fun slot(heartRatePage: View? = null, workload: () -> MuscleWorkload): View =
+        Slot(heartRatePage, workload).also { slots.add(it) }
 
     fun attach(scroll: ScrollView) {
         this.scroll = scroll
@@ -48,7 +50,8 @@ internal class LazyMuscleMaps(
         view.removeCallbacks(update)
         updatePending = false
         slots.forEach(::release)
-        pool.clear()
+        musclePagers.clear()
+        heartRatePagers.clear()
         placeholder.clear()
     }
 
@@ -67,8 +70,8 @@ internal class LazyMuscleMaps(
         visible.forEach { slot ->
             if (slot.pager == null) {
                 val pager =
-                    if (pool.isEmpty()) MuscleTargetPager(context, slot.workload, gender)
-                    else pool.removeFirst().apply { bind(slot.workload) }
+                    slot.pool.removeFirstOrNull()?.apply { bind(slot.workload, slot.heartRatePage) }
+                        ?: MuscleTargetPager(context, slot.workload, gender, slot.heartRatePage)
                 pager.currentPage = slot.page
                 slot.pager = pager
                 slot.addView(
@@ -87,11 +90,14 @@ internal class LazyMuscleMaps(
         slot.page = pager.currentPage
         slot.removeView(pager)
         slot.pager = null
-        pool.addLast(pager)
+        pager.releaseHeartRatePage()
+        slot.pool.addLast(pager)
         slot.invalidate()
     }
 
-    private inner class Slot(workload: () -> MuscleWorkload) : FrameLayout(context) {
+    private inner class Slot(val heartRatePage: View?, workload: () -> MuscleWorkload) :
+        FrameLayout(context) {
+        val pool = if (heartRatePage == null) musclePagers else heartRatePagers
         val workload by lazy(workload)
         var pager: MuscleTargetPager? = null
         var page = 0
@@ -108,7 +114,7 @@ internal class LazyMuscleMaps(
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             if (pager == null && width > 0) {
-                canvas.drawBitmap(placeholder.bitmap(width), 0f, 0f, null)
+                placeholder.draw(canvas, width, if (heartRatePage == null) 2 else 3, page)
             }
         }
     }
@@ -120,6 +126,21 @@ internal class MuscleMapPlaceholder(
     private val gender: BiologicalGender,
 ) {
     private val bitmaps = mutableMapOf<Int, Bitmap>()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun draw(canvas: Canvas, width: Int, pageCount: Int, selectedPage: Int) {
+        canvas.drawBitmap(bitmap(width), 0f, 0f, null)
+        val density = context.resources.displayMetrics.density
+        val centerY = MuscleTargetPager.pageHeight(context) + 34 * density
+        repeat(pageCount) { index ->
+            val selected = index == selectedPage
+            paint.color =
+                ContextCompat.getColor(context, if (selected) R.color.coral else R.color.sage)
+            paint.alpha = if (selected) 255 else (255 * 0.4f).toInt()
+            val centerX = width / 2f + (index - (pageCount - 1) / 2f) * 48 * density
+            canvas.drawCircle(centerX, centerY, 4 * density, paint)
+        }
+    }
 
     fun bitmap(width: Int): Bitmap =
         bitmaps.getOrPut(width) {
@@ -137,17 +158,6 @@ internal class MuscleMapPlaceholder(
                 val canvas = Canvas(bitmap)
                 canvas.translate(0f, (10 * density).toInt().toFloat())
                 maps.draw(canvas)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-                listOf(R.color.coral, R.color.sage).forEachIndexed { index, color ->
-                    paint.color = ContextCompat.getColor(context, color)
-                    paint.alpha = if (index == 0) 255 else (255 * 0.4f).toInt()
-                    canvas.drawCircle(
-                        width / 2f + (if (index == 0) -24 else 24) * density,
-                        pageHeight + 24 * density,
-                        4 * density,
-                        paint,
-                    )
-                }
             }
         }
 

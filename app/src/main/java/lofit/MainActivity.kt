@@ -18,7 +18,6 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RotateDrawable
 import android.health.connect.HealthPermissions
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -66,8 +65,8 @@ import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
 import androidx.core.view.doOnPreDraw
-import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
@@ -1706,9 +1705,8 @@ class MainActivity : AppCompatActivity() {
         fun updateWorkoutTotals(records: List<WorkoutRecord>) {
             val completedSets = workout.setCount()
             val totalSets = workout.exercises.sumOf { it.plannedSets.size }
-            val recordLabel = if (records.size == 1) "record" else "records"
             workoutTotals.text =
-                "$completedSets/$totalSets sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume · ${records.size} $recordLabel"
+                "$completedSets/$totalSets sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume · ${formatRecordCount(records.size)}"
             finishButton.isEnabled = completedSets > 0
         }
         val workoutTimer =
@@ -2410,15 +2408,40 @@ class MainActivity : AppCompatActivity() {
                     if (!editingHistory) updateWorkoutNotification(force = true)
                 }
             )
-            addView(
-                ui.restOverrideInput(item.restSecondsOverride) { seconds ->
-                    item.restSecondsOverride = seconds
-                    exerciseEditUndo?.dismiss()
-                    if (!editingHistory) repository.saveDeferred()
-                },
-                ui.insetCardLayoutParams(),
-            )
+            if (editingHistory) {
+                addHistoryExerciseRest(workout, item)
+            } else {
+                addView(
+                    ui.restOverrideInput(item.restSecondsOverride) { seconds ->
+                        item.restSecondsOverride = seconds
+                        exerciseEditUndo?.dismiss()
+                        repository.saveDeferred()
+                    },
+                    ui.insetCardLayoutParams(),
+                )
+            }
         }
+
+    private fun LinearLayout.addHistoryExerciseRest(
+        workout: WorkoutSession,
+        item: WorkoutExercise,
+    ) {
+        val block = workout.blockFor(item)
+        val restLabel =
+            if (block.size == 2) {
+                val position = if (item === block.first()) "A" else "B"
+                val partner = block.first { it !== item }
+                val seconds = requireNotNull(item.superset).restSeconds
+                "Superset $position · ${exercise(partner.exerciseId)?.name} · ${formatMinutesSeconds(seconds)} rest"
+            } else {
+                item.restSecondsOverride?.let { seconds ->
+                    "Set Rest: ${formatMinutesSeconds(seconds)}"
+                }
+            }
+        if (restLabel != null) {
+            addView(ui.metaText(restLabel), ui.insetCardLayoutParams())
+        }
+    }
 
     private fun openExercisePicker(
         target: PickerTarget,
@@ -2925,6 +2948,7 @@ class MainActivity : AppCompatActivity() {
             history.subList(pageStart, minOf(pageStart + HISTORY_PAGE_SIZE, history.size))
         updateHistoryPager(pageCount, history.isNotEmpty())
         val muscleMaps = LazyMuscleMaps(this, repository.data.biologicalGender)
+        val exercisesById = repository.data.exercises.associateBy { it.id }
         return ui.page(
                 "History",
                 headerEnd =
@@ -2950,32 +2974,15 @@ class MainActivity : AppCompatActivity() {
                                             1f,
                                         ),
                                     )
-                                    addView(
-                                        historyWorkoutMenuButton(workout),
-                                        LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply {
-                                            marginStart = ui.dp(12)
-                                        },
+                                    addHistoryActions(
+                                        workout,
+                                        repository.data.workoutRecords(workout).size,
                                     )
                                 }
                             )
-                            addView(ui.metaText(dateFormat.format(Date(workout.startedAt))))
-                            addHistoryHeartRate(workout)
-                            addView(
-                                ui.metaText(
-                                    "${workout.setCount()} sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume · ${formatDuration(workout.durationMillis())}"
-                                )
-                            )
-                            workout.bodyWeightKg?.let { addView(bodyWeightText(it)) }
-                            addView(
-                                muscleMaps.slot {
-                                    exerciseMuscleWorkload(
-                                        workout.exercises.map { item ->
-                                            item.exerciseId to
-                                                item.sets.sumOf { it.type.statisticsWeight }
-                                        }
-                                    )
-                                }
-                            )
+                            addView(historyDateAndDuration(workout, dateFormat))
+                            addView(historyTotals(workout))
+                            addHistoryCharts(workout, exercisesById, muscleMaps)
                             if (historyPage == 0 && index == 0 && workout.wasCompletedToday()) {
                                 addView(
                                     ui.actionButton("Continue workout") {
@@ -3041,6 +3048,41 @@ class MainActivity : AppCompatActivity() {
             }
             .also { muscleMaps.attach(it as ScrollView) }
     }
+
+    private fun LinearLayout.addHistoryActions(
+        workout: WorkoutSession,
+        recordCount: Int,
+        showEdit: Boolean = false,
+    ) {
+        addView(ui.recordCount(recordCount))
+        addView(
+            historyWorkoutMenuButton(workout, showEdit = showEdit),
+            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginStart = ui.dp(12) },
+        )
+    }
+
+    private fun historyDateAndDuration(workout: WorkoutSession, dateFormat: DateFormat) =
+        historyMetaRow(
+            ui.metaText(dateFormat.format(Date(workout.startedAt))),
+            "Duration: ${formatDuration(workout.durationMillis())}",
+        )
+
+    private fun historyMetaRow(start: TextView, end: String) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                start,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = ui.dp(8)
+                },
+            )
+            addView(ui.metaText(end))
+        }
+
+    private fun historyTotals(workout: WorkoutSession) =
+        ui.metaText(
+            "${workout.setCount()} sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume"
+        )
 
     private fun historyMenuButton(): MaterialButton =
         ui.smallButton("⋮") {}
@@ -3216,58 +3258,36 @@ class MainActivity : AppCompatActivity() {
         render(activeRoute.returnScrollY)
     }
 
-    private fun pastWorkoutScreen(workout: WorkoutSession, editing: Boolean): View =
-        ui.page(
+    private fun pastWorkoutScreen(workout: WorkoutSession, editing: Boolean): View {
+        val records = repository.data.workoutRecords(workout)
+        val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        return ui.page(
             workout.name,
-            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                .format(Date(workout.startedAt)),
             headerEnd =
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(
-                        ui.titleText(formatDuration(workout.durationMillis())).apply {
-                            contentDescription = "Workout duration"
-                        }
-                    )
-                    if (!editing) {
-                        addView(
-                            historyWorkoutMenuButton(workout, showEdit = true),
-                            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply {
-                                marginStart = ui.dp(12)
-                            },
-                        )
-                    }
-                },
+                if (editing) null
+                else
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addHistoryActions(workout, records.size, showEdit = true)
+                    },
         ) { body ->
-            body.addHistoryHeartRate(workout)
-            body.addView(
-                ui.metaText(
-                    "${workout.setCount()} sets · ${formatWeight(workout.totalVolume(repository.data.exercises))} kg volume"
-                )
-            )
+            body.addView(historyDateAndDuration(workout, dateFormat))
+            val rest = formatMinutesSeconds(workout.defaultRestSeconds)
+            body.addView(historyMetaRow(historyTotals(workout), "Set Rest: $rest"))
             workout.bodyWeightKg?.let { body.addView(bodyWeightText(it)) }
             if (editing) {
                 body.addView(ui.workoutNote(workout.note) { workout.note = it })
             } else if (workout.note.isNotBlank()) {
                 body.addView(ui.workoutNote(workout.note, readOnly = true))
             }
-            if (editing) {
-                body.addView(
-                    ui.restInput(workout.defaultRestSeconds) { seconds ->
-                        workout.defaultRestSeconds = seconds
-                    }
-                )
-            } else {
-                val rest = formatRestTime(workout.defaultRestSeconds, showSecondsUnit = true)
-                body.addView(ui.metaText("Set Rest: $rest"))
-            }
+            body.addHistoryCharts(workout, repository.data.exercises.associateBy { it.id })
             val exerciseCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val reorder =
                 ExerciseReorderController(exerciseCards) { from, to ->
                     workout.moveExercise(from, to)
                 }
-            val initialRecordSetIds = repository.data.recordSetIds(workout)
+            val initialRecordSetIds = records.mapTo(mutableSetOf()) { it.setId }
             val doneStateUpdaters = mutableMapOf<Long, (Set<Long>) -> Unit>()
             fun updateDoneStates(recordSetIds: Set<Long>) {
                 doneStateUpdaters.values.forEach { it(recordSetIds) }
@@ -3370,22 +3390,7 @@ class MainActivity : AppCompatActivity() {
                                 item.plannedSets.forEachIndexed { index, set ->
                                     addSet(set, loggedSetFor(item, set), index)
                                 }
-                                val block = workout.blockFor(item)
-                                val restLabel =
-                                    if (block.size == 2) {
-                                        val position = if (item === block.first()) "A" else "B"
-                                        val partner = block.first { it !== item }
-                                        val seconds = requireNotNull(item.superset).restSeconds
-                                        "Superset $position · ${exercise(partner.exerciseId)?.name} · ${formatRestTime(seconds,true)} rest"
-                                    } else {
-                                        val rest =
-                                            formatRestTime(
-                                                item.restSeconds(workout.defaultRestSeconds),
-                                                true,
-                                            )
-                                        "Set Rest: $rest"
-                                    }
-                                addView(ui.metaText(restLabel), ui.insetCardLayoutParams())
+                                addHistoryExerciseRest(workout, item)
                             }
                         )
                     }
@@ -3426,6 +3431,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+    }
 
     private fun exerciseMuscleWorkload(exerciseSets: List<Pair<Long, Double>>): MuscleWorkload =
         MuscleWorkload(
@@ -4654,38 +4660,86 @@ class MainActivity : AppCompatActivity() {
             contentDescription = "Workout body weight"
         }
 
-    private fun LinearLayout.addHistoryHeartRate(workout: WorkoutSession) {
-        val average = workout.averageHeartRateBpm?.roundToInt() ?: return
-        val header = ui.metaText(getString(R.string.average_heart_rate, average))
-        header.contentDescription = "Average heart rate: $average beats per minute"
-        addView(header)
-        if (
-            !workout.hasSensorHeartRate &&
-                !(BuildConfig.DEBUG && workout.demoLabel?.startsWith("demo-zones-") == true)
-        )
-            return
+    private fun LinearLayout.addHistoryCharts(
+        workout: WorkoutSession,
+        exercisesById: Map<Long, Exercise>,
+        muscleMaps: LazyMuscleMaps? = null,
+    ) {
+        val average = workout.averageHeartRateBpm?.roundToInt()
+        val heartRatePage =
+            if (average != null && workout.hasHeartRateGraph())
+                historyHeartRatePage(workout, average)
+            else null
+        if (average != null && heartRatePage == null) addView(heartRateHeader(average))
+        if (workout.hasLoggedTraining(exercisesById, cardio = false)) {
+            fun workload() =
+                MuscleWorkload(
+                    workout.exercises.mapNotNull { item ->
+                        val exercise = exercisesById[item.exerciseId] ?: return@mapNotNull null
+                        exercise to item.sets.sumOf { it.type.statisticsWeight }
+                    }
+                )
+            addView(
+                muscleMaps?.slot(heartRatePage, ::workload)
+                    ?: MuscleTargetPager(
+                        context,
+                        workload(),
+                        repository.data.biologicalGender,
+                        heartRatePage,
+                    )
+            )
+        } else if (heartRatePage != null) {
+            addView(heartRatePage)
+        }
+    }
 
-        val panel = FrameLayout(context).apply { isVisible = false }
-        addView(panel)
-        val arrow =
-            RotateDrawable().apply {
-                drawable = getDrawable(R.drawable.ic_arrow_drop_down)
-                fromDegrees = 0f
-                toDegrees = 180f
+    private fun WorkoutSession.hasLocalHeartRateGraph() =
+        hasSensorHeartRate || (BuildConfig.DEBUG && demoLabel?.startsWith("demo-zones-") == true)
+
+    private fun WorkoutSession.hasHeartRateGraph() =
+        hasLocalHeartRateGraph() ||
+            (heartRateProgress != null &&
+                repository.data.bodyMetricsEnabled == true &&
+                healthHeartRateReader.canReadHeartRate &&
+                startedAt >= healthReadStart().toEpochMilli())
+
+    private fun heartRateHeader(average: Int) =
+        ui.metaText(getString(R.string.average_heart_rate, average)).apply {
+            contentDescription = "Average heart rate: $average beats per minute"
+        }
+
+    private fun historyHeartRatePage(workout: WorkoutSession, average: Int) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, ui.dp(8), 0, 0)
+            addView(
+                heartRateHeader(average).apply {
+                    textSize = 18f
+                    setTextColor(ui.color(R.color.coral))
+                }
+            )
+            val panel = FrameLayout(context)
+            addView(panel, ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(184))
+            panel.doOnAttach { loadHeartRateGraph(panel, workout) }
+        }
+
+    private fun loadHeartRateGraph(panel: FrameLayout, workout: WorkoutSession) {
+        val status = ui.metaText("Loading heart rate…")
+        panel.addView(status)
+        fun show(points: List<HeartRatePoint>) {
+            if (points.isEmpty()) {
+                status.text = "No saved heart rate readings"
+            } else {
+                panel.removeView(status)
+                panel.addView(
+                    HeartRateGraphView(this, points, workout.durationMillis()),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ui.dp(184),
+                )
             }
-        header.minimumHeight = ui.dp(48)
-        header.gravity = Gravity.CENTER_VERTICAL
-        header.isFocusable = true
-        header.stateDescription = "Collapsed"
-        header.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
-        header.compoundDrawableTintList = header.textColors
-        header.setOnClickListener {
-            panel.isVisible = !panel.isVisible
-            arrow.level = if (panel.isVisible) 10000 else 0
-            header.stateDescription = if (panel.isVisible) "Expanded" else "Collapsed"
-            if (panel.childCount != 0) return@setOnClickListener
-            val status = ui.metaText("Loading heart rate…")
-            panel.addView(status)
+        }
+        if (workout.hasLocalHeartRateGraph()) {
             lifecycleScope.launch {
                 val points =
                     withContext(Dispatchers.IO) {
@@ -4694,15 +4748,14 @@ class MainActivity : AppCompatActivity() {
                             else demoHeartRateSamples(workout)
                         samples?.graphPoints().orEmpty()
                     }
-                if (points.isEmpty()) {
-                    status.text = "No saved heart rate readings"
-                } else {
-                    panel.removeView(status)
-                    panel.addView(
-                        HeartRateGraphView(context, points, workout.durationMillis()),
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ui.dp(184),
-                    )
+                show(points)
+            }
+        } else if (repository.data.bodyMetricsEnabled == true) {
+            healthHeartRateReader.readWorkoutGraph(workout) { result ->
+                if (!isDestroyed && repository.data.bodyMetricsEnabled == true) {
+                    result.onSuccess(::show).onFailure {
+                        status.text = "Health Connect unavailable"
+                    }
                 }
             }
         }

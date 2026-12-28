@@ -40,6 +40,16 @@ class HealthConnectHeartRateReader(private val context: Context) {
         }
     }
 
+    internal fun readWorkoutGraph(
+        workout: WorkoutSession,
+        callback: (Result<List<HeartRatePoint>>) -> Unit,
+    ) {
+        val intervals = mapOf(workout.id to workout.intervals.toList())
+        read(intervals, null, WorkoutHeartRateSamples::graphPoints) { result ->
+            callback(result.map { it[workout.id].orEmpty() })
+        }
+    }
+
     private fun <T> read(
         workouts: Map<Long, List<WorkoutInterval>>,
         afterTime: Long?,

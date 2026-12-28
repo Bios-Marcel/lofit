@@ -12,6 +12,7 @@ import androidx.test.espresso.action.Press
 import androidx.test.espresso.action.Tap
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.action.ViewActions.swipeLeft
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -187,7 +188,7 @@ class HistoryWorkoutStartTest {
     }
 
     @Test
-    fun savedMonitorGraphExpandsAndCollapsesInHistoryAndDetails() {
+    fun savedMonitorGraphHasItsOwnPageInHistoryAndDetails() {
         LofitRepository(context).apply {
             val workout = data.history.single()
             workout.intervals[0] = WorkoutInterval(100, 30100)
@@ -207,22 +208,99 @@ class HistoryWorkoutStartTest {
         withMainActivity {
             openTestScreen(R.string.nav_history)
             val graph = withContentDescription("Heart rate graph")
-            val header = onView(withText("♥ 121 bpm · average"))
-            fun checkToggle() {
-                onView(graph).check(doesNotExist())
-                header.perform(scrollTo(), tap())
+            val header = onView(withText("♥ 121 bpm"))
+            fun checkPages() {
+                onView(withText("Duration: 0:30")).check(matches(isDisplayed()))
+                onView(withContentDescription("Front muscle map")).check(matches(isDisplayed()))
+                onView(withContentDescription("Muscle visualization pages"))
+                    .perform(scrollTo(), swipeLeft())
+                onView(withContentDescription("Muscle targeting graph"))
+                    .check(matches(isDisplayed()))
+                onView(withContentDescription("Heart rate, page 3 of 3")).perform(scrollTo(), tap())
                 onView(isRoot()).perform(waitUntilMatches(hasDescendant(graph)))
-                onView(graph).check(matches(isDisplayed())).check { view, _ ->
+                onView(graph).perform(waitUntilMatches(isDisplayed())).check { view, _ ->
                     assertEquals("Minimum 100 bpm, maximum 140 bpm", view.stateDescription)
                 }
-                header.perform(tap())
-                onView(graph).check(matches(not(isDisplayed())))
-                header.perform(tap())
-                onView(graph).check(matches(isDisplayed()))
+                header.check(matches(isDisplayed()))
             }
-            checkToggle()
+            checkPages()
             onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
-            checkToggle()
+            checkPages()
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), tap())
+            selectMenuItem("Edit")
+            checkPages()
+        }
+    }
+
+    @Test
+    fun cardioShowsOnlyHeartRateAndMixedWorkoutsKeepAllThreePages() {
+        LofitRepository(context).apply {
+            val workout = data.history.single()
+            val cardio =
+                Exercise(
+                    catalogId("run"),
+                    "Run",
+                    ExerciseType.TIMED,
+                    false,
+                    "",
+                    "",
+                    custom = true,
+                    cardio = true,
+                )
+            data.exercises.add(cardio)
+            workout.exercises.removeAt(0)
+            workout.exercises.add(
+                WorkoutExercise(
+                    exerciseId = cardio.id,
+                    sets =
+                        mutableListOf(
+                            LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 30)
+                        ),
+                )
+            )
+            workout.intervals[0] = WorkoutInterval(100, 30100)
+            saveHeartRates(workout.id, listOf(HeartRateReading(100, 127)))
+            finishSensorHeartRate(workout)
+            saveWorkoutChange()
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_history)
+            fun checkCardio() {
+                val graph = withContentDescription("Heart rate graph")
+                onView(isRoot()).perform(waitUntilMatches(hasDescendant(graph)))
+                onView(graph).check(matches(isDisplayed()))
+                onView(withText("♥ 127 bpm")).check(matches(isDisplayed()))
+                onView(withContentDescription("Muscle visualization pages")).check(doesNotExist())
+            }
+            checkCardio()
+            onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            checkCardio()
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), tap())
+            selectMenuItem("Edit")
+            checkCardio()
+        }
+        LofitRepository(context).apply {
+            data.history
+                .single()
+                .exercises
+                .first()
+                .sets
+                .add(LoggedSet(type = SetType.NORMAL, weightKg = 0.0, holdSeconds = 30))
+            saveHistory()
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_history)
+            fun checkMixed() {
+                onView(withContentDescription("Front muscle map")).check(matches(isDisplayed()))
+                onView(withContentDescription("Heart rate, page 3 of 3")).perform(scrollTo(), tap())
+                onView(withText("♥ 127 bpm")).perform(waitUntilMatches(isDisplayed()))
+            }
+            checkMixed()
+            onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            checkMixed()
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), tap())
+            selectMenuItem("Edit")
+            checkMixed()
         }
     }
 
@@ -231,6 +309,7 @@ class HistoryWorkoutStartTest {
         LofitRepository(context).apply {
             data.debugMode = true
             data.history.single().apply {
+                bodyWeightKg = 72.5
                 averageHeartRateBpm = 150.0
                 heartRateMillisByBpm = mapOf(170 to 900_000L, 130 to 900_000L)
             }
@@ -238,8 +317,10 @@ class HistoryWorkoutStartTest {
         }
         withMainActivity {
             openTestScreen(R.string.nav_history)
-            onView(withText("♥ 150 bpm · average")).check(matches(not(isClickable())))
+            onView(withText("♥ 150 bpm")).check(matches(not(isClickable())))
+            onView(withContentDescription("Workout body weight")).check(doesNotExist())
             onView(withContentDescription("View Push day")).perform(scrollTo(), tap())
+            onView(withText("Body weight: 72.50 kg")).check(matches(isDisplayed()))
             openOptionsForSetup("Push day")
             selectMenuItem("Heart rate data")
             onView(withText("Saved average · 150 bpm"))
@@ -249,6 +330,12 @@ class HistoryWorkoutStartTest {
             onView(withText("15:00 · 170 bpm")).check(matches(isDisplayed()))
             onView(withText("Close")).perform(tap())
             onView(withText("Push day")).check(matches(isDisplayed()))
+            onView(withContentDescription("Options for Push day")).perform(scrollTo(), tap())
+            selectMenuItem("Edit")
+            onView(withText("♥ 150 bpm"))
+                .check(matches(isDisplayed()))
+                .check(matches(not(isClickable())))
+            onView(withContentDescription("Heart rate, page 3 of 3")).check(doesNotExist())
         }
     }
 

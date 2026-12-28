@@ -43,6 +43,14 @@ class WorkoutSessionTest {
     }
 
     @Test
+    fun historyRestTimePadsMinutesAndSeconds() {
+        assertEquals("00:00", formatMinutesSeconds(0))
+        assertEquals("00:05", formatMinutesSeconds(5))
+        assertEquals("01:30", formatMinutesSeconds(90))
+        assertEquals("60:01", formatMinutesSeconds(3601))
+    }
+
+    @Test
     fun workoutTime_usesHoursAndMinutesFromOneHour() {
         assertEquals("59:59", formatWorkoutTime(3_599))
         assertEquals("1h 0m", formatWorkoutTime(3_600))

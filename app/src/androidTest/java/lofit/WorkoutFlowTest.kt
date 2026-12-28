@@ -485,6 +485,9 @@ class WorkoutFlowTest {
                     assertTrue(state, state.contains("Triceps $triceps%"))
                     if (cossacks) assertTrue(state, state.contains("Adductors 75%"))
                 }
+                val inMaps = isDescendantOfA(isAssignableFrom(MuscleMapPair::class.java))
+                onView(allOf(inMaps, withText("Front"))).check(doesNotExist())
+                onView(allOf(inMaps, withText("Back"))).check(doesNotExist())
                 onView(withContentDescription("Muscle maps, page 1 of 2"))
                     .check(matches(isSelected()))
                 onView(withContentDescription("Muscle visualization pages"))
@@ -1998,7 +2001,7 @@ class WorkoutFlowTest {
             .check(matches(isClickable()))
             .perform(scrollTo(), tap())
         onView(withText("Calendar workout")).check(matches(isDisplayed()))
-        onView(withContentDescription("Workout duration")).check(matches(withText("2:00")))
+        onView(withText("Duration: 2:00")).check(matches(isDisplayed()))
         onView(withContentDescription("Workout body weight"))
             .check(matches(withText("Body weight: 72.50 kg")))
         onView(withContentDescription("Set 1 weight"))
@@ -2046,7 +2049,7 @@ class WorkoutFlowTest {
                 .inRoot(isDialog())
                 .perform(tapAndAwaitDismissal())
             onView(withText(name)).check(matches(isDisplayed()))
-            onView(withContentDescription("Workout duration")).check(matches(withText("1:00")))
+            onView(withText("Duration: 1:00")).check(matches(isDisplayed()))
             pressBackTo(withContentDescription("Workout calendar"))
         }
         assertEquals(storedState, context.readRepositoryStateText())
@@ -3402,7 +3405,7 @@ class WorkoutFlowTest {
         onView(withContentDescription("View Trend workout")).perform(scrollTo(), tap())
         onView(withContentDescription("View $name trend")).perform(scrollTo(), tap())
         onView(withContentDescription("3 months")).check(matches(isSelected()))
-        pressBackTo(withContentDescription("Workout duration"))
+        pressBackTo(withContentDescription("View $name trend"))
         onView(withContentDescription("View $name trend")).perform(scrollTo(), tap())
     }
 
@@ -3728,7 +3731,7 @@ class WorkoutFlowTest {
                 LofitRepository(instrumentation.targetContext).data.activeWorkout!!.setCount(),
             )
             openTestScreen(R.string.nav_history)
-            onView(withText(startsWith("1 sets · 20 kg volume ·")))
+            onView(withText("1 sets · 20 kg volume"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             onView(withContentDescription("View Old hold")).perform(scrollTo(), tap())
@@ -4006,14 +4009,38 @@ class WorkoutFlowTest {
         openTestScreen(R.string.nav_history)
         onView(withContentDescription("View Past workout")).perform(scrollTo(), tap())
 
-        onView(withContentDescription("Workout duration")).check(matches(withText("2:00")))
+        onView(withText("Duration: 2:00")).check(matches(isDisplayed()))
+        onView(withContentDescription("2 records")).check(matches(withText("2")))
+        fun centerY(matcher: Matcher<View>): Float {
+            var center = 0f
+            onView(matcher).check { view, error ->
+                if (error != null) throw error
+                val top = IntArray(2).also(view::getLocationOnScreen)[1]
+                center = top + (view.height + view.paddingTop - view.paddingBottom) / 2f
+            }
+            return center
+        }
+        val titleCenter = centerY(withText("Past workout"))
+        assertEquals(titleCenter, centerY(withContentDescription("2 records")), 1f)
+        val menuButton = withContentDescription("Options for Past workout")
+        onView(menuButton).check(matches(isCompletelyDisplayed()))
+        assertEquals(titleCenter, centerY(menuButton), 1f)
+        onView(withContentDescription("Muscle maps, page 1 of 2")).check(matches(isSelected()))
         onView(
                 allOf(
-                    withText("Set Rest: 1m30"),
+                    withText("Set Rest: 01:30"),
                     not(isDescendantOfA(isAssignableFrom(MaterialCardView::class.java))),
                 )
             )
             .check(matches(isDisplayed()))
+            .check { rest, _ ->
+                val row = rest.parent as ViewGroup
+                val totals = row.getChildAt(0) as TextView
+                assertTrue(totals.text.endsWith("kg volume"))
+                assertEquals(totals.top + totals.baseline, rest.top + rest.baseline)
+                assertTrue(totals.right < rest.left)
+                assertEquals(row.width, rest.right)
+            }
         val benchCard =
             allOf(
                 isAssignableFrom(MaterialCardView::class.java),
@@ -4036,7 +4063,11 @@ class WorkoutFlowTest {
         onView(benchField("Set 2 done")).check(doesNotExist())
         onView(benchField("Set 2 record")).check(doesNotExist())
         onView(benchField("Set 2 weight")).check(matches(withText("50")))
-        onView(withText("Set Rest: 1m15")).perform(scrollTo()).check(matches(isDisplayed()))
+        onView(allOf(withText("Set Rest: 01:15"), isDescendantOfA(benchCard)))
+            .perform(scrollTo())
+            .check(matches(isDisplayed()))
+        onView(allOf(withText(startsWith("Set Rest:")), isDescendantOfA(holdCard)))
+            .check(doesNotExist())
         onView(holdField("Set 1 Goal time")).perform(scrollTo()).check(matches(withText("45")))
         onView(holdField("Set 1 Active time")).check(matches(withText("42")))
         onView(withContentDescription("Set 1 side: Left"))
@@ -4111,14 +4142,21 @@ class WorkoutFlowTest {
         }
         onView(withContentDescription("$firstDay, workout completed")).perform(scrollTo(), tap())
         onView(withText(dateText)).check(matches(isDisplayed()))
-        onView(withContentDescription("Workout duration")).check(matches(withText("3:00")))
+        onView(withText("Duration: 3:00")).check(matches(isDisplayed()))
         pressBack()
         openTestScreen(R.string.nav_history)
-        onView(withText(dateText)).check(matches(isDisplayed()))
-        onView(withText("0 sets · 0 kg volume · 3:00")).check(matches(isDisplayed()))
+        onView(withText(dateText)).check(matches(isDisplayed())).check { date, _ ->
+            val row = date.parent as ViewGroup
+            val duration = row.getChildAt(1) as TextView
+            assertEquals("Duration: 3:00", duration.text.toString())
+            assertEquals(date.top + date.baseline, duration.top + duration.baseline)
+            assertTrue(date.right < duration.left)
+            assertEquals(row.width, duration.right)
+        }
+        onView(withText("0 sets · 0 kg volume")).check(matches(isDisplayed()))
         onView(withContentDescription("View Two spans")).perform(scrollTo(), tap())
         onView(withText(dateText)).check(matches(isDisplayed()))
-        onView(withContentDescription("Workout duration")).check(matches(withText("3:00")))
+        onView(withText("Duration: 3:00")).check(matches(isDisplayed()))
         instrumentation.runOnMainSync { activity.finish() }
     }
 
@@ -4233,10 +4271,12 @@ class WorkoutFlowTest {
                 name = "Past workout",
                 startedAt = finishedAt - 120_000L,
                 completedAt = finishedAt,
+                defaultRestSeconds = 60,
                 exercises =
                     mutableListOf(
                         WorkoutExercise(
                             exerciseId = catalogId("bench-press"),
+                            restSecondsOverride = 65,
                             plannedSets = mutableListOf(PlannedSet(weightKg = 60.0, reps = 8)),
                         )
                     ),
@@ -4256,10 +4296,11 @@ class WorkoutFlowTest {
         onView(withContentDescription("View Past workout")).perform(scrollTo(), tap())
         onView(withContentDescription("Options for Past workout")).perform(tap())
         selectMenuItem("Edit")
-        onView(withContentDescription("Workout duration")).check(matches(withText("2:00")))
-        onView(withContentDescription("Rest duration"))
-            .perform(scrollTo(), replaceText("1m"))
-            .check(matches(withText("1m00")))
+        onView(withText("Duration: 2:00")).check(matches(isDisplayed()))
+        onView(withContentDescription("Rest duration")).check(doesNotExist())
+        onView(withContentDescription("Rest override")).check(doesNotExist())
+        onView(withText("Set Rest: 01:00")).check(matches(isDisplayed()))
+        onView(withText("Set Rest: 01:05")).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withText("Add exercise")).perform(scrollTo(), tap())
         onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
         val plankCard =
@@ -4270,10 +4311,9 @@ class WorkoutFlowTest {
             onView(allOf(withContentDescription("Set 1 Active time"), isDescendantOfA(plankCard)))
         goal.perform(scrollTo(), replaceText("100")).check(matches(withText("1m40")))
         active.perform(scrollTo(), replaceText("2m05")).check(matches(withText("2m05")))
-        val restOverride =
-            onView(allOf(withContentDescription("Rest override"), isDescendantOfA(plankCard)))
-        restOverride.perform(scrollTo(), replaceText("59")).check(matches(withText("59")))
-        restOverride.perform(replaceText("65")).check(matches(withText("1m05")))
+        onView(withContentDescription("Rest override")).check(doesNotExist())
+        onView(allOf(withText(startsWith("Set Rest:")), isDescendantOfA(plankCard)))
+            .check(doesNotExist())
         onView(allOf(withContentDescription("Set 1 done"), isDescendantOfA(plankCard)))
             .perform(scrollTo(), tap())
 
@@ -4290,17 +4330,18 @@ class WorkoutFlowTest {
         assertEquals(60, edited.defaultRestSeconds)
         assertEquals(activeId, saved.activeWorkout?.id)
         val plank = edited.exercises.single { it.exerciseId == catalogId("plank") }
-        assertEquals(65, plank.restSecondsOverride)
+        assertEquals(65, edited.exercises.first().restSecondsOverride)
+        assertNull(plank.restSecondsOverride)
         assertEquals(100, plank.plannedSets.single().holdSeconds)
         assertEquals(125, plank.plannedSets.single().actualHoldSeconds)
         assertEquals(125, plank.sets.single().holdSeconds)
         assertEquals(finishedAt, edited.exercises.last().sets.single().completedAt)
         onView(withContentDescription("View Past workout")).perform(scrollTo(), tap())
-        onView(withContentDescription("Workout duration")).check(matches(withText("2:00")))
+        onView(withText("Duration: 2:00")).check(matches(isDisplayed()))
         onView(withText("Plank")).perform(scrollTo()).check(matches(isDisplayed()))
         goal.check(matches(withText("1m40")))
         active.check(matches(withText("2m05")))
-        onView(withText("Set Rest: 1m05")).perform(scrollTo()).check(matches(isDisplayed()))
+        onView(withText("Set Rest: 01:05")).perform(scrollTo()).check(matches(isDisplayed()))
         instrumentation.runOnMainSync { activity.finish() }
     }
 

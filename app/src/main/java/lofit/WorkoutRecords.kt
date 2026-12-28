@@ -23,6 +23,8 @@ internal data class WorkoutRecord(
     }
 }
 
+internal fun formatRecordCount(count: Int) = if (count == 1) "1 record" else "$count records"
+
 internal fun AppData.workoutRecords(workout: WorkoutSession): List<WorkoutRecord> {
     val exercisesById = exercises.associateBy { it.id }
     return workout.exercises
