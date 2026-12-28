@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.Display
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.TextView
@@ -557,9 +559,14 @@ class LockedWorkoutVoiceTest {
     fun neverDimStillSleepsAtSystemTimeout() =
         withIdleLockScreen(LockScreenSleep.AUTO, LockScreenDimming.NEVER) { power ->
             assertTrue("mPowerRequest=policy=BRIGHT" in shell("dumpsys display"))
-            await { !power.isInteractive }
+            val displays = context.getSystemService(DisplayManager::class.java)
+            val display = displays.getDisplay(Display.DEFAULT_DISPLAY)
+            // Waking during the screen-off fade can leave Android blocking the next tap.
+            await { !power.isInteractive && display.state == Display.STATE_OFF }
             shell("input keyevent KEYCODE_WAKEUP")
-            await { power.isInteractive && lockControlsResumed() }
+            await {
+                power.isInteractive && display.state == Display.STATE_ON && lockControlsResumed()
+            }
         }
 
     @Test
