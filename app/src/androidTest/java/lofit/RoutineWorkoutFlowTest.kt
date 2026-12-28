@@ -1034,7 +1034,6 @@ class RoutineWorkoutFlowTest {
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
             onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
-            onView(allOf(withText("Add set"), inCard("Plank"))).perform(scrollTo(), tap())
             scenario.finishChangedWorkout(includeUpdates = true, includeAdded = true)
         }
     }

@@ -1940,7 +1940,7 @@ class WorkoutFlowTest {
         onView(withText("Barbell Squat")).check(matches(isDisplayed()))
         awaitWorkoutNotification {
             it.extras.getCharSequence(Notification.EXTRA_TEXT).toString() ==
-                "Add a set to continue" && it.actions.isNullOrEmpty()
+                "Set 1 of 1 · 0 kg × 8 reps"
         }
         var addSetLeft = 0
         onView(withText("Add set")).check { view, _ ->
@@ -1956,7 +1956,6 @@ class WorkoutFlowTest {
             assertTrue(leftInset > 0)
             assertEquals(leftInset, rightInset)
         }
-        onView(withText("Add set")).perform(scrollTo(), tap())
         assertWorkoutTotals("0/1 sets · 0 kg volume")
         var rowBottom = 0
         onView(withContentDescription("Set 1 row")).check { view, _ ->
@@ -4103,7 +4102,6 @@ class WorkoutFlowTest {
         onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
         val plankCard =
             allOf(isAssignableFrom(MaterialCardView::class.java), hasDescendant(withText("Plank")))
-        onView(allOf(withText("Add set"), isDescendantOfA(plankCard))).perform(scrollTo(), tap())
         val goal =
             onView(allOf(withContentDescription("Set 1 Goal time"), isDescendantOfA(plankCard)))
         val active =

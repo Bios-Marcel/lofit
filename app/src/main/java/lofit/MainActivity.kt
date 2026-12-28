@@ -2554,7 +2554,14 @@ class MainActivity : AppCompatActivity() {
                                         previous?.plannedSets.orEmpty(),
                                     ),
                             )
-                        } else previous ?: WorkoutExercise(exerciseId = movement.id)
+                        } else {
+                            previous
+                                ?: WorkoutExercise(
+                                    exerciseId = movement.id,
+                                    plannedSets =
+                                        nextPlannedSets(emptyList(), movement).toMutableList(),
+                                )
+                        }
                     }
                     val insertionIndex =
                         when (picker.placement) {
