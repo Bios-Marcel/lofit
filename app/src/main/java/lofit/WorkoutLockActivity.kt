@@ -1,6 +1,8 @@
 package lofit
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,9 +10,11 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.Chronometer
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -41,6 +45,8 @@ internal class WorkoutLockActivity : AppCompatActivity() {
     private var swipeStartX = 0f
     private var swipeStartY = 0f
     private var canDismiss = false
+    private var screenLock: PowerManager.WakeLock? = null
+    private var brightTimeoutMillis = 0L
 
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private val unlocked =
@@ -258,6 +264,46 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         }
     }
 
+    // FLAG_KEEP_SCREEN_ON also prevents idle dimming. Use separate wake locks only
+    // when the user wants Android to handle one of the two behaviors.
+    @SuppressLint("WakelockTimeout") // Never sleep lasts until onPause.
+    @Suppress("DEPRECATION")
+    private fun resumeDisplay(data: AppData) {
+        fun wakeLock(level: Int) =
+            getSystemService(PowerManager::class.java)
+                .newWakeLock(level, "lofit:workout-controls")
+                .apply { setReferenceCounted(false) }
+
+        val stayOn = data.lockScreenSleep == LockScreenSleep.NEVER
+        if (data.lockScreenDimming == LockScreenDimming.ALWAYS) {
+            window.attributes = window.attributes.apply { screenBrightness = 0.05f }
+        }
+        when {
+            stayOn && data.lockScreenDimming == LockScreenDimming.AUTO ->
+                screenLock = wakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK).apply { acquire() }
+            stayOn -> window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            data.lockScreenDimming == LockScreenDimming.NEVER -> {
+                // No ON_AFTER_RELEASE. Android can sleep as soon as its idle timeout expires.
+                val timeout =
+                    Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 0L)
+                val limit =
+                    getSystemService(DevicePolicyManager::class.java).getMaximumTimeToLock(null)
+                brightTimeoutMillis = if (limit > 0) minOf(timeout, limit) else timeout
+                screenLock = wakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK)
+                keepBrightUntilSleep()
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        keepBrightUntilSleep()
+    }
+
+    internal fun keepBrightUntilSleep() {
+        if (brightTimeoutMillis > 0) screenLock?.acquire(brightTimeoutMillis)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -268,6 +314,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_CANCEL -> canDismiss = false
             MotionEvent.ACTION_UP -> {
+                keepBrightUntilSleep()
                 val rise = swipeStartY - event.y
                 if (
                     canDismiss &&
@@ -288,6 +335,9 @@ internal class WorkoutLockActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        brightTimeoutMillis = 0L
+        screenLock?.takeIf { it.isHeld }?.release()
+        screenLock = null
         WorkoutVoiceService.current?.runtime?.repository?.flushPendingSave()
         super.onPause()
     }
@@ -304,8 +354,14 @@ internal class WorkoutLockActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked)
+        if (
+            getSystemService(PowerManager::class.java).isInteractive && !keyguard.isKeyguardLocked
+        ) {
             leaveControls()
+            return
+        }
+        if (!isFinishing)
+            WorkoutVoiceService.current?.runtime?.repository?.data?.let(::resumeDisplay)
     }
 
     override fun onStop() {

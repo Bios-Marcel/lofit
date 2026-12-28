@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -95,8 +96,8 @@ class LockedWorkoutVoiceTest {
         await { context.getSystemService(PowerManager::class.java).isInteractive }
     }
 
-    private fun await(condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 8000
+    private fun await(timeoutMillis: Long = 8000, condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + timeoutMillis
         while (!condition()) {
             check(SystemClock.uptimeMillis() < deadline) { "Voice service condition timed out" }
             SystemClock.sleep(16)
@@ -517,6 +518,76 @@ class LockedWorkoutVoiceTest {
                     .any { it is WorkoutLockActivity }
         }
         return visible
+    }
+
+    private fun withIdleLockScreen(
+        sleep: LockScreenSleep,
+        dimming: LockScreenDimming,
+        checkIdle: (PowerManager) -> Unit,
+    ) = withSwipeLock {
+        org.junit.Assume.assumeTrue(Build.HARDWARE == "ranchu")
+        val power = context.getSystemService(PowerManager::class.java)
+        val timeout = shell("settings get system screen_off_timeout")
+        val stayOn = shell("settings get global stay_on_while_plugged_in")
+        LofitRepository(context).apply {
+            data.lockScreenSleep = sleep
+            data.lockScreenDimming = dimming
+            save()
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ready()
+                shell("settings put system screen_off_timeout 10000")
+                shell("svc power stayon false")
+                sleepAndWakeLocked()
+                await { lockControlsResumed() }
+                // Wait for Android's idle dim interval independently of the actual display policy.
+                await(12_000) { "userActivitySummary=0x2" in shell("dumpsys power") }
+                checkIdle(power)
+                onView(withText("Open workout")).perform(waitForStableLayout(), systemTap())
+                await { !background() }
+            }
+        } finally {
+            shell("settings put system screen_off_timeout $timeout")
+            shell("settings put global stay_on_while_plugged_in $stayOn")
+        }
+    }
+
+    @Test
+    fun neverDimStillSleepsAtSystemTimeout() =
+        withIdleLockScreen(LockScreenSleep.AUTO, LockScreenDimming.NEVER) { power ->
+            assertTrue("mPowerRequest=policy=BRIGHT" in shell("dumpsys display"))
+            await { !power.isInteractive }
+            shell("input keyevent KEYCODE_WAKEUP")
+            await { power.isInteractive && lockControlsResumed() }
+        }
+
+    @Test
+    fun neverSleepAllowsAutomaticDimming() =
+        withIdleLockScreen(LockScreenSleep.NEVER, LockScreenDimming.AUTO) { power ->
+            await { "userActivitySummary=0x2" !in shell("dumpsys power") }
+            assertTrue(power.isInteractive)
+            assertTrue("mPowerRequest=policy=DIM" in shell("dumpsys display"))
+        }
+
+    @Test
+    fun alwaysDimCanStayOnWhileLocked() = withSwipeLock {
+        LofitRepository(context).apply {
+            data.lockScreenSleep = LockScreenSleep.NEVER
+            data.lockScreenDimming = LockScreenDimming.ALWAYS
+            save()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ready()
+            sleepAndWakeLocked()
+            onView(withText("Open workout")).check { view, _ ->
+                val params = view.rootView.layoutParams as WindowManager.LayoutParams
+                assertTrue(params.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+                assertTrue(params.screenBrightness in 0f..0.1f)
+            }
+            onView(withText("Open workout")).perform(waitForStableLayout(), systemTap())
+            await { !background() }
+        }
     }
 
     @Test

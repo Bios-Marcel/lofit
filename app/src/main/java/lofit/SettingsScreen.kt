@@ -7,8 +7,11 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -155,20 +158,7 @@ internal class SettingsScreen(
                         }
                     )
                     addView(soundCuesCard())
-                    addView(
-                        ui.card {
-                            addToggle("Lock screen controls", data().lockScreenControlsEnabled) {
-                                enabled ->
-                                data().lockScreenControlsEnabled = enabled
-                                save()
-                            }
-                            addView(
-                                ui.metaText(
-                                    "Complete sets and adjust rest timers without unlocking your phone."
-                                )
-                            )
-                        }
-                    )
+                    addView(lockScreenCard())
                     addView(suggestedWorkoutsCard())
                     addView(progressionCard())
                 }
@@ -335,6 +325,83 @@ internal class SettingsScreen(
         addView(ui.metaText(description))
         addView(options)
     }
+
+    private fun lockScreenCard() =
+        toggleCardWithOptions(
+            "Lock screen controls",
+            "Complete sets and adjust rest timers without unlocking your phone.",
+            data().lockScreenControlsEnabled,
+            onChange = { enabled ->
+                data().lockScreenControlsEnabled = enabled
+                save()
+            },
+        ) {
+            fun dropdown(
+                title: String,
+                labels: List<String>,
+                selected: Int,
+                select: (Int) -> Unit,
+            ) {
+                var current = selected
+                val picker =
+                    Spinner(activityContext, Spinner.MODE_DROPDOWN).apply {
+                        id = View.generateViewId()
+                        minimumHeight = ui.dp(48)
+                        setPopupBackgroundResource(R.drawable.lofit_popup_surface)
+                        adapter =
+                            ArrayAdapter(context, android.R.layout.simple_spinner_item, labels)
+                                .apply {
+                                    setDropDownViewResource(
+                                        android.R.layout.simple_spinner_dropdown_item
+                                    )
+                                }
+                        setSelection(selected)
+                        onItemSelectedListener =
+                            object : AdapterView.OnItemSelectedListener {
+                                override fun onItemSelected(
+                                    parent: AdapterView<*>,
+                                    view: View?,
+                                    position: Int,
+                                    id: Long,
+                                ) {
+                                    if (position == current) return
+                                    current = position
+                                    select(position)
+                                    save()
+                                }
+
+                                override fun onNothingSelected(parent: AdapterView<*>) = Unit
+                            }
+                    }
+                addView(
+                    LinearLayout(activityContext).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            ui.metaText(title).apply { labelFor = picker.id },
+                            LinearLayout.LayoutParams(0, -2, 1f),
+                        )
+                        addView(
+                            picker,
+                            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(8) },
+                        )
+                    }
+                )
+            }
+            dropdown(
+                "Screen sleep",
+                LockScreenSleep.entries.map { it.label },
+                data().lockScreenSleep.ordinal,
+            ) {
+                data().lockScreenSleep = LockScreenSleep.entries[it]
+            }
+            dropdown(
+                "Screen dimming",
+                LockScreenDimming.entries.map { it.label },
+                data().lockScreenDimming.ordinal,
+            ) {
+                data().lockScreenDimming = LockScreenDimming.entries[it]
+            }
+        }
 
     private fun progressionCard() =
         toggleCardWithOptions(

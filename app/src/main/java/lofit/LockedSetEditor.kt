@@ -84,7 +84,11 @@ internal class LockedSetEditor(
                 onActiveAmountReady = { field ->
                     validate(field, "Enter active time") { parseDurationInput(it) != null }
                 },
-                onChanged = { service.editCurrentSet(workoutId, draft) },
+                onChanged = {
+                    // Soft keyboard input need not dispatch a touch or key event to the activity.
+                    activity.keepBrightUntilSleep()
+                    service.editCurrentSet(workoutId, draft)
+                },
             )
         )
         isVisible = true

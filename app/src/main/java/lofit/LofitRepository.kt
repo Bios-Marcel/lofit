@@ -345,6 +345,13 @@ class LofitRepository(internal val context: Context) {
                     },
             soundCuesEnabled = root.getBoolean("soundCuesEnabled"),
             lockScreenControlsEnabled = root.optBoolean("lockScreenControlsEnabled", true),
+            // LEGACY: Earlier saves left both lock screen behaviors to Android.
+            lockScreenSleep =
+                LockScreenSleep.entries.find { it.name == root.optString("lockScreenSleep") }
+                    ?: LockScreenSleep.AUTO,
+            lockScreenDimming =
+                LockScreenDimming.entries.find { it.name == root.optString("lockScreenDimming") }
+                    ?: LockScreenDimming.AUTO,
             // LEGACY: Saved installs without a record celebration choice remain opted out.
             recordCelebrationsEnabled = root.optBoolean("recordCelebrationsEnabled", false),
             // LEGACY: Saves without progression keep the original last-set defaults.

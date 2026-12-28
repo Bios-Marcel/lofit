@@ -20,6 +20,7 @@ import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -27,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.Espresso.pressBackUnconditionally
@@ -42,6 +44,7 @@ import androidx.test.espresso.action.ViewActions.swipeRight
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.Visibility
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -55,6 +58,8 @@ import androidx.test.espresso.matcher.ViewMatchers.isSelected
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withHint
+import androidx.test.espresso.matcher.ViewMatchers.withParent
+import androidx.test.espresso.matcher.ViewMatchers.withSpinnerText
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.util.TreeIterables
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,6 +79,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.startsWith
 import org.junit.Assert.assertEquals
@@ -933,6 +939,44 @@ class WorkoutFlowTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun settings_lockScreenDisplayChoicesPersistIndependently() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun dropdown(title: String) =
+            onView(
+                allOf(
+                    isAssignableFrom(Spinner::class.java),
+                    withParent(hasDescendant(withText(title))),
+                )
+            )
+        fun select(title: String, value: String) {
+            dropdown(title).perform(scrollTo(), tap())
+            onData(equalTo(value)).inRoot(isPlatformPopup()).perform(click())
+            dropdown(title).check(matches(withSpinnerText(value)))
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_settings)
+            dropdown("Screen sleep").check(matches(withSpinnerText("Auto")))
+            dropdown("Screen dimming").check(matches(withSpinnerText("Auto")))
+            select("Screen dimming", "Never")
+            val settings = LofitRepository(context).data
+            assertEquals(LockScreenSleep.AUTO, settings.lockScreenSleep)
+            assertEquals(LockScreenDimming.NEVER, settings.lockScreenDimming)
+            select("Screen dimming", "Auto")
+            select("Screen sleep", "Never")
+            select("Screen dimming", "Always")
+            onView(withText("Lock screen controls")).perform(scrollTo(), tap())
+            onView(withText("Screen sleep")).check(matches(not(isDisplayed())))
+            onView(withText("Screen dimming")).check(matches(not(isDisplayed())))
+            onView(withText("Lock screen controls")).perform(tap())
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_settings)
+            dropdown("Screen sleep").check(matches(withSpinnerText("Never")))
+            dropdown("Screen dimming").check(matches(withSpinnerText("Always")))
         }
     }
 

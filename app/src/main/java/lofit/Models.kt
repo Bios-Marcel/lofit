@@ -408,6 +408,17 @@ enum class BiologicalGender(val label: String) {
     FEMALE("Female"),
 }
 
+enum class LockScreenSleep(val label: String) {
+    NEVER("Never"),
+    AUTO("Auto"),
+}
+
+enum class LockScreenDimming(val label: String) {
+    ALWAYS("Always"),
+    NEVER("Never"),
+    AUTO("Auto"),
+}
+
 internal fun WorkoutSession.lastLoggedExercise(exerciseId: Long, tag: String?) =
     exercises.lastOrNull {
         it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
@@ -434,6 +445,8 @@ data class AppData(
     var suggestedWorkoutSets: Int = DEFAULT_SUGGESTED_WORKOUT_SETS,
     var suggestedWorkoutsEnabled: Boolean = false,
     var lockScreenControlsEnabled: Boolean = true,
+    var lockScreenSleep: LockScreenSleep = LockScreenSleep.AUTO,
+    var lockScreenDimming: LockScreenDimming = LockScreenDimming.AUTO,
     var progression: ProgressionSettings = ProgressionSettings(enabled = true),
     var birthDate: LocalDate? = null,
     var heartRateSensor: HeartRateSensor? = null,
