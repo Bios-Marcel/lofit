@@ -4692,6 +4692,34 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun holdTimer_resumesFromPausedActiveTime() {
+        seedWorkout(
+            WorkoutExercise(
+                exerciseId = catalogId("plank"),
+                plannedSets = mutableListOf(PlannedSet(holdSeconds = 45)),
+            )
+        )
+        withMainActivity {
+            val active = onView(withContentDescription("Set 1 Active time"))
+            val start = onView(withContentDescription("Start set 1 hold"))
+            val stop = onView(withContentDescription("Stop set 1 hold"))
+            active.perform(scrollTo(), replaceText("20"))
+            start.perform(tap())
+            stop.perform(tap())
+            var paused = 0
+            active.check { view, _ -> paused = (view as TextView).text.toString().toInt() }
+            assertTrue(paused >= 20)
+            start.perform(tap())
+            active.perform(
+                waitUntil("timer advances past paused time") {
+                    (it as TextView).text.toString().toInt() > paused
+                }
+            )
+            stop.perform(tap())
+        }
+    }
+
+    @Test
     fun holdTimer_normalSetStopsAtTarget() {
         checkHoldTimerAtTarget(SetType.NORMAL)
     }
@@ -4736,6 +4764,7 @@ class WorkoutFlowTest {
                 ?.single()
         assert(savedSet != null && savedSet.holdSeconds >= 1)
         assertRestTimer(active = true)
+        onView(withContentDescription("Set 1 Active time")).perform(replaceText("0"))
         onView(withContentDescription("Start set 1 hold")).perform(tap())
         assertRestTimer(active = false)
         onView(withContentDescription("Stop set 1 hold")).perform(tap())

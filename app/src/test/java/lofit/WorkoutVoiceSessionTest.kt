@@ -482,6 +482,7 @@ class WorkoutVoiceSessionTest {
         assertNull(session.activeHoldPlannedSetId)
         hold.plannedSets.first().type = SetType.NORMAL
         hold.sets.clear()
+        hold.plannedSets.first().actualHoldSeconds = 0
         session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
         now += 3000
         session.apply(VoiceCommand.DONE, session.backgroundTarget()!!)
@@ -490,18 +491,37 @@ class WorkoutVoiceSessionTest {
     }
 
     @Test
-    fun stoppingEarlyDoesNotCompleteButDoneRecordsElapsedTime() {
+    fun stoppingEarlyThenResumingRecordsOnlyActiveTime() {
         session.preferredExerciseId = hold.id
+        hold.plannedSets.single().previousHoldSeconds = 8
         session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
         now += 3000
         session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
         assertTrue(hold.sets.isEmpty())
         assertEquals(3, hold.plannedSets[0].actualHoldSeconds)
+        now += 60_000
         session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
+        assertEquals(3, hold.plannedSets[0].actualHoldSeconds)
         now += 4000
         session.apply(VoiceCommand.DONE, session.backgroundTarget()!!)
-        assertEquals(4, hold.sets.single().holdSeconds)
+        assertEquals(7, hold.sets.single().holdSeconds)
         assertNull(session.activeHoldPlannedSetId)
+    }
+
+    @Test
+    fun timerUsesEditedActiveTimeAndOnlyRunsToRemainingGoal() {
+        session.preferredExerciseId = hold.id
+        val set = hold.plannedSets.single()
+        val workoutId = data.activeWorkout!!.id
+        assertTrue(session.editCurrentSet(workoutId, set.copy(actualHoldSeconds = 7)))
+        session.apply(VoiceCommand.TIME, session.backgroundTarget()!!)
+        now += 2_999
+        assertFalse(session.tick())
+        assertEquals(9, set.actualHoldSeconds)
+        now++
+        assertTrue(session.tick())
+        assertEquals(10, hold.sets.single().holdSeconds)
+        assertFalse(session.isRunning(set.id))
     }
 
     @Test

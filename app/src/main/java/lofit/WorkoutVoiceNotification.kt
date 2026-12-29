@@ -66,8 +66,7 @@ internal fun WorkoutVoiceSession.notificationState(
         formatRestTime(remaining, showSecondsUnit = true)
     }
     val hold = activeHoldPlannedSetId?.let {
-        val elapsed = ((now - holdStartedAt) / 1000).toInt().coerceAtLeast(0)
-        formatExerciseTime(elapsed, showSecondsUnit = true)
+        formatExerciseTime(elapsedHoldSeconds(now), showSecondsUnit = true)
     }
     val setLabel =
         when {

@@ -431,23 +431,11 @@ class MainActivity : AppCompatActivity() {
             }
             updateTimerVoice()
         }
-    private var activeHoldWorkoutExerciseId: Long?
+    private val activeHoldWorkoutExerciseId: Long?
         get() = workoutVoice.session.activeHoldWorkoutExerciseId
-        set(value) {
-            workoutVoice.session.activeHoldWorkoutExerciseId = value
-        }
 
-    private var activeHoldPlannedSetId: Long?
+    private val activeHoldPlannedSetId: Long?
         get() = workoutVoice.session.activeHoldPlannedSetId
-        set(value) {
-            workoutVoice.session.activeHoldPlannedSetId = value
-        }
-
-    private var holdStartedAt: Long
-        get() = workoutVoice.session.holdStartedAt
-        set(value) {
-            workoutVoice.session.holdStartedAt = value
-        }
 
     private var holdCuePlayed: Boolean
         get() = workoutVoice.session.holdCuePlayed
@@ -5214,19 +5202,14 @@ class MainActivity : AppCompatActivity() {
     ) {
         liveWorkoutMeasurement.interrupt()?.let { refreshLiveSetTime(it.pull.set) }
         stopActiveHold()
-        restEndsAt = 0L
-        updateRestBar()
         if (done.isChecked) done.isChecked = false
-        activeHoldWorkoutExerciseId = item.id
-        activeHoldPlannedSetId = set.id
-        holdStartedAt = SystemClock.elapsedRealtime()
-        holdCuePlayed = false
-        set.actualHoldSeconds = 0
+        workoutVoice.session.startHold(item, set)
+        updateRestBar()
         holdTimerText = amount
         holdTimerButton = button
         holdDoneCheckBox = done
         updatingHoldTimer = true
-        amount.setText(formatExerciseTime(0))
+        amount.setText(formatExerciseTime(set.activeHoldSeconds))
         updatingHoldTimer = false
         amount.isEnabled = false
         button.setImageResource(R.drawable.ic_timer_stop)
@@ -5239,7 +5222,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopActiveHold() {
         val itemId = activeHoldWorkoutExerciseId ?: return
         val setId = activeHoldPlannedSetId ?: return
-        val elapsed = max(1, ((SystemClock.elapsedRealtime() - holdStartedAt) / 1_000L).toInt())
+        val elapsed = workoutVoice.session.elapsedHoldSeconds().coerceAtLeast(1)
         val workout =
             repository.data.activeWorkout
                 ?: run {
@@ -5285,10 +5268,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearActiveHold() {
-        activeHoldWorkoutExerciseId = null
-        activeHoldPlannedSetId = null
-        holdStartedAt = 0L
-        holdCuePlayed = false
+        workoutVoice.session.clearHold()
         holdTimerText = null
         holdTimerButton = null
         holdDoneCheckBox = null
@@ -5306,8 +5286,7 @@ class MainActivity : AppCompatActivity() {
         }
         val itemId = activeHoldWorkoutExerciseId ?: return
         val setId = activeHoldPlannedSetId ?: return
-        if (holdStartedAt == 0L) return
-        val elapsed = max(0, ((SystemClock.elapsedRealtime() - holdStartedAt) / 1_000).toInt())
+        val elapsed = workoutVoice.session.elapsedHoldSeconds()
         val elapsedText = formatExerciseTime(elapsed)
         if (holdTimerText?.text?.toString() != elapsedText) {
             updatingHoldTimer = true
@@ -5531,8 +5510,8 @@ class MainActivity : AppCompatActivity() {
         val holdSeconds =
             if (livePull != null) {
                 livePull.set.actualHoldSeconds ?: 0
-            } else if (holdStartedAt > 0L && activeHoldWorkoutExerciseId != null) {
-                ((SystemClock.elapsedRealtime() - holdStartedAt) / 1_000L).toInt().coerceAtLeast(0)
+            } else if (activeHoldWorkoutExerciseId != null) {
+                workoutVoice.session.elapsedHoldSeconds()
             } else 0
         val detail =
             when {

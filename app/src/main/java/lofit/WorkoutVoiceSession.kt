@@ -15,8 +15,14 @@ internal class WorkoutVoiceSession(
 
     private var pendingCardio: CardioContinuation? = null
     var activeHoldWorkoutExerciseId: Long? = null
+        private set
+
     var activeHoldPlannedSetId: Long? = null
+        private set
+
     var holdStartedAt = 0L
+        private set
+
     var holdCuePlayed = false
     var restEndsAt = 0L
         set(value) {
@@ -167,14 +173,19 @@ internal class WorkoutVoiceSession(
         return startFollowingCardio(item, set)
     }
 
-    private fun startHold(item: WorkoutExercise, set: PlannedSet) {
+    fun startHold(item: WorkoutExercise, set: PlannedSet) {
+        // Only this set's active time counts. History can prefill the field on a fresh set.
+        val seconds = set.actualHoldSeconds ?: 0
         activeHoldWorkoutExerciseId = item.id
         activeHoldPlannedSetId = set.id
-        holdStartedAt = now()
+        holdStartedAt = now() - seconds * 1_000L
         holdCuePlayed = false
         restEndsAt = 0
-        set.actualHoldSeconds = 0
+        set.actualHoldSeconds = seconds
     }
+
+    fun elapsedHoldSeconds(at: Long = now()): Int =
+        ((at - holdStartedAt) / 1_000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
     /** Starts the next timed cardio set in this exercise or the immediately following one. */
     fun startFollowingCardio(item: WorkoutExercise, completedSet: PlannedSet): Boolean {
@@ -214,7 +225,7 @@ internal class WorkoutVoiceSession(
     }
 
     private fun stopHold(item: WorkoutExercise, set: PlannedSet, exercise: Exercise) {
-        set.actualHoldSeconds = ((now() - holdStartedAt) / 1000).toInt().coerceAtLeast(1)
+        set.actualHoldSeconds = elapsedHoldSeconds().coerceAtLeast(1)
         item.sets
             .firstOrNull { it.plannedSetId == set.id }
             ?.let {
@@ -246,7 +257,7 @@ internal class WorkoutVoiceSession(
         }
         val (item, set) = pair
         val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return cue
-        val elapsed = ((now() - holdStartedAt) / 1000).toInt().coerceAtLeast(0)
+        val elapsed = elapsedHoldSeconds()
         set.actualHoldSeconds = elapsed
         if (elapsed >= set.holdSeconds && !holdCuePlayed) {
             holdCuePlayed = true

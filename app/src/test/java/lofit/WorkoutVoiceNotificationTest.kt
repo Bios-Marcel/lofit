@@ -65,9 +65,10 @@ class WorkoutVoiceNotificationTest {
 
     @Test
     fun holdSecondsAndSetIdentityTriggerUpdates() {
-        session.activeHoldPlannedSetId = set.id
-        session.holdStartedAt = 1000
+        set.actualHoldSeconds = 12
+        session.startHold(item, set)
         val first = session.notificationState(data, target, 2100)
+        assertEquals("13s", first.hold)
         assertEquals(first, session.notificationState(data, target, 2200))
         assertNotEquals(first, session.notificationState(data, target, 3100))
         val next = set.copy(id = catalogId("next"))
