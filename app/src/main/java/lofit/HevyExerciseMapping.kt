@@ -24,6 +24,27 @@ internal object HevyExerciseMapping {
     // IDs come from the bundled Hevy default catalog. Keep these matches compatible with metrics.
     internal val defaultTemplateIds =
         mapOf(
+                "barbell-romanian-deadlift" to "2B4B7310", // Romanian Deadlift (Barbell)
+                "seated-leg-curl" to "11A123F3", // Seated Leg Curl (Machine)
+                "smith-machine-squat" to "DDCC3821", // Squat (Smith Machine)
+                "trap-bar-deadlift" to "B923B230", // Deadlift (Trap bar)
+                "sumo-deadlift" to "D20D7BBE", // Sumo Deadlift
+                "standing-calf-raise-machine" to "E05C2C38", // Standing Calf Raise (Machine)
+                "hip-thrust-machine" to "68CE0B9B", // Hip Thrust (Machine)
+                "pendulum-squat" to "30E293E3", // Pendulum Squat (Machine)
+                "belt-squat" to "3D1CDC75", // Belt Squat (Machine)
+                "good-morning" to "4180C405", // Good Morning (Barbell)
+                "machine-lateral-raise" to "D5D0354D", // Lateral Raise (Machine)
+                "landmine-press" to "1837BA23", // Single Arm Landmine Press (Barbell)
+                "machine-pullover" to "B123DD01", // Pullover (Machine)
+                "band-pull-apart" to "E8D86EE8", // Band Pullaparts
+                "muscle-up" to "9F9C164B", // Muscle Up
+                "dumbbell-skull-crusher" to "68F8A292", // Skullcrusher (Dumbbell)
+                "cable-y-raise" to "28927A36", // Standing Y Raise (Cable)
+                "two-handed-kettlebell-swing" to "F8A0FCCA", // Kettlebell Swing
+                "jumping-jacks" to "991833C2", // Jumping Jack
+                "battle-ropes" to "084A67CA", // Battle Ropes
+                "high-knees" to "150E076B", // High Knees
                 "archer-push-up" to "392887AA", // Push Up
                 "australian-pull-up" to "425805F4", // Inverted Row
                 "back-extension" to "A05C064D", // Back Extension (Machine)

@@ -951,3 +951,30 @@
 -2201822956 weighted-split-squat-hold retired
 -3903130194 weighted-wall-sit retired
 -2940187704 weighted-wide-grip-push-up retired
+-1749523213 barbell-romanian-deadlift
+-4117251285 seated-leg-curl
+-2246564603 smith-machine-squat
+-495634570 trap-bar-deadlift
+-676398489 sumo-deadlift
+-30649299 standing-calf-raise-machine
+-2205435345 hip-thrust-machine
+-3893932312 pendulum-squat
+-566404361 belt-squat
+-179736245 good-morning
+-4274297137 tibialis-raise
+-417128273 machine-lateral-raise
+-3371727477 landmine-press
+-1183801184 machine-pullover
+-3200936165 band-pull-apart
+-227128440 muscle-up
+-126089045 dumbbell-skull-crusher
+-1260929033 cable-y-raise
+-3084007235 rowing-machine
+-2875233004 stairmaster
+-4192574224 sled-push
+-770929766 two-handed-kettlebell-swing
+-2587160156 jumping-jacks
+-1108056173 battle-ropes
+-2145438367 ski-erg
+-2850687910 high-knees
+-2157130671 tibialis-anterior-curls

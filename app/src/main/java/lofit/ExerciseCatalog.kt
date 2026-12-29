@@ -4428,8 +4428,230 @@ object ExerciseCatalog {
                         else -> exercise
                     }
                 }
-        return exercises + bodyweightHipExercises() + cableExercises()
+        return exercises +
+            bodyweightHipExercises() +
+            cableExercises() +
+            lowerBodyExercises() +
+            upperBodyExercises() +
+            cardioExercises()
     }
+
+    private fun lowerBodyExercises() =
+        listOf(
+            movement(
+                "barbell-romanian-deadlift",
+                "Barbell Romanian Deadlift",
+                "Hamstrings, Glutes",
+                "Erector spinae",
+                asymmetric = false,
+            ),
+            movement(
+                "seated-leg-curl",
+                "Seated Leg Curl",
+                "Hamstrings",
+                "Calves",
+                asymmetric = false,
+            ),
+            movement(
+                "smith-machine-squat",
+                "Smith Machine Squat",
+                "Quadriceps, Glutes",
+                "Adductors, Hamstrings",
+                asymmetric = false,
+            ),
+            movement(
+                "trap-bar-deadlift",
+                "Trap Bar Deadlift",
+                "Quadriceps, Glutes",
+                "Hamstrings, Erector spinae, Traps, Grip",
+                asymmetric = false,
+            ),
+            movement(
+                "sumo-deadlift",
+                "Sumo Deadlift",
+                "Glutes, Adductors",
+                "Quadriceps, Hamstrings, Erector spinae, Grip",
+                asymmetric = false,
+            ),
+            movement(
+                "standing-calf-raise-machine",
+                "Standing Calf Raise Machine",
+                "Calves",
+                asymmetric = false,
+            ),
+            movement(
+                "hip-thrust-machine",
+                "Hip Thrust Machine",
+                "Glutes",
+                "Hamstrings, Quadriceps",
+                asymmetric = false,
+            ),
+            movement(
+                "pendulum-squat",
+                "Pendulum Squat",
+                "Quadriceps",
+                "Glutes, Adductors",
+                asymmetric = false,
+            ),
+            movement(
+                "belt-squat",
+                "Belt Squat",
+                "Quadriceps, Glutes",
+                "Adductors",
+                asymmetric = false,
+            ),
+            movement(
+                "good-morning",
+                "Barbell Good Morning",
+                "Hamstrings, Glutes",
+                "Erector spinae",
+                asymmetric = false,
+            ),
+            movement(
+                "tibialis-raise",
+                "Tibialis Raise",
+                "Tibialis anterior",
+                asymmetric = false,
+                weighted = false,
+            ),
+            movement(
+                "tibialis-anterior-curls",
+                "Tibialis Anterior Curls (Tib Bar)",
+                "Tibialis anterior",
+                asymmetric = false,
+            ),
+        )
+
+    private fun upperBodyExercises() =
+        listOf(
+            movement(
+                "machine-lateral-raise",
+                "Machine Lateral Raise",
+                "Lateral deltoids",
+                "Traps",
+                asymmetric = false,
+            ),
+            movement(
+                "landmine-press",
+                "One-Arm Landmine Press",
+                "Front deltoids, Upper chest",
+                "Triceps, Core, Serratus anterior",
+            ),
+            movement(
+                "machine-pullover",
+                "Machine Pullover",
+                "Lats",
+                "Chest, Triceps",
+                asymmetric = false,
+            ),
+            movement(
+                "band-pull-apart",
+                "Band Pull-Apart",
+                "Rear deltoids, Rhomboids",
+                "Traps, Rotator cuff",
+                asymmetric = false,
+                weighted = false,
+            ),
+            movement(
+                "muscle-up",
+                "Muscle-Up",
+                "Lats, Chest, Triceps",
+                "Biceps, Shoulders, Core",
+                asymmetric = false,
+            ),
+            movement(
+                "dumbbell-skull-crusher",
+                "Dumbbell Skull Crusher",
+                "Triceps",
+                asymmetric = false,
+            ),
+            movement(
+                "cable-y-raise",
+                "Cable Y Raise",
+                "Lateral deltoids, Traps",
+                "Front deltoids, Serratus anterior",
+                asymmetric = false,
+            ),
+        )
+
+    private fun cardioExercises() =
+        listOf(
+            movement(
+                "rowing-machine",
+                "Rowing Machine",
+                "Quadriceps, Middle back",
+                "Glutes, Hamstrings, Lats, Biceps, Core",
+                type = ExerciseType.TIMED,
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+            movement(
+                "stairmaster",
+                "StairMaster",
+                "Quadriceps, Glutes",
+                "Calves, Hamstrings",
+                type = ExerciseType.TIMED,
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+            movement(
+                "sled-push",
+                "Sled Push",
+                "Quadriceps, Glutes",
+                "Hamstrings, Calves, Core, Shoulders",
+                type = ExerciseType.TIMED,
+                asymmetric = false,
+                cardio = true,
+            ),
+            movement(
+                "two-handed-kettlebell-swing",
+                "Two-Handed Kettlebell Swing",
+                "Glutes, Hamstrings",
+                "Erector spinae, Core, Grip",
+                asymmetric = false,
+                cardio = true,
+            ),
+            movement(
+                "jumping-jacks",
+                "Jumping Jacks",
+                "Calves, Abductors",
+                "Quadriceps, Shoulders",
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+            movement(
+                "battle-ropes",
+                "Battle Ropes",
+                "Shoulders",
+                "Biceps, Triceps, Core, Forearms",
+                type = ExerciseType.TIMED,
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+            movement(
+                "ski-erg",
+                "SkiErg",
+                "Lats, Triceps",
+                "Core, Glutes, Hamstrings",
+                type = ExerciseType.TIMED,
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+            movement(
+                "high-knees",
+                "High Knees",
+                "Hip flexors, Quadriceps",
+                "Calves, Core",
+                asymmetric = false,
+                weighted = false,
+                cardio = true,
+            ),
+        )
 
     private fun cableExercises() =
         listOf(
@@ -4564,6 +4786,7 @@ object ExerciseCatalog {
         type: ExerciseType = ExerciseType.REPETITIONS,
         asymmetric: Boolean = true,
         weighted: Boolean = true,
+        cardio: Boolean = false,
     ) =
         Exercise(
             catalogId(id),
@@ -4574,6 +4797,7 @@ object ExerciseCatalog {
             secondary,
             imageName = "exercise_" + id.replace('-', '_'),
             weighted = weighted,
+            cardio = cardio,
         )
 
     private fun bodyweightHipExercises(): List<Exercise> {
@@ -4756,7 +4980,12 @@ object ExerciseCatalog {
 
     internal val bodyweightLoadIds =
         mergedLoadIds +
-            setOf("single-leg-calf-raise", "seated-leg-raise", "alternating-seated-leg-raise")
+            setOf(
+                    "single-leg-calf-raise",
+                    "seated-leg-raise",
+                    "alternating-seated-leg-raise",
+                    "muscle-up",
+                )
                 .map(::catalogId) +
             bodyweightHipExercises().filter { it.weighted }.map { it.id }
 

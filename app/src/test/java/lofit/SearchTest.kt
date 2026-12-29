@@ -87,6 +87,46 @@ class SearchTest {
     }
 
     @Test
+    fun romanianDeadliftsHaveOneResultPerImplement() {
+        val catalog = ExerciseCatalog.exercises()
+        val terms = catalog.associate { it.id to exerciseSearchTerms(it) }
+        fun results(query: String) =
+            catalog.searchExercises(query, terms, emptyMap()).map { it.id }.sorted()
+
+        val barbell = catalogId("barbell-romanian-deadlift")
+        val dumbbell = catalogId("dumbbell-romanian-deadlift")
+        for (query in listOf("Romanian deadlift", "RDL")) {
+            assertEquals(listOf(barbell, dumbbell).sorted(), results(query))
+            assertEquals(listOf(barbell), results("barbell $query"))
+            assertEquals(listOf(dumbbell), results("dumbbell $query"))
+        }
+    }
+
+    @Test
+    fun tibBarCurlsTrackWeightSeparatelyFromBodyweightRaises() {
+        val catalog = ExerciseCatalog.exercises()
+        val terms = catalog.associate { it.id to exerciseSearchTerms(it) }
+        val curls = catalog.single { it.id == catalogId("tibialis-anterior-curls") }
+        assertTrue(curls.weighted)
+        assertFalse(curls.asymmetric)
+        assertEquals(ExerciseType.REPETITIONS, curls.type)
+        assertEquals(setOf("Tibialis anterior"), MuscleTargets(curls).primary)
+        assertFalse(catalog.single { it.id == catalogId("tibialis-raise") }.weighted)
+        for (query in listOf("tib bar", "tibbar", "tibialis anterior curls")) {
+            assertEquals(listOf(curls), catalog.searchExercises(query, terms, emptyMap()))
+        }
+    }
+
+    @Test
+    fun commonRowNamesFindExistingMovements() {
+        val catalog = ExerciseCatalog.exercises()
+        val terms = catalog.associate { it.id to exerciseSearchTerms(it) }
+        fun result(query: String) = catalog.searchExercises(query, terms, emptyMap()).single().id
+        assertEquals(catalogId("bent-over-two-arm-long-bar-row"), result("landmine row"))
+        assertEquals(catalogId("leverage-iso-row"), result("chest-supported machine row"))
+    }
+
+    @Test
     fun seatedHipMachinesUseWeightedRepsAndTargetOppositeMuscleGroups() {
         val exercises = ExerciseCatalog.exercises()
         val terms = exercises.associate { it.id to exerciseSearchTerms(it) }

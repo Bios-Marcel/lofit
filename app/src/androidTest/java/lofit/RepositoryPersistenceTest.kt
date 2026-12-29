@@ -332,7 +332,14 @@ class RepositoryPersistenceTest {
     @Test
     fun cardioPersistsAndDefaultsOffForExistingExercises() {
         val repository = LofitRepository(context)
-        assertTrue(repository.data.exercises.all { !it.cardio })
+        val bundledCardio = DefaultData.exercises().filter { it.cardio }.map { it.id }.toSet()
+        fun checkBundledCardio(data: AppData) {
+            assertEquals(
+                bundledCardio,
+                data.exercises.filter { !it.custom && it.cardio }.map { it.id }.toSet(),
+            )
+        }
+        checkBundledCardio(repository.data)
         val exercise =
             repository.data.exercises
                 .first()
@@ -341,7 +348,7 @@ class RepositoryPersistenceTest {
         repository.save()
         val loaded = LofitRepository(context)
         assertEquals(exercise, loaded.data.exercises.single { it.id == exercise.id })
-        assertTrue(loaded.data.exercises.filter { !it.custom }.all { !it.cardio })
+        checkBundledCardio(loaded.data)
 
         loaded.data.exercises.single { it.id == exercise.id }.cardio = false
         loaded.save()
@@ -355,7 +362,7 @@ class RepositoryPersistenceTest {
         for (index in 0 until exercises.length()) exercises.getJSONObject(index).remove("cardio")
         store(root.toString())
         val legacy = LofitRepository(context).data
-        assertTrue(legacy.exercises.all { !it.cardio })
+        checkBundledCardio(legacy)
         assertEquals(
             exercise.copy(cardio = false),
             legacy.exercises.single { it.id == exercise.id },

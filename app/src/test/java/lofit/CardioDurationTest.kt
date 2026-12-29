@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CardioDurationTest {
+    @Test
+    fun bundledCardioTracksIntervalsOrRepsWithLoadWhereApplicable() {
+        val catalog = ExerciseCatalog.exercises()
+        fun check(slug: String, type: ExerciseType, weighted: Boolean = false) {
+            val exercise = catalog.single { it.id == catalogId(slug) }
+            assertTrue(slug, exercise.cardio)
+            assertEquals(slug, type, exercise.type)
+            assertEquals(slug, weighted, exercise.weighted)
+        }
+        for (slug in listOf("rowing-machine", "stairmaster", "battle-ropes", "ski-erg")) {
+            check(slug, ExerciseType.TIMED)
+        }
+        check("sled-push", ExerciseType.TIMED, weighted = true)
+        check("two-handed-kettlebell-swing", ExerciseType.REPETITIONS, weighted = true)
+        check("jumping-jacks", ExerciseType.REPETITIONS)
+        check("high-knees", ExerciseType.REPETITIONS)
+    }
+
     private val run =
         Exercise(catalogId("run"), "Run", ExerciseType.TIMED, false, "", "", cardio = true)
     private val catalog = mapOf(run.id to run)

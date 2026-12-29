@@ -80,8 +80,30 @@ internal fun List<Exercise>.searchExercises(
 
 private val oneArm = Regex("""\b(one|single)[ -]arm\b""", RegexOption.IGNORE_CASE)
 
-private val cableSearchTerms =
+private val exerciseAliases =
     mapOf(
+            "dumbbell-romanian-deadlift" to "RDL",
+            "bent-over-two-arm-long-bar-row" to "Landmine row",
+            "leverage-iso-row" to "Chest-supported machine row",
+            "barbell-romanian-deadlift" to "RDL",
+            "seated-leg-curl" to "Machine",
+            "trap-bar-deadlift" to "Hex bar",
+            "sumo-deadlift" to "Barbell",
+            "hip-thrust-machine" to "Glute drive",
+            "pendulum-squat" to "Machine",
+            "belt-squat" to "Machine",
+            "tibialis-raise" to "Shin raise",
+            "tibialis-anterior-curls" to "Tibbar shin raise dorsiflexion",
+            "landmine-press" to "Barbell",
+            "band-pull-apart" to "Pullapart",
+            "muscle-up" to "Muscleup",
+            "dumbbell-skull-crusher" to "Skullcrusher lying triceps extension",
+            "cable-y-raise" to "Y-raise",
+            "rowing-machine" to "Rower ergometer",
+            "stairmaster" to "Stair climber machine stepmill",
+            "sled-push" to "Prowler",
+            "two-handed-kettlebell-swing" to "Two-hand KB",
+            "ski-erg" to "Ski ergometer",
             "face-pull" to "Cable rope",
             "one-arm-lat-pulldown" to "Cable",
             "close-grip-front-lat-pulldown" to "Cable",
@@ -109,7 +131,7 @@ private val cableSearchTerms =
 internal fun exerciseSearchTerms(exercise: Exercise): String =
     listOf(
             exercise.type.label,
-            cableSearchTerms[exercise.id],
+            exerciseAliases[exercise.id],
             "One-arm single-arm".takeIf { oneArm.containsMatchIn(exercise.name) },
             "Pushups".takeIf { exercise.name.contains("push-up", ignoreCase = true) },
             "Scapular".takeIf { exercise.id == catalogId("serratus-push-up") },
