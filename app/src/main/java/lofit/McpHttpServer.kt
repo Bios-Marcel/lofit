@@ -69,6 +69,9 @@ internal class McpHttpServer(
             ArrayBlockingQueue(8),
             { task -> Thread(task, "lofit-mcp-request").apply { isDaemon = true } },
         )
+    private val acceptThread =
+        Thread(::acceptClients, "lofit-mcp-listener").apply { isDaemon = true }
+
     val port: Int
         get() = listener.localPort
 
@@ -81,42 +84,44 @@ internal class McpHttpServer(
             close()
             throw failure
         }
-        Thread(
-                {
-                    while (!listener.isClosed) {
-                        val client =
-                            try {
-                                listener.accept()
-                            } catch (_: IOException) {
-                                break
-                            }
-                        clients.add(client)
-                        try {
-                            workers.execute {
-                                try {
-                                    client.use(::serve)
-                                } finally {
-                                    clients.remove(client)
-                                }
-                            }
-                        } catch (_: RejectedExecutionException) {
-                            clients.remove(client)
-                            client.close()
-                        }
+        acceptThread.start()
+    }
+
+    private fun acceptClients() {
+        while (!listener.isClosed) {
+            val client =
+                try {
+                    listener.accept()
+                } catch (_: IOException) {
+                    break
+                }
+            clients.add(client)
+            try {
+                workers.execute {
+                    try {
+                        client.use(::serve)
+                    } finally {
+                        clients.remove(client)
                     }
-                },
-                "lofit-mcp-listener",
-            )
-            .apply {
-                isDaemon = true
-                start()
+                }
+            } catch (_: RejectedExecutionException) {
+                clients.remove(client)
+                client.close()
             }
+        }
     }
 
     override fun close() {
         listener.close()
-        clients.forEach { runCatching { it.close() } }
-        workers.shutdownNow()
+        // A blocked accept can hold the port until it unwinds. Wait before the next bind.
+        try {
+            acceptThread.join()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } finally {
+            clients.forEach { runCatching { it.close() } }
+            workers.shutdownNow()
+        }
     }
 
     private fun serve(client: Socket) {

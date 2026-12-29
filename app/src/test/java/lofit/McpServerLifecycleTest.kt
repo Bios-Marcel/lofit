@@ -29,15 +29,23 @@ class McpServerLifecycleTest {
                         check(release.await(5, TimeUnit.SECONDS))
                     }
             }
+        var bindFailure: Exception? = null
         val recreated =
             McpServerLifecycle(callbacks::add) { target, _ ->
-                McpHttpServer(target) { null }
+                try {
+                    McpHttpServer(target) { null }
+                } catch (failure: Exception) {
+                    bindFailure = failure
+                    throw failure
+                }
             }
         try {
             first.start(0) { fail("Stopped activity received startup callback") }
             assertTrue(bound.await(5, TimeUnit.SECONDS))
             first.stop()
-            recreated.start(port) { assertTrue(it) }
+            recreated.start(port) { started ->
+                if (!started) throw AssertionError("Could not reopen port $port", bindFailure)
+            }
             release.countDown()
             completeBind()
             completeBind()
