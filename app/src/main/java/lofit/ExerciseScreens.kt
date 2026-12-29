@@ -49,7 +49,7 @@ internal class ExerciseScreens(
     }
 
     fun exercisesScreen(): View =
-        ui.page("Exercise library", "Search built-in and custom movements.") { body ->
+        ui.page(activityContext.getString(R.string.nav_exercises)) { body ->
             body.addView(
                 ui.actionButton("Create custom exercise") {
                     onEdit(null)
