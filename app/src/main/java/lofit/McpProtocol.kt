@@ -72,7 +72,7 @@ internal class McpProtocol(
     private val data
         get() = repository.data
 
-    private fun enabledTools() = McpTool.entries.filter { it.key in data.mcpTools }
+    private fun enabledTools() = McpTool.entries.filter { it.permission in data.mcpPermissions }
 
     private fun JSONStringer.initialize(params: JSONObject) {
         val version =
@@ -111,13 +111,26 @@ internal class McpProtocol(
                 when (tool) {
                     McpTool.GET_ROUTINES ->
                         page(arguments, "routines", data.routines) { routineFields(it) }
-                    McpTool.GET_EXERCISES ->
+                    McpTool.GET_EXERCISES -> {
+                        val query =
+                            if (arguments.has("query")) arguments.string("query", 200) else ""
+                        val exercises = data.exercises.filter { !it.retired }
+                        val matches =
+                            if (query.isBlank()) exercises
+                            else
+                                exercises.searchExercises(
+                                    query,
+                                    exercises.associate { it.id to exerciseSearchTerms(it) },
+                                    data.exerciseLastUsedAt(),
+                                )
                         page(
                             arguments,
                             "exercises",
-                            data.exercises.filter { !it.retired },
-                            JSONStringer::exerciseFields,
+                            matches,
+                            "query",
+                            encode = JSONStringer::exerciseFields,
                         )
+                    }
                     McpTool.GET_HISTORY ->
                         page(
                             arguments,
@@ -136,8 +149,11 @@ internal class McpProtocol(
                         arguments.only()
                         activeResult()
                     }
-                    McpTool.EDIT_ACTIVE_WORKOUT -> changeActiveWorkout(arguments, false)
-                    McpTool.DELETE_ACTIVE_WORKOUT -> changeActiveWorkout(arguments, true)
+                    McpTool.EDIT_WORKOUT_EXERCISE,
+                    McpTool.ADD_WORKOUT_EXERCISE,
+                    McpTool.REPLACE_WORKOUT_EXERCISE,
+                    McpTool.DELETE_WORKOUT_EXERCISE,
+                    McpTool.DELETE_ACTIVE_WORKOUT -> changeActiveWorkout(arguments, tool)
                     McpTool.DELETE_HISTORY -> deleteHistory(arguments)
                     McpTool.DELETE_ROUTINE -> deleteRoutine(arguments)
                     McpTool.DELETE_EXERCISE -> deleteExercise(arguments)
@@ -167,9 +183,10 @@ internal class McpProtocol(
         args: JSONObject,
         field: String,
         items: List<T>,
+        vararg filters: String,
         encode: JSONStringer.(T) -> Unit,
     ): McpResult {
-        args.only("offset", "limit")
+        args.only("offset", "limit", *filters)
         val offset = args.integer("offset", 0)
         val limit = args.integer("limit", 100, 1, 200)
         val slice = items.drop(offset).take(limit)
@@ -185,9 +202,14 @@ internal class McpProtocol(
         FoodStore(repository.context).use { store ->
             when (tool) {
                 McpTool.GET_ITEMS ->
-                    page(args, "items", store.ingredients(), JSONStringer::ingredientFields)
+                    page(
+                        args,
+                        "items",
+                        store.ingredients(),
+                        encode = JSONStringer::ingredientFields,
+                    )
                 McpTool.GET_RECIPES ->
-                    page(args, "recipes", store.recipes(), JSONStringer::recipeFields)
+                    page(args, "recipes", store.recipes(), encode = JSONStringer::recipeFields)
                 McpTool.ADD_ITEM,
                 McpTool.EDIT_ITEM -> store.writeItem(args, tool == McpTool.EDIT_ITEM)
                 McpTool.ADD_RECIPE,
@@ -258,10 +280,11 @@ internal class McpProtocol(
         return deleted(id)
     }
 
-    private fun activeResult(): McpResult {
+    private fun activeResult(deletedRowId: Long? = null): McpResult {
         val workout = data.activeWorkout ?: return { key("activeWorkout").value(null) }
         // Keep location and sensor data out of the editable plan.
         return {
+            deletedRowId?.let { key("deletedId").value(it) }
             key("activeWorkout").objectValue {
                 key("startedAt").value(workout.startedAt)
                 key("id").value(workout.id)
@@ -274,21 +297,34 @@ internal class McpProtocol(
         }
     }
 
-    private fun changeActiveWorkout(args: JSONObject, delete: Boolean): McpResult {
+    private fun changeActiveWorkout(args: JSONObject, tool: McpTool): McpResult {
+        val delete = tool == McpTool.DELETE_ACTIVE_WORKOUT
         if (delete) args.only("workoutId")
         val id = args.id("workoutId")
         val old =
             requireNotNull(data.activeWorkout?.takeIf { it.id == id }) {
                 "No active workout with workoutId: $id"
             }
-        data.activeWorkout = if (delete) null else data.workoutFromMcp(args, old)
+        data.activeWorkout =
+            when (tool) {
+                McpTool.DELETE_ACTIVE_WORKOUT -> null
+                McpTool.DELETE_WORKOUT_EXERCISE -> old.deleteWorkoutExercise(args)
+                McpTool.EDIT_WORKOUT_EXERCISE -> data.editWorkoutExercise(args, old)
+                McpTool.ADD_WORKOUT_EXERCISE -> data.addWorkoutExercises(args, old)
+                McpTool.REPLACE_WORKOUT_EXERCISE -> data.replaceWorkoutExercise(args, old)
+                else -> error("Expected an active workout tool")
+            }
         try {
             if (delete) repository.saveDiscardedWorkout(id) else repository.save()
         } catch (failure: Exception) {
             data.activeWorkout = old
             throw failure
         }
-        return if (delete) deleted(id) else activeResult()
+        return when (tool) {
+            McpTool.DELETE_ACTIVE_WORKOUT -> deleted(id)
+            McpTool.DELETE_WORKOUT_EXERCISE -> activeResult(args.id("workoutExerciseId"))
+            else -> activeResult()
+        }
     }
 
     private fun deleteHistory(args: JSONObject): McpResult {

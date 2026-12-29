@@ -37,7 +37,7 @@ internal class SettingsScreen(
     private val onSuggestedWorkoutsChanged: (Boolean) -> Unit,
     private val onHealthChanged: (Boolean) -> Unit,
     private val onMcpChanged: () -> Unit,
-    private val onMcpPortChange: (Int) -> Boolean,
+    private val onMcpPortChange: (Int, () -> Unit) -> Unit,
     private val heartRateSettings: () -> View,
     private val craneScaleSettings: () -> View,
     private val onCreateBackup: () -> Unit,
@@ -830,13 +830,13 @@ internal class SettingsScreen(
                         if (port == null || port !in 1..65535) {
                             portField.error = "Use a port from 1 to 65535"
                         } else if (port != data().mcpPort) {
-                            if (!onMcpPortChange(port)) {
-                                portField.error = "Port unavailable"
-                                return@actionButton
+                            onMcpPortChange(port) {
+                                if (
+                                    portField.isAttachedToWindow &&
+                                        portField.text.toString().toIntOrNull() == port
+                                )
+                                    portField.error = "Port unavailable"
                             }
-                            data().mcpPort = port
-                            save()
-                            onRefresh()
                         }
                     }
                 )
@@ -850,17 +850,18 @@ internal class SettingsScreen(
                 },
         )
         addView(
-            ui.actionButton("MCP tools", secondary = true) {
-                val names = McpTool.entries.map { it.key }.toTypedArray()
-                val checked = BooleanArray(names.size) { names[it] in data().mcpTools }
+            ui.actionButton("MCP Permissions", secondary = true) {
+                val names = McpTool.permissions.toTypedArray()
+                val checked = BooleanArray(names.size) { names[it] in data().mcpPermissions }
                 AlertDialog.Builder(activityContext)
-                    .setTitle("MCP tools")
+                    .setTitle("MCP Permissions")
                     .setMultiChoiceItems(names, checked) { _, index, enabled ->
                         checked[index] = enabled
                     }
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Save") { _, _ ->
-                        data().mcpTools = names.filterIndexed { index, _ -> checked[index] }.toSet()
+                        data().mcpPermissions =
+                            names.filterIndexed { index, _ -> checked[index] }.toSet()
                         save()
                     }
                     .show()

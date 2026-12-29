@@ -239,7 +239,7 @@ class ExerciseEditingFlowTest {
     }
 
     @Test
-    fun replacementKeepsPrescriptionAndUsesNewExercisesLoadThenUndoRestoresOriginal() {
+    fun replacementUsesNewExercisesLoggedSetsThenUndoRestoresOriginal() {
         LofitRepository(context).apply {
             data.history.add(
                 WorkoutSession(
@@ -272,9 +272,10 @@ class ExerciseEditingFlowTest {
                 replaced.exercises.map { it.exerciseId },
             )
             val curl = replaced.exercises.first()
-            assertEquals(listOf(5, 7), curl.plannedSets.map { it.reps })
-            assertEquals(listOf(SetType.WARMUP, SetType.NORMAL), curl.plannedSets.map { it.type })
-            assertEquals(listOf(17.5, 17.5), curl.plannedSets.map { it.weightKg })
+            val set = curl.plannedSets.single()
+            assertEquals(10, set.reps)
+            assertEquals(SetType.NORMAL, set.type)
+            assertEquals(17.5, set.weightKg, 0.0)
             assertEquals(45, curl.restSecondsOverride)
             assertEquals("Curl setup", curl.effectiveNote)
             assertTrue(curl.sets.isEmpty())
@@ -534,7 +535,7 @@ class ExerciseEditingFlowTest {
             )
             assertEquals(5, saved.exercises[1].plannedSets.single().reps)
             assertEquals(45, saved.exercises[1].restSecondsOverride)
-            assertEquals(0.0, saved.exercises[1].plannedSets.single().weightKg, 0.0)
+            assertEquals(60.0, saved.exercises[1].plannedSets.single().weightKg, 0.0)
             assertEquals(activeBefore, active())
         }
     }

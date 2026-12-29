@@ -333,7 +333,7 @@ class MainActivity : AppCompatActivity() {
 
     private val hevySettings by lazy { HevySettings(this) }
     private val hevyWorker = Executors.newSingleThreadExecutor()
-    private var mcpServer: McpHttpServer? = null
+    private val mcpServer by lazy { McpServerLifecycle(mainExecutor, ::createMcpServer) }
     private var restoringBackup = false
     private val backupActions =
         BackupActions(
@@ -767,7 +767,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 ?.getInt("y")
         render(restoreScrollY = restoredWorkoutScroll)
-        updateMcpServer()
+        if (repository.data.mcpEnabled) updateMcpServer()
         exerciseDraft?.getString("pendingPicture")?.let { importExercisePicture(Uri.parse(it)) }
         if (repository.data.onboardingComplete && !healthPermissionPending) {
             repository.data.activeWorkout?.let { workout ->
@@ -951,8 +951,7 @@ class MainActivity : AppCompatActivity() {
         workoutVoice.onCommand = null
         workoutVoice.onChanged = null
         craneScaleScreens.clear()
-        mcpServer?.close()
-        mcpServer = null
+        mcpServer.stop()
         planFileGeneration++
         planFileWorker.shutdownNow()
         hevyWorker.shutdown()
@@ -1323,16 +1322,21 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-    private fun changeMcpPort(port: Int): Boolean {
-        if (!repository.data.mcpEnabled) return true
-        return try {
-            val replacement = createMcpServer(port)
-            val previous = mcpServer
-            mcpServer = replacement
-            previous?.close()
-            true
-        } catch (_: Exception) {
-            false
+    private fun changeMcpPort(port: Int, unavailable: () -> Unit) {
+        if (restoringBackup) return
+        fun savePort() {
+            repository.data.mcpPort = port
+            repository.save()
+            if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
+        }
+        if (!repository.data.mcpEnabled) return savePort()
+        mcpServer.start(port) { started ->
+            if (started) savePort()
+            else {
+                unavailable()
+                // Applying a port can supersede an initial bind still in progress.
+                if (!mcpServer.running) updateMcpServer()
+            }
         }
     }
 
@@ -1345,8 +1349,7 @@ class MainActivity : AppCompatActivity() {
         locationSignal?.cancel()
         locationWorkoutId = null
         craneScaleScreens.clear()
-        mcpServer?.close()
-        mcpServer = null
+        mcpServer.stop()
         WorkoutVoiceService.stop()
         if (foodStore.isInitialized()) foodStore.value.close()
     }
@@ -1369,40 +1372,40 @@ class MainActivity : AppCompatActivity() {
     private fun updateMcpServer() {
         if (restoringBackup) return
         if (!repository.data.mcpEnabled) {
-            mcpServer?.close()
-            mcpServer = null
+            mcpServer.stop()
             return
         }
-        if (mcpServer != null) return
-        try {
-            mcpServer = createMcpServer(repository.data.mcpPort)
-        } catch (_: Exception) {
+        if (mcpServer.running) return
+        mcpServer.start(repository.data.mcpPort) { started ->
+            if (started) return@start
             repository.data.mcpEnabled = false
             repository.save()
+            if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
             Toast.makeText(this, "MCP server could not start", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun createMcpServer(port: Int): McpHttpServer {
+    private fun createMcpServer(port: Int, isCurrent: () -> Boolean): McpHttpServer {
         val protocol =
             McpProtocol(
                 repository,
                 exercisePictures,
                 beforeWrite = { tool, args ->
                     when (tool) {
-                        McpTool.EDIT_ACTIVE_WORKOUT -> {
+                        McpTool.ADD_WORKOUT_EXERCISE,
+                        McpTool.REPLACE_WORKOUT_EXERCISE,
+                        McpTool.DELETE_WORKOUT_EXERCISE,
+                        McpTool.EDIT_WORKOUT_EXERCISE -> {
                             require(
                                 (route as? Route.Confirm)?.action != ConfirmAction.FINISH_WORKOUT
                             ) {
                                 "Finish or cancel the workout confirmation first"
                             }
-                            if (args.has("exercises")) {
-                                require(
-                                    activeHoldPlannedSetId == null &&
-                                        liveWorkoutMeasurement.active == null
-                                ) {
-                                    "Stop the running set before editing exercises"
-                                }
+                            require(
+                                activeHoldPlannedSetId == null &&
+                                    liveWorkoutMeasurement.active == null
+                            ) {
+                                "Stop the running set before editing exercises"
                             }
                         }
                         McpTool.DELETE_ACTIVE_WORKOUT -> workoutVoice.heartRate.flush()
@@ -1459,21 +1462,18 @@ class MainActivity : AppCompatActivity() {
                 },
                 onDataChanged = ::refreshAfterMcpWrite,
             )
-        lateinit var server: McpHttpServer
-        server =
-            McpHttpServer(port) { body ->
-                val task = FutureTask {
-                    check(mcpServer === server && repository.data.mcpEnabled && !isDestroyed)
-                    protocol.handle(body)
-                }
-                handler.post(task)
-                try {
-                    task.get(10, TimeUnit.SECONDS)
-                } finally {
-                    task.cancel(false)
-                }
+        return McpHttpServer(port) { body ->
+            val task = FutureTask {
+                check(isCurrent() && repository.data.mcpEnabled && !isDestroyed)
+                protocol.handle(body)
             }
-        return server
+            handler.post(task)
+            try {
+                task.get(10, TimeUnit.SECONDS)
+            } finally {
+                task.cancel(false)
+            }
+        }
     }
 
     private fun refreshAfterMcpWrite(tool: McpTool) {
@@ -1484,7 +1484,10 @@ class MainActivity : AppCompatActivity() {
                 if (currentScreen == Screen.WORKOUT) showHome() else renderKeepingScroll()
                 return
             }
-            McpTool.EDIT_ACTIVE_WORKOUT -> {
+            McpTool.ADD_WORKOUT_EXERCISE,
+            McpTool.REPLACE_WORKOUT_EXERCISE,
+            McpTool.DELETE_WORKOUT_EXERCISE,
+            McpTool.EDIT_WORKOUT_EXERCISE -> {
                 workoutVoice.session.selectedRounds.clear()
                 if (currentScreen == Screen.WORKOUT || currentScreen == Screen.HOME)
                     renderKeepingScroll()
@@ -1996,32 +1999,13 @@ class MainActivity : AppCompatActivity() {
                                 exercise = exercise,
                                 tag = item.tag,
                                 onTagChange = { tag ->
-                                    val previous =
-                                        repository.data.lastKnownExercise(item.exerciseId, tag)
-                                    item.tag = tag
-                                    item.note = ""
-                                    item.noteCarriedForward = false
-                                    item.previousNote =
-                                        if (editingHistory) "" else previous?.previousNote.orEmpty()
-                                    previous?.plannedSets?.let { latest ->
-                                        val runningHold = activeHoldPlannedSetId
-                                        val liveSet = liveWorkoutMeasurement.active?.set?.id
-                                        if (
-                                            item.sets.isEmpty() &&
-                                                item.plannedSets.none {
-                                                    it.id == runningHold || it.id == liveSet
-                                                }
-                                        ) {
-                                            item.plannedSets.clear()
-                                            item.plannedSets.addAll(latest)
-                                        } else {
-                                            item.plannedSets.refreshSetTargets(latest) {
-                                                it.id != runningHold &&
-                                                    it.id != liveSet &&
-                                                    loggedSetFor(item, it) == null
-                                            }
-                                        }
-                                    }
+                                    repository.data.changeWorkoutTag(
+                                        item,
+                                        tag,
+                                        editingHistory,
+                                        activeHoldPlannedSetId,
+                                        liveWorkoutMeasurement.active?.set?.id,
+                                    )
                                     saveChanges()
                                     render(
                                         restoreScrollY =
@@ -2542,90 +2526,35 @@ class MainActivity : AppCompatActivity() {
                     val anchorIndex = workout.exercises.indexOfFirst { it.id == picker.anchorId }
                     if (picker.placement != null && anchorIndex < 0) return
                     val anchor = workout.exercises.getOrNull(anchorIndex)
-                    val originalPlans = anchor?.plannedSets?.toList().orEmpty()
-                    val keepLoggedSets =
-                        replacing &&
-                            anchor != null &&
-                            anchor.sets.isNotEmpty() &&
-                            exercise(anchor.exerciseId)
-                                ?.let(movements.single()::canKeepLoggedSetsFrom) == true
-                    val added = movements.map { movement ->
-                        val tag = anchor?.tag.takeIf { replacing }
-                        val previous =
-                            repository.data.lastKnownExercise(
-                                movement.id,
-                                tag = tag,
-                                // LEGACY: Open workouts use their own default rest for additions.
-                                copyRest = workout.sourceRoutine != null,
-                            )
-                        if (keepLoggedSets) {
-                            anchor.copy(exerciseId = movement.id)
-                        } else if (replacing && anchor != null) {
-                            // LEGACY: Incompatible replacements move only pending sets; logged sets
-                            // stay on the original.
-                            val remaining =
-                                anchor.plannedSets.filter { loggedSetFor(anchor, it) == null }
-                            WorkoutExercise(
-                                exerciseId = movement.id,
-                                tag = tag,
-                                restSecondsOverride = anchor.restSecondsOverride,
-                                pauseEverySecondSet =
-                                    movement.asymmetric && anchor.pauseEverySecondSet,
-                                previousNote = previous?.effectiveNote.orEmpty(),
-                                plannedSets =
-                                    replacementSets(
-                                        remaining,
-                                        exercise(anchor.exerciseId) ?: return,
-                                        movement,
-                                        previous?.plannedSets.orEmpty(),
-                                    ),
-                            )
-                        } else {
-                            previous
-                                ?: WorkoutExercise(
-                                    exerciseId = movement.id,
-                                    plannedSets =
-                                        nextPlannedSets(emptyList(), movement).toMutableList(),
+                    val added =
+                        if (replacing) {
+                            if (anchor == null) return
+                            repository.data
+                                .replacementRows(
+                                    anchor,
+                                    exercise(anchor.exerciseId) ?: return,
+                                    movements.single(),
                                 )
-                        }
-                    }
+                                .ifEmpty {
+                                    return
+                                }
+                        } else movements.map { repository.data.newWorkoutExercise(workout, it) }
                     val insertionIndex =
                         when (picker.placement) {
                             ExercisePlacement.ABOVE -> anchorIndex
                             ExercisePlacement.BELOW -> anchorIndex + 1
                             ExercisePlacement.REPLACE -> {
-                                if (anchor == null) return
-                                if (
-                                    !keepLoggedSets &&
-                                        anchor.sets.isNotEmpty() &&
-                                        added.single().plannedSets.isEmpty()
-                                )
-                                    return
-                                if (activeHoldWorkoutExerciseId == anchor.id) clearActiveHold()
-                                if (anchor.sets.isEmpty() || keepLoggedSets) {
-                                    workout.exercises.removeAt(anchorIndex)
-                                    anchorIndex
-                                } else {
-                                    anchor.plannedSets.removeAll {
-                                        loggedSetFor(anchor, it) == null
-                                    }
-                                    anchorIndex + 1
-                                }
+                                if (activeHoldWorkoutExerciseId == anchor?.id) clearActiveHold()
+                                workout.exercises.removeAt(anchorIndex)
+                                anchorIndex
                             }
                             null -> workout.exercises.size
                         }
                     workout.exercises.addAll(insertionIndex, added)
-                    focusId = added.first().id
+                    focusId = if (replacing) added.last().id else added.first().id
                     undo = {
-                        anchor
-                            ?.plannedSets
-                            ?.takeIf { replacing }
-                            ?.apply {
-                                clear()
-                                addAll(originalPlans)
-                            }
                         workout.exercises.removeAll { item -> added.any { it.id == item.id } }
-                        if (replacing && anchor != null && anchor !in workout.exercises) {
+                        if (replacing && anchor != null) {
                             workout.exercises.add(
                                 anchorIndex.coerceAtMost(workout.exercises.size),
                                 anchor,
@@ -2639,6 +2568,8 @@ class MainActivity : AppCompatActivity() {
                     if (picker.placement != null && anchorIndex < 0) return
                     val anchor = draft.exercises.getOrNull(anchorIndex)
                     val added = movements.map { movement ->
+                        val sets =
+                            repository.data.routinePickerSets(movement, anchor.takeIf { replacing })
                         if (replacing && anchor != null)
                             anchor.copy(
                                 exerciseId = movement.id,
@@ -2647,28 +2578,9 @@ class MainActivity : AppCompatActivity() {
                                 manualMeasurement = false,
                                 pauseEverySecondSet =
                                     movement.asymmetric && anchor.pauseEverySecondSet,
-                                plannedSets =
-                                    replacementSets(
-                                        anchor.plannedSets,
-                                        exercise(anchor.exerciseId) ?: return,
-                                        movement,
-                                        repository.data
-                                            .lastKnownSets(movement.id, anchor.tag)
-                                            .orEmpty(),
-                                    ),
+                                plannedSets = sets,
                             )
-                        else
-                            RoutineExercise(
-                                exerciseId = movement.id,
-                                plannedSets =
-                                    repository.data.lastKnownSets(
-                                        movement.id,
-                                        includePreviousHold = false,
-                                    )
-                                        ?: MutableList(3) {
-                                            PlannedSet(holdSeconds = movement.minimumHoldSeconds)
-                                        },
-                            )
+                        else RoutineExercise(exerciseId = movement.id, plannedSets = sets)
                     }
                     val insertionIndex =
                         when (picker.placement) {

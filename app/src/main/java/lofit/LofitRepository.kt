@@ -294,7 +294,7 @@ class LofitRepository(internal val context: Context) {
 
     // LEGACY: A history-only file needs a mutable default state for ID conversion.
     private fun legacyDefaults(): JSONObject {
-        val defaults = AppData()
+        val defaults = AppData(mcpPermissions = emptySet())
         return JSONObject().apply {
             encodeSettings(defaults, SCHEMA_VERSION).forEach { (name, payload) ->
                 put(name, JSONArray(payload).get(0))
@@ -374,18 +374,13 @@ class LofitRepository(internal val context: Context) {
                     ?: DEFAULT_SUGGESTED_WORKOUT_SETS,
             debugMode = root.optBoolean("debugMode", false),
             mcpEnabled = root.optBoolean("mcpEnabled", false),
-            mcpTools =
-                when {
-                    root.has("mcpTools") ->
-                        root.optJSONArray("mcpTools")?.let { names ->
-                            (0 until names.length())
-                                .map { names.optString(it) }
-                                .intersect(McpTool.all)
-                        } ?: emptySet()
-                    // LEGACY: Keep existing MCP clients at their previous access level.
-                    root.optBoolean("mcpEnabled") -> McpTool.original
-                    else -> McpTool.all
-                },
+            // LEGACY: Discard all old mcpTools grants, including earlier workout groups.
+            mcpPermissions =
+                root.optJSONArray("mcpPermissions")?.let { names ->
+                    (0 until names.length())
+                        .map { names.optString(it) }
+                        .intersect(McpTool.permissions)
+                } ?: emptySet(),
             mcpPort =
                 root.optInt("mcpPort", BuildConfig.MCP_PORT).takeIf { it in 1..65535 }
                     ?: BuildConfig.MCP_PORT,

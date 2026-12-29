@@ -5,17 +5,34 @@ uses **8766**, so both apps can run MCP at the same time. The server listens at
 `http://127.0.0.1:PORT/mcp` while the app's activity exists, including in the
 background. Reopen the app after Android stops it. Turning the switch off or
 resetting app data closes the server. The setting persists across app restarts.
+The listener starts in the background. A client connecting immediately at
+launch may need to retry while the port opens.
 
-Choose **Settings → Advanced → MCP tools** and tap **Save** to change access
+Choose **Settings → Advanced → MCP Permissions** and tap **Save** to change access
 for all clients. Changes take effect immediately. Disabled tools disappear from
 `tools/list` and direct calls fail, even from a client with a cached tool list.
 Refresh the client's tools after changing access. You can configure tools while
 the server is off. New setups start with all tools selected, including deletes.
-Upgrading with the server already enabled keeps only the original six tools
-selected until you enable more.
 
-To use another port, enter it in Settings and tap **Apply**. The change restarts
-the listener and persists across app restarts. Use the new port in your MCP URL,
+**Upgrading from individual tool permissions clears all MCP access**, including
+earlier workout grants. The server switch and port stay unchanged. Choose the
+permissions you want and refresh your client. New selections persist across restarts.
+
+Each entity has separate read and write permissions. Write access includes
+deletion, including discarding the active workout under `workout_write`.
+
+| Entity | Read | Write |
+| --- | --- | --- |
+| Routines | `routine_read` | `routine_write` |
+| Exercise catalog | `exercise_read` | `exercise_write` |
+| Workout history | `history_read` | `history_write` |
+| Active workout and its rows | `workout_read` | `workout_write` |
+| Food items | `food_item_read` | `food_item_write` |
+| Recipes | `food_recipe_read` | `food_recipe_write` |
+
+To use another port, enter it in Settings and tap **Apply**. When MCP is on,
+the current listener stays available until the new port opens. If the port is
+unavailable, the old setting stays in effect. Use the new port in your MCP URL,
 ADB forward command, and Tailscale rules.
 
 To connect the debug app from a computer over USB or an emulator:
@@ -54,14 +71,17 @@ and `2025-11-25`. It has no sessions or SSE stream. Send `initialize`, then
 | Tool | Action |
 | --- | --- |
 | `get_routines` | Read saved routines, exercises, notes and planned sets. |
-| `get_exercises` | Read the built-in and custom exercise catalog, including IDs. |
+| `get_exercises` | List built-in and custom exercises with IDs. Optionally filter by name, muscle, alias or tracking terms. |
 | `get_history` | Read saved workouts and logged sets, newest first. |
 | `create_routine` | Save a new routine with generated IDs. |
 | `create_exercise` | Save a custom exercise with a generated ID. Requires `name`; `primaryMuscle` is optional when `cardio` is true. |
 | `edit_exercise` | Update a custom exercise by `exerciseId`; omitted fields stay unchanged. |
 | `edit_routine` | Edit a routine by `routineId`. |
 | `get_active_workout` | Read `activeWorkout`, or null if none is running. |
-| `edit_active_workout` | Edit the current workout by `workoutId`, including logged sets. |
+| `edit_workout_exercise` | Edit one active workout row and its sets by `workoutId` and `workoutExerciseId`. |
+| `add_workout_exercise` | Append one or more exercises using `workoutId` and either `exerciseId` or `exerciseIds`. |
+| `replace_workout_exercise` | Swap one active workout row by `workoutId`, `workoutExerciseId` and the new `exerciseId`. |
+| `delete_workout_exercise` | Remove one active workout row and its sets by `workoutId` and `workoutExerciseId`. |
 | `get_items` | List saved food items with product weights, prices, portions and nutrients. |
 | `add_item` | Save a food item with a generated ID. |
 | `edit_item` | Update a food item by `itemId`. |
@@ -75,38 +95,84 @@ and `2025-11-25`. It has no sessions or SSE stream. Send `initialize`, then
 | `delete_item` | Delete a food item by `itemId` after removing it from recipes. |
 | `delete_recipe` | Delete one recipe by `recipeId`. |
 
-Deletes take just the specified ID and return `deletedId`. Read the ID from the
+Deletes take the specified IDs and return `deletedId`. Read the ID from the
 corresponding object's `id` field. Edits keep omitted fields. When supplying an
 array, include every entry you want to keep, in order.
 
+## Exercise search
+
+Pass `{"query":"cable back weighted","limit":10}` to `get_exercises`.
+The optional `query` accepts up to 200 characters. As in **Add exercise**,
+each word can match a different field. Matching ignores case and recent
+matches come first. Omit `query` or leave it blank to keep catalog order.
+
+Pagination applies after filtering. Both `total` and `nextOffset` refer to
+the matching exercises.
+
 ## Routines and workouts
 
-Both edit tools accept `name`, `defaultRestSeconds`, `autoStartCardio` and
-`exercises`. Active workouts also accept a workout-wide `note`. For an existing
-exercise row or planned set, include its nested `id` to keep its identity and
-any omitted fields. For a new exercise row, supply `exerciseId` from
-`get_exercises` and omit `id`. Set `restSecondsOverride` to null to restore the
-default rest time. Rows also accept `tag`, `manualMeasurement` and
-`pauseEverySecondSet`. A null tag clears it.
+Use the active workout’s `id` from `get_active_workout` as `workoutId`. To edit,
+replace or remove an exercise, pass the row's `exercises[].id` as
+`workoutExerciseId`. These tools return the updated `activeWorkout`. Stop any
+running set first.
 
-In an active workout, set `done` on a planned set to true to log it or false to
-undo. Use `actualHoldSeconds` for the measured duration of a timed set.
-Editing a completed set also updates its linked log. Undo completed sets
-before removing their plans or exercise rows. Stop running timers or live
-measurements before replacing exercises.
-
-For example, this call logs the first set of a workout with one exercise
-and two planned sets. The second set stays unchanged.
+`add_workout_exercise` accepts one catalog `exerciseId` or a nonempty array
+of `exerciseIds` from `get_exercises`. Supply exactly one of these fields.
+The app appends rows in order and uses the same defaults as **Add exercise**
+for each row, taking the last logged sets or one default set. If any ID is
+invalid or the workout would exceed 200 exercises, nothing is added.
 
 ```json
 {
-  "name": "edit_active_workout",
+  "name": "add_workout_exercise",
+  "arguments": {"workoutId": 81, "exerciseIds": [14, 23, 35]}
+}
+```
+
+To remove one row, call `delete_workout_exercise` with the active workout's
+`workoutId` and the row's `workoutExerciseId` from `exercises[].id`. Stop any
+running set first. This removes that row's planned and logged sets and
+unlinks its superset partner. Other rows, the catalog and saved workouts
+stay intact. The response includes the removed row's `deletedId` and the
+updated `activeWorkout`, which stays active even if it is empty.
+
+`replace_workout_exercise` takes the new catalog `exerciseId` and follows
+the app’s **Replace exercise** action.
+It uses the replacement’s last logged sets for the same tag. Without matching
+history, it reuses compatible values from the current plan, including weights
+when both exercises are weighted. An empty plan gets one default set.
+
+If type, weighting and sidedness match, completed sets keep their slots in
+the new plan. Fully logged rows only change exercise. Otherwise completed
+sets stay on the original exercise and the replacement gets its own plan.
+An incompatible swap with no pending sets fails.
+
+`edit_routine` accepts `name`, `defaultRestSeconds`, `autoStartCardio` and
+`exercises`. Include an existing row’s `id` to keep its identity and omitted
+fields. For a new row, supply `exerciseId` from `get_exercises` and omit `id`.
+
+`edit_workout_exercise` edits only the chosen row. Both routine rows and
+active workout rows accept `note`, `tag`, `restSecondsOverride`, `manualMeasurement`,
+`pauseEverySecondSet` and `plannedSets`. Set `restSecondsOverride` to null to
+restore default rest. A null tag clears it. Changing a workout row's tag
+refreshes the note and set defaults from matching history as in the app.
+Explicit notes and plans take precedence.
+
+Supplying `plannedSets` replaces that row's plan. Include every set to keep,
+using its `id` to retain omitted fields. Omit `id` for new sets. Set `done` to
+true to log a workout set or false to undo it. Undo completed sets before
+removing their plans. Editing a completed set updates its linked log. Use
+`actualHoldSeconds` for measured time.
+
+This call logs the first set and keeps the second unchanged.
+
+```json
+{
+  "name": "edit_workout_exercise",
   "arguments": {
     "workoutId": 81,
-    "exercises": [{
-      "id": 82,
-      "plannedSets": [{"id": 83, "reps": 10, "done": true}, {"id": 84}]
-    }]
+    "workoutExerciseId": 82,
+    "plannedSets": [{"id": 83, "reps": 10, "done": true}, {"id": 84}]
   }
 }
 ```
@@ -191,5 +257,5 @@ This `tools/call` example uses the bench press ID from `get_exercises`.
 }
 ```
 
-Omitting `plannedSets` creates three normal sets with 8 reps, zero weight and
+Omitting `plannedSets` on a new routine row creates three normal sets with 8 reps, zero weight and
 the exercise's minimum hold duration. `create_routine` always saves a new routine.

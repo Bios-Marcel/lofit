@@ -7,7 +7,7 @@ import org.json.JSONStringer
 internal enum class McpTool(val description: String) {
     GET_ROUTINES("Read saved routines with exercises, planned sets and notes."),
     GET_EXERCISES(
-        "Read the exercise catalog, including custom exercises and IDs used to create routines."
+        "List built-in and custom exercises with IDs. Optional query matches all words across names, muscles, aliases and tracking terms, with recent matches first. Omit query for catalog order."
     ),
     GET_HISTORY(
         "Read saved workout history, newest first, including logged sets and notes. Timestamps are Unix milliseconds. Weights are kilograms."
@@ -27,8 +27,17 @@ internal enum class McpTool(val description: String) {
     GET_ACTIVE_WORKOUT(
         "Read the active workout, or null if none. Includes exercise row IDs, planned sets and logged sets."
     ),
-    EDIT_ACTIVE_WORKOUT(
-        "Edit by workoutId from get_active_workout. Omitted fields stay unchanged. Supplied arrays replace their lists. Include nested id to keep a row or set, omit for new ones. Keep logged rows and sets. Use done on planned sets to log or undo."
+    EDIT_WORKOUT_EXERCISE(
+        "Edit one active workout row using workoutId and workoutExerciseId (exercises[].id) from get_active_workout. Supply only the fields to change. Changing tag refreshes history defaults. plannedSets replaces this row's plan. Keep existing set IDs, omit id for new sets and use done to log or undo. Use replace_workout_exercise to change the movement."
+    ),
+    ADD_WORKOUT_EXERCISE(
+        "Append exercises to the active workout using workoutId and either one exerciseId or an ordered exerciseIds array from get_exercises. Each uses the app's last logged sets or one default set. The whole batch succeeds or fails together. Returns the updated workout."
+    ),
+    REPLACE_WORKOUT_EXERCISE(
+        "Replace one active workout row. Use workoutId and workoutExerciseId (exercises[].id) from get_active_workout and the new exerciseId from get_exercises. Uses the last logged sets for the new exercise and tag, falling back to compatible values from the current plan. Completed sets transfer only when type, weighting and sidedness match. Otherwise they stay on the original. Returns the updated workout."
+    ),
+    DELETE_WORKOUT_EXERCISE(
+        "Remove one active workout row including its planned and logged sets. Use workoutId and workoutExerciseId (exercises[].id) from get_active_workout. Returns deletedId and the updated activeWorkout. The catalog exercise stays available."
     ),
     GET_ITEMS(
         "Read food items with product weight in grams, product price and nutrients in grams per 100 g."
@@ -61,21 +70,47 @@ internal enum class McpTool(val description: String) {
 
     val key = name.lowercase()
     val readOnly = key.startsWith("get_")
-    val destructive = key.startsWith("delete_") || key.startsWith("edit_")
+    val destructive =
+        key.startsWith("delete_") || key.startsWith("edit_") || key.startsWith("replace_")
+
+    private val entity: String
+        get() =
+            when (this) {
+                GET_ROUTINES,
+                CREATE_ROUTINE,
+                EDIT_ROUTINE,
+                DELETE_ROUTINE -> "routine"
+                GET_EXERCISES,
+                CREATE_EXERCISE,
+                EDIT_EXERCISE,
+                DELETE_EXERCISE -> "exercise"
+                GET_HISTORY,
+                DELETE_HISTORY -> "history"
+                GET_ACTIVE_WORKOUT,
+                ADD_WORKOUT_EXERCISE,
+                EDIT_WORKOUT_EXERCISE,
+                REPLACE_WORKOUT_EXERCISE,
+                DELETE_WORKOUT_EXERCISE,
+                DELETE_ACTIVE_WORKOUT -> "workout"
+                GET_ITEMS,
+                ADD_ITEM,
+                EDIT_ITEM,
+                DELETE_ITEM -> "food_item"
+                GET_RECIPES,
+                ADD_RECIPE,
+                EDIT_RECIPE,
+                DELETE_RECIPE -> "food_recipe"
+            }
+
+    val permission: String
+        get() = entity + if (readOnly) "_read" else "_write"
 
     companion object {
-        val all = entries.map { it.key }.toSet()
-        // LEGACY: An already running server only grants its original six permissions on upgrade.
-        val original =
-            listOf(
-                    GET_ROUTINES,
-                    GET_EXERCISES,
-                    GET_HISTORY,
-                    CREATE_ROUTINE,
-                    CREATE_EXERCISE,
-                    EDIT_EXERCISE,
-                )
-                .map { it.key }
+        val permissions =
+            entries
+                .groupBy { it.entity }
+                .values
+                .flatMap { group -> group.map { it.permission } }
                 .toSet()
     }
 }
@@ -95,28 +130,42 @@ internal fun JSONStringer.toolDefinition(tool: McpTool) {
 private fun McpTool.inputSchema(): JSONObject =
     when (this) {
         McpTool.GET_ROUTINES,
-        McpTool.GET_EXERCISES,
         McpTool.GET_HISTORY,
         McpTool.GET_ITEMS,
-        McpTool.GET_RECIPES ->
+        McpTool.GET_RECIPES -> objectSchema(pageProperties())
+        McpTool.GET_EXERCISES ->
             objectSchema(
-                JSONObject(
-                    """{
-                "offset":{"type":"integer","minimum":0,"default":0},
-                "limit":{"type":"integer","minimum":1,"maximum":200,"default":100}
-            }"""
-                )
+                pageProperties().put("query", JSONObject("""{"type":"string","maxLength":200}"""))
             )
         McpTool.GET_ACTIVE_WORKOUT -> objectSchema(JSONObject())
         McpTool.CREATE_ROUTINE,
         McpTool.EDIT_ROUTINE,
-        McpTool.EDIT_ACTIVE_WORKOUT -> planSchema(this)
+        McpTool.EDIT_WORKOUT_EXERCISE -> planSchema(this)
         McpTool.CREATE_EXERCISE,
         McpTool.EDIT_EXERCISE -> exerciseSchema(this == McpTool.EDIT_EXERCISE)
         McpTool.ADD_ITEM,
         McpTool.EDIT_ITEM -> itemSchema(this == McpTool.EDIT_ITEM)
         McpTool.ADD_RECIPE,
         McpTool.EDIT_RECIPE -> recipeSchema(this == McpTool.EDIT_RECIPE)
+        McpTool.ADD_WORKOUT_EXERCISE ->
+            objectSchema(
+                    JSONObject()
+                        .put("workoutId", idField())
+                        .put("exerciseId", idField())
+                        .put(
+                            "exerciseIds",
+                            JSONObject(
+                                """{"type":"array","minItems":1,"maxItems":200,"items":{"type":"integer"}}"""
+                            ),
+                        ),
+                    "workoutId",
+                )
+                .put(
+                    "oneOf",
+                    JSONArray("""[{"required":["exerciseId"]},{"required":["exerciseIds"]}]"""),
+                )
+        McpTool.REPLACE_WORKOUT_EXERCISE -> idSchema("workoutId", "workoutExerciseId", "exerciseId")
+        McpTool.DELETE_WORKOUT_EXERCISE -> idSchema("workoutId", "workoutExerciseId")
         McpTool.DELETE_EXERCISE -> idSchema("exerciseId")
         McpTool.DELETE_ROUTINE -> idSchema("routineId")
         McpTool.DELETE_ACTIVE_WORKOUT,
@@ -124,6 +173,14 @@ private fun McpTool.inputSchema(): JSONObject =
         McpTool.DELETE_ITEM -> idSchema("itemId")
         McpTool.DELETE_RECIPE -> idSchema("recipeId")
     }
+
+private fun pageProperties() =
+    JSONObject(
+        """{
+            "offset":{"type":"integer","minimum":0,"default":0},
+            "limit":{"type":"integer","minimum":1,"maximum":200,"default":100}
+        }"""
+    )
 
 private fun objectSchema(properties: JSONObject, vararg required: String) =
     JSONObject()
@@ -134,7 +191,8 @@ private fun objectSchema(properties: JSONObject, vararg required: String) =
 
 private fun idField() = JSONObject().put("type", "integer")
 
-private fun idSchema(key: String) = objectSchema(JSONObject().put(key, idField()), key)
+private fun idSchema(vararg keys: String) =
+    objectSchema(JSONObject().apply { keys.forEach { put(it, idField()) } }, *keys)
 
 private fun itemSchema(edit: Boolean): JSONObject {
     val properties =
@@ -206,15 +264,9 @@ private fun planSchema(tool: McpTool): JSONObject {
                 }"""
         )
     if (tool == McpTool.CREATE_ROUTINE) return schema
-    val workout = tool == McpTool.EDIT_ACTIVE_WORKOUT
-    val key = if (workout) "workoutId" else "routineId"
-    schema.put("required", JSONArray().put(key))
-    val fields = schema.getJSONObject("properties").put(key, idField())
-    val exercises = fields.getJSONObject("exercises")
-    val row = exercises.getJSONObject("items")
-    row.put("anyOf", JSONArray("""[{"required":["id"]},{"required":["exerciseId"]}]"""))
-    row.remove("required")
-    val rowFields = row.getJSONObject("properties").put("id", idField())
+    val fields = schema.getJSONObject("properties")
+    val row = fields.getJSONObject("exercises").getJSONObject("items")
+    val rowFields = row.getJSONObject("properties")
     val setFields =
         rowFields
             .getJSONObject("plannedSets")
@@ -225,15 +277,21 @@ private fun planSchema(tool: McpTool): JSONObject {
     for (properties in listOf(fields, setFields)) {
         properties.keys().forEach { properties.getJSONObject(it).remove("default") }
     }
-    if (workout) {
-        fields.put("note", rowFields.getJSONObject("note"))
-        exercises.put("minItems", 0)
+    if (tool == McpTool.EDIT_WORKOUT_EXERCISE) {
+        rowFields.remove("exerciseId")
         setFields.put(
             "actualHoldSeconds",
             JSONObject("""{"type":"integer","minimum":0,"maximum":2147483647}"""),
         )
         setFields.put("done", JSONObject().put("type", "boolean"))
+        rowFields.put("workoutId", idField()).put("workoutExerciseId", idField())
+        return objectSchema(rowFields, "workoutId", "workoutExerciseId")
     }
+    schema.put("required", JSONArray().put("routineId"))
+    fields.put("routineId", idField())
+    row.put("anyOf", JSONArray("""[{"required":["id"]},{"required":["exerciseId"]}]"""))
+    row.remove("required")
+    rowFields.put("id", idField())
     return schema
 }
 

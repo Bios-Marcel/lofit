@@ -1,6 +1,7 @@
 package lofit
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -9,6 +10,7 @@ import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.net.ConnectException
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -24,11 +26,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class McpSettingsTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
     private var savedState: org.json.JSONObject? = null
 
     @Before
     fun setup() {
+        // A running workout service would give MainActivity the previous test's repository.
+        instrumentation.runOnMainSync { WorkoutVoiceService.stop() }
+        instrumentation.waitForIdleSync()
         savedState = context.readRepositoryState()
         LofitRepository(context).apply {
             reset()
@@ -78,24 +84,44 @@ class McpSettingsTest {
                 post("tools/list").getJSONObject("result").getJSONArray("tools").length(),
             )
 
-            onView(withText("MCP tools")).perform(scrollTo(), tap())
-            onView(withText("get_routines")).inRoot(isDialog()).perform(tap())
+            onView(withText("MCP Permissions")).perform(scrollTo(), tap())
+            onView(withText("routine_read")).inRoot(isDialog()).perform(tap())
+            onView(withText("workout_read")).inRoot(isDialog()).check(matches(isChecked()))
+            onView(withText("workout_write")).inRoot(isDialog()).perform(tap())
             onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-            assertFalse("get_routines" in LofitRepository(context).data.mcpTools)
+            assertFalse("routine_read" in LofitRepository(context).data.mcpPermissions)
+            assertFalse("workout_write" in LofitRepository(context).data.mcpPermissions)
             val tools = post("tools/list").getJSONObject("result").getJSONArray("tools")
-            assertEquals(McpTool.entries.size - 1, tools.length())
+            assertEquals(
+                McpTool.entries.count { it.permission !in setOf("workout_write", "routine_read") },
+                tools.length(),
+            )
             assertEquals(
                 -32602,
                 post("tools/call", JSONObject().put("name", "get_routines"))
                     .getJSONObject("error")
                     .getInt("code"),
             )
-            onView(withText("MCP tools")).perform(scrollTo(), tap())
-            onView(withText("get_routines")).inRoot(isDialog()).perform(tap())
+            onView(withText("MCP Permissions")).perform(scrollTo(), tap())
+            onView(withText("routine_read")).inRoot(isDialog()).perform(tap())
+            onView(withText("workout_write")).inRoot(isDialog()).perform(tap())
             onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertTrue(post("tools/call", JSONObject().put("name", "get_routines")).has("result"))
 
             openTestScreen(R.string.nav_routines)
+            val exerciseId =
+                post(
+                        "tools/call",
+                        JSONObject()
+                            .put("name", "get_exercises")
+                            .put("arguments", JSONObject().put("query", "cable rope face pull")),
+                    )
+                    .getJSONObject("result")
+                    .getJSONObject("structuredContent")
+                    .getJSONArray("exercises")
+                    .getJSONObject(0)
+                    .getLong("id")
+            assertEquals(catalogId("face-pull"), exerciseId)
             val created =
                 post(
                     "tools/call",
@@ -107,7 +133,7 @@ class McpSettingsTest {
                                 .put("name", "MCP strength")
                                 .put(
                                     "exercises",
-                                    JSONArray().put(JSONObject().put("exerciseId", "bench-press")),
+                                    JSONArray().put(JSONObject().put("exerciseId", exerciseId)),
                                 ),
                         ),
                 )
@@ -126,7 +152,8 @@ class McpSettingsTest {
 
     @Test
     fun activeChangesRefreshOpenWorkoutAndDiscardReturnsHome() {
-        val workout = WorkoutSession(name = "Before")
+        val row = WorkoutExercise(exerciseId = catalogId("bench-press"))
+        val workout = WorkoutSession(name = "Before", exercises = mutableListOf(row))
         LofitRepository(context).apply {
             data.activeWorkout = workout
             data.mcpEnabled = true
@@ -139,15 +166,43 @@ class McpSettingsTest {
         withMainActivity {
             onView(allOf(withText("Before"), isDisplayed())).check(matches(isDisplayed()))
             change(
-                "edit_active_workout",
-                JSONObject().put("workoutId", workout.id).put("name", "After"),
+                "edit_workout_exercise",
+                JSONObject()
+                    .put("workoutId", workout.id)
+                    .put("workoutExerciseId", row.id)
+                    .put("note", "Keep elbows tucked"),
             )
-            onView(allOf(withText("After"), isDisplayed())).check(matches(isDisplayed()))
+            onView(withContentDescription("Bench press note"))
+                .check(matches(withText("Keep elbows tucked")))
+            onView(withText("Bench press")).check(matches(isDisplayed()))
+            change(
+                "delete_workout_exercise",
+                JSONObject().put("workoutId", workout.id).put("workoutExerciseId", row.id),
+            )
+            onView(withText("This workout is empty. Add any exercise when you’re ready."))
+                .check(matches(isDisplayed()))
             change("delete_active_workout", JSONObject().put("workoutId", workout.id))
             onView(withText(R.string.start_workout))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
             assertNull(LofitRepository(context).data.activeWorkout)
+        }
+    }
+
+    @Test
+    fun unavailablePortAtStartupDisablesServerAndLeavesSettingsUsable() {
+        ServerSocket(0).use { occupied ->
+            LofitRepository(context).apply {
+                data.mcpPort = occupied.localPort
+                data.mcpEnabled = true
+                save()
+            }
+            withMainActivity {
+                openTestScreen(R.string.nav_settings)
+                onView(withContentDescription("MCP server"))
+                    .perform(scrollTo(), waitUntilMatches(not(isChecked())))
+                assertFalse(LofitRepository(context).data.mcpEnabled)
+            }
         }
     }
 
@@ -168,6 +223,12 @@ class McpSettingsTest {
             onView(withContentDescription("MCP port"))
                 .perform(scrollTo(), replaceText(port.toString()))
             onView(withText("Apply")).perform(scrollTo(), tap())
+            onView(isRoot())
+                .perform(
+                    waitUntil("new MCP URL") { root ->
+                        hasDescendant(withText("http://127.0.0.1:$port/mcp")).matches(root)
+                    }
+                )
             assertEquals(port, LofitRepository(context).data.mcpPort)
             onView(withText("Apply")).check(matches(isDisplayed()))
             onView(withText("http://127.0.0.1:$port/mcp"))
@@ -183,6 +244,8 @@ class McpSettingsTest {
                 onView(withContentDescription("MCP port"))
                     .perform(scrollTo(), replaceText(occupied.localPort.toString()))
                 onView(withText("Apply")).perform(scrollTo(), tap())
+                onView(withContentDescription("MCP port"))
+                    .perform(waitUntilMatches(hasErrorText("Port unavailable")))
                 assertEquals(port, LofitRepository(context).data.mcpPort)
                 assertTrue(post("ping", port = port).has("result"))
             }
@@ -230,9 +293,28 @@ class McpSettingsTest {
     }
 
     private fun assertClosed(port: Int = McpHttpServer.PORT) {
-        val connection = runCatching { Socket("127.0.0.1", port) }.getOrNull()
-        connection?.close()
-        assertNull("MCP port should be closed", connection)
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        while (true) {
+            try {
+                Socket("127.0.0.1", port).close()
+            } catch (_: ConnectException) {
+                return
+            }
+            check(SystemClock.elapsedRealtime() < deadline) { "MCP port should be closed" }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private fun connect(host: String, port: Int): Socket {
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        while (true) {
+            try {
+                return Socket(host, port)
+            } catch (failure: ConnectException) {
+                if (SystemClock.elapsedRealtime() >= deadline) throw failure
+                instrumentation.waitForIdleSync()
+            }
+        }
     }
 
     private fun post(
@@ -249,7 +331,7 @@ class McpSettingsTest {
                 .put("params", params)
                 .toString()
                 .toByteArray()
-        return Socket(host, port).use { socket ->
+        return connect(host, port).use { socket ->
             socket.soTimeout = 15_000
             socket.getOutputStream().apply {
                 val authority = if (':' in host) "[$host]" else host

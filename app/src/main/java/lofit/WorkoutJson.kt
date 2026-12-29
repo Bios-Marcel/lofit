@@ -222,7 +222,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     setting("debugMode", data.debugMode)
     setting("mcpEnabled", data.mcpEnabled)
     setting("mcpPort", data.mcpPort)
-    put("mcpTools", jsonArray { arrayValue { data.mcpTools.forEach { value(it) } } })
+    put("mcpPermissions", jsonArray { arrayValue { data.mcpPermissions.forEach { value(it) } } })
     val scale = data.craneScale
     if (scale == null) setting("craneScale", null)
     else

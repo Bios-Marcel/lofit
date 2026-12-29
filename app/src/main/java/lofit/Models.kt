@@ -437,7 +437,7 @@ data class AppData(
     val exerciseLastSelectedAt: MutableMap<Long, Long> = mutableMapOf(),
     var mcpEnabled: Boolean = false,
     var mcpPort: Int = BuildConfig.MCP_PORT,
-    var mcpTools: Set<String> = McpTool.all,
+    var mcpPermissions: Set<String> = McpTool.permissions,
     var craneScale: CraneScaleDevice? = null,
     var recordCelebrationsEnabled: Boolean = true,
     var debugMode: Boolean = false,

@@ -38,61 +38,124 @@ internal fun AppData.routineFromMcp(args: JSONObject, existing: Routine?): Routi
     )
 }
 
-internal fun AppData.workoutFromMcp(args: JSONObject, existing: WorkoutSession): WorkoutSession {
-    args.only("workoutId", "name", "note", "defaultRestSeconds", "autoStartCardio", "exercises")
-    val workout =
-        existing.copy(
-            name = args.title(existing.name),
-            note = args.note(existing.note),
-            defaultRestSeconds = args.integer("defaultRestSeconds", existing.defaultRestSeconds),
-            autoStartCardio = args.boolean("autoStartCardio", existing.autoStartCardio),
-        )
-    if (!args.has("exercises")) return workout
-    val rows = args.array("exercises", 0, 200)
-    val remaining = existing.exercises.associateBy { it.id }.toMutableMap()
-    val exercises =
-        MutableList(rows.length()) { index ->
-            val row = rows.row(index)
-            val old = row.existing(remaining, "workout exercise")
-            val exercise = movement(row, old)
-            val item =
-                (old ?: WorkoutExercise(exerciseId = exercise.id)).copy(
-                    restSecondsOverride = row.rest(old?.restSecondsOverride),
-                    note = row.note(old?.note),
-                    manualMeasurement =
-                        row.boolean("manualMeasurement", old?.manualMeasurement ?: false),
-                    pauseEverySecondSet =
-                        row.boolean("pauseEverySecondSet", old?.pauseEverySecondSet ?: false),
-                    tag = row.tag(old?.tag),
-                    sets = old?.sets.orEmpty().map { it.copy() }.toMutableList(),
-                    plannedSets = row.plans(old, exercise, active = true),
-                )
-            if (row.has("plannedSets")) {
-                val updates = row.getJSONArray("plannedSets")
-                val plannedIds = item.plannedSets.map { it.id }.toSet()
-                require(
-                    item.sets.all { it.plannedSetId == null || it.plannedSetId in plannedIds }
-                ) {
-                    "Keep logged planned set IDs. Use done=false to undo first."
-                }
-                item.plannedSets.forEachIndexed { i, set ->
-                    val update = updates.row(i)
-                    val logged = item.sets.find { it.plannedSetId == set.id }
-                    val done = update.boolean("done", logged != null)
-                    when {
-                        !done -> if (logged != null) item.sets.remove(logged)
-                        logged == null -> workout.addLoggedSet(item, loggedSetFrom(set, exercise))
-                        old?.plannedSets?.find { it.id == set.id } != set ->
-                            syncLoggedSet(logged, set, exercise)
-                    }
-                }
-            }
-            item
-        }
-    require(remaining.values.none { it.sets.isNotEmpty() }) {
-        "Keep exercise row IDs with logged sets. Use done=false to undo first."
+private fun WorkoutSession.rowIndex(args: JSONObject): Int {
+    val rowId = args.id("workoutExerciseId")
+    val index = exercises.indexOfFirst { it.id == rowId }
+    require(index >= 0) { "Unknown workoutExerciseId: $rowId. Read get_active_workout first." }
+    return index
+}
+
+internal fun WorkoutSession.deleteWorkoutExercise(args: JSONObject): WorkoutSession {
+    args.only("workoutId", "workoutExerciseId")
+    val rows = exercises.toMutableList()
+    val removed = rows.removeAt(rowIndex(args))
+    removed.superset?.let { group ->
+        val partner = rows.indexOfFirst { it.superset == group }
+        if (partner >= 0) rows[partner] = rows[partner].copy(superset = null)
     }
-    return workout.copy(exercises = exercises)
+    return copy(exercises = rows)
+}
+
+private fun AppData.availableExercise(id: Long): Exercise =
+    requireNotNull(exercises.find { it.id == id && !it.retired }) {
+        "Unknown exerciseId: $id. Read get_exercises first."
+    }
+
+internal fun AppData.addWorkoutExercises(
+    args: JSONObject,
+    workout: WorkoutSession,
+): WorkoutSession {
+    args.only("workoutId", "exerciseId", "exerciseIds")
+    require(args.has("exerciseId") != args.has("exerciseIds")) {
+        "Supply either exerciseId or exerciseIds"
+    }
+    val ids =
+        if (args.has("exerciseIds")) {
+            val array = args.array("exerciseIds", 1, 200)
+            List(array.length()) { requireId(array.opt(it), "exerciseIds[$it]") }
+        } else listOf(args.id("exerciseId"))
+    require(workout.exercises.size + ids.size <= 200) { "Workout cannot exceed 200 exercises" }
+    val movements = ids.map(::availableExercise)
+    val rows = workout.exercises.toMutableList()
+    movements.mapTo(rows) { newWorkoutExercise(workout, it) }
+    return workout.copy(exercises = rows)
+}
+
+internal fun AppData.replaceWorkoutExercise(
+    args: JSONObject,
+    workout: WorkoutSession,
+): WorkoutSession {
+    args.only("workoutId", "workoutExerciseId", "exerciseId")
+    val movement = availableExercise(args.id("exerciseId"))
+    val index = workout.rowIndex(args)
+    val rows = workout.exercises.toMutableList()
+    val row = rows.removeAt(index)
+    require(row.exerciseId != movement.id) { "This row already uses exerciseId: ${movement.id}" }
+    val original =
+        requireNotNull(exercises.find { it.id == row.exerciseId }) {
+            "Unknown original exerciseId: ${row.exerciseId}"
+        }
+    val replacements = replacementRows(row, original, movement)
+    require(replacements.isNotEmpty()) { "No pending sets to move to an incompatible exercise" }
+    rows.addAll(index, replacements)
+    require(rows.size <= 200) { "Workout cannot exceed 200 exercises" }
+    return workout.copy(exercises = rows)
+}
+
+internal fun AppData.editWorkoutExercise(
+    args: JSONObject,
+    existing: WorkoutSession,
+): WorkoutSession {
+    args.only(
+        "workoutId",
+        "workoutExerciseId",
+        "restSecondsOverride",
+        "note",
+        "plannedSets",
+        "tag",
+        "manualMeasurement",
+        "pauseEverySecondSet",
+    )
+    val index = existing.rowIndex(args)
+    val old = existing.exercises[index]
+    val exercise =
+        requireNotNull(exercises.find { it.id == old.exerciseId }) {
+            "Unknown exerciseId: ${old.exerciseId}"
+        }
+    val workout = existing.copy(exercises = existing.exercises.toMutableList())
+    val item =
+        old.copy(
+            restSecondsOverride = args.rest(old.restSecondsOverride),
+            manualMeasurement = args.boolean("manualMeasurement", old.manualMeasurement),
+            pauseEverySecondSet = args.boolean("pauseEverySecondSet", old.pauseEverySecondSet),
+            sets = old.sets.map { it.copy() }.toMutableList(),
+            plannedSets =
+                if (args.has("plannedSets")) args.plans(old, exercise, active = true)
+                else old.plannedSets.map { it.copy() }.toMutableList(),
+        )
+    workout.exercises[index] = item
+    val tag = args.tag(old.tag)
+    if (tag != old.tag) changeWorkoutTag(item, tag, refreshSets = !args.has("plannedSets"))
+    if (args.has("note")) {
+        item.note = args.note(item.note)
+        item.noteCarriedForward = false
+    }
+    if (!args.has("plannedSets")) return workout
+    val updates = args.getJSONArray("plannedSets")
+    val plannedIds = item.plannedSets.map { it.id }.toSet()
+    require(item.sets.all { it.plannedSetId == null || it.plannedSetId in plannedIds }) {
+        "Keep logged planned set IDs. Use done=false to undo first."
+    }
+    item.plannedSets.forEachIndexed { i, set ->
+        val logged = item.sets.find { it.plannedSetId == set.id }
+        val done = updates.row(i).boolean("done", logged != null)
+        when {
+            !done -> if (logged != null) item.sets.remove(logged)
+            logged == null -> workout.addLoggedSet(item, loggedSetFrom(set, exercise))
+            old.plannedSets.find { it.id == set.id } != set -> syncLoggedSet(logged, set, exercise)
+        }
+    }
+    return workout
 }
 
 private fun <T : Any> JSONObject.existing(remaining: MutableMap<Long, T>, label: String): T? {
@@ -101,7 +164,7 @@ private fun <T : Any> JSONObject.existing(remaining: MutableMap<Long, T>, label:
     return requireNotNull(remaining.remove(id)) { "Unknown or repeated $label id: $id" }
 }
 
-private fun AppData.movement(row: JSONObject, old: ExercisePlan?): Exercise {
+private fun AppData.movement(row: JSONObject, old: RoutineExercise?): Exercise {
     row.only(
         "id",
         "exerciseId",

@@ -56,6 +56,75 @@ class ExerciseEditingTest {
         )
 
     @Test
+    fun replacementUsesTaggedHistoryLikeAddingAndKeepsPreviousTimesOnlyInWorkouts() {
+        val original = exercise.copy(id = catalogId("original"))
+        val data = AppData(exercises = mutableListOf(original, exercise))
+        val goal = PlannedSet(holdSeconds = 55)
+        val previous =
+            WorkoutExercise(
+                exerciseId = exercise.id,
+                tag = "A",
+                plannedSets = mutableListOf(goal),
+                sets =
+                    mutableListOf(
+                        LoggedSet(
+                            type = SetType.FAILURE,
+                            weightKg = 7.5,
+                            holdSeconds = 49,
+                            side = Side.RIGHT,
+                            plannedSetId = goal.id,
+                        )
+                    ),
+            )
+        data.history.add(
+            WorkoutSession(name = "Past", completedAt = 42, exercises = mutableListOf(previous))
+        )
+        val row =
+            WorkoutExercise(
+                exerciseId = original.id,
+                tag = "A",
+                plannedSets = mutableListOf(PlannedSet(), PlannedSet()),
+            )
+        val added = data.newWorkoutExercise(WorkoutSession(name = "Active"), exercise, row.tag)
+        val replaced = data.replacementRows(row, original, exercise).single()
+        val plan = replaced.plannedSets.single()
+        assertEquals(added.plannedSets.single().copy(id = plan.id), plan)
+        assertEquals(55, plan.holdSeconds)
+        assertEquals(49, plan.previousHoldSeconds)
+        assertEquals(Side.RIGHT, plan.side)
+        assertEquals(SetType.FAILURE, plan.type)
+        assertTrue(replaced.sets.isEmpty())
+        val routine = RoutineExercise(exerciseId = original.id, tag = row.tag)
+        val saved = data.routinePickerSets(exercise, routine).single()
+        assertEquals(plan.copy(id = saved.id, previousHoldSeconds = null), saved)
+    }
+
+    @Test
+    fun replacementWithoutHistoryReusesSupportedValuesOrUsesAddDefaults() {
+        val original = exercise.copy(id = catalogId("original"), minimumHoldSeconds = 20)
+        val data = AppData(exercises = mutableListOf(original, exercise))
+        val set =
+            PlannedSet(
+                type = SetType.WARMUP,
+                side = Side.LEFT,
+                weightKg = 5.0,
+                holdSeconds = 25,
+                actualHoldSeconds = 12,
+            )
+        val row = WorkoutExercise(exerciseId = original.id, plannedSets = mutableListOf(set))
+        val reused = data.replacementRows(row, original, exercise).single().plannedSets.single()
+        assertEquals(set.copy(id = reused.id, holdSeconds = 45, actualHoldSeconds = null), reused)
+        row.plannedSets.clear()
+        val fresh = data.replacementRows(row, original, exercise).single().plannedSets.single()
+        assertEquals(PlannedSet(id = fresh.id, holdSeconds = 45), fresh)
+        val routine = RoutineExercise(exerciseId = original.id, plannedSets = mutableListOf())
+        assertEquals(
+            listOf(45, 45, 45),
+            data.routinePickerSets(exercise, routine).map { it.holdSeconds },
+        )
+    }
+
+    @Test
     fun pairedSetsCopyLatestPrescriptionForEachSideAndResetActiveTime() {
         val sets =
             listOf(

@@ -87,7 +87,10 @@ class McpProtocolTest {
                 "edit_exercise",
                 "edit_routine",
                 "get_active_workout",
-                "edit_active_workout",
+                "edit_workout_exercise",
+                "add_workout_exercise",
+                "replace_workout_exercise",
+                "delete_workout_exercise",
                 "get_items",
                 "add_item",
                 "edit_item",
@@ -103,15 +106,53 @@ class McpProtocolTest {
             ),
             (0 until tools.length()).map { tools.getJSONObject(it).getString("name") },
         )
-        assertTrue(tools.getJSONObject(0).getJSONObject("annotations").getBoolean("readOnlyHint"))
-        assertFalse(tools.getJSONObject(3).getJSONObject("annotations").getBoolean("readOnlyHint"))
-        assertFalse(tools.getJSONObject(4).getJSONObject("annotations").getBoolean("readOnlyHint"))
+        val byName =
+            (0 until tools.length())
+                .map { tools.getJSONObject(it) }
+                .associateBy { it.getString("name") }
+        fun annotations(name: String) = byName.getValue(name).getJSONObject("annotations")
+        assertTrue(annotations("get_routines").getBoolean("readOnlyHint"))
+        assertTrue(annotations("get_exercises").getBoolean("readOnlyHint"))
+        assertTrue(annotations("get_exercises").getBoolean("idempotentHint"))
+        assertFalse(annotations("get_exercises").getBoolean("destructiveHint"))
+        val schema = byName.getValue("get_exercises").getJSONObject("inputSchema")
+        assertEquals(
+            "string",
+            schema.getJSONObject("properties").getJSONObject("query").getString("type"),
+        )
+        assertEquals(0, schema.getJSONArray("required").length())
+        val edit = byName.getValue("edit_workout_exercise").getJSONObject("inputSchema")
+        val editFields = edit.getJSONObject("properties")
+        assertEquals(
+            listOf("workoutId", "workoutExerciseId"),
+            (0 until edit.getJSONArray("required").length()).map {
+                edit.getJSONArray("required").getString(it)
+            },
+        )
+        assertFalse(editFields.has("exercises"))
+        assertFalse(editFields.has("exerciseId"))
         assertTrue(
-            tools.getJSONObject(5).getJSONObject("annotations").getBoolean("destructiveHint")
+            editFields
+                .getJSONObject("plannedSets")
+                .getJSONObject("items")
+                .getJSONObject("properties")
+                .has("done")
         )
-        assertFalse(
-            tools.getJSONObject(5).getJSONObject("annotations").getBoolean("idempotentHint")
+        val addFields =
+            byName
+                .getValue("add_workout_exercise")
+                .getJSONObject("inputSchema")
+                .getJSONObject("properties")
+        assertTrue(addFields.has("exerciseId"))
+        assertEquals(
+            "integer",
+            addFields.getJSONObject("exerciseIds").getJSONObject("items").getString("type"),
         )
+        assertFalse(annotations("create_routine").getBoolean("readOnlyHint"))
+        assertFalse(annotations("create_exercise").getBoolean("readOnlyHint"))
+        assertTrue(annotations("edit_exercise").getBoolean("destructiveHint"))
+        assertTrue(annotations("delete_workout_exercise").getBoolean("destructiveHint"))
+        assertFalse(annotations("edit_exercise").getBoolean("idempotentHint"))
         assertNull(
             protocol.handleJson("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
         )
@@ -130,6 +171,43 @@ class McpProtocolTest {
         )
         assertTrue(repository.data.routines.isEmpty())
         assertEquals(0, request("ping").getJSONObject("result").length())
+    }
+
+    @Test
+    fun getExercisesKeepsCatalogOrderUnlessFilteredAndPaginatesMatchesByRecency() {
+        val data = repository.data
+        val facePull = data.exercises.single { it.id == catalogId("face-pull") }
+        val custom = facePull.copy(id = newId(), name = "Cable row", custom = true)
+        val retired = custom.copy(id = newId(), retired = true)
+        data.exercises.retainAll { it == facePull }
+        data.exercises.addAll(listOf(custom, retired))
+        data.exerciseLastSelectedAt[custom.id] = 100
+        data.exerciseLastSelectedAt[retired.id] = 200
+        val catalog = success("get_exercises")
+        assertEquals(2, catalog.getInt("total"))
+        assertEquals(facePull.id, catalog.getJSONArray("exercises").getJSONObject(0).getLong("id"))
+        assertEquals(
+            catalog.toString(),
+            success("get_exercises", JSONObject().put("query", "  ")).toString(),
+        )
+        val args = JSONObject().put("query", "  cAbLe  back weighted ").put("limit", 1)
+        val first = success("get_exercises", args)
+        assertEquals(2, first.getInt("total"))
+        assertEquals(1, first.getInt("nextOffset"))
+        assertEquals(custom.id, first.getJSONArray("exercises").getJSONObject(0).getLong("id"))
+        val second = success("get_exercises", args.put("offset", 1))
+        assertEquals(facePull.id, second.getJSONArray("exercises").getJSONObject(0).getLong("id"))
+        assertTrue(second.isNull("nextOffset"))
+        val empty = success("get_exercises", JSONObject().put("query", "cable timed"))
+        assertEquals(0, empty.getInt("total"))
+        assertEquals(0, empty.getJSONArray("exercises").length())
+        assertTrue(call("get_exercises", JSONObject().put("query", 42)).getBoolean("isError"))
+        assertTrue(
+            call("get_exercises", JSONObject().put("query", "x".repeat(201))).getBoolean("isError")
+        )
+        assertTrue(call("get_exercises", args.put("unknown", true)).getBoolean("isError"))
+        assertTrue(call("get_routines", JSONObject().put("query", "cable")).getBoolean("isError"))
+        assertEquals(0, changes)
     }
 
     @Test
@@ -670,16 +748,11 @@ class McpProtocolTest {
 
     @Test
     fun toolPermissionsPersistAndBlockDirectCallsIncludingDeletes() {
-        repository.data.mcpEnabled = true
-        repository.save()
-        val legacy = JSONObject(context.readRepositoryStateText()).apply { remove("mcpTools") }
-        context.writeRepositoryState(legacy)
-        assertEquals(McpTool.original, LofitRepository(context).data.mcpTools)
         val routine = Routine(name = "Keep")
         repository.data.routines.add(routine)
-        repository.data.mcpTools = emptySet()
+        repository.data.mcpPermissions = emptySet()
         repository.save()
-        assertTrue(LofitRepository(context).data.mcpTools.isEmpty())
+        assertTrue(LofitRepository(context).data.mcpPermissions.isEmpty())
         assertEquals(
             0,
             request("tools/list").getJSONObject("result").getJSONArray("tools").length(),
@@ -696,14 +769,131 @@ class McpProtocolTest {
         }
         assertEquals(0, changes)
         assertEquals(routine, repository.data.routines.single())
-        repository.data.mcpTools = setOf("delete_routine")
+        repository.data.mcpPermissions = setOf("routine_write")
         val tools = request("tools/list").getJSONObject("result").getJSONArray("tools")
-        assertEquals(1, tools.length())
-        assertTrue(
-            tools.getJSONObject(0).getJSONObject("annotations").getBoolean("destructiveHint")
-        )
+        assertEquals(3, tools.length())
+        val delete =
+            (0 until tools.length())
+                .map { tools.getJSONObject(it) }
+                .single { it.getString("name") == "delete_routine" }
+        assertTrue(delete.getJSONObject("annotations").getBoolean("destructiveHint"))
         success("delete_routine", JSONObject().put("routineId", routine.id))
         assertTrue(LofitRepository(context).data.routines.isEmpty())
+    }
+
+    @Test
+    fun entityPermissionsExposeOnlyTheirOwnTools() {
+        val groups =
+            mapOf(
+                "routine_read" to setOf("get_routines"),
+                "routine_write" to setOf("create_routine", "edit_routine", "delete_routine"),
+                "exercise_read" to setOf("get_exercises"),
+                "exercise_write" to setOf("create_exercise", "edit_exercise", "delete_exercise"),
+                "history_read" to setOf("get_history"),
+                "history_write" to setOf("delete_history"),
+                "food_item_read" to setOf("get_items"),
+                "food_item_write" to setOf("add_item", "edit_item", "delete_item"),
+                "food_recipe_read" to setOf("get_recipes"),
+                "food_recipe_write" to setOf("add_recipe", "edit_recipe", "delete_recipe"),
+            )
+        assertEquals(groups.keys + setOf("workout_read", "workout_write"), McpTool.permissions)
+        for ((permission, expected) in groups) {
+            repository.data.mcpPermissions = setOf(permission)
+            val tools = request("tools/list").getJSONObject("result").getJSONArray("tools")
+            assertEquals(
+                permission,
+                expected,
+                (0 until tools.length()).map { tools.getJSONObject(it).getString("name") }.toSet(),
+            )
+        }
+    }
+
+    @Test
+    fun workoutPermissionsControlDiscoveryAndCallsIndependently() {
+        fun enabled(): Set<String> {
+            val tools = request("tools/list").getJSONObject("result").getJSONArray("tools")
+            return (0 until tools.length())
+                .map { tools.getJSONObject(it).getString("name") }
+                .toSet()
+        }
+        val writes =
+            setOf(
+                "edit_workout_exercise",
+                "add_workout_exercise",
+                "replace_workout_exercise",
+                "delete_workout_exercise",
+                "delete_active_workout",
+            )
+        repository.data.mcpPermissions = setOf("workout_read")
+        assertEquals(setOf("get_active_workout"), enabled())
+        assertTrue(success("get_active_workout").isNull("activeWorkout"))
+        writes.forEach { name ->
+            assertEquals(
+                -32602,
+                request("tools/call", JSONObject().put("name", name))
+                    .getJSONObject("error")
+                    .getInt("code"),
+            )
+        }
+        repository.data.mcpPermissions = setOf("workout_write")
+        assertEquals(writes, enabled())
+        assertEquals(
+            -32602,
+            request("tools/call", JSONObject().put("name", "get_active_workout"))
+                .getJSONObject("error")
+                .getInt("code"),
+        )
+        assertEquals(0, changes)
+    }
+
+    @Test
+    fun upgradeClearsAllOldGrantsAndNewSelectionsSurviveReload() {
+        repository.data.mcpEnabled = true
+        repository.data.mcpPort = 9876
+        repository.save()
+        val state = context.readRepositoryState()!!.apply { remove("mcpPermissions") }
+        context.writeRepositoryState(state)
+        assertTrue(LofitRepository(context).data.mcpPermissions.isEmpty())
+        val old =
+            JSONArray(
+                listOf(
+                    "get_routines",
+                    "create_routine",
+                    "edit_routine",
+                    "delete_routine",
+                    "get_exercises",
+                    "get_history",
+                    "workout_read",
+                    "workout_write",
+                    "edit_active_workout",
+                    "food_item_write",
+                )
+            )
+        for (enabled in listOf(false, true)) {
+            context.writeRepositoryState(state.put("mcpEnabled", enabled).put("mcpTools", old))
+            repository = LofitRepository(context)
+            assertEquals(enabled, repository.data.mcpEnabled)
+            assertEquals(9876, repository.data.mcpPort)
+            assertTrue(repository.data.mcpPermissions.isEmpty())
+        }
+        protocol = McpProtocol(repository, ExercisePictures(context))
+        assertEquals(
+            0,
+            request("tools/list").getJSONObject("result").getJSONArray("tools").length(),
+        )
+        assertEquals(
+            -32602,
+            request("tools/call", JSONObject().put("name", "get_active_workout"))
+                .getJSONObject("error")
+                .getInt("code"),
+        )
+        repository.save()
+        assertFalse(context.readRepositoryState()!!.has("mcpTools"))
+        assertTrue(LofitRepository(context).data.mcpPermissions.isEmpty())
+        val selected = setOf("workout_read", "food_item_write")
+        repository.data.mcpPermissions = selected
+        repository.save()
+        assertEquals(selected, LofitRepository(context).data.mcpPermissions)
     }
 
     @Test
@@ -754,10 +944,180 @@ class McpProtocolTest {
     }
 
     @Test
+    fun addAndReplaceTargetOnlyTheChosenWorkoutRow() {
+        val bench = catalogId("bench-press")
+        val curl = catalogId("dumbbell-bicep-curl")
+        val first = WorkoutExercise(exerciseId = bench, note = "keep")
+        val workout = WorkoutSession(name = "Active", exercises = mutableListOf(first))
+        repository.data.activeWorkout = workout
+        repository.data.history.add(
+            WorkoutSession(
+                name = "Past",
+                completedAt = 42,
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(
+                            exerciseId = bench,
+                            sets =
+                                mutableListOf(
+                                    LoggedSet(type = SetType.NORMAL, weightKg = 45.0, reps = 9)
+                                ),
+                        )
+                    ),
+            )
+        )
+        repository.saveWorkoutChange()
+        val args = JSONObject().put("workoutId", workout.id).put("exerciseId", bench)
+        val rows =
+            success("add_workout_exercise", args)
+                .getJSONObject("activeWorkout")
+                .getJSONArray("exercises")
+        assertEquals(2, rows.length())
+        val added = LofitRepository(context).data.activeWorkout!!.exercises.last()
+        assertEquals(rows.getJSONObject(1).getLong("id"), added.id)
+        assertTrue(added.sets.isEmpty())
+        assertEquals(45.0, added.plannedSets.single().weightKg, 0.0)
+        args.put("workoutExerciseId", added.id).put("exerciseId", curl)
+        success("replace_workout_exercise", args)
+        val saved = LofitRepository(context).data.activeWorkout!!.exercises
+        assertEquals(first, saved.first())
+        assertEquals(curl, saved.last().exerciseId)
+        assertEquals(9, saved.last().plannedSets.single().reps)
+        assertEquals(45.0, saved.last().plannedSets.single().weightKg, 0.0)
+        assertTrue(call("replace_workout_exercise", args).getBoolean("isError"))
+        assertTrue(call("add_workout_exercise", args).getBoolean("isError"))
+        args.remove("workoutExerciseId")
+        assertTrue(call("add_workout_exercise", args.put("workoutId", -1)).getBoolean("isError"))
+        assertEquals(saved, repository.data.activeWorkout!!.exercises)
+        assertEquals(2, changes)
+    }
+
+    @Test
+    fun deleteWorkoutExerciseRemovesOnlyTheTargetAndUnlinksItsPartner() {
+        val bench = catalogId("bench-press")
+        val group = Superset(restSeconds = 30)
+        val keep = WorkoutExercise(exerciseId = bench, note = "keep", superset = group)
+        val target =
+            WorkoutExercise(
+                exerciseId = bench,
+                superset = group,
+                sets = mutableListOf(LoggedSet(type = SetType.NORMAL, weightKg = 45.0, reps = 9)),
+            )
+        val workout = WorkoutSession(name = "Active", exercises = mutableListOf(keep, target))
+        repository.data.activeWorkout = workout
+        repository.data.mcpPermissions = setOf("workout_write")
+        repository.save()
+        val tool = "delete_workout_exercise"
+        val args = JSONObject().put("workoutId", workout.id)
+        assertTrue(call(tool, args).getBoolean("isError"))
+        assertTrue(call(tool, args.put("workoutExerciseId", bench)).getBoolean("isError"))
+        args.put("workoutExerciseId", target.id)
+        assertTrue(call(tool, args.put("workoutId", -1)).getBoolean("isError"))
+        args.put("workoutId", workout.id)
+        assertTrue(call(tool, args.put("exerciseId", bench)).getBoolean("isError"))
+        args.remove("exerciseId")
+        assertEquals(workout, LofitRepository(context).data.activeWorkout)
+        assertEquals(0, changes)
+        val result = success(tool, args)
+        assertEquals(target.id, result.getLong("deletedId"))
+        val remaining = result.getJSONObject("activeWorkout").getJSONArray("exercises")
+        assertEquals(1, remaining.length())
+        assertEquals(keep.id, remaining.getJSONObject(0).getLong("id"))
+        assertTrue(call(tool, args).getBoolean("isError"))
+        assertEquals(
+            keep.copy(superset = null),
+            LofitRepository(context).data.activeWorkout!!.exercises.single(),
+        )
+        success(tool, args.put("workoutExerciseId", keep.id))
+        assertEquals(
+            workout.copy(exercises = mutableListOf()),
+            LofitRepository(context).data.activeWorkout,
+        )
+        assertEquals(2, changes)
+    }
+
+    @Test
+    fun batchAppendRejectsInvalidListsAndSavesValidRowsTogether() {
+        val bench = catalogId("bench-press")
+        val plank = catalogId("plank")
+        val existing = WorkoutExercise(exerciseId = bench, note = "keep")
+        val workout = WorkoutSession(name = "Active", exercises = mutableListOf(existing))
+        repository.data.activeWorkout = workout
+        repository.save()
+        val tool = "add_workout_exercise"
+        val args = JSONObject().put("workoutId", workout.id)
+        assertTrue(call(tool, args).getBoolean("isError"))
+        for (invalid in
+            listOf(
+                JSONArray(),
+                JSONArray().put(bench).put(Long.MAX_VALUE),
+                JSONArray().put(bench).put("bad"),
+                JSONArray().put(bench).put(1.5),
+                JSONArray().put(JSONObject().put("exerciseId", bench)),
+            )) {
+            assertTrue(call(tool, args.put("exerciseIds", invalid)).getBoolean("isError"))
+        }
+        args.put("exerciseIds", JSONArray().put(plank).put(bench))
+        assertTrue(call(tool, args.put("exerciseId", bench)).getBoolean("isError"))
+        args.remove("exerciseId")
+        assertEquals(0, changes)
+        assertEquals(listOf(existing), repository.data.activeWorkout!!.exercises)
+        assertEquals(workout, LofitRepository(context).data.activeWorkout)
+        val rows = success(tool, args).getJSONObject("activeWorkout").getJSONArray("exercises")
+        val saved = LofitRepository(context).data.activeWorkout!!.exercises
+        assertEquals(existing, saved.first())
+        assertEquals(listOf(bench, plank, bench), saved.map { it.exerciseId })
+        assertEquals(
+            saved.map { it.id },
+            (0 until rows.length()).map { rows.getJSONObject(it).getLong("id") },
+        )
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun editsCannotAddRemoveOrSwapWorkoutRows() {
+        val bench = catalogId("bench-press")
+        val row = WorkoutExercise(exerciseId = bench)
+        val workout = WorkoutSession(name = "Active", exercises = mutableListOf(row))
+        repository.data.activeWorkout = workout
+        val args = JSONObject().put("workoutId", workout.id)
+        val tool = "edit_workout_exercise"
+        assertEquals(
+            -32602,
+            request("tools/call", JSONObject().put("name", "edit_active_workout"))
+                .getJSONObject("error")
+                .getInt("code"),
+        )
+        assertTrue(call(tool, args).getBoolean("isError"))
+        assertTrue(call(tool, args.put("workoutExerciseId", bench)).getBoolean("isError"))
+        args.put("workoutExerciseId", row.id)
+        for (field in
+            listOf(
+                "exerciseId",
+                "exercises",
+                "name",
+                "defaultRestSeconds",
+                "autoStartCardio",
+                "sets",
+                "id",
+            )) {
+            assertTrue(call(tool, args.put(field, 1)).getBoolean("isError"))
+            args.remove(field)
+        }
+        assertEquals(0, changes)
+        assertEquals(listOf(row), repository.data.activeWorkout!!.exercises)
+    }
+
+    @Test
     fun activeEditsLinkSetsAndOnlyDiscardTheRequestedSession() {
         assertTrue(success("get_active_workout").isNull("activeWorkout"))
+        val row =
+            WorkoutExercise(
+                exerciseId = catalogId("bench-press"),
+                plannedSets = mutableListOf(PlannedSet()),
+            )
         val workout =
-            WorkoutSession(name = "Bench", note = "keep").apply {
+            WorkoutSession(name = "Bench", note = "keep", exercises = mutableListOf(row)).apply {
                 startWifiName = "private"
                 startLocation = WorkoutLocation(50.0, 5.0)
             }
@@ -769,13 +1129,17 @@ class McpProtocolTest {
         assertFalse(current.has("startWifiName"))
         assertFalse(current.has("latitude"))
         val id = current.getLong("id")
-        val set = JSONObject().put("weightKg", 45).put("done", true)
-        val row =
+        val set =
             JSONObject()
-                .put("exerciseId", catalogId("bench-press"))
+                .put("id", row.plannedSets.single().id)
+                .put("weightKg", 45)
+                .put("done", true)
+        val edit =
+            JSONObject()
+                .put("workoutId", id)
+                .put("workoutExerciseId", row.id)
                 .put("plannedSets", JSONArray().put(set))
-        val edit = JSONObject().put("workoutId", id).put("exercises", JSONArray().put(row))
-        success("edit_active_workout", edit)
+        success("edit_workout_exercise", edit)
         val logged = LofitRepository(context).data.activeWorkout!!
         assertEquals("keep", logged.note)
         assertEquals(workout.startLocation, logged.startLocation)
@@ -784,17 +1148,20 @@ class McpProtocolTest {
         val savedSet = savedRow.plannedSets.single()
         val log = savedRow.sets.single()
         assertEquals(savedSet.id, log.plannedSetId)
-        row.put("id", savedRow.id)
+        assertEquals(row.id, savedRow.id)
         set.put("id", savedSet.id).put("reps", 12)
-        success("edit_active_workout", edit)
+        success("edit_workout_exercise", edit)
         assertEquals(
             log.copy(reps = 12),
             repository.data.activeWorkout!!.exercises.single().sets.single(),
         )
         assertTrue(
             call(
-                    "edit_active_workout",
-                    JSONObject().put("workoutId", id).put("exercises", JSONArray()),
+                    "edit_workout_exercise",
+                    JSONObject()
+                        .put("workoutId", id)
+                        .put("workoutExerciseId", row.id)
+                        .put("plannedSets", JSONArray().put(JSONObject().put("reps", 10))),
                 )
                 .getBoolean("isError")
         )
@@ -805,7 +1172,7 @@ class McpProtocolTest {
         assertTrue(call("delete_history", JSONObject().put("workoutId", id)).getBoolean("isError"))
         assertEquals(1, LofitRepository(context).data.activeWorkout!!.setCount())
         set.put("done", false)
-        success("edit_active_workout", edit)
+        success("edit_workout_exercise", edit)
         assertEquals(0, repository.data.activeWorkout!!.setCount())
         success("delete_active_workout", JSONObject().put("workoutId", id))
         assertNull(LofitRepository(context).data.activeWorkout)
@@ -867,7 +1234,8 @@ class McpProtocolTest {
     @Test
     fun failedEditsAndDeletesRollBackInMemoryAndOnDisk() {
         val routine = Routine(name = "Keep")
-        val active = WorkoutSession(name = "Active")
+        val row = WorkoutExercise(exerciseId = catalogId("bench-press"))
+        val active = WorkoutSession(name = "Active", exercises = mutableListOf(row))
         val past = WorkoutSession(name = "Past", completedAt = 50)
         repository.data.routines.add(routine)
         repository.data.activeWorkout = active
@@ -878,8 +1246,20 @@ class McpProtocolTest {
                 listOf(
                     "edit_routine" to JSONObject().put("routineId", routine.id).put("name", "Bad"),
                     "delete_routine" to JSONObject().put("routineId", routine.id),
-                    "edit_active_workout" to
-                        JSONObject().put("workoutId", active.id).put("name", "Bad"),
+                    "edit_workout_exercise" to
+                        JSONObject()
+                            .put("workoutId", active.id)
+                            .put("workoutExerciseId", row.id)
+                            .put("note", "Bad"),
+                    "add_workout_exercise" to
+                        JSONObject()
+                            .put("workoutId", active.id)
+                            .put(
+                                "exerciseIds",
+                                JSONArray().put(row.exerciseId).put(row.exerciseId),
+                            ),
+                    "delete_workout_exercise" to
+                        JSONObject().put("workoutId", active.id).put("workoutExerciseId", row.id),
                     "delete_active_workout" to JSONObject().put("workoutId", active.id),
                     "delete_history" to JSONObject().put("workoutId", past.id),
                 )) {

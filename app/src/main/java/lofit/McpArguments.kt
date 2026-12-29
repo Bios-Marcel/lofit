@@ -57,8 +57,10 @@ internal fun JSONObject.exerciseKey(): Long =
         else -> throw IllegalArgumentException("Invalid exerciseId")
     }
 
-internal fun JSONObject.id(key: String): Long =
-    when (val value = opt(key)) {
+internal fun JSONObject.id(key: String): Long = requireId(opt(key), key)
+
+internal fun requireId(value: Any?, key: String): Long =
+    when (value) {
         is Long -> value
         is Int -> value.toLong()
         else -> throw IllegalArgumentException("$key must be an integer")
