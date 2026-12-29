@@ -578,7 +578,13 @@ internal fun MutableMap<Long, MutableList<ExerciseRecord>>.appendExerciseRecords
 }
 
 object DefaultData {
-    fun exercises(): List<Exercise> = ExerciseCatalog.exercises()
+    private val catalog by lazy { ExerciseCatalog.exercises().associateBy { it.id } }
+    internal val exerciseIds: Set<Long>
+        get() = catalog.keys
+
+    internal fun exercise(id: Long): Exercise? = catalog[id]?.copy()
+
+    fun exercises(): List<Exercise> = catalog.values.map { it.copy() }
 
     fun weeklyCardioGoals(): Map<Int, Int> = mapOf(2 to 150, 4 to 75)
 }

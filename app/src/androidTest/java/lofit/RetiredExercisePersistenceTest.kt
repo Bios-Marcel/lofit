@@ -17,6 +17,192 @@ class RetiredExercisePersistenceTest {
     }
 
     @Test
+    fun onlyReferencedDefaultsSurviveUpgradeImportAndSave() {
+        val repo = LofitRepository(context)
+        val squat = repo.data.exercises.single { it.id == catalogId("barbell-squat") }
+        val custom = squat.copy(id = newId(), custom = true, name = "Custom squat")
+        val obsolete = squat.copy(id = catalogId("old-squat"), name = "Old squat")
+        repo.data.exercises.addAll(listOf(custom, obsolete))
+        val set = LoggedSet(type = SetType.NORMAL, weightKg = 80.0, reps = 5, completedAt = 200)
+        val workout =
+            WorkoutSession(
+                name = "Squats",
+                startedAt = 100,
+                completedAt = 200,
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(exerciseId = squat.id, sets = mutableListOf(set))
+                    ),
+            )
+        fun plan(slug: String) =
+            Routine(
+                name = slug,
+                exercises = mutableListOf(RoutineExercise(exerciseId = catalogId(slug))),
+            )
+        val bench = repo.data.exercises.single { it.id == catalogId("bench-press") }
+        val unused = repo.data.exercises.single { it.id == catalogId("wall-sit") }
+        repo.data.routines.add(plan("plank"))
+        repo.data.history.add(workout.copy(sourceRoutine = plan("pull-up")))
+        repo.data.activeWorkout =
+            WorkoutSession(
+                name = "Active",
+                exercises = mutableListOf(WorkoutExercise(exerciseId = catalogId("deadlift"))),
+                sourceRoutine = plan("push-up"),
+            )
+        repo.data.exerciseRecords[bench.id] = mutableListOf(ExerciseRecord(bench, set, set))
+        repo.data.exerciseLastSelectedAt[unused.id] = 200L
+        repo.saveWorkoutChange()
+
+        val referenced =
+            setOf(
+                squat.id,
+                bench.id,
+                catalogId("plank"),
+                catalogId("pull-up"),
+                catalogId("deadlift"),
+                catalogId("push-up"),
+            )
+        fun checkCatalog() {
+            val saved = context.readRepositoryState()!!.getJSONArray("exercises")
+            assertEquals(listOf(custom.id, obsolete.id), saved.mapObjects { it.getLong("id") })
+            assertEquals(referenced, snapshots().keys)
+        }
+        assertTrue(snapshots().isEmpty())
+        val oldState = context.readRepositoryState()!!
+        for (movement in repo.data.exercises.filter { it.id in referenced || it.id == unused.id }) {
+            val row = JSONObject(encodeExercise(movement))
+            if (movement.id == squat.id) row.put("name", "Original name")
+            oldState.getJSONArray("exercises").put(row)
+        }
+        val history = context.readRepositoryHistory().toString()
+        context.writeRepositoryState(oldState)
+        WorkoutStore(context).use { it.writableDatabase.version = 12 }
+
+        fun checkReferences() {
+            val data = LofitRepository(context).data
+            checkCatalog()
+            assertEquals(squat, data.exercises.single { it.id == squat.id })
+            assertEquals(custom, data.exercises.single { it.id == custom.id })
+            assertTrue(data.exercises.single { it.id == obsolete.id }.retired)
+            assertEquals(catalogId("plank"), data.routines.single().exercises.single().exerciseId)
+            assertEquals(catalogId("deadlift"), data.activeWorkout!!.exercises.single().exerciseId)
+            assertEquals(squat.id, data.history.single().exercises.single().exerciseId)
+            assertEquals(listOf(set), data.history.single().exercises.single().sets)
+            assertEquals(repo.data.exerciseRecords, data.exerciseRecords)
+            assertEquals(200L, data.exerciseLastSelectedAt[unused.id])
+        }
+        checkReferences()
+        val frozen = snapshots()
+        assertEquals("Original name", JSONObject(frozen.getValue(squat.id)).getString("name"))
+        val loaded = LofitRepository(context)
+        loaded.data.routines.add(plan("wall-sit"))
+        loaded.save()
+        loaded.saveHistory()
+        assertEquals(frozen, snapshots())
+        loaded.data.routines.removeAt(1)
+        loaded.save()
+        checkReferences()
+        context.seedLegacyRepository(oldState.toString(), history)
+        checkReferences()
+
+        // Schema 13 stored only custom and retired exercises.
+        val sparse = context.readRepositoryState()!!
+        sparse.put(
+            "exercises",
+            org.json
+                .JSONArray()
+                .put(JSONObject(encodeExercise(custom)))
+                .put(JSONObject(encodeExercise(obsolete))),
+        )
+        context.writeRepositoryState(sparse)
+        WorkoutStore(context).use { it.writableDatabase.version = 13 }
+        checkReferences()
+        LofitRepository(context).reset()
+        assertTrue(snapshots().isEmpty())
+        assertEquals(0, context.readRepositoryState()!!.getJSONArray("exercises").length())
+        assertEquals(DefaultData.exercises(), LofitRepository(context).data.exercises)
+    }
+
+    private fun snapshots(): Map<Long, String> =
+        WorkoutStore(context).use { store ->
+            buildMap {
+                store.readableDatabase.readValues("exercise_catalog", "position", "payload") {
+                    key,
+                    payload ->
+                    if (key.toLong() < 0) put(key.toLong(), payload)
+                }
+            }
+        }
+
+    @Test
+    fun removalUsesFrozenCopyOrLastDefinitionForLaterReferences() {
+        val repo = LofitRepository(context)
+        fun movement(name: String) =
+            repo.data.exercises.first().copy(id = catalogId(name), name = name)
+        val frozen = movement("first")
+        val later = movement("later")
+        val unused = movement("unused")
+        repo.data.routines.add(
+            Routine(
+                name = "Plan",
+                exercises =
+                    mutableListOf(
+                        RoutineExercise(exerciseId = frozen.id),
+                        RoutineExercise(exerciseId = later.id),
+                    ),
+            )
+        )
+        repo.save()
+        WorkoutStore(context).use { store ->
+            val db = store.writableDatabase
+            db.execSQL(
+                "INSERT INTO exercise_catalog(position,payload) VALUES (?,?)",
+                arrayOf<Any>(frozen.id, encodeExercise(frozen)),
+            )
+            val removed = listOf(frozen.copy(name = "New name"), later, unused)
+            db.retireExercises(removed)
+            // Already retired entries must survive skipped upgrades without duplication.
+            db.retireExercises(removed)
+        }
+        assertTrue(snapshots().isEmpty())
+        val reopened = LofitRepository(context)
+        reopened.save()
+        val retired = LofitRepository(context).data.exercises.filter { it.retired }
+        assertEquals(listOf(frozen.name, later.name), retired.map { it.name })
+    }
+
+    @Test
+    fun newReferencesNeverWriteBundledDefinitionsDuringNormalSaves() {
+        val repo = LofitRepository(context)
+        val bench = repo.data.exercises.single { it.id == catalogId("bench-press") }
+        val set = LoggedSet(type = SetType.NORMAL, weightKg = 80.0, reps = 5)
+        val workout =
+            WorkoutSession(
+                name = "Bench",
+                exercises =
+                    mutableListOf(
+                        WorkoutExercise(exerciseId = bench.id, sets = mutableListOf(set))
+                    ),
+            )
+        repo.save()
+        context.blockRepositoryWrites("exercise_catalog").use {
+            repo.data.history.add(workout)
+            repo.saveHistory()
+            repo.data.routines.add(workout.toRoutine())
+            repo.data.activeWorkout = repo.data.workoutFromRoutine(repo.data.routines.single())
+            repo.data.exerciseRecords[bench.id] = mutableListOf(ExerciseRecord(bench, set, set))
+            repo.save()
+            repo.saveWorkoutChange()
+        }
+        assertEquals(0, context.readRepositoryState()!!.getJSONArray("exercises").length())
+        val loaded = LofitRepository(context).data
+        assertEquals(bench, loaded.exerciseRecords.getValue(bench.id).single().exercise)
+        assertEquals(bench.id, loaded.history.single().exercises.single().exerciseId)
+        assertEquals(bench.id, loaded.activeWorkout!!.exercises.single().exerciseId)
+        assertEquals(bench.id, loaded.routines.single().exercises.single().exerciseId)
+    }
+
+    @Test
     fun removedBuiltInsKeepSavedWorkAndRecordsButLeaveSelection() {
         val repository = LofitRepository(context)
         val obsolete =

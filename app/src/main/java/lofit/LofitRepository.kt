@@ -170,7 +170,8 @@ class LofitRepository(internal val context: Context) {
         flushPendingSave()
         val fresh = AppData()
         WorkoutStore(context).use {
-            it.saveEncoded(encode(fresh), emptyList()) {
+            it.saveEncoded(encode(fresh.stateSnapshot()), emptyList()) {
+                delete("exercise_catalog", "position < 0", null)
                 clearBodyData()
                 delete("workout_heart_rates", null, null)
             }
@@ -267,6 +268,7 @@ class LofitRepository(internal val context: Context) {
             execSQL("DROP TABLE IF EXISTS legacy_links")
             // LEGACY: JSON imports populate the catalog after database upgrades have run.
             migrateCardioRecords()
+            migrateExerciseCatalog()
             importBodyData(
                 listOfNotNull(loaded.activeWorkout) + loaded.history,
                 cached,
@@ -299,14 +301,7 @@ class LofitRepository(internal val context: Context) {
             encodeSettings(defaults, SCHEMA_VERSION).forEach { (name, payload) ->
                 put(name, JSONArray(payload).get(0))
             }
-            put(
-                "exercises",
-                JSONArray(
-                    jsonArray {
-                        defaults.exercises.forEach { objectValue { exerciseFields(it) } }
-                    }
-                ),
-            )
+            put("exercises", JSONArray())
             put("routines", JSONArray())
         }
     }
@@ -314,13 +309,12 @@ class LofitRepository(internal val context: Context) {
     private fun decode(root: JSONObject, history: MutableList<WorkoutSession>): AppData {
         val savedExercises = root.getJSONArray("exercises").mapObjects(::decodeExercise)
         val defaults = DefaultData.exercises()
-        val defaultIds = defaults.mapTo(mutableSetOf()) { it.id }
         // LEGACY: Keep removed built-ins for saved plans and history, but retire them from
         // selection.
         // Their old drawable IDs and names may no longer identify bundled images.
         val savedExtras =
             savedExercises
-                .filter { it.id !in defaultIds }
+                .filter { it.id !in DefaultData.exerciseIds }
                 .map { exercise ->
                     if (exercise.custom) exercise
                     else exercise.copy(retired = true, imageResource = null, imageName = null)
@@ -692,7 +686,10 @@ class LofitRepository(internal val context: Context) {
 // The writer never traverses the mutable model owned by the UI and voice service.
 private fun AppData.stateSnapshot(): AppData =
     copy(
-        exercises = exercises.map { it.copy() }.toMutableList(),
+        exercises =
+            exercises.mapNotNullTo(mutableListOf()) {
+                if (it.id in DefaultData.exerciseIds) null else it.copy()
+            },
         routines = routines.map { it.storageCopy() }.toMutableList(),
         history = mutableListOf(),
         activeWorkout =

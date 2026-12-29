@@ -114,7 +114,7 @@ class BodyMeasurementPersistenceTest {
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(12, store.readableDatabase.version)
+            assertEquals(15, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

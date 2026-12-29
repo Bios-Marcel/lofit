@@ -1,0 +1,953 @@
+-3944282622 3-4-sit-up
+-3284961126 90-90-hamstring
+-3948084052 ab-crunch-machine
+-124848407 ab-roller
+-3078964233 adductor
+-3254431983 adductor-bridge
+-1633625861 adductor-groin
+-4288286046 adductor-squeeze
+-2471441937 advanced-kettlebell-windmill
+-3555789445 air-bike
+-4205118465 alternate-hammer-curl
+-2326128382 alternate-heel-touchers
+-685760195 alternate-incline-dumbbell-curl
+-2354320313 alternate-leg-diagonal-bound
+-997591741 alternating-cable-shoulder-press
+-2975623659 alternating-deltoid-raise
+-2579071277 alternating-floor-press
+-3538856453 alternating-hang-clean
+-1997161443 alternating-kettlebell-press
+-1874703674 alternating-kettlebell-row
+-1533019241 alternating-renegade-row
+-2423964315 alternating-seated-leg-raise
+-3905716654 ankle-circles
+-2660400216 ankle-on-the-knee
+-1043280018 anterior-tibialis-smr
+-2277660890 anti-gravity-press
+-3739961829 archer-push-up
+-3317636915 arm-circles
+-1942936291 arnold-dumbbell-press
+-3833381886 around-the-worlds
+-1615730737 atlas-stones
+-609837893 australian-pull-up
+-1517052589 axle-deadlift
+-3627831002 back-extension
+-2084251444 back-extension-hold
+-4226921002 back-flyes-with-bands
+-1804695775 backward-drag
+-276135458 backward-medicine-ball-throw
+-364862913 band-external-rotation-walkout
+-1316027663 band-internal-rotation-walkout
+-2133331692 band-shoulder-external-rotation
+-1453372730 band-shoulder-external-rotation-90
+-242728148 band-shoulder-external-rotation-90-hold
+-828285538 band-shoulder-external-rotation-hold
+-4061977658 band-shoulder-internal-rotation
+-3967827244 band-shoulder-internal-rotation-90
+-1193892898 band-shoulder-internal-rotation-90-hold
+-3447453140 band-shoulder-internal-rotation-hold
+-3066421917 barbell-ab-rollout
+-4059179572 barbell-ab-rollout-on-knees
+-1010931853 barbell-bench-press-medium-grip
+-4017874436 barbell-curl
+-955109556 barbell-curls-lying-against-an-incline
+-3569421581 barbell-glute-bridge
+-623500529 barbell-guillotine-bench-press
+-3615263030 barbell-hack-squat
+-1759147758 barbell-hip-thrust
+-2542350226 barbell-incline-bench-press-medium-grip
+-2293367794 barbell-incline-shoulder-raise
+-8363693 barbell-lunge
+-3121980393 barbell-rear-delt-row
+-451744641 barbell-rollout-from-bench
+-1771479498 barbell-seated-calf-raise
+-1181417710 barbell-shoulder-press
+-14445337 barbell-shrug
+-1146909506 barbell-shrug-behind-the-back
+-2096776825 barbell-side-bend
+-2792578489 barbell-side-split-squat
+-14715732 barbell-squat
+-1843003181 barbell-squat-to-a-bench
+-2525976335 barbell-step-ups
+-3249365688 barbell-upright-row
+-3363872857 barbell-walking-lunge
+-834250368 behind-head-chest-stretch
+-3473439430 bench-dips
+-3473629612 bench-jump
+-313779815 bench-press
+-3988461126 bent-arm-barbell-pullover
+-1818353481 bent-arm-dumbbell-pullover
+-3737754921 bent-knee-hip-raise
+-2990505903 bent-over-barbell-row
+-3553689300 bent-over-dumbbell-rear-delt-raise-with-head-on-bench
+-970601704 bent-over-low-pulley-side-lateral
+-1525550039 bent-over-two-arm-long-bar-row
+-2330254893 bent-over-two-dumbbell-row
+-540990008 bent-over-two-dumbbell-row-with-palms-in
+-4049269440 bent-press
+-2929137958 bicycling-stationary
+-1052842537 bird-dog
+-1488020125 board-press
+-1048532741 body-tricep-press
+-54887079 body-up
+-4033395567 bodyweight-flyes
+-4045546328 bodyweight-squat
+-3669750877 bodyweight-walking-lunge
+-383371116 bosu-ball-cable-crunch-with-side-bends
+-2613283553 bottoms-up
+-3434682423 bottoms-up-clean-from-the-hang-position
+-3960765897 box-squat
+-2890553917 box-squat-with-bands
+-2700276756 brachialis-smr
+-1108693306 bradford-rocky-presses
+-2917215794 burpee
+-1397312466 butt-lift-bridge
+-3185003135 butt-ups
+-2467444 butterfly
+-1024123678 cable-biceps-curl
+-341566696 cable-chest-press
+-3833060229 cable-crossover
+-1829963070 cable-crunch
+-867662677 cable-deadlifts
+-2700286037 cable-external-rotation-90
+-3082747554 cable-hammer-curls-rope-attachment
+-3250047608 cable-hip-abduction
+-2440700982 cable-hip-adduction
+-219715816 cable-incline-pushdown
+-1624999672 cable-incline-triceps-extension
+-3368273663 cable-internal-rotation
+-919773255 cable-internal-rotation-90
+-3818853004 cable-iron-cross
+-3647198005 cable-judo-flip
+-2848551014 cable-lat-pulldown
+-2678333639 cable-lateral-raise
+-2700937883 cable-lying-triceps-extension
+-4249375134 cable-one-arm-tricep-extension
+-2025665882 cable-preacher-curl
+-3937018601 cable-rear-delt-fly
+-3867536009 cable-reverse-crunch
+-4222107669 cable-rope-overhead-triceps-extension
+-803348256 cable-rope-rear-delt-rows
+-4087796677 cable-rope-triceps-pushdown
+-2632740151 cable-russian-twists
+-2399430823 cable-seated-crunch
+-1279837502 cable-seated-lateral-raise
+-678158695 cable-shoulder-press
+-2278711765 cable-shrugs
+-182926662 cable-tricep-extension
+-1551891679 cable-upright-row
+-1325646075 cable-wrist-curl
+-3956945662 calf-machine-shoulder-shrug
+-3761836175 calf-press
+-4164030420 calf-press-on-the-leg-press-machine
+-898927766 calf-raise-hold
+-3071308142 calf-raise-on-a-dumbbell
+-1322266423 calf-stretch-elbows-against-wall
+-1335892989 calf-stretch-hands-against-wall
+-2385986594 calves-smr
+-3754540115 car-drivers
+-632361999 cat-stretch
+-3128401497 chair-leg-extended-stretch
+-1621044084 chair-lower-back-stretch
+-2104144707 chair-squat
+-2750821678 chair-upper-body-stretch
+-1034849577 chest-and-front-of-shoulder-stretch
+-2132380350 chest-stretch-on-stability-ball
+-3862084040 childs-pose
+-2986769291 chin-to-chest-stretch
+-746276607 chin-up
+-4114082044 clamshell
+-1835870138 clap-push-up
+-94746186 clean
+-938458607 clean-and-jerk
+-3328329290 clean-and-press
+-2439293044 clean-deadlift
+-3566514054 clean-from-blocks
+-3401359178 clean-pull
+-2365308812 clean-shrug
+-2973911920 clock-push-up
+-3976447466 close-grip-barbell-bench-press
+-2405696998 close-grip-dumbbell-press
+-3475766009 close-grip-ez-bar-curl
+-3457124936 close-grip-ez-bar-curl-with-band
+-386468088 close-grip-ez-bar-press
+-3574841216 close-grip-front-lat-pulldown
+-3980931177 close-grip-push-up
+-1544520585 close-grip-push-up-off-of-a-dumbbell
+-3802296991 close-grip-standing-barbell-curl
+-941232541 cocoons
+-2917642856 concentration-curls
+-4273548011 copenhagen-adduction-ankle
+-3186195409 copenhagen-adduction-knee
+-670605045 copenhagen-ankle
+-3762708103 copenhagen-knee
+-4227680187 cossack-squat
+-2079577644 cross-body-crunch
+-2642048790 cross-body-hammer-curl
+-3293752320 crossover-reverse-lunge
+-2706177694 crunch-hands-overhead
+-927113711 crunch-legs-on-exercise-ball
+-2289986332 crunches
+-1721598164 cuban-press
+-501751180 dead-bug
+-2669544508 dead-hang
+-503634288 deadlift
+-252051510 deadlift-with-bands
+-3198849369 decline-barbell-bench-press
+-3883121107 decline-close-grip-bench-to-skull-crusher
+-4257610853 decline-crunch
+-3792677114 decline-dumbbell-bench-press
+-3951703349 decline-dumbbell-flyes
+-3530780950 decline-dumbbell-triceps-extension
+-56303976 decline-ez-bar-triceps-extension
+-209591425 decline-oblique-crunch
+-1873373784 decline-push-up
+-1119799984 decline-reverse-crunch
+-878367139 decline-smith-press
+-1299937939 deficit-deadlift
+-182708918 diamond-push-up
+-2905338118 dip-machine
+-1663298455 dips-triceps-version
+-3077696224 double-kettlebell-alternating-hang-clean
+-949881424 double-kettlebell-jerk
+-902995244 double-kettlebell-push-press
+-2568460175 double-kettlebell-snatch
+-1575459904 double-kettlebell-windmill
+-792302534 double-leg-butt-kick
+-3937000230 drag-curl
+-367669290 dumbbell-alternate-bicep-curl
+-812142211 dumbbell-bench-press
+-2368758263 dumbbell-bicep-curl
+-3373107294 dumbbell-bulgarian-split-squat
+-4234240870 dumbbell-clean
+-3050179423 dumbbell-floor-press
+-4237030782 dumbbell-flyes
+-3293513340 dumbbell-incline-row
+-2736732735 dumbbell-incline-shoulder-raise
+-842459707 dumbbell-lateral-raise-hold
+-2268719938 dumbbell-lateral-raises
+-2678695829 dumbbell-lunges
+-4234335042 dumbbell-lying-one-arm-rear-lateral-raise
+-1434201529 dumbbell-lying-pronation
+-3691094250 dumbbell-lying-rear-lateral-raise
+-1748851167 dumbbell-lying-supination
+-657066643 dumbbell-one-arm-shoulder-press
+-4093777543 dumbbell-one-arm-triceps-extension
+-1668956979 dumbbell-one-arm-upright-row
+-853625013 dumbbell-prone-incline-curl
+-4247770377 dumbbell-raise
+-2124868953 dumbbell-rear-delt-fly-hold
+-4056910495 dumbbell-rear-lunge
+-498788512 dumbbell-romanian-deadlift
+-1697427320 dumbbell-scaption
+-4083900246 dumbbell-seated-box-jump
+-3132044739 dumbbell-seated-one-leg-calf-raise
+-1522914363 dumbbell-shoulder-press
+-4248911148 dumbbell-shrug
+-934401804 dumbbell-side-bend
+-4249181543 dumbbell-squat
+-3603772218 dumbbell-squat-to-a-bench
+-4012501020 dumbbell-step-ups
+-2033976889 dumbbell-tricep-extension-pronated-grip
+-2898467467 dumbbell-upright-row
+-2325025717 dumbbell-y-raise
+-2210880238 dynamic-back-stretch
+-1815353132 dynamic-chest-stretch
+-2702649754 elbow-circles
+-718635340 elbow-to-knee
+-4160107397 elbows-back
+-3611187521 elevated-back-lunge
+-4104330093 elevated-cable-rows
+-1512069910 elliptical-trainer
+-1010727112 extended-range-one-arm-kettlebell-floor-press
+-1866679105 external-rotation
+-1341252900 external-rotation-with-cable
+-3454202303 ez-bar-curl
+-3681216574 ez-bar-skullcrusher
+-2477222838 face-pull
+-1108301362 farmer-carry
+-377283011 fast-skipping
+-2659034212 finger-curls
+-4271322002 fire-hydrant
+-1811297633 flat-bench-cable-flyes
+-2401717118 flat-bench-leg-pull-in
+-271741413 flat-bench-lying-leg-raise
+-446357648 flexor-incline-dumbbell-curls
+-2551817027 floor-press
+-288478717 flutter-kicks
+-393107322 foot-smr
+-3735785260 frankenstein-squat
+-2837021214 freehand-jump-squat
+-4157351380 frog-hops
+-2980540065 frog-sit-ups
+-3447152304 front-barbell-squat
+-917027409 front-barbell-squat-to-a-bench
+-4080402617 front-cable-raise
+-3279121709 front-dumbbell-raise
+-1291227016 front-incline-dumbbell-raise
+-1713052875 front-leg-raises
+-292458037 front-raise-and-pullover
+-1334584542 front-squat-clean-grip
+-3423329942 front-squats-with-two-kettlebells
+-3482303909 full-range-of-motion-lat-pulldown
+-2676144984 glute-bridge-hold
+-264351560 glute-ham-raise
+-3101901274 glute-kickback
+-1867487 goblet-squat
+-2554858662 gorilla-chin-crunch
+-114310298 groin-and-back-stretch
+-495225790 groiners
+-124184223 hack-squat
+-3608513329 hamstring-smr
+-4196272350 hamstring-stretch
+-3340389964 handstand-push-ups
+-3646958609 hanging-leg-raise
+-849663633 hanging-pike
+-2293328525 high-cable-curls
+-3890497284 high-to-low-cable-woodchop
+-3321400450 hip-abduction-machine
+-2300332096 hip-adduction-machine
+-400806589 hip-circles-prone
+-2813480346 hip-hike
+-1197818541 hollow-body-hold
+-635683617 horse-stance
+-3244057631 hug-a-ball
+-315125760 hug-knees-to-chest
+-4154098409 hyperextensions-with-no-hyperextension-bench
+-2451337539 iliotibial-tract-smr
+-86636126 inchworm
+-1788083373 incline-cable-chest-press
+-755466686 incline-cable-flye
+-2583585950 incline-dumbbell-bench-press
+-986214224 incline-dumbbell-y-raise
+-566137908 incline-push-up
+-3859616738 incline-push-up-close-grip
+-4169520720 incline-push-up-medium
+-1085280952 incline-push-up-reverse-grip
+-737600558 incline-push-up-wide
+-1040593006 intermediate-groin-stretch
+-1741001653 intermediate-hip-flexor-and-quad-stretch
+-121337378 iron-crosses-stretch
+-1476477494 isometric-chest-squeezes
+-3658005441 isometric-neck-exercise-front-and-back
+-2151863710 isometric-neck-exercise-sides
+-3262095137 isometric-wipers
+-3015448494 it-band-and-glute-stretch
+-92529522 jackknife-sit-up
+-4018470148 janda-sit-up
+-3275361968 jefferson-curl
+-846239287 jogging-treadmill
+-2883724103 kettlebell-one-legged-deadlift
+-635217197 kettlebell-turkish-get-up-lunge-style
+-380442243 knee-across-the-body
+-2193496858 knee-circles
+-1190705061 knee-push-up
+-1936789705 knee-tuck-jump
+-3961159050 kneeling-cable-crunch-with-alternating-oblique-twists
+-455361823 kneeling-cable-triceps-extension
+-148185157 kneeling-forearm-stretch
+-3367505598 kneeling-high-pulley-row
+-218949167 kneeling-hip-flexor
+-1093508109 kneeling-side-leg-lift
+-1773093104 kneeling-single-arm-high-pulley-row
+-1144385680 l-sit-hold
+-1753269225 lateral-bound
+-1762676238 lateral-lunge
+-2202788974 lateral-step-down
+-1464465704 latissimus-dorsi-smr
+-1008075060 leg-extensions
+-1682196331 leg-lift
+-612440005 leg-press
+-236403951 leg-pull-in
+-613784430 leg-raise
+-1278181515 leg-up-hamstring-stretch
+-1693203936 leverage-chest-press
+-629944072 leverage-deadlift
+-1039403401 leverage-decline-chest-press
+-2734866632 leverage-high-row
+-728294757 leverage-incline-chest-press
+-852071419 leverage-iso-row
+-1984775535 leverage-shoulder-press
+-2713706872 leverage-shrug
+-154425100 low-cable-crossover
+-4210090938 low-cable-triceps-extension
+-1285691524 low-pulley-row-to-neck
+-1663738006 low-to-high-cable-woodchop
+-1262934919 lower-back-curl
+-1564775615 lower-back-smr
+-4221686516 lunge-pass-through
+-4252687237 lunge-sprint
+-794677919 lying-bent-leg-groin
+-1910218581 lying-cable-curl
+-1322354224 lying-close-grip-bar-curl-on-high-pulley
+-4173028477 lying-crossover
+-1431236106 lying-glute
+-2388679438 lying-hamstring
+-3375372977 lying-leg-curls
+-2043620013 lying-machine-squat
+-548206695 lying-one-arm-lateral-raise
+-345271429 lying-prone-quadriceps
+-50413616 lying-t-bar-row
+-1353714145 machine-bench-press
+-1970586329 machine-bicep-curl
+-1288210673 machine-preacher-curls
+-1778455499 machine-shoulder-military-press
+-3674949821 machine-triceps-extension
+-1659125080 middle-back-stretch
+-4235860707 mountain-climber
+-632310059 narrow-stance-hack-squats
+-1096242330 narrow-stance-leg-press
+-813724395 neck-smr
+-1610385685 nordic-hamstring-curl
+-3709985850 on-your-back-quad-stretch
+-1403077066 on-your-side-quad-stretch
+-2135444143 one-arm-against-wall
+-3447727748 one-arm-bayesian-cable-curl
+-3438397894 one-arm-cable-biceps-curl
+-2755840912 one-arm-cable-chest-press
+-3788002700 one-arm-cable-fly
+-2972338273 one-arm-cable-front-raise
+-1780402668 one-arm-cable-hammer-curl
+-3513515375 one-arm-cable-lateral-raise
+-745381842 one-arm-cable-overhead-triceps-extension
+-477233041 one-arm-cable-rear-delt-fly
+-3788014323 one-arm-cable-row
+-798988735 one-arm-cable-shoulder-press
+-3778756915 one-arm-cable-triceps-kickback
+-1392217679 one-arm-dumbbell-row
+-1001567454 one-arm-flat-bench-dumbbell-flye
+-2061956278 one-arm-high-pulley-cable-side-bends
+-2604386116 one-arm-incline-lateral-raise
+-1208858091 one-arm-kettlebell-clean
+-2202452846 one-arm-kettlebell-clean-and-jerk
+-3406931492 one-arm-kettlebell-floor-press
+-1424670964 one-arm-kettlebell-jerk
+-532983803 one-arm-kettlebell-military-press-to-the-side
+-188174614 one-arm-kettlebell-para-press
+-2059192528 one-arm-kettlebell-push-press
+-3925290428 one-arm-kettlebell-row
+-3574674739 one-arm-kettlebell-snatch
+-1165311111 one-arm-kettlebell-split-jerk
+-3437959174 one-arm-kettlebell-split-snatch
+-3583219125 one-arm-kettlebell-swings
+-3880713518 one-arm-lat-pulldown
+-3121243944 one-arm-long-bar-row
+-22352599 one-arm-push-up
+-3612243428 one-arm-straight-arm-cable-pulldown
+-2143112266 one-half-locust
+-1503259819 one-handed-hang
+-2424334163 one-knee-to-chest
+-2186766220 one-legged-cable-kickback
+-2745470070 overhead-cable-curl
+-475077895 overhead-lat
+-1287512555 overhead-press
+-3080345325 overhead-stretch
+-3902205432 overhead-triceps
+-3586288383 pallof-press
+-432875543 pallof-press-with-rotation
+-808160315 pelvic-tilt-into-bridge
+-390708075 peroneals-smr
+-1051859829 pike-push-up
+-178061429 pistol-squat
+-106748515 plank
+-4176676670 pull-through
+-4068779812 pull-up
+-4075125295 push-up
+-3503014816 push-up-to-side-plank
+-4186193854 recumbent-bike
+-576532872 reverse-cable-curl
+-3390751306 reverse-grip-triceps-pushdown
+-2521256351 reverse-hyperextension
+-2942967729 reverse-machine-flyes
+-584045406 scapular-pull-up
+-1152472866 seated-cable-row
+-3093986885 seated-leg-raise
+-1793973125 serratus-push-up
+-4120432832 side-bridge
+-1547438856 side-lying-inner-thigh-lift
+-1966379616 side-lying-leg-raise
+-1138333005 side-plank-leg-raise
+-2047097212 single-leg-calf-raise
+-3123452026 single-leg-glute-bridge
+-3414755503 sliding-lateral-lunge
+-1755603127 spiderman-push-up
+-3883679990 split-squat-hold
+-2029229127 standing-hip-abduction
+-2763068066 standing-wall-press
+-2182545990 star-hip-dip-elevated
+-715439242 star-hip-dip-foot
+-715586911 star-hip-dip-knee
+-4007394801 star-side-plank-elevated
+-3958916533 star-side-plank-foot
+-3959064202 star-side-plank-knee
+-1077526844 straight-arm-cable-pulldown
+-3482354988 wall-push-up
+-322686556 wall-sit
+-3538148206 wide-grip-push-up
+-2988860908 all-fours-quad-stretch retired
+-993044876 atlas-stone-trainer retired
+-1303265253 back-squat retired
+-2053139383 band-assisted-pull-up retired
+-1602237895 barbell-deadlift retired
+-1611866660 barbell-full-squat retired
+-2636452954 bench-press-powerlifting retired
+-2125725651 bench-press-with-chains retired
+-3960772349 bent-over-one-arm-long-bar-row retired
+-3742536757 box-squat-with-chains retired
+-416625517 dancers-stretch retired
+-3553340764 deadlift-with-chains retired
+-575580853 dumbbell-bench-press-with-neutral-grip retired
+-1660618129 dumbbell-curl retired
+-510206030 fedb-3-4-sit-up retired
+-2200425238 fedb-90-90-hamstring retired
+-1091181316 fedb-ab-crunch-machine retired
+-291166407 fedb-ab-roller retired
+-2253045337 fedb-adductor retired
+-2291377493 fedb-adductor-groin retired
+-576743521 fedb-advanced-kettlebell-windmill retired
+-2729870549 fedb-air-bike retired
+-1767871548 fedb-all-fours-quad-stretch retired
+-1533332401 fedb-alternate-hammer-curl retired
+-3130163886 fedb-alternate-heel-touchers retired
+-185453171 fedb-alternate-incline-dumbbell-curl retired
+-459621897 fedb-alternate-leg-diagonal-bound retired
+-2667943181 fedb-alternating-cable-shoulder-press retired
+-2559629723 fedb-alternating-deltoid-raise retired
+-3383106781 fedb-alternating-floor-press retired
+-2317867093 fedb-alternating-hang-clean retired
+-102463027 fedb-alternating-kettlebell-press retired
+-1863793546 fedb-alternating-kettlebell-row retired
+-688316089 fedb-alternating-renegade-row retired
+-1155987806 fedb-ankle-circles retired
+-4098464776 fedb-ankle-on-the-knee retired
+-2666461250 fedb-anterior-tibialis-smr retired
+-3907989290 fedb-anti-gravity-press retired
+-4235444963 fedb-arm-circles retired
+-3566117523 fedb-arnold-dumbbell-press retired
+-976479150 fedb-around-the-worlds retired
+-4288585020 fedb-atlas-stone-trainer retired
+-3009153 fedb-atlas-stones retired
+-3062291037 fedb-axle-deadlift retired
+-1555134938 fedb-back-flyes-with-bands retired
+-3349934223 fedb-backward-drag retired
+-2676404338 fedb-backward-medicine-ball-throw retired
+-401783021 fedb-barbell-ab-rollout retired
+-3720965604 fedb-barbell-ab-rollout-on-knees retired
+-510624829 fedb-barbell-bench-press-medium-grip retired
+-2405152852 fedb-barbell-curl retired
+-421551876 fedb-barbell-curls-lying-against-an-incline retired
+-2341363735 fedb-barbell-deadlift retired
+-3242195060 fedb-barbell-full-squat retired
+-2651950941 fedb-barbell-glute-bridge retired
+-884456257 fedb-barbell-guillotine-bench-press retired
+-950624134 fedb-barbell-hack-squat retired
+-3389476158 fedb-barbell-hip-thrust retired
+-3181931330 fedb-barbell-incline-bench-press-medium-grip retired
+-2554323522 fedb-barbell-incline-shoulder-raise retired
+-1553602141 fedb-barbell-lunge retired
+-450194329 fedb-barbell-rear-delt-row retired
+-440834513 fedb-barbell-rollout-from-bench retired
+-1355485562 fedb-barbell-seated-calf-raise retired
+-4255395646 fedb-barbell-shoulder-press retired
+-1559683785 fedb-barbell-shrug retired
+-2540800754 fedb-barbell-shrug-behind-the-back retired
+-3534841385 fedb-barbell-side-bend retired
+-1947875337 fedb-barbell-side-split-squat retired
+-1559954180 fedb-barbell-squat retired
+-998300029 fedb-barbell-squat-to-a-bench retired
+-3265102175 fedb-barbell-step-ups retired
+-692086793 fedb-barbell-walking-lunge retired
+-418256432 fedb-behind-head-chest-stretch retired
+-39362838 fedb-bench-dips retired
+-39553020 fedb-bench-jump retired
+-1791749802 fedb-bench-press-powerlifting retired
+-2929761155 fedb-bench-press-with-chains retired
+-3572467190 fedb-bent-arm-barbell-pullover retired
+-1807443353 fedb-bent-arm-dumbbell-pullover retired
+-2738327769 fedb-bent-knee-hip-raise retired
+-318719839 fedb-bent-over-barbell-row retired
+-2953184900 fedb-bent-over-dumbbell-rear-delt-raise-with-head-on-bench retired
+-1211888792 fedb-bent-over-low-pulley-side-lateral retired
+-4221728077 fedb-bent-over-one-arm-long-bar-row retired
+-1786505767 fedb-bent-over-two-arm-long-bar-row retired
+-2319344765 fedb-bent-over-two-dumbbell-row retired
+-3188135048 fedb-bent-over-two-dumbbell-row-with-palms-in retired
+-615192848 fedb-bent-press retired
+-2011667318 fedb-bicycling-stationary retired
+-2405828173 fedb-board-press retired
+-2486597301 fedb-body-tricep-press retired
+-1136623191 fedb-body-up retired
+-477554111 fedb-bodyweight-flyes retired
+-489704872 fedb-bodyweight-squat retired
+-2825047725 fedb-bodyweight-walking-lunge retired
+-4144780732 fedb-bosu-ball-cable-crunch-with-side-bends retired
+-3474174257 fedb-bottoms-up retired
+-4074263527 fedb-bottoms-up-clean-from-the-hang-position retired
+-4127083897 fedb-box-squat retired
+-1973083277 fedb-box-squat-with-bands retired
+-1070750693 fedb-box-squat-with-chains retired
+-3358028388 fedb-brachialis-smr retired
+-4182671242 fedb-bradford-rocky-presses retired
+-2136438306 fedb-butt-lift-bridge retired
+-2359084239 fedb-butt-ups retired
+-168785444 fedb-butterfly retired
+-1779631256 fedb-cable-chest-press retired
+-2748524341 fedb-cable-crossover retired
+-217241486 fedb-cable-crunch retired
+-4078094085 fedb-cable-deadlifts retired
+-1972712690 fedb-cable-hammer-curls-rope-attachment retired
+-1441273830 fedb-cable-hip-adduction retired
+-3293693752 fedb-cable-incline-pushdown retired
+-1124692648 fedb-cable-incline-triceps-extension retired
+-4172309167 fedb-cable-internal-rotation retired
+-263011548 fedb-cable-iron-cross retired
+-2562662117 fedb-cable-judo-flip retired
+-4094829131 fedb-cable-lying-triceps-extension retired
+-215363566 fedb-cable-one-arm-tricep-extension retired
+-1026238730 fedb-cable-preacher-curl retired
+-2937591449 fedb-cable-rear-delt-fly retired
+-2950065369 fedb-cable-reverse-crunch retired
+-2126686149 fedb-cable-rope-overhead-triceps-extension retired
+-387354320 fedb-cable-rope-rear-delt-rows retired
+-1715269511 fedb-cable-russian-twists retired
+-1400003671 fedb-cable-seated-crunch retired
+-1268927374 fedb-cable-seated-lateral-raise retired
+-4055655351 fedb-cable-shoulder-press retired
+-665990181 fedb-cable-shrugs retired
+-2064771915 fedb-cable-wrist-curl retired
+-3618731694 fedb-calf-machine-shoulder-shrug retired
+-327759583 fedb-calf-press retired
+-4112688004 fedb-calf-press-on-the-leg-press-machine retired
+-2226604990 fedb-calf-raise-on-a-dumbbell retired
+-2992617863 fedb-calf-stretch-elbows-against-wall retired
+-835585965 fedb-calf-stretch-hands-against-wall retired
+-3246877298 fedb-calves-smr retired
+-377380867 fedb-car-drivers retired
+-1550170047 fedb-cat-stretch retired
+-3117491369 fedb-chair-leg-extended-stretch retired
+-776340932 fedb-chair-lower-back-stretch retired
+-3021952755 fedb-chair-squat retired
+-1906118526 fedb-chair-upper-body-stretch retired
+-983507161 fedb-chest-and-front-of-shoulder-stretch retired
+-1632073326 fedb-chest-stretch-on-stability-ball retired
+-484924792 fedb-childs-pose retired
+-314983227 fedb-chin-to-chest-stretch retired
+-1828012719 fedb-chin-up retired
+-4207599098 fedb-clean retired
+-1596210239 fedb-clean-and-jerk retired
+-2243793402 fedb-clean-and-press retired
+-3097044676 fedb-clean-deadlift retired
+-709611318 fedb-clean-from-blocks retired
+-4262249882 fedb-clean-pull retired
+-3283116860 fedb-clean-shrug retired
+-224183072 fedb-clock-push-up retired
+-4237403194 fedb-close-grip-barbell-bench-press retired
+-1989703062 fedb-close-grip-dumbbell-press retired
+-2254776649 fedb-close-grip-ez-bar-curl retired
+-832509080 fedb-close-grip-ez-bar-curl-with-band retired
+-1190503592 fedb-close-grip-ez-bar-press retired
+-673765168 fedb-close-grip-front-lat-pulldown retired
+-4247872985 fedb-close-grip-push-up-off-of-a-dumbbell retired
+-1177681135 fedb-close-grip-standing-barbell-curl retired
+-2022968653 fedb-cocoons retired
+-1918215704 fedb-concentration-curls retired
+-3517642204 fedb-cross-body-crunch retired
+-1421059430 fedb-cross-body-hammer-curl retired
+-4097787824 fedb-crossover-reverse-lunge retired
+-34391630 fedb-crunch-hands-overhead retired
+-3327382591 fedb-crunch-legs-on-exercise-ball retired
+-1464067436 fedb-crunches retired
+-2639406212 fedb-cuban-press retired
+-3627056925 fedb-dancers-stretch retired
+-3970799580 fedb-dead-bug retired
+-3547591654 fedb-deadlift-with-bands retired
+-2635870124 fedb-deadlift-with-chains retired
+-2860635401 fedb-decline-barbell-bench-press retired
+-45271427 fedb-decline-close-grip-bench-to-skull-crusher retired
+-620395189 fedb-decline-crunch retired
+-1897978698 fedb-decline-dumbbell-bench-press retired
+-2730713989 fedb-decline-dumbbell-flyes retired
+-2420746086 fedb-decline-dumbbell-triceps-extension retired
+-1726655416 fedb-decline-ez-bar-triceps-extension retired
+-3283569361 fedb-decline-oblique-crunch retired
+-4193777920 fedb-decline-reverse-crunch retired
+-4173907283 fedb-decline-smith-press retired
+-2039063779 fedb-deficit-deadlift retired
+-3823146166 fedb-dip-machine retired
+-745827815 fedb-dips-triceps-version retired
+-1429873968 fedb-double-kettlebell-alternating-hang-clean retired
+-4023859360 fedb-double-kettlebell-jerk retired
+-3303264124 fedb-double-kettlebell-push-press retired
+-1723757023 fedb-double-kettlebell-snatch retired
+-1564549776 fedb-double-kettlebell-windmill retired
+-4169799190 fedb-double-leg-butt-kick retired
+-4103318230 fedb-drag-curl retired
+-1761560538 fedb-dumbbell-alternate-bicep-curl retired
+-4189638867 fedb-dumbbell-bench-press retired
+-42023173 fedb-dumbbell-bench-press-with-neutral-grip retired
+-1369331111 fedb-dumbbell-bicep-curl retired
+-597025206 fedb-dumbbell-clean retired
+-2132708783 fedb-dumbbell-floor-press retired
+-599815118 fedb-dumbbell-flyes retired
+-2376042700 fedb-dumbbell-incline-row retired
+-2236425711 fedb-dumbbell-incline-shoulder-raise retired
+-1594159941 fedb-dumbbell-lunges retired
+-396485362 fedb-dumbbell-lying-one-arm-rear-lateral-raise retired
+-589498377 fedb-dumbbell-lying-pronation retired
+-3932381338 fedb-dumbbell-lying-rear-lateral-raise retired
+-1332857231 fedb-dumbbell-lying-supination retired
+-156759619 fedb-dumbbell-one-arm-shoulder-press retired
+-2983742679 fedb-dumbbell-one-arm-triceps-extension retired
+-4069225859 fedb-dumbbell-one-arm-upright-row retired
+-515411045 fedb-dumbbell-prone-incline-curl retired
+-610554713 fedb-dumbbell-raise retired
+-3057483343 fedb-dumbbell-rear-lunge retired
+-3135491880 fedb-dumbbell-scaption retired
+-3239197094 fedb-dumbbell-seated-box-jump retired
+-2022009875 fedb-dumbbell-seated-one-leg-calf-raise retired
+-2326949867 fedb-dumbbell-shoulder-press retired
+-611695484 fedb-dumbbell-shrug retired
+-2564730204 fedb-dumbbell-side-bend retired
+-611965879 fedb-dumbbell-squat retired
+-3187778282 fedb-dumbbell-squat-to-a-bench retired
+-1155598284 fedb-dumbbell-step-ups retired
+-2673557993 fedb-dumbbell-tricep-extension-pronated-grip retired
+-1293409598 fedb-dynamic-back-stretch retired
+-3438534364 fedb-dynamic-chest-stretch retired
+-4247888202 fedb-elbow-circles retired
+-2263873788 fedb-elbow-to-knee retired
+-782948149 fedb-elbows-back retired
+-2611760369 fedb-elevated-back-lunge retired
+-3104902941 fedb-elevated-cable-rows retired
+-3142398310 fedb-elliptical-trainer retired
+-2098081912 fedb-extended-range-one-arm-kettlebell-floor-press retired
+-3304743665 fedb-external-rotation retired
+-3741521780 fedb-external-rotation-with-cable retired
+-77043055 fedb-ez-bar-curl retired
+-2681789422 fedb-ez-bar-skullcrusher retired
+-2643540838 fedb-face-pull retired
+-1922521459 fedb-fast-skipping retired
+-1046312628 fedb-finger-curls retired
+-590308273 fedb-flat-bench-cable-flyes retired
+-1180727758 fedb-flat-bench-leg-pull-in retired
+-260831285 fedb-flat-bench-lying-leg-raise retired
+-1840248896 fedb-flexor-incline-dumbbell-curls retired
+-3469625075 fedb-floor-press retired
+-1978003039 fedb-floor-press-with-chains retired
+-1833717165 fedb-flutter-kicks retired
+-3862155722 fedb-foot-smr retired
+-1071146364 fedb-frankenstein-squat retired
+-1837594062 fedb-freehand-jump-squat retired
+-28702084 fedb-frog-hops retired
+-1367818481 fedb-frog-sit-ups retired
+-2447725152 fedb-front-barbell-squat retired
+-1177983137 fedb-front-barbell-squat-to-a-bench retired
+-1223499881 fedb-front-cable-raise retired
+-2361651069 fedb-front-dumbbell-raise retired
+-3691495896 fedb-front-incline-dumbbell-raise retired
+-2452178715 fedb-front-leg-raises retired
+-3742722181 fedb-front-raise-and-pullover retired
+-113595182 fedb-front-squat-clean-grip retired
+-3664617030 fedb-front-squats-with-two-kettlebells retired
+-3723590997 fedb-full-range-of-motion-lat-pulldown retired
+-3474782968 fedb-glute-ham-raise retired
+-3759652906 fedb-glute-kickback retired
+-1555431510 fedb-gorilla-chin-crunch retired
+-3188288234 fedb-groin-and-back-stretch retired
+-3964274190 fedb-groiners retired
+-985074927 fedb-hack-squat retired
+-858784481 fedb-hamstring-smr retired
+-1339369614 fedb-hamstring-stretch retired
+-675751068 fedb-handstand-push-ups retired
+-790055873 fedb-hanging-leg-raise retired
+-3531909345 fedb-hanging-pike retired
+-3032454365 fedb-high-cable-curls retired
+-1838871149 fedb-hip-circles-prone retired
+-4104948335 fedb-hug-a-ball retired
+-1945454160 fedb-hug-knees-to-chest retired
+-2803701049 fedb-hyperextensions-with-no-hyperextension-bench retired
+-1533866899 fedb-iliotibial-tract-smr retired
+-3555684526 fedb-inchworm retired
+-1372089437 fedb-incline-cable-chest-press retired
+-2385795086 fedb-incline-cable-flye retired
+-3776569316 fedb-incline-push-up retired
+-3848706610 fedb-incline-push-up-close-grip retired
+-2948531360 fedb-incline-push-up-medium retired
+-3485549832 fedb-incline-push-up-reverse-grip retired
+-4115097214 fedb-incline-push-up-wide retired
+-1029682878 fedb-intermediate-groin-stretch retired
+-93179397 fedb-intermediate-hip-flexor-and-quad-stretch retired
+-3498834034 fedb-iron-crosses-stretch retired
+-631774342 fedb-isometric-chest-squeezes retired
+-3124447761 fedb-isometric-neck-exercise-front-and-back retired
+-3545754958 fedb-isometric-neck-exercise-sides retired
+-4001220977 fedb-isometric-wipers retired
+-2599454558 fedb-it-band-and-glute-stretch retired
+-831655362 fedb-jackknife-sit-up retired
+-2405748564 fedb-janda-sit-up retired
+-2284303847 fedb-jogging-treadmill retired
+-3144679831 fedb-kettlebell-one-legged-deadlift retired
+-2834762973 fedb-kettlebell-turkish-get-up-lunge-style retired
+-3757938899 fedb-knee-across-the-body retired
+-580775274 fedb-knee-circles retired
+-2594541337 fedb-knee-tuck-jump retired
+-3360654650 fedb-kneeling-cable-crunch-with-alternating-oblique-twists retired
+-2125713263 fedb-kneeling-cable-triceps-extension retired
+-3598449301 fedb-kneeling-forearm-stretch retired
+-2522802446 fedb-kneeling-high-pulley-row retired
+-3514489311 fedb-kneeling-hip-flexor retired
+-1721750688 fedb-kneeling-single-arm-high-pulley-row retired
+-3298507673 fedb-lateral-bound retired
+-546995064 fedb-latissimus-dorsi-smr retired
+-1665826692 fedb-leg-extensions retired
+-856277435 fedb-leg-lift retired
+-778758005 fedb-leg-press retired
+-1154211999 fedb-leg-pull-in retired
+-433478363 fedb-leg-up-hamstring-stretch retired
+-775733296 fedb-leverage-chest-press retired
+-2068008632 fedb-leverage-deadlift retired
+-3439672281 fedb-leverage-decline-chest-press retired
+-4172931192 fedb-leverage-high-row retired
+-3128563637 fedb-leverage-incline-chest-press retired
+-1591197259 fedb-leverage-iso-row retired
+-2788811039 fedb-leverage-shoulder-press retired
+-3371458504 fedb-leverage-shrug retired
+-856510110 fedb-looking-at-ceiling retired
+-3449965244 fedb-low-cable-crossover retired
+-3871876970 fedb-low-cable-triceps-extension retired
+-64702164 fedb-low-pulley-row-to-neck retired
+-178399031 fedb-lower-back-curl retired
+-2222527247 fedb-lower-back-smr retired
+-1557047620 fedb-lunge-pass-through retired
+-2639965653 fedb-lunge-sprint retired
+-4172174575 fedb-lying-bent-leg-groin retired
+-2649344421 fedb-lying-cable-curl retired
+-3969499264 fedb-lying-close-grip-bar-curl-on-high-pulley retired
+-3088492589 fedb-lying-crossover retired
+-2349044154 fedb-lying-glute retired
+-1304143550 fedb-lying-hamstring retired
+-2290837089 fedb-lying-leg-curls retired
+-1044192861 fedb-lying-machine-squat retired
+-209992727 fedb-lying-one-arm-lateral-raise retired
+-3419249365 fedb-lying-prone-quadriceps retired
+-3260845024 fedb-lying-t-bar-row retired
+-354286993 fedb-machine-bench-press retired
+-3600914729 fedb-machine-bicep-curl retired
+-67221313 fedb-machine-preacher-curls retired
+-1278148475 fedb-machine-shoulder-military-press retired
+-3258955885 fedb-machine-triceps-extension retired
+-659697928 fedb-middle-back-stretch retired
+-216316123 fedb-narrow-stance-hack-squats retired
+-1900277834 fedb-narrow-stance-leg-press retired
+-4282772795 fedb-neck-smr retired
+-3293991914 fedb-on-your-back-quad-stretch retired
+-987083130 fedb-on-your-side-quad-stretch retired
+-1217973503 fedb-one-arm-against-wall retired
+-474747039 fedb-one-arm-dumbbell-row retired
+-2671918894 fedb-one-arm-flat-bench-dumbbell-flye retired
+-470341382 fedb-one-arm-high-pulley-cable-side-bends retired
+-3998277364 fedb-one-arm-incline-lateral-raise retired
+-364154939 fedb-one-arm-kettlebell-clean retired
+-2443739934 fedb-one-arm-kettlebell-clean-and-jerk retired
+-3667887220 fedb-one-arm-kettlebell-floor-press retired
+-2228706468 fedb-one-arm-kettlebell-jerk retired
+-1620338603 fedb-one-arm-kettlebell-military-press-to-the-side retired
+-1582065862 fedb-one-arm-kettlebell-para-press retired
+-3453083776 fedb-one-arm-kettlebell-push-press retired
+-2704301068 fedb-one-arm-kettlebell-row retired
+-3158680803 fedb-one-arm-kettlebell-snatch retired
+-2559202359 fedb-one-arm-kettlebell-split-jerk retired
+-2937652150 fedb-one-arm-kettlebell-split-snatch retired
+-3167225189 fedb-one-arm-kettlebell-swings retired
+-2963242878 fedb-one-arm-lat-pulldown retired
+-2203773304 fedb-one-arm-long-bar-row retired
+-1058576378 fedb-one-half-locust retired
+-418723931 fedb-one-handed-hang retired
+-3862398723 fedb-one-knee-to-chest retired
+-1770772284 fedb-one-legged-cable-kickback retired
+-1746042918 fedb-overhead-cable-curl retired
+-3157323607 fedb-overhead-lat retired
+-3819471165 fedb-overhead-stretch retired
+-346363976 fedb-overhead-triceps retired
+-1973566799 fedb-pallof-press retired
+-421965415 fedb-pallof-press-with-rotation retired
+-1612195819 fedb-pelvic-tilt-into-bridge retired
+-1935946523 fedb-peroneals-smr retired
+-2563955086 fedb-pull-through retired
+-831228752 fedb-push-up-to-side-plank retired
+-548978190 fedb-recumbent-bike retired
+-2206861272 fedb-reverse-cable-curl retired
+-489675258 fedb-reverse-grip-triceps-pushdown retired
+-1300266991 fedb-reverse-hyperextension retired
+-271181665 fedb-reverse-machine-flyes retired
+-1175522969 fedb-rope-crunch retired
+-743273584 fedb-side-bridge retired
+-1173967535 floor-press-with-chains retired
+-3521149006 looking-at-ceiling retired
+-918737893 machine-assisted-pull-up retired
+-257714921 rope-crunch retired
+-186847348 weighted-3-4-sit-up retired
+-4010971452 weighted-bench-dips retired
+-328362867 weighted-bent-knee-hip-raise retired
+-2363689294 weighted-bodyweight-squat retired
+-1737131091 weighted-bodyweight-walking-lunge retired
+-4010422728 weighted-butt-lift-bridge retired
+-3754168288 weighted-calf-raise-hold retired
+-1000322121 weighted-chin-up retired
+-2624024799 weighted-close-grip-push-up retired
+-1911100805 weighted-cossack-squat retired
+-1481617142 weighted-cross-body-crunch retired
+-3340460648 weighted-crunch-hands-overhead retired
+-2579252965 weighted-crunch-legs-on-exercise-ball retired
+-1575462674 weighted-crunches retired
+-1994147590 weighted-dead-hang retired
+-1163126747 weighted-decline-crunch retired
+-2692493815 weighted-decline-oblique-crunch retired
+-433647010 weighted-decline-push-up retired
+-3602702374 weighted-decline-reverse-crunch retired
+-3037949440 weighted-diamond-push-up retired
+-3346327181 weighted-dips-triceps-version retired
+-3365446552 weighted-fedb-3-4-sit-up retired
+-2894603360 weighted-fedb-bench-dips retired
+-805707983 weighted-fedb-bent-knee-hip-raise retired
+-1123987826 weighted-fedb-bodyweight-squat retired
+-2501757047 weighted-fedb-bodyweight-walking-lunge retired
+-2770721260 weighted-fedb-butt-lift-bridge retired
+-3000210341 weighted-fedb-chin-up retired
+-1705577298 weighted-fedb-cross-body-crunch retired
+-2507616452 weighted-fedb-crunch-hands-overhead retired
+-2248726793 weighted-fedb-crunch-legs-on-exercise-ball retired
+-3442455350 weighted-fedb-crunches retired
+-1505970431 weighted-fedb-decline-crunch retired
+-2644127515 weighted-fedb-decline-oblique-crunch retired
+-3554336074 weighted-fedb-decline-reverse-crunch retired
+-964156593 weighted-fedb-dips-triceps-version retired
+-541285912 weighted-fedb-flat-bench-leg-pull-in retired
+-3111102335 weighted-fedb-flat-bench-lying-leg-raise retired
+-769857979 weighted-fedb-frog-sit-ups retired
+-350260852 weighted-fedb-glute-kickback retired
+-3272958263 weighted-fedb-hanging-leg-raise retired
+-2857584131 weighted-fedb-hyperextensions-with-no-hyperextension-bench retired
+-1465938316 weighted-fedb-jackknife-sit-up retired
+-2834665349 weighted-fedb-leg-lift retired
+-3767322261 weighted-fedb-leg-pull-in retired
+-3356383846 weighted-fedb-side-bridge retired
+-589652212 weighted-flat-bench-leg-pull-in retired
+-2744966235 weighted-flat-bench-lying-leg-raise retired
+-4152737687 weighted-frog-sit-ups retired
+-2078184482 weighted-glute-bridge-hold retired
+-7417168 weighted-glute-kickback retired
+-3048998107 weighted-hanging-leg-raise retired
+-1807881239 weighted-horse-stance retired
+-2642901983 weighted-hyperextensions-with-no-hyperextension-bench retired
+-2705639784 weighted-jackknife-sit-up retired
+-967672673 weighted-leg-lift retired
+-4014994745 weighted-leg-pull-in retired
+-1350259051 weighted-pistol-squat retired
+-2372932141 weighted-plank retired
+-27858030 weighted-pull-up retired
+-34203513 weighted-push-up retired
+-3604056330 weighted-side-bridge retired
+-2201822956 weighted-split-squat-hold retired
+-3903130194 weighted-wall-sit retired
+-2940187704 weighted-wide-grip-push-up retired

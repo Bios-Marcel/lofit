@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 12) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 15) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -93,7 +93,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..11) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..14) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -112,6 +112,7 @@ internal open class LofitDatabase(private val context: Context) :
             createIndexes(db)
         }
         if (oldVersion < 12) db.migrateCardioRecords()
+        if (oldVersion < 15) db.migrateExerciseCatalog()
     }
 
     private fun createHeartRateTable(db: SQLiteDatabase) {
@@ -249,6 +250,88 @@ internal open class LofitDatabase(private val context: Context) :
             }
         SQLiteDatabase.deleteDatabase(previous)
         if (!hasLegacyFiles()) db.execSQL("DROP TABLE IF EXISTS legacy_links")
+    }
+}
+
+private fun SQLiteDatabase.referencedExerciseIds(): Set<Long> {
+    val used = mutableSetOf<Long>()
+    fun collect(plan: JSONObject) {
+        val rows = plan.optJSONArray("exercises") ?: return
+        for (i in 0 until rows.length()) used.add(rows.getJSONObject(i).getLong("exerciseId"))
+    }
+    fun collectRows(table: String, key: String) {
+        readValues(table, key, "payload") { _, payload ->
+            val row = JSONObject(payload)
+            collect(row)
+            row.optJSONObject("sourceRoutine")?.let(::collect)
+        }
+    }
+    rawQuery("SELECT exercise_id FROM exercise_records", null).use { rows ->
+        while (rows.moveToNext()) used.add(rows.getLong(0))
+    }
+    collectRows("workout_routines", "position")
+    collectRows("active_workout", "id")
+    collectRows("workout_history", "position")
+    return used
+}
+
+// LEGACY: Schemas through 12 saved every default, 13 saved none, and 14 tracked
+// references on every save. Freeze used definitions once, keyed by their negative
+// catalog IDs. Normal list reads and writes own only nonnegative positions.
+internal fun SQLiteDatabase.migrateExerciseCatalog() {
+    val missing = referencedExerciseIds().toMutableSet()
+    val bundled = mutableListOf<String>()
+    val snapshots = mutableMapOf<Long, String>()
+    readValues("exercise_catalog", "position", "payload") { position, payload ->
+        val exercise = JSONObject(payload)
+        val id = exercise.getLong("id")
+        if (!exercise.optBoolean("custom") && id in DefaultData.exerciseIds) {
+            bundled.add(position)
+            if (missing.remove(id)) snapshots[id] = payload
+        }
+    }
+    for (position in bundled) delete("exercise_catalog", "position = ?", arrayOf(position))
+    for (id in missing) {
+        val exercise = DefaultData.exercise(id) ?: continue
+        snapshots[id] = encodeExercise(exercise)
+    }
+    for ((id, payload) in snapshots) {
+        execSQL(
+            "INSERT INTO exercise_catalog(position, payload) VALUES (?, ?)",
+            arrayOf<Any>(id, payload),
+        )
+    }
+}
+
+// Call from the upgrade that removes a movement, supplying its last bundled definition.
+// Prefer a frozen copy. A movement first used after the migration has no copy yet.
+internal fun SQLiteDatabase.retireExercises(removed: List<Exercise>) {
+    val used = referencedExerciseIds()
+    val existing = mutableSetOf<Long>()
+    var next = 0L
+    // An upgrade that skips versions may already have the definition in the normal list.
+    readValues("exercise_catalog", "position", "payload", "WHERE position >= 0") { key, payload ->
+        existing.add(JSONObject(payload).getLong("id"))
+        next = key.toLong() + 1
+    }
+    for (exercise in removed) {
+        val id = exercise.id
+        require(id < 0 && id !in DefaultData.exerciseIds && !exercise.custom)
+        if (!existing.add(id)) continue
+        val promoted =
+            compileStatement("UPDATE exercise_catalog SET position = ? WHERE position = ?").use {
+                it.bindLong(1, next)
+                it.bindLong(2, id)
+                it.executeUpdateDelete()
+            }
+        if (promoted == 0) {
+            if (id !in used) continue
+            execSQL(
+                "INSERT INTO exercise_catalog(position, payload) VALUES (?, ?)",
+                arrayOf<Any>(next, encodeExercise(exercise)),
+            )
+        }
+        next++
     }
 }
 

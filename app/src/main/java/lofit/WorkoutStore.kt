@@ -40,11 +40,11 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
         history: JSONArray? = null,
         additionalWrites: SQLiteDatabase.() -> Unit = {},
     ) {
-        saveEncoded(
-            state?.let(::legacyState),
-            history?.mapObjects { it.toString() },
-            additionalWrites,
-        )
+        saveEncoded(state?.let(::legacyState), history?.mapObjects { it.toString() }) {
+            // A full JSON replacement also replaces the old catalog snapshots.
+            if (state != null) delete("exercise_catalog", "position < 0", null)
+            additionalWrites()
+        }
     }
 
     fun saveEncoded(
@@ -128,7 +128,8 @@ internal class WorkoutStore(context: Context) : LofitDatabase(context) {
 
     private fun SQLiteDatabase.readList(table: String): JSONArray =
         JSONArray().apply {
-            readValues(table, "position", "payload") { _, payload ->
+            val where = if (table == "exercise_catalog") "WHERE position >= 0" else ""
+            readValues(table, "position", "payload", where) { _, payload ->
                 put(JSONObject(payload))
             }
         }
@@ -239,13 +240,14 @@ internal fun SQLiteDatabase.readValues(
     table: String,
     key: String,
     value: String,
+    where: String = "",
     read: (String, String) -> Unit,
 ) {
     // Read large payloads by key so they never have to fit in Android's CursorWindow.
     rawQuery(
             """
             SELECT $key, CASE WHEN length(CAST($value AS BLOB)) <= 262144 THEN $value END
-            FROM $table ORDER BY $key
+            FROM $table $where ORDER BY $key
             """
                 .trimIndent(),
             null,
