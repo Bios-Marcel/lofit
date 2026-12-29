@@ -1,13 +1,16 @@
 package lofit
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
@@ -21,6 +24,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -120,6 +124,35 @@ class WorkoutVoiceService : Service() {
     internal val lockScreenState: LiveData<WorkoutVoiceNotificationState?>
         get() = controls
 
+    // SCREEN_OFF can precede the keyguard. WorkoutLockActivity exits on an unlocked
+    // wake, leaving the previous app in front.
+    private val screenOff =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val data = runtime.repository.data
+                val workout = data.activeWorkout ?: return
+                if (
+                    closed ||
+                        workout.completedAt != null ||
+                        !data.lockScreenControlsEnabled ||
+                        (context.getSystemService(PowerManager::class.java).isInteractive &&
+                            !context
+                                .getSystemService(KeyguardManager::class.java)
+                                .isKeyguardLocked) ||
+                        !Settings.canDrawOverlays(context)
+                )
+                    return
+                try {
+                    startActivity(
+                        WorkoutLockActivity.intent(context, workout.id)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (error: SecurityException) {
+                    Log.w("WorkoutVoice", "Cannot show locked workout", error)
+                }
+            }
+        }
+
     private val releaseFocus = Runnable { audioManager.abandonAudioFocusRequest(audioFocus) }
     private val tick =
         object : Runnable {
@@ -186,6 +219,12 @@ class WorkoutVoiceService : Service() {
                         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     }
             )
+        ContextCompat.registerReceiver(
+            this,
+            screenOff,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     private fun voiceEligible(): Boolean =
@@ -447,6 +486,7 @@ class WorkoutVoiceService : Service() {
     private fun shutdown() {
         if (closed) return
         closed = true
+        unregisterReceiver(screenOff)
         monitor.close()
         controls.value = null
         handler.removeCallbacksAndMessages(null)

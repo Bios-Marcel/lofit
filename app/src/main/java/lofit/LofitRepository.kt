@@ -345,6 +345,8 @@ class LofitRepository(internal val context: Context) {
                     },
             soundCuesEnabled = root.getBoolean("soundCuesEnabled"),
             lockScreenControlsEnabled = root.optBoolean("lockScreenControlsEnabled", true),
+            // LEGACY: Swipe up was always available on earlier installs.
+            lockScreenSwipeEnabled = root.optBoolean("lockScreenSwipeEnabled", true),
             // LEGACY: Earlier saves left both lock screen behaviors to Android.
             lockScreenSleep =
                 LockScreenSleep.entries.find { it.name == root.optString("lockScreenSleep") }

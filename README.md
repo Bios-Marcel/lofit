@@ -79,7 +79,12 @@ without an account.
   from 1 to 5 or clear it. Set a total duration for a cardio-only workout.
   Let consecutive timed intervals start automatically after rest.
 * **Lock screen and notifications** — Complete sets and adjust rest without
-  opening the app. Edit the current set on the lock screen.
+  opening the app. Edit the current set on the lock screen. To see the controls
+  when you lock your phone from another app during a workout, go to **Settings →
+  Lock screen controls → Show when locking from other apps** and allow Lofit
+  to appear on top in Android settings. **Unlock** returns to the previous
+  app. **Open workout** takes you to Lofit. Swipe up to hide the controls
+  without unlocking, or turn off **Swipe up to dismiss** in the same settings.
 * **[Offline voice commands](docs/VOICE_TIMER.md)** — Turn on voice control
   for the current workout. Say “time” to start or stop a manual timer,
   “done” to finish a set or “skip” to end rest. Commands also work with

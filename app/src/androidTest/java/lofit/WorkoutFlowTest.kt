@@ -972,15 +972,21 @@ class WorkoutFlowTest {
             select("Screen dimming", "Auto")
             select("Screen sleep", "Never")
             select("Screen dimming", "Always")
+            onView(withText("Swipe up to dismiss"))
+                .check(matches(isChecked()))
+                .perform(scrollTo(), tap())
             onView(withText("Lock screen controls")).perform(scrollTo(), tap())
             onView(withText("Screen sleep")).check(matches(not(isDisplayed())))
             onView(withText("Screen dimming")).check(matches(not(isDisplayed())))
+            onView(withText("Swipe up to dismiss")).check(matches(not(isDisplayed())))
+            onView(withText("Show when locking from other apps")).check(matches(not(isDisplayed())))
             onView(withText("Lock screen controls")).perform(tap())
         }
         withMainActivity {
             openTestScreen(R.string.nav_settings)
             dropdown("Screen sleep").check(matches(withSpinnerText("Never")))
             dropdown("Screen dimming").check(matches(withSpinnerText("Always")))
+            onView(withText("Swipe up to dismiss")).check(matches(not(isChecked())))
         }
     }
 
@@ -994,7 +1000,15 @@ class WorkoutFlowTest {
                     name = "Map workout",
                     completedAt = 200,
                     exercises =
-                        mutableListOf(WorkoutExercise(exerciseId = catalogId("bench-press"))),
+                        mutableListOf(
+                            WorkoutExercise(
+                                exerciseId = catalogId("bench-press"),
+                                sets =
+                                    mutableListOf(
+                                        LoggedSet(type = SetType.NORMAL, weightKg = 50.0, reps = 8)
+                                    ),
+                            )
+                        ),
                 )
             )
             saveHistory()

@@ -4,12 +4,14 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Display
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -236,6 +238,135 @@ class LockedWorkoutVoiceTest {
             }
             position[1]
         }
+    }
+
+    private fun withOverlayPermission(test: () -> Unit) {
+        org.junit.Assume.assumeTrue(Build.HARDWARE == "ranchu")
+        val op = "${context.packageName} SYSTEM_ALERT_WINDOW"
+        val original =
+            Regex("SYSTEM_ALERT_WINDOW: (\\w+)").find(shell("appops get $op"))?.groupValues?.get(1)
+                ?: "default"
+        try {
+            shell("appops set $op allow")
+            await { Settings.canDrawOverlays(context) }
+            test()
+        } finally {
+            shell("appops set $op $original")
+        }
+    }
+
+    @Test
+    fun lockControlsPermissionOpensAndroidSettingsAndRefreshesOnReturn() {
+        org.junit.Assume.assumeTrue(Build.HARDWARE == "ranchu")
+        withMainActivity {
+            openTestScreen(R.string.nav_settings)
+            val permission = onView(withText("Show when locking from other apps"))
+            permission.perform(scrollTo(), systemTap())
+            await {
+                instrumentation.uiAutomation.rootInActiveWindow?.packageName ==
+                    "com.android.settings"
+            }
+            withOverlayPermission {
+                shell("input keyevent KEYCODE_BACK")
+                await { !background() }
+                permission.check(matches(isChecked()))
+            }
+        }
+    }
+
+    private fun withControlsOverSettings(test: () -> Unit) = withSwipeLock {
+        withOverlayPermission {
+            val intent = openWorkoutIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ActivityScenario.launch<MainActivity>(intent).use {
+                ready()
+                shell("am start -W -a android.settings.SETTINGS")
+                await { background() }
+                sleepAndWakeLocked()
+                await { lockControlsResumed() }
+                test()
+            }
+        }
+    }
+
+    @Test
+    fun controlsFromOtherAppAreReadyWhileScreenIsOff() = withSwipeLock {
+        withOverlayPermission {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ready()
+                shell("am start -W -a android.settings.SETTINGS")
+                await { background() }
+                val power = context.getSystemService(PowerManager::class.java)
+                val display =
+                    context
+                        .getSystemService(DisplayManager::class.java)
+                        .getDisplay(Display.DEFAULT_DISPLAY)
+                shell("input keyevent KEYCODE_SLEEP")
+                await { !power.isInteractive && display.state == Display.STATE_OFF }
+                var controls: WorkoutLockActivity? = null
+                await {
+                    instrumentation.runOnMainSync {
+                        controls =
+                            ActivityLifecycleMonitorRegistry.getInstance()
+                                .getActivitiesInStage(Stage.STOPPED)
+                                .filterIsInstance<WorkoutLockActivity>()
+                                .singleOrNull()
+                    }
+                    controls != null
+                }
+                assertFalse(power.isInteractive)
+                assertEquals(Display.STATE_OFF, display.state)
+                shell("input keyevent KEYCODE_WAKEUP")
+                await { lockControlsResumed() }
+                onView(withText("Unlock")).perform(waitForStableLayout()).check { view, _ ->
+                    assertSame(controls?.window?.decorView, view.rootView)
+                }
+                onView(withText("Unlock")).perform(systemTap())
+                await { !lockControlsResumed() }
+            }
+        }
+    }
+
+    @Test
+    fun dismissingControlsReturnsToPreviousAppAfterUnlock() = withControlsOverSettings {
+        onView(displayedScrollView()).perform(waitForStableLayout(), swipeUp())
+        await { !lockControlsResumed() }
+        assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+        wake()
+        await {
+            instrumentation.uiAutomation.rootInActiveWindow?.packageName == "com.android.settings"
+        }
+        assertTrue(background())
+    }
+
+    @Test
+    fun disabledSwipeKeepsControlsUntilUnlockReturnsToOtherApp() {
+        LofitRepository(context).apply {
+            data.lockScreenSwipeEnabled = false
+            save()
+        }
+        withControlsOverSettings {
+            onView(displayedScrollView()).perform(waitForStableLayout(), swipeUp())
+            assertTrue(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+            onView(withText("Unlock"))
+                .check(matches(isCompletelyDisplayed()))
+                .check(isCompletelyRightOf(withText("Open workout")))
+                .perform(systemTap())
+            await { !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked }
+            await {
+                instrumentation.uiAutomation.rootInActiveWindow?.packageName ==
+                    "com.android.settings"
+            }
+            assertTrue(background())
+        }
+    }
+
+    @Test
+    fun lockFromOtherAppCanLogSetAndOpenWorkout() = withControlsOverSettings {
+        onView(withText("Complete Set")).perform(waitForStableLayout(), systemTap())
+        assertLockedRest(active = true)
+        onView(withText("Open workout")).perform(systemTap())
+        await { !background() }
+        onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
     }
 
     @Test

@@ -45,6 +45,8 @@ internal class WorkoutLockActivity : AppCompatActivity() {
     private var swipeStartX = 0f
     private var swipeStartY = 0f
     private var canDismiss = false
+    private var swipeEnabled = false
+    private var openWorkoutOnUnlock = false
     private var screenLock: PowerManager.WakeLock? = null
     private var brightTimeoutMillis = 0L
 
@@ -58,6 +60,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openWorkoutOnUnlock = intent.action == ACTION_OPEN_WORKOUT
         val service = WorkoutVoiceService.current
         val workout = service?.runtime?.repository?.data?.activeWorkout
         if (
@@ -73,6 +76,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         }
 
         val data = service.runtime.repository.data
+        swipeEnabled = data.lockScreenSwipeEnabled
         val ui = LofitViews(this, ExercisePictures(this)) { data.biologicalGender }
         val maximum = service.runtime.fakeHeartRate?.maximum ?: workout.heartRateMaximum(data)
         val exercise =
@@ -215,19 +219,10 @@ internal class WorkoutLockActivity : AppCompatActivity() {
                 setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(20))
                 addView(ui.horizontalActions(subtract, add, skip))
                 addView(
-                    ui.smallButton("Open workout") {
-                        if (!keyguard.isKeyguardLocked) leaveControls()
-                        else
-                            keyguard.requestDismissKeyguard(
-                                this@WorkoutLockActivity,
-                                object : KeyguardManager.KeyguardDismissCallback() {
-                                    override fun onDismissSucceeded() {
-                                        leaveControls()
-                                    }
-                                },
-                            )
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(4) },
+                    ui.horizontalActions(
+                        ui.smallButton("Open workout") { unlock(openWorkout = true) },
+                        ui.smallButton("Unlock") { unlock(openWorkout = false) },
+                    )
                 )
             }
         setInsetContent(
@@ -278,6 +273,8 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         if (data.lockScreenDimming == LockScreenDimming.ALWAYS) {
             window.attributes = window.attributes.apply { screenBrightness = 0.05f }
         }
+        // Android can briefly resume the controls during screen-off. Leave the display asleep.
+        if (!getSystemService(PowerManager::class.java).isInteractive) return
         when {
             stayOn && data.lockScreenDimming == LockScreenDimming.AUTO ->
                 screenLock = wakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK).apply { acquire() }
@@ -309,7 +306,7 @@ internal class WorkoutLockActivity : AppCompatActivity() {
             MotionEvent.ACTION_DOWN -> {
                 swipeStartX = event.x
                 swipeStartY = event.y
-                canDismiss = ::page.isInitialized && !page.canScrollVertically(1)
+                canDismiss = swipeEnabled && ::page.isInitialized && !page.canScrollVertically(1)
             }
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_CANCEL -> canDismiss = false
@@ -369,10 +366,30 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    private fun unlock(openWorkout: Boolean) {
+        // A foreground workout already sits directly below its controls.
+        openWorkoutOnUnlock = openWorkout && isTaskRoot
+        if (!keyguard.isKeyguardLocked) return leaveControls()
+        keyguard.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = leaveControls()
+
+                override fun onDismissCancelled() {
+                    openWorkoutOnUnlock = false
+                }
+
+                override fun onDismissError() {
+                    openWorkoutOnUnlock = false
+                }
+            },
+        )
+    }
+
     private fun leaveControls() {
         if (isFinishing || isDestroyed) return
-        if (intent.action == ACTION_OPEN_WORKOUT) {
-            startActivity(openWorkoutIntent(this))
+        if (openWorkoutOnUnlock) {
+            startActivity(openWorkoutIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         finish()
     }

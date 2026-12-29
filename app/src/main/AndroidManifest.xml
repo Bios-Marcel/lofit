@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -91,6 +92,7 @@
                 android:resource="@xml/workout_file_paths" />
         </provider>
         <activity android:name=".WorkoutLockActivity" android:exported="false"
+            android:taskAffinity="" android:excludeFromRecents="true"
             android:showWhenLocked="true" />
         <activity android:name=".FoodEditorActivity" android:exported="false" />
         <activity android:name=".IngredientCameraActivity" android:exported="false" />

@@ -445,6 +445,7 @@ data class AppData(
     var suggestedWorkoutSets: Int = DEFAULT_SUGGESTED_WORKOUT_SETS,
     var suggestedWorkoutsEnabled: Boolean = false,
     var lockScreenControlsEnabled: Boolean = true,
+    var lockScreenSwipeEnabled: Boolean = true,
     var lockScreenSleep: LockScreenSleep = LockScreenSleep.AUTO,
     var lockScreenDimming: LockScreenDimming = LockScreenDimming.AUTO,
     var progression: ProgressionSettings = ProgressionSettings(enabled = true),

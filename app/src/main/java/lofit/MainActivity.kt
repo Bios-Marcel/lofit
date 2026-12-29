@@ -32,6 +32,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.provider.Settings
 import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -817,7 +818,8 @@ class MainActivity : AppCompatActivity() {
         workoutVoice.onChanged = null
         WorkoutVoiceService.current?.refresh()
         val workout = repository.data.activeWorkout
-        // Only put controls above the keyguard when the user turned off an open workout.
+        // LEGACY: Without permission for background launches, we can only start controls
+        // here while the open workout is still visible to Android.
         if (
             repository.data.lockScreenControlsEnabled &&
                 !isFinishing &&
@@ -827,7 +829,8 @@ class MainActivity : AppCompatActivity() {
                 workout != null &&
                 workout.completedAt == null &&
                 WorkoutVoiceService.currentRuntime === workoutVoice &&
-                !getSystemService(PowerManager::class.java).isInteractive
+                !getSystemService(PowerManager::class.java).isInteractive &&
+                !Settings.canDrawOverlays(this)
         ) {
             startActivity(WorkoutLockActivity.intent(this, workout.id))
         }

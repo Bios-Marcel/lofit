@@ -211,6 +211,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     setting("schemaVersion", schema)
     setting("soundCuesEnabled", data.soundCuesEnabled)
     setting("lockScreenControlsEnabled", data.lockScreenControlsEnabled)
+    setting("lockScreenSwipeEnabled", data.lockScreenSwipeEnabled)
     setting("lockScreenSleep", data.lockScreenSleep.name)
     setting("lockScreenDimming", data.lockScreenDimming.name)
     setting("recordCelebrationsEnabled", data.recordCelebrationsEnabled)

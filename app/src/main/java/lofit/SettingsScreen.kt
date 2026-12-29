@@ -3,6 +3,8 @@ package lofit
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -401,6 +403,48 @@ internal class SettingsScreen(
             ) {
                 data().lockScreenDimming = LockScreenDimming.entries[it]
             }
+            addToggle("Swipe up to dismiss", data().lockScreenSwipeEnabled) {
+                data().lockScreenSwipeEnabled = it
+                save()
+            }
+            addView(
+                object : Switch(activityContext) {
+                        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                            super.onWindowFocusChanged(hasWindowFocus)
+                            if (hasWindowFocus) isChecked = Settings.canDrawOverlays(context)
+                        }
+                    }
+                    .apply {
+                        ui.titleText("Show when locking from other apps", this)
+                        switchPadding = ui.dp(12)
+                        minHeight = ui.dp(48)
+                        isChecked = Settings.canDrawOverlays(context)
+                        setOnCheckedChangeListener { _, checked ->
+                            // Only Android can change this grant.
+                            val granted = Settings.canDrawOverlays(context)
+                            if (checked == granted) return@setOnCheckedChangeListener
+                            isChecked = granted
+                            val permission =
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}"),
+                                )
+                            try {
+                                context.startActivity(permission)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(
+                                        context,
+                                        "Appear on top unavailable",
+                                        Toast.LENGTH_LONG,
+                                    )
+                                    .show()
+                            }
+                        }
+                    },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) },
+            )
+            val appName = activityContext.getString(R.string.app_name)
+            addView(ui.metaText("In Android settings, allow $appName to appear on top."))
         }
 
     private fun progressionCard() =
