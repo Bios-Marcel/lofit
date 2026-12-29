@@ -907,6 +907,7 @@ class WorkoutFlowTest {
                     listOf(
                         "Record celebrations",
                         "Sound cues",
+                        "Voice training",
                         "Lock screen controls",
                         "Suggested workouts",
                         "Progression",

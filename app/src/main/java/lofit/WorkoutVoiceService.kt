@@ -107,6 +107,7 @@ class WorkoutVoiceService : Service() {
         get() = currentBpm
 
     private lateinit var voice: OfflineTimerVoice
+    private var training: VoiceTrainingListener? = null
     private lateinit var wakeLock: PowerManager.WakeLock
     private lateinit var sounds: SoundPool
     private lateinit var audioManager: AudioManager
@@ -227,11 +228,30 @@ class WorkoutVoiceService : Service() {
         )
     }
 
+    internal fun startTraining(listener: VoiceTrainingListener) {
+        if (closed || !foregroundStarted || !runtime.foreground || !hasMicrophonePermission()) {
+            listener.failed()
+            return
+        }
+        training = listener
+        refresh()
+        if (!closed) voice.train(listener)
+    }
+
+    internal fun resetVoice() {
+        if (closed) return
+        training = null
+        voice.unload()
+        runtime.failed = false
+        refresh()
+    }
+
+    private fun hasMicrophonePermission() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
     private fun voiceEligible(): Boolean =
-        runtime.session.enabled &&
-            !runtime.failed &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
+        training == null && runtime.session.enabled && !runtime.failed && hasMicrophonePermission()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (closed) {
@@ -364,8 +384,10 @@ class WorkoutVoiceService : Service() {
             startForeground(NOTIFICATION_ID, notification(notificationState()), type)
             foregroundType = type
         }
-        if (voiceEligible()) voice.prepare() else voice.unload()
-        voice.update(voiceTarget)
+        if (training == null) {
+            if (voiceEligible()) voice.prepare() else voice.unload()
+            voice.update(voiceTarget)
+        }
         val now = SystemClock.elapsedRealtime()
         val sensor =
             runtime.repository.data.heartRateSensor?.takeIf {
@@ -397,7 +419,8 @@ class WorkoutVoiceService : Service() {
 
     private fun serviceType(): Int =
         ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
-            (if (voiceEligible()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) or
+            (if (voiceEligible() || training != null) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            else 0) or
             (if (
                 runtime.repository.data.heartRateSensor != null &&
                     checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
@@ -491,6 +514,8 @@ class WorkoutVoiceService : Service() {
         controls.value = null
         handler.removeCallbacksAndMessages(null)
         voice.close()
+        training?.failed()
+        training = null
         if (wakeLock.isHeld) wakeLock.release()
         audioManager.abandonAudioFocusRequest(audioFocus)
         sounds.release()

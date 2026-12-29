@@ -1,48 +1,61 @@
-# Voice timer
+# Voice commands
 
-Enable “Voice commands” in the active workout's options menu. It defaults to off
-for each new workout and stays enabled only for that workout, including after
-reopening it. When disabled, no model is prepared and no
-microphone access is requested.
+Turn on **Voice commands** in the active workout's options menu. It defaults to
+off for each new workout and stays enabled for that workout after reopening.
+Allow microphone access when prompted.
 
-The commands are “time” to start or stop a manual timer, “done” to complete the
-current set, and “skip” to end rest. Edit weight, repetitions, and goal time in
-the set fields.
+- Say “time” to start or stop a manual timer.
+- Say “done” to complete the current set.
+- Say “skip” to end rest.
 
-Say “time” while an unfinished timed exercise is visible in an active workout.
-Lofit asks for microphone access the first time this applies. The command starts
-the first unfinished set in the first visible eligible exercise, in workout
-order. Say “time” again to stop the running manual timer, using the same action
-as a tap. The running timer takes priority over other sets, including failure
-sets that have passed their goal. Scale-controlled sets are excluded;
-switching “Use scale” off enables voice start for those exercises.
+A running manual timer takes priority. Scale-controlled sets are excluded from
+voice start. Use the set fields to edit weight, repetitions and goal time.
 
-Listening stays on while a manual timer is running and its exercise is visible.
-It stops when a scale measurement is running, no eligible
-exercise is visible, the drawer or another window covers the workout, the
-screen changes, or the activity pauses. A queued result cannot start a hidden
-or different set. Denying microphone permission leaves manual timers available.
+## Voice training
 
-The 40 MB English speech model is bundled with the APK. Recognition runs locally, without
-Android speech services, accounts, runtime downloads, or network access. Audio
-is processed in memory and is not saved. The model stays warm during the
-workout's lifetime, uses 20 ms microphone reads and streaming partial results, and
-does not wait for a full dictation result. Similar words compete in the decoder;
-only “time”, “done”, and “skip” are actions. Source, license, and checksums are in
-`app/src/main/assets/voice-time/NOTICE.txt`.
+Open **Settings → Workouts → Voice training** to train or retrain at any
+time, including before a workout. If you have no saved profile, turning on
+**Voice commands** in a workout opens training automatically. Choose **Start**
+to train and enable commands, **Skip** to allow any voice for this workout,
+or **Cancel** to leave commands off.
 
-Finishing or discarding the workout stops capture and releases the recognizer
-and model from native memory. Cleanup waits for any in-flight model load or
-audio processing on the background worker. The extracted files stay on disk;
-a later eligible workout loads a fresh model.
+Use the microphone and distance you normally use for workouts.
+In a quiet place, say the word on
+screen once, then wait for the counter to advance. Repeat five times each for
+“time”, “done” and “skip”. Training pauses workout commands. Leaving training
+early discards the new samples and preserves any previous profile.
 
-Recognition is not perfect: pronunciation, distance, music, and gym noise can
-cause misses or false starts. Automated checks use synthetic US/UK speech,
-male/female natural voices, quieter speech, background hiss, and similar words.
-They do not replace testing the user's voice and phone in the actual gym.
+After all three words, LoFit filters commands in every workout where you
+enable voice commands, including with the screen locked. Training from
+Settings keeps the current workout’s voice switch unchanged. You can also
+delete the profile from Settings. Without a profile anyone can use enabled commands.
 
-Run recognition and lifecycle checks on one emulator by default.
+The filter can miss your commands and accept similar voices or recordings.
+Changing microphones, gym noise and speaking while out of breath can affect
+recognition. A profile adds a short delay while LoFit waits for the word to end.
+
+## Offline processing
+
+The APK includes the Vosk speech model and WeSpeaker speaker model. Both
+run locally. Audio stays in memory. Only the three averaged voice signatures
+are saved. LoFit includes the profile in ZIP backups. Set a backup password
+to protect it. No network, accounts or runtime downloads are needed.
+Source, license and checksums are
+in `app/src/main/assets/voice-time/NOTICE.txt`.
+
+The workout service reads 20 ms of audio at a time. Without a profile it
+uses streaming partial results. With a profile it uses the final word times
+to extract that command from a three-second rolling buffer. It compares
+the speaker signature against the saved signature for that same word.
+For a borderline mismatch, LoFit rechecks the same audio at slightly faster
+and slower speeds. Each retry needs a stronger match. The saved profile
+stays unchanged.
+Missing timings and failed verification discard the command. Finishing
+or discarding the workout releases the microphone and models.
+
+Run recognition and lifecycle checks on one emulator. Add `--serial SERIAL`
+to reuse a running test emulator.
 
 ```sh
-./scripts/test-sharded.py --class lofit.TimeKeywordDetectorTest,lofit.VoiceTimerFlowTest
+./scripts/test-sharded.py --shards 1 --class lofit.TimeKeywordDetectorTest,lofit.VoiceTimerFlowTest,lofit.OfflineTimerVoiceTest
 ```

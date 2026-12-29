@@ -11,6 +11,14 @@ import android.os.Process
 import android.util.Log
 import java.util.concurrent.Executors
 
+internal interface VoiceTrainingListener {
+    fun ready()
+
+    fun sample(sample: VoiceSample)
+
+    fun failed()
+}
+
 /** Captures only while a target is eligible. Audio is neither saved nor sent anywhere. */
 internal class OfflineTimerVoice(
     private val context: Context,
@@ -18,7 +26,11 @@ internal class OfflineTimerVoice(
     private val onError: () -> Unit,
     private val createDetector: () -> VoiceKeywordDetector = { TimeKeywordDetector(context) },
 ) : AutoCloseable {
-    private class Session(@Volatile var target: WorkoutVoiceTarget, val retries: Int = 0) {
+    private class Session(
+        @Volatile var target: WorkoutVoiceTarget?,
+        val retries: Int = 0,
+        val training: VoiceTrainingListener? = null,
+    ) {
         @Volatile
         var active = true
             private set
@@ -88,14 +100,37 @@ internal class OfflineTimerVoice(
         }
     }
 
+    fun train(listener: VoiceTrainingListener) {
+        check(!closed)
+        unload()
+        val next = Session(null, training = listener)
+        session = next
+        modelRequested = true
+        worker.execute { listen(next) }
+    }
+
     @SuppressLint(
         "MissingPermission"
-    ) // The foreground service verifies RECORD_AUDIO before capture.
+    ) // The service or training dialog verifies RECORD_AUDIO before capture.
     private fun listen(current: Session) {
         if (!current.active) return
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            val model = detector ?: createDetector().also { detector = it }
+            val training = current.training
+            val model =
+                detector
+                    ?: if (training == null) createDetector()
+                    else
+                        TimeKeywordDetector(
+                            context,
+                            training = { sample ->
+                                main.post {
+                                    if (session === current && current.active)
+                                        training.sample(sample)
+                                }
+                            },
+                        )
+            detector = model
             if (!current.active) return
             model.reset()
             val minimum =
@@ -111,21 +146,25 @@ internal class OfflineTimerVoice(
                     16_000,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
-                    maxOf(minimum, 3_200),
+                    // Buffer up to half a second while the worker rechecks a borderline word.
+                    // Reads still return every 20 ms.
+                    maxOf(minimum, 16_000),
                 )
             val audioRoute = VoiceAudioRoute(context, recorder)
             try {
                 check(recorder.state == AudioRecord.STATE_INITIALIZED)
                 audioRoute.start()
                 if (!current.start(recorder)) return
-                val pcm = ShortArray(320) // 20 ms reads; no utterance-end or network wait.
+                if (training != null)
+                    main.post { if (session === current && current.active) training.ready() }
+                val pcm = ShortArray(320) // 20 ms reads.
                 while (current.active) {
                     val target = current.target
                     val count = recorder.read(pcm, 0, pcm.size, AudioRecord.READ_BLOCKING)
                     if (!current.active) break
                     check(count > 0) { "Microphone read failed: $count" }
                     val command = model.accept(pcm, count)
-                    if (command != null) {
+                    if (command != null && target != null) {
                         main.post {
                             if (session === current && current.active && current.target == target)
                                 onCommand(command, target)
@@ -136,6 +175,7 @@ internal class OfflineTimerVoice(
                 current.stop()
                 audioRoute.close()
                 current.release(recorder)
+                model.reset()
             }
         } catch (error: Exception) {
             reportError(current, error)
@@ -148,7 +188,8 @@ internal class OfflineTimerVoice(
         Log.w("TimerVoice", "Offline voice timer unavailable", error)
         main.post {
             if (!closed && session === current) {
-                if (current.retries < 3) {
+                if (current.training != null) current.training.failed()
+                else if (current.retries < 3) {
                     val retry = Session(current.target, current.retries + 1)
                     session = retry
                     main.postDelayed(
@@ -165,7 +206,8 @@ internal class OfflineTimerVoice(
     /** Release native memory on the audio worker, after any pending load or microphone read. */
     fun unload() {
         if (closed) return
-        update(null)
+        session?.stop()
+        session = null
         if (!modelRequested) return
         modelRequested = false
         preparing = false

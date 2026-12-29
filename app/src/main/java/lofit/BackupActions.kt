@@ -64,9 +64,9 @@ internal class BackupActions(
             .setTitle(if (restore) "Restore backup?" else "Create backup?")
             .setMessage(
                 if (restore)
-                    "This replaces app data, including account credentials and progress photos. Only restore a ZIP you trust."
+                    "This replaces app data, including account credentials, progress photos and any saved voice profile. Only restore a ZIP you trust."
                 else
-                    "Your backup includes account credentials and progress photos. Leave the password blank for an unencrypted ZIP."
+                    "Your backup includes account credentials, progress photos and any saved voice profile. Leave the password blank for an unencrypted ZIP."
             )
             .setView(
                 FrameLayout(activity).apply {

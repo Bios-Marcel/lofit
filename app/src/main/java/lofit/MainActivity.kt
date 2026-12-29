@@ -321,6 +321,7 @@ class MainActivity : AppCompatActivity() {
                 repository.save()
             },
             onHealthChanged = ::setBodyMetricsEnabled,
+            onVoiceTraining = { voiceTraining.show() },
             onMcpChanged = ::updateMcpServer,
             onMcpPortChange = ::changeMcpPort,
             heartRateSettings = { heartRateSettings.card(repository.data.heartRateSensor) },
@@ -416,6 +417,7 @@ class MainActivity : AppCompatActivity() {
     private val workoutSetRows = mutableMapOf<Long, View>()
     private val voiceTimerButtons = mutableMapOf<Long, ImageButton>()
     private var activityResumed = false
+    private val voiceTraining = VoiceTrainingDialog(this)
     private var voicePermissionAsked = false
     private lateinit var workoutVoice: WorkoutVoiceRuntime
     private var voiceRevision = 0
@@ -794,10 +796,12 @@ class MainActivity : AppCompatActivity() {
             render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
         }
         updateTimerVoice()
+        voiceTraining.resume()
         showPendingImportedPlan()
     }
 
     override fun onPause() {
+        voiceTraining.cancel()
         repository.flushPendingSave()
         activityResumed = false
         workoutVoice.foreground = false
@@ -3706,6 +3710,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setVoiceCommands(workout: WorkoutSession, enabled: Boolean) {
+        if (repository.data.activeWorkout !== workout || workout.completedAt != null) return
+        workout.voiceCommandsEnabled = enabled
+        repository.save()
+        updateTimerVoice()
+    }
+
     private fun workoutMenuButton(workout: WorkoutSession): MaterialButton =
         ui.smallButton("⋮") {}
             .apply {
@@ -3718,9 +3729,8 @@ class MainActivity : AppCompatActivity() {
                             isCheckable = true
                             isChecked = workout.voiceCommandsEnabled
                             setOnMenuItemClickListener {
-                                workout.voiceCommandsEnabled = !isChecked
-                                repository.save()
-                                updateTimerVoice()
+                                if (isChecked) setVoiceCommands(workout, false)
+                                else voiceTraining.show { setVoiceCommands(workout, true) }
                                 true
                             }
                         }

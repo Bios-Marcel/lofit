@@ -13,6 +13,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,6 +88,112 @@ class VoiceTimerFlowTest {
 
     private fun command(scenario: ActivityScenario<MainActivity>, command: VoiceCommand) {
         scenario.onActivity { it.onWorkoutVoiceCommand(command, it.visibleWorkoutVoiceTarget()!!) }
+    }
+
+    private fun openTraining() {
+        onView(withText("Voice training")).perform(scrollTo(), tap())
+    }
+
+    private fun enableUnfilteredCommands() {
+        onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+        onMenuItem("Voice training").check(doesNotExist())
+        selectMenuItem("Voice commands")
+        onView(withText("Skip")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+    }
+
+    private fun awaitTraining() {
+        onView(isRoot())
+            .inRoot(isDialog())
+            .perform(
+                waitUntil("first voice prompt", 8_000) {
+                    hasDescendant(withText("Say “time”")).matches(it)
+                }
+            )
+        awaitMicrophone(true)
+    }
+
+    @Test
+    fun settingsTrainingWorksWithoutAWorkoutAndStopsWhenLeaving() {
+        LofitRepository(context).apply {
+            data.activeWorkout = null
+            save()
+        }
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_settings)
+            openTraining()
+            onView(withText("Start")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            awaitTraining()
+            scenario.moveToState(Lifecycle.State.CREATED)
+            awaitMicrophone(false)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            onView(withText("Say “time”")).check(doesNotExist())
+            assertFalse(VoiceProfileStore(context).exists())
+            assertNull(LofitRepository(context).data.activeWorkout)
+            assertNull(WorkoutVoiceService.current)
+        }
+    }
+
+    @Test
+    fun untrainedWorkoutPromptsBeforeEnablingAndCancelLeavesCommandsOff() {
+        LofitRepository(context).apply {
+            data.activeWorkout!!.voiceCommandsEnabled = false
+            save()
+        }
+        withMainActivity {
+            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+            selectMenuItem("Voice commands")
+            onView(withText("Voice training")).inRoot(isDialog()).check(matches(isDisplayed()))
+            assertFalse(microphoneRunning())
+            onView(withText("Start")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            awaitTraining()
+            onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            awaitMicrophone(false)
+            assertFalse(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
+            assertFalse(VoiceProfileStore(context).exists())
+            enableUnfilteredCommands()
+            ready()
+        }
+    }
+
+    @Test
+    fun cancelledRetrainingPreservesProfileAndConfirmedDeletionResumesCommands() {
+        val store = VoiceProfileStore(context)
+        check(!store.exists())
+        val sample = FloatArray(256).apply { this[0] = 1f }
+        val training = VoiceTraining()
+        repeat(15) { assertTrue(training.add(VoiceSample(training.command, sample))) }
+        try {
+            store.save(training.profile!!)
+            withMainActivity {
+                ready()
+                onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+                selectMenuItem("Voice commands")
+                awaitMicrophone(false)
+                onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
+                selectMenuItem("Voice commands")
+                ready()
+                openTestScreen(R.string.nav_settings)
+                openTraining()
+                onView(withText("Retrain")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                awaitTraining()
+                onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                awaitMicrophone(false)
+                assertTrue(store.load()!!.matches(VoiceCommand.TIME, sample))
+                openTraining()
+                onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                onView(withText("Delete voice profile?"))
+                    .inRoot(isDialog())
+                    .check(matches(isDisplayed()))
+                onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                openTestScreen(R.string.nav_workout)
+                onView(withText("Resume workout")).perform(scrollTo(), tap())
+                ready()
+                assertNull(store.load())
+                assertEquals(0, LofitRepository(context).data.activeWorkout!!.setCount())
+            }
+        } finally {
+            store.delete()
+        }
     }
 
     @Test
@@ -199,8 +306,7 @@ class VoiceTimerFlowTest {
             onView(withText("Get started")).perform(scrollTo(), tap())
             assertFalse(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
             assertFalse(microphoneRunning())
-            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            selectMenuItem("Voice commands")
+            enableUnfilteredCommands()
             ready()
             scenario.recreate()
             ready()
@@ -256,8 +362,7 @@ class VoiceTimerFlowTest {
             assertFalse(microphoneRunning())
             onView(withContentDescription("Stop set 1 hold")).perform(tap())
 
-            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            selectMenuItem("Voice commands")
+            enableUnfilteredCommands()
             ready()
             assertTrue(LofitRepository(context).data.activeWorkout!!.voiceCommandsEnabled)
             onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
@@ -297,14 +402,13 @@ class VoiceTimerFlowTest {
             assertNotEquals(previousId, next.id)
             assertFalse(next.voiceCommandsEnabled)
             assertFalse(microphoneRunning())
-            onView(withContentDescription("Workout options")).perform(scrollTo(), tap())
-            selectMenuItem("Voice commands")
+            enableUnfilteredCommands()
             ready()
         }
     }
 
     @Test
-    fun settingsHasNoVoiceChoiceAndWorkoutOptionRemainsAvailable() {
+    fun settingsOffersTrainingAndWorkoutKeepsTheVoiceToggle() {
         withMainActivity { scenario ->
             fun navigate(label: String) {
                 scenario.onActivity { activity ->
@@ -325,10 +429,12 @@ class VoiceTimerFlowTest {
             }
             ready()
             navigate("Settings")
+            onView(withText("Voice training")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Voice commands")).check(doesNotExist())
             onView(withContentDescription("Voice commands")).check(doesNotExist())
             scenario.recreate()
             navigate("Settings")
+            onView(withText("Voice training")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Voice commands")).check(doesNotExist())
             navigate(context.getString(R.string.nav_workout))
             ready()

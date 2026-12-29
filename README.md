@@ -88,7 +88,8 @@ without an account.
 * **[Offline voice commands](docs/VOICE_TIMER.md)** — Turn on voice control
   for the current workout. Say “time” to start or stop a manual timer,
   “done” to finish a set or “skip” to end rest. Commands also work with
-  the screen locked.
+  the screen locked. LoFit offers voice training when you turn on commands
+  without a saved profile. Train or retrain in **Settings → Workouts → Voice training**.
 * **Routine updates** — When you finish, choose whether to save changed sets,
   notes and tags to the routine and whether to include new exercises.
 
@@ -166,8 +167,9 @@ without an account.
   **Merge**. Check or uncheck individual additions and removals,
   then tap **Save routine**.
 * **Backup and restore** — Save your databases, app files, preferences and progress
-  photos in a ZIP. This includes Hevy credentials. LoFit skips caches, speech
-  models and voice runtimes, including those from older versions.
+  photos in a ZIP. This includes Hevy credentials and your saved voice profile.
+  LoFit skips caches, speech models and voice runtimes, including those
+  from older versions.
   Enter a password to encrypt file contents with AES-256.
   ZIP filenames remain visible. A blank password saves an unencrypted ZIP.
   Restore only backups you trust. Older LoFit backups still import.

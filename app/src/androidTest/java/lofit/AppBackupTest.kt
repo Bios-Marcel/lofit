@@ -55,6 +55,10 @@ class AppBackupTest {
     fun backupRestoresWorkoutFoodAndBodyDataGoalsAndPhotos() {
         seedSource()
         seedTarget()
+        val embedding = FloatArray(256).apply { this[0] = 1f }
+        val training = VoiceTraining()
+        repeat(15) { assertTrue(training.add(VoiceSample(training.command, embedding))) }
+        VoiceProfileStore(source).save(training.profile!!)
         val samples = listOf(HeartRateReading(110, 125), HeartRateReading(120, 139))
         LofitRepository(source).apply {
             val workout = data.history.single()
@@ -76,6 +80,7 @@ class AppBackupTest {
                 names.containsAll(
                     setOf(
                         "databases/data.db",
+                        "files/voice-profile",
                         "files/exercise-pictures/exercise.webp",
                         "files/exercise-pictures/extra.webp",
                         "files/ingredient-pictures/ingredient.webp",
@@ -88,6 +93,7 @@ class AppBackupTest {
 
         backups.prepare(export.toByteArray().inputStream()).use(backups::restore)
 
+        assertTrue(VoiceProfileStore(target).load()!!.matches(VoiceCommand.DONE, embedding))
         val restored = LofitRepository(target)
         assertEquals("Active", restored.data.activeWorkout!!.name)
         assertFalse(File(target.filesDir, "not-in-source").exists())

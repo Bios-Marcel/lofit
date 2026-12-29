@@ -21,7 +21,12 @@ internal interface VoiceKeywordDetector : AutoCloseable {
     fun accept(samples: ShortArray, count: Int = samples.size): VoiceCommand?
 }
 
-internal class TimeKeywordDetector(context: Context) : VoiceKeywordDetector {
+internal class TimeKeywordDetector(
+    context: Context,
+    private val training: ((VoiceSample) -> Unit)? = null,
+) : VoiceKeywordDetector {
+    private val profile = if (training == null) VoiceProfileStore(context).load() else null
+    private val speaker = if (training != null || profile != null) VoiceSpeaker(context) else null
     // LEGACY: Keep number words as ignored competitors to reduce false controls from set phrases.
     private val grammar =
         context.assets.open("voice-time/grammar.json").bufferedReader().use { it.readText() }
@@ -35,23 +40,63 @@ internal class TimeKeywordDetector(context: Context) : VoiceKeywordDetector {
             // because reusing Vosk's partial pipeline in that state can abort natively.
             recognizer?.close()
             recognizer = null
+            speaker?.reset()
             commands.reset()
         }
 
-    override fun accept(samples: ShortArray, count: Int): VoiceCommand? =
-        synchronized(voskLock) {
-            val recognizer =
-                recognizer ?: Recognizer(model, 16_000f, grammar).also { recognizer = it }
-            val ended = recognizer.acceptWaveForm(samples, count)
-            val result = JSONObject(if (ended) recognizer.result else recognizer.partialResult)
-            val text = result.optString(if (ended) "text" else "partial")
-            commands.accept(text, ended)
+    override fun accept(samples: ShortArray, count: Int): VoiceCommand? {
+        speaker?.append(samples, count)
+        val result =
+            synchronized(voskLock) {
+                val decoder =
+                    recognizer
+                        ?: Recognizer(model, 16_000f, grammar).also {
+                            recognizer = it
+                            if (speaker != null) {
+                                it.setWords(true)
+                                it.setEndpointerDelays(5f, 0.20f, 20f)
+                            }
+                        }
+                val ended = decoder.acceptWaveForm(samples, count)
+                if (speaker == null) {
+                    // LEGACY: Without a profile keep the original low-latency partial commands.
+                    val result = JSONObject(if (ended) decoder.result else decoder.partialResult)
+                    return commands.accept(
+                        result.optString(if (ended) "text" else "partial"),
+                        ended,
+                    )
+                }
+                if (!ended) return null
+                JSONObject(decoder.result)
+            }
+
+        // Wait for the final alignment so only audio from this word can authorize it.
+        val text = result.optString("text")
+        if (text.isBlank()) return null
+        val command = parseVoiceCommand(text)
+        val word = result.optJSONArray("result")?.optJSONObject(0)
+        if (command == null || word?.optString("word") != text || speaker == null) {
+            training?.invoke(VoiceSample(null, null))
+            return null
         }
+        val start = word.getDouble("start")
+        val end = word.getDouble("end")
+        val embedding = speaker.embed(start, end)
+        if (training != null) {
+            training.invoke(VoiceSample(command, embedding))
+            return null
+        }
+        if (embedding == null || profile == null) return null
+        return command.takeIf {
+            profile.matches(it, embedding) { rate -> speaker.embed(start, end, rate) }
+        }
+    }
 
     override fun close() =
         synchronized(voskLock) {
             recognizer?.close()
             recognizer = null
+            speaker?.close()
             model.close()
         }
 

@@ -34,6 +34,72 @@ class TimeKeywordDetectorTest {
         return detections
     }
 
+    private fun variedSpeech(name: String, rate: Double, noise: Int): ShortArray {
+        val audio = samples(name)
+        val random = Random(42)
+        return ShortArray((audio.size / rate).toInt()) {
+            val position = it * rate
+            val i = position.toInt()
+            val value =
+                audio[i] + (position - i) * (audio[minOf(i + 1, audio.lastIndex)] - audio[i])
+            (value + random.nextGaussian() * noise).toInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+
+    @Test
+    fun trainedCommandsHandleVolumeSpeedAndNoiseAndRejectAnotherVoice() {
+        val training = VoiceTraining()
+        val enrolled = listOf("time-natural", "lessac-done", "lessac-skip")
+        val other = listOf("time-female", "amy-done", "amy-skip")
+        val context = instrumentation.targetContext
+        TimeKeywordDetector(
+                context,
+                training = { assertTrue("Unexpected ${it.command}", training.add(it)) },
+            )
+            .use { model ->
+                for (name in enrolled) {
+                    val audio = samples(name)
+                    repeat(VoiceTraining.REPETITIONS) {
+                        assertTrue(detect(model, audio).isEmpty())
+                    }
+                }
+            }
+        val store = VoiceProfileStore(context)
+        check(!store.exists())
+        try {
+            store.save(requireNotNull(training.profile))
+            TimeKeywordDetector(context).use { model ->
+                for (i in enrolled.indices) {
+                    val audio = samples(enrolled[i])
+                    val quiet = ShortArray(audio.size) { (audio[it] / 3).toShort() }
+                    assertTrue(other[i], detect(model, samples(other[i])).isEmpty())
+                    assertEquals(enrolled[i], 1, detect(model, quiet).size)
+                }
+                for (i in enrolled.indices) {
+                    for (rate in listOf(0.92, 1.08)) {
+                        val noise = if (i == 0) 160 else 60
+                        model.reset()
+                        assertEquals(
+                            "${enrolled[i]} at $rate",
+                            1,
+                            detect(model, variedSpeech(enrolled[i], rate, noise)).size,
+                        )
+                        model.reset()
+                        assertTrue(
+                            "${other[i]} at $rate",
+                            detect(model, variedSpeech(other[i], rate, noise)).isEmpty(),
+                        )
+                    }
+                }
+                model.reset()
+                assertTrue(detect(model, samples("lessac-timer")).isEmpty())
+                assertEquals(1, detect(model, samples("time-natural")).size)
+            }
+        } finally {
+            store.delete()
+        }
+    }
+
     @Test
     fun independentRecognizersCanLoadAndDecodeConcurrently() {
         val audio = samples("time-natural")

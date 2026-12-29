@@ -36,6 +36,7 @@ internal class SettingsScreen(
     private val hevySettings: HevySettings,
     private val onSuggestedWorkoutsChanged: (Boolean) -> Unit,
     private val onHealthChanged: (Boolean) -> Unit,
+    private val onVoiceTraining: () -> Unit,
     private val onMcpChanged: () -> Unit,
     private val onMcpPortChange: (Int, () -> Unit) -> Unit,
     private val heartRateSettings: () -> View,
@@ -160,6 +161,13 @@ internal class SettingsScreen(
                         }
                     )
                     addView(soundCuesCard())
+                    addView(
+                        ui.card {
+                            val button =
+                                ui.actionButton("", secondary = true, action = onVoiceTraining)
+                            addView(ui.titleText("Voice training", button))
+                        }
+                    )
                     addView(lockScreenCard())
                     addView(suggestedWorkoutsCard())
                     addView(progressionCard())

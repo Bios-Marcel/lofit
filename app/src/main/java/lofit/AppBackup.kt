@@ -139,6 +139,8 @@ internal class AppBackup(private val context: Context) {
             val staging = BackupContext(context, File(directory, "data"))
             val fullDump = extract(archive, staging, password)
             validateSource(staging)
+            VoiceProfileStore(staging)
+                .load() // Reject malformed profiles before replacing live data.
             // Use the startup migrations against the isolated backup, including the legacy JSON.
             LofitRepository(staging)
             FoodStore(staging).use {

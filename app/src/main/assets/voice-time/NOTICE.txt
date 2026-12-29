@@ -18,3 +18,17 @@ competing words (including ignored numbers) and an unknown-word path.
 Only the exact controls trigger actions.
 
 See LICENSE for the Apache License 2.0 text.
+
+Offline speaker verification
+
+Model: WeSpeaker VoxCeleb ResNet34-LM, by the WeSpeaker project.
+https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+ONNX export with metadata from sherpa-onnx:
+https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+ONNX SHA-256: ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b
+
+LoFit converted the model to LiteRT with float16 weights, fixed-length PCM
+input, log-mel filterbanks and normalized output using scripts/prepare-speaker-model.py.
+speaker.tflite SHA-256: 906d37e52d9c01e51b2c5f3c3beadbcf2bc9216a7fed253e658f2be5a66c2d01
