@@ -686,24 +686,24 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun progression_nextTargetAppearsOnlyAfterLoggingAndChangesWithTag() {
-        seedProgression("bench-press", 10)
+    fun progression_targetShowsOnlyBeforeLoggingForMatchingTag() {
+        seedProgression("bench-press", 10, 10)
         withMainActivity {
-            onView(withText("Apply")).check(matches(not(isDisplayed())))
+            val hint = onView(withText("Try 20 kg × 11"))
+            hint.perform(scrollTo()).check(matches(isDisplayed()))
             val done = onView(withContentDescription("Set 2 done"))
             done.perform(scrollTo(), tap())
-            val next = onView(withText("Next time · 20 kg × 11"))
-            next.perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(startsWith("Next time"))).check(doesNotExist())
+            onView(withText("Apply")).check(matches(withEffectiveVisibility(Visibility.GONE)))
             done.perform(scrollTo(), tap())
-            next.check(matches(not(isDisplayed())))
+            hint.perform(scrollTo()).check(matches(isDisplayed()))
             openOptionsForSetup("Bench press")
             selectMenuItem("Set tag")
             onView(withHint("Tag"))
                 .inRoot(isDialog())
                 .perform(replaceText("B"), closeSoftKeyboard())
             onView(withText("Save")).inRoot(isDialog()).perform(tap())
-            done.perform(scrollTo(), tap())
-            next.check(doesNotExist())
+            hint.check(doesNotExist())
         }
     }
 

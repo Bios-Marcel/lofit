@@ -98,23 +98,15 @@ internal class ProgressionView(
                 detail.text =
                     "${advice.reason}. Skip $subject $whenToRest or cut $possessive sets by two thirds."
                 action.visibility = GONE
-                detail.visibility = VISIBLE
             }
             is ProgressionAdvice.Increase -> {
-                if (started) {
-                    title.text = "Next time · ${describe(advice.targets)}"
-                    action.visibility = GONE
-                    detail.visibility = GONE
-                } else {
-                    if (sets.any { it.actualHoldSeconds != null }) return false
-                    val expected = if (applied) advice.targets else original
-                    if (currentTargets() != expected || original == advice.targets) return false
-                    title.text = (if (applied) "Applied · " else "Try ") + describe(advice.targets)
-                    detail.text = "Last time · ${describe(checkNotNull(progression.last))}"
-                    detail.visibility = VISIBLE
-                    action.text = if (applied) "Undo" else "Apply"
-                    action.visibility = VISIBLE
-                }
+                if (started || sets.any { it.actualHoldSeconds != null }) return false
+                val expected = if (applied) advice.targets else original
+                if (currentTargets() != expected || original == advice.targets) return false
+                title.text = (if (applied) "Applied · " else "Try ") + describe(advice.targets)
+                detail.text = "Last time · ${describe(checkNotNull(progression.last))}"
+                action.text = if (applied) "Undo" else "Apply"
+                action.visibility = VISIBLE
             }
         }
         return true
