@@ -129,6 +129,8 @@ class InsightsFlowTest {
                 .check(matches(isDisplayed()))
             checkMetric("Zone 2", "3")
             checkMetric("Zone 4", "3")
+            onView(withText("Strength rhythm")).check(isCompletelyBelow(withText("Cardio")))
+            onView(withText("Nutrition")).check(isCompletelyBelow(withText("Strength rhythm")))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(2000))
             checkMetric("Sugar", "24")
             onView(withText("Sugar"))

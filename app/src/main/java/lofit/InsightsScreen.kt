@@ -83,12 +83,12 @@ internal class InsightsScreen(
         body.addView(trainingCard(period, training))
         body.addView(muscleBalanceCard(period))
         body.addView(cardioCard(period))
-        body.addView(nutritionCard(period, nutrition))
-        body.addView(weightCard(period, readings))
         body.addView(
             if (range == InsightsRange.CUSTOM) customStrengthCard(period)
             else trainingStats.strengthRhythmCard()
         )
+        body.addView(nutritionCard(period, nutrition))
+        body.addView(weightCard(period, readings))
     }
 
     private fun datePickers(period: InsightsPeriod): View {
