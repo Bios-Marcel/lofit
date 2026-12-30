@@ -33,6 +33,74 @@ class WorkoutVoiceSessionTest {
     private val session = WorkoutVoiceSession({ data }, { saves++ }, { now })
 
     @Test
+    fun headsetStartsTimedSetThenLogsElapsedTimeAndWaitsForRest() {
+        data.activeWorkout!!.voiceCommandsEnabled = false
+        session.preferredExerciseId = hold.id
+        fun press(): WorkoutVoiceSession.Cue? {
+            val target = session.backgroundTarget(includeManual = true) ?: return null
+            val command = session.startOrDone(target) ?: return null
+            return session.apply(command, target, includeManual = true)
+        }
+        assertEquals(WorkoutVoiceSession.Cue.CHANGE, press())
+        assertEquals(hold.plannedSets.single().id, session.activeHoldPlannedSetId)
+        assertTrue(hold.sets.isEmpty())
+        now += 4000
+        assertEquals(WorkoutVoiceSession.Cue.DONE, press())
+        assertEquals(4, hold.sets.single().holdSeconds)
+        assertNull(session.activeHoldPlannedSetId)
+        assertNull(press())
+        assertTrue(first.sets.isEmpty())
+        session.finishRest()
+        assertEquals(WorkoutVoiceSession.Cue.DONE, press())
+        assertEquals(first.plannedSets.first().id, first.sets.single().plannedSetId)
+    }
+
+    @Test
+    fun headsetMappingMovesAndClearsButtonsWithoutChangingOtherAssignments() {
+        assertFalse(data.mediaControlsEnabled)
+        assertTrue(data.mediaButtons.isEmpty())
+        data.mapMediaButton(WorkoutControl.ADD, MediaButton.NEXT)
+        data.mapMediaButton(WorkoutControl.SUBTRACT, MediaButton.PREVIOUS)
+        data.mapMediaButton(WorkoutControl.SKIP, MediaButton.PLAY_PAUSE)
+        data.mapMediaButton(WorkoutControl.SKIP, MediaButton.NEXT)
+        assertEquals(
+            mapOf(
+                WorkoutControl.SKIP to MediaButton.NEXT,
+                WorkoutControl.SUBTRACT to MediaButton.PREVIOUS,
+            ),
+            data.mediaButtons,
+        )
+        data.mapMediaButton(WorkoutControl.SKIP, null)
+        assertEquals(mapOf(WorkoutControl.SUBTRACT to MediaButton.PREVIOUS), data.mediaButtons)
+    }
+
+    @Test
+    fun onlySkipAndCompleteCanShareInEitherOrder() {
+        val shared = setOf(WorkoutControl.SKIP, WorkoutControl.COMPLETE)
+        val key = MediaButton.PLAY_PAUSE
+        for (first in WorkoutControl.entries) {
+            for (second in WorkoutControl.entries) {
+                data.mediaButtons = mapOf(first to key)
+                val removed = data.mapMediaButton(second, key)
+                if (setOf(first, second) == shared) {
+                    assertTrue(removed.isEmpty())
+                    assertEquals(shared, data.mediaButtons.keys)
+                    assertEquals(WorkoutControl.SKIP, data.mediaControl(key, resting = true))
+                    assertEquals(WorkoutControl.COMPLETE, data.mediaControl(key, resting = false))
+                    data.mapMediaButton(first, null)
+                    assertEquals(mapOf(second to key), data.mediaButtons)
+                } else {
+                    assertEquals(setOf(first) - second, removed)
+                    assertEquals(mapOf(second to key), data.mediaButtons)
+                }
+            }
+        }
+        data.mediaButtons = shared.associateWith { key }
+        assertEquals(shared, data.mapMediaButton(WorkoutControl.ADD, key))
+        assertEquals(mapOf(WorkoutControl.ADD to key), data.mediaButtons)
+    }
+
+    @Test
     fun manualRestStartsAndExtendsWithoutAPendingSet() {
         data.activeWorkout!!.exercises.clear()
         assertNull(session.backgroundTarget())

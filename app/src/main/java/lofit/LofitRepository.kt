@@ -338,6 +338,22 @@ class LofitRepository(internal val context: Context) {
                         }
                     },
             soundCuesEnabled = root.getBoolean("soundCuesEnabled"),
+            mediaControlsEnabled = root.optBoolean("mediaControlsEnabled", false),
+            mediaButtons =
+                buildMap {
+                    val buttons = root.optJSONObject("mediaButtons") ?: return@buildMap
+                    for (control in WorkoutControl.entries) {
+                        val name = buttons.optString(control.name)
+                        val button = MediaButton.entries.firstOrNull { it.name == name } ?: continue
+                        if (
+                            none { (other, key) ->
+                                key == button && !control.canShareMediaButtonWith(other)
+                            }
+                        ) {
+                            put(control, button)
+                        }
+                    }
+                },
             lockScreenControlsEnabled = root.optBoolean("lockScreenControlsEnabled", true),
             // LEGACY: Swipe up was always available on earlier installs.
             lockScreenSwipeEnabled = root.optBoolean("lockScreenSwipeEnabled", true),

@@ -33,6 +33,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 
 internal class WorkoutVoiceRuntime(val repository: LofitRepository) {
+    val mediaButtons = WorkoutMediaButtons(repository)
     val session =
         WorkoutVoiceSession({ repository.data }, repository::save, SystemClock::elapsedRealtime)
     val heartRate = LiveHeartRate(repository::saveHeartRates)
@@ -284,6 +285,7 @@ class WorkoutVoiceService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            runtime.mediaButtons.setWorkout(::onMediaControl)
             handler.post(tick)
         }
         if (stopRequested || runtime.repository.data.activeWorkout == null) {
@@ -312,6 +314,24 @@ class WorkoutVoiceService : Service() {
         runtime.repository.saveDeferred()
         runtime.revision++
         controls.value = notificationState()
+    }
+
+    private fun onMediaControl(button: MediaButton) {
+        val workout = runtime.repository.data.activeWorkout ?: return
+        if (closed || workout.completedAt != null) return
+        val target = runtime.session.backgroundTarget(includeManual = true)
+        val control =
+            runtime.repository.data.mediaControl(button, resting = target?.restEndsAt != null)
+                ?: return
+        if (control == WorkoutControl.COMPLETE) {
+            target ?: return
+            val command = runtime.session.startOrDone(target) ?: return
+            applyBackground(command, target)
+            controls.value = notificationState()
+        } else {
+            handleControl(control, workout.id, target?.done?.setId, target?.restEndsAt)
+        }
+        refresh()
     }
 
     internal fun handleControl(
@@ -373,6 +393,7 @@ class WorkoutVoiceService : Service() {
             stopSelf()
             return
         }
+        runtime.mediaButtons.refresh()
         val voiceTarget =
             if (!voiceEligible()) null
             else if (runtime.foreground) runtime.foregroundTarget
@@ -509,6 +530,7 @@ class WorkoutVoiceService : Service() {
     private fun shutdown() {
         if (closed) return
         closed = true
+        runtime.mediaButtons.setWorkout(null)
         unregisterReceiver(screenOff)
         monitor.close()
         controls.value = null

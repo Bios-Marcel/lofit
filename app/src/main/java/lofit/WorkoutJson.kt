@@ -210,6 +210,17 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     }
     setting("schemaVersion", schema)
     setting("soundCuesEnabled", data.soundCuesEnabled)
+    setting("mediaControlsEnabled", data.mediaControlsEnabled)
+    put(
+        "mediaButtons",
+        jsonArray {
+            objectValue {
+                data.mediaButtons.forEach { (control, button) ->
+                    key(control.name).value(button.name)
+                }
+            }
+        },
+    )
     setting("lockScreenControlsEnabled", data.lockScreenControlsEnabled)
     setting("lockScreenSwipeEnabled", data.lockScreenSwipeEnabled)
     setting("lockScreenSleep", data.lockScreenSleep.name)

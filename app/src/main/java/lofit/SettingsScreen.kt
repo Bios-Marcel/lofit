@@ -30,6 +30,7 @@ private const val PROGRESSION_DESCRIPTION =
 
 internal class SettingsScreen(
     private val activityContext: Context,
+    private val mediaButtons: WorkoutMediaButtons,
     private val ui: LofitViews,
     private val data: () -> AppData,
     private val save: () -> Unit,
@@ -168,6 +169,7 @@ internal class SettingsScreen(
                             addView(ui.titleText("Voice training", button))
                         }
                     )
+                    addView(mediaControlsCard())
                     addView(lockScreenCard())
                     addView(suggestedWorkoutsCard())
                     addView(progressionCard())
@@ -334,6 +336,95 @@ internal class SettingsScreen(
         }
         addView(ui.metaText(description))
         addView(options)
+    }
+
+    private var mediaDialog: AlertDialog? = null
+
+    fun cancelMediaCapture() {
+        mediaDialog?.dismiss()
+    }
+
+    private fun mediaControlsCard() =
+        toggleCardWithOptions(
+            "Media controls",
+            "During workouts, headset buttons control Lofit. Music keeps playing.",
+            data().mediaControlsEnabled,
+            onChange = { enabled ->
+                data().mediaControlsEnabled = enabled
+                mediaButtons.refresh()
+                save()
+            },
+        ) {
+            val buttons =
+                WorkoutControl.entries.associateWith { control ->
+                    ui.smallButton("") {}
+                        .apply {
+                            contentDescription = "Map ${control.mediaLabel}"
+                        }
+                }
+            fun updateLabels() {
+                buttons.forEach { (control, button) ->
+                    button.text = data().mediaButtons[control]?.label ?: "Map"
+                }
+            }
+            updateLabels()
+            for ((control, button) in buttons) {
+                val row =
+                    LinearLayout(activityContext).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            ui.titleText(control.mediaLabel),
+                            LinearLayout.LayoutParams(0, -2, 1f),
+                        )
+                        addView(
+                            button,
+                            LinearLayout.LayoutParams(ui.dp(112), -2).apply {
+                                marginStart = ui.dp(8)
+                            },
+                        )
+                    }
+                fun map() = captureMediaButton(control, ::updateLabels)
+                button.setOnClickListener { map() }
+                row.setOnClickListener { map() }
+                addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
+            }
+        }
+
+    private fun captureMediaButton(control: WorkoutControl, updateLabels: () -> Unit) {
+        fun assign(button: MediaButton?) {
+            val removed = data().mapMediaButton(control, button)
+            save()
+            updateLabels()
+            if (removed.isNotEmpty()) {
+                Toast.makeText(
+                        activityContext,
+                        "Removed from ${removed.joinToString(" and ") { it.mediaLabel }}",
+                        Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
+        val builder =
+            AlertDialog.Builder(activityContext)
+                .setTitle(control.mediaLabel)
+                .setMessage("Use a headset gesture or press a media button now.")
+                .setNegativeButton("Cancel", null)
+                .setOnKeyListener { _, _, event -> mediaButtons.dispatch(event) }
+                .setOnDismissListener {
+                    mediaButtons.listen(null)
+                    mediaDialog = null
+                }
+        if (control in data().mediaButtons) {
+            builder.setNeutralButton("Clear") { _, _ -> assign(null) }
+        }
+        val dialog = builder.show()
+        mediaDialog = dialog
+        mediaButtons.listen { button ->
+            if (dialog.isShowing) {
+                assign(button)
+                dialog.dismiss()
+            }
+        }
     }
 
     private fun lockScreenCard() =

@@ -92,6 +92,13 @@ internal class WorkoutVoiceSession(
     fun isRunning(setId: Long): Boolean =
         activeHoldPlannedSetId == setId || liveMeasurement.active?.set?.id == setId
 
+    fun startOrDone(target: WorkoutVoiceTarget): VoiceCommand? {
+        val set = target.done ?: return null
+        if (target.restEndsAt != null) return null
+        return if (target.timer == set && !isRunning(set.setId)) VoiceCommand.TIME
+        else VoiceCommand.DONE
+    }
+
     fun editCurrentSet(workoutId: Long, draft: PlannedSet): Boolean {
         val (item, set) = currentSetForEdit(workoutId, draft.id) ?: return false
         val exercise = data().exercises.firstOrNull { it.id == item.exerciseId } ?: return false

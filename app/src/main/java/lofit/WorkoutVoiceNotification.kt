@@ -1,13 +1,16 @@
 package lofit
 
-internal enum class WorkoutControl(val label: String, val requestCode: Int) {
-    SUBTRACT("−15s", 11),
-    ADD("+15s", 12),
-    SKIP("Skip", 13),
-    COMPLETE("Complete Set", 14);
+enum class WorkoutControl(val label: String, val requestCode: Int, val mediaLabel: String) {
+    SKIP("Skip", 13, "Skip Rest"),
+    COMPLETE("Complete Set", 14, "Start Timer / Mark Done"),
+    ADD("+15s", 12, "Add Rest"),
+    SUBTRACT("−15s", 11, "Subtract Rest");
 
     val action: String
         get() = "lofit.voice.$name"
+
+    internal fun canShareMediaButtonWith(other: WorkoutControl): Boolean =
+        (this == SKIP && other == COMPLETE) || (this == COMPLETE && other == SKIP)
 }
 
 /** Include action identity as well as visible text when deciding whether to publish again. */

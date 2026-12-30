@@ -41,6 +41,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -308,6 +309,7 @@ class MainActivity : AppCompatActivity() {
     private val settings by lazy {
         SettingsScreen(
             activityContext = this,
+            mediaButtons = workoutVoice.mediaButtons,
             ui = ui,
             data = { repository.data },
             save = repository::save,
@@ -800,7 +802,12 @@ class MainActivity : AppCompatActivity() {
         showPendingImportedPlan()
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        (::workoutVoice.isInitialized && workoutVoice.mediaButtons.dispatch(event)) ||
+            super.dispatchKeyEvent(event)
+
     override fun onPause() {
+        settings.cancelMediaCapture()
         voiceTraining.cancel()
         repository.flushPendingSave()
         activityResumed = false
@@ -5079,10 +5086,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun visibleVoiceTimerTarget(): VoiceTimerTarget? = visibleWorkoutVoiceTarget()?.timer
 
-    internal fun visibleWorkoutVoiceTarget(): WorkoutVoiceTarget? {
+    internal fun visibleWorkoutVoiceTarget(includeManual: Boolean = false): WorkoutVoiceTarget? {
         if (
             !activityResumed ||
-                !workoutVoice.session.enabled ||
+                (!includeManual && !workoutVoice.session.enabled) ||
                 !::content.isInitialized ||
                 !window.decorView.hasWindowFocus() ||
                 currentScreen != Screen.WORKOUT ||
@@ -5144,9 +5151,13 @@ class MainActivity : AppCompatActivity() {
             WorkoutVoiceService.stop()
             return
         }
-        val target = visibleWorkoutVoiceTarget()
+        val headset =
+            repository.data.mediaControlsEnabled &&
+                WorkoutControl.COMPLETE in repository.data.mediaButtons
+        val visible = visibleWorkoutVoiceTarget(includeManual = headset)
+        visible?.done?.let { workoutVoice.session.preferredExerciseId = it.exerciseId }
+        val target = visible?.takeIf { workoutVoice.session.enabled }
         workoutVoice.foregroundTarget = target
-        target?.done?.let { workoutVoice.session.preferredExerciseId = it.exerciseId }
         // Timers need a foreground service even when voice is off or microphone access is denied.
         WorkoutVoiceService.start(this, workoutVoice)
         WorkoutVoiceService.current?.refresh()

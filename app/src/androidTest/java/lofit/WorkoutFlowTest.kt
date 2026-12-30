@@ -908,6 +908,7 @@ class WorkoutFlowTest {
                         "Record celebrations",
                         "Sound cues",
                         "Voice training",
+                        "Media controls",
                         "Lock screen controls",
                         "Suggested workouts",
                         "Progression",

@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -330,6 +331,10 @@ internal class WorkoutLockActivity : AppCompatActivity() {
         }
         return super.dispatchTouchEvent(event)
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        WorkoutVoiceService.currentRuntime?.mediaButtons?.dispatch(event) == true ||
+            super.dispatchKeyEvent(event)
 
     override fun onPause() {
         brightTimeoutMillis = 0L

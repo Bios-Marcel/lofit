@@ -452,7 +452,32 @@ data class AppData(
     var birthDate: LocalDate? = null,
     var heartRateSensor: HeartRateSensor? = null,
     var weeklyCardioGoals: Map<Int, Int> = DefaultData.weeklyCardioGoals(),
+    var mediaControlsEnabled: Boolean = false,
+    var mediaButtons: Map<WorkoutControl, MediaButton> = emptyMap(),
 ) {
+    fun mapMediaButton(control: WorkoutControl, button: MediaButton?): Set<WorkoutControl> {
+        val conflicts =
+            mediaButtons
+                .filter { (other, key) ->
+                    key == button && other != control && !control.canShareMediaButtonWith(other)
+                }
+                .keys
+        mediaButtons =
+            if (button == null) mediaButtons - control
+            else mediaButtons - conflicts + (control to button)
+        return conflicts
+    }
+
+    internal fun mediaControl(button: MediaButton, resting: Boolean): WorkoutControl? {
+        val contextual = if (resting) WorkoutControl.SKIP else WorkoutControl.COMPLETE
+        return when (button) {
+            mediaButtons[contextual] -> contextual
+            mediaButtons[WorkoutControl.ADD] -> WorkoutControl.ADD
+            mediaButtons[WorkoutControl.SUBTRACT] -> WorkoutControl.SUBTRACT
+            else -> null
+        }
+    }
+
     fun resumeWorkout(
         workoutId: Long,
         resumedAt: Long = System.currentTimeMillis(),
