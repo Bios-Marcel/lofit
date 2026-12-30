@@ -68,6 +68,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
+import androidx.core.widget.TextViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.ViewModel
@@ -1750,7 +1751,13 @@ class MainActivity : AppCompatActivity() {
                 setPadding(ui.dp(6), 0, ui.dp(6), 0)
                 minHeight = ui.dp(48)
                 maxLines = 2
-                setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this,
+                    11,
+                    14,
+                    1,
+                    TypedValue.COMPLEX_UNIT_SP,
+                )
                 iconGravity = MaterialButton.ICON_GRAVITY_TEXT_TOP
                 iconTint = ColorStateList.valueOf(color)
                 setIconResource(tile.icon)
