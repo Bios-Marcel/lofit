@@ -8,7 +8,7 @@ resetting app data closes the server. The setting persists across app restarts.
 The listener starts in the background. A client connecting immediately at
 launch may need to retry while the port opens.
 
-Choose **Settings → Advanced → MCP Permissions** and tap **Save** to change access
+Choose **Settings → Advanced → MCP permissions** and tap **Save** to change access
 for all clients. Changes take effect immediately. Disabled tools disappear from
 `tools/list` and direct calls fail, even from a client with a cached tool list.
 Refresh the client's tools after changing access. You can configure tools while

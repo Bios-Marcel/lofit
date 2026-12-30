@@ -209,6 +209,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
         put(name, jsonArray { value(item) })
     }
     setting("schemaVersion", schema)
+    setting("vibrationCuesEnabled", data.vibrationCuesEnabled)
     setting("soundCuesEnabled", data.soundCuesEnabled)
     setting("mediaControlsEnabled", data.mediaControlsEnabled)
     put(
@@ -225,7 +226,6 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     setting("lockScreenSwipeEnabled", data.lockScreenSwipeEnabled)
     setting("lockScreenSleep", data.lockScreenSleep.name)
     setting("lockScreenDimming", data.lockScreenDimming.name)
-    setting("recordCelebrationsEnabled", data.recordCelebrationsEnabled)
     put("progression", jsonArray { progression(data.progression) })
     setting("suggestedWorkoutsEnabled", data.suggestedWorkoutsEnabled)
     setting("suggestedWorkoutLookback", data.suggestedWorkoutLookback)

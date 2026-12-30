@@ -41,11 +41,15 @@ internal class CraneScaleScreens(
     fun settingsCard(): View = ui.card {
         addView(ui.titleText("Crane scale"))
         val selected = data().craneScale
-        addView(ui.metaText(selected?.name ?: "No scale selected"))
-        selected?.let { addView(ui.metaText(it.address)) }
+        if (selected != null) {
+            addView(ui.metaText(selected.name))
+            addView(ui.metaText(selected.address))
+        }
         addView(
             if (selected == null) {
-                ui.actionButton("Select scale", secondary = true) { chooseScale() }
+                ui.actionButton(context.getString(R.string.crane_scale_pair), secondary = true) {
+                    chooseScale()
+                }
             } else {
                 ui.actionButton("Forget scale", secondary = true) {
                     data().craneScale = null
@@ -53,7 +57,7 @@ internal class CraneScaleScreens(
                     onRefresh()
                 }
             },
-            buttonLayout(),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) },
         )
     }
 
@@ -61,8 +65,10 @@ internal class CraneScaleScreens(
         ui.page("Live Measurement") { body ->
             val selected = data().craneScale
             if (selected == null) {
-                body.addView(ui.metaText("No scale selected"))
-                body.addView(ui.actionButton("Select scale") { chooseScale() }, buttonLayout())
+                body.addView(
+                    ui.actionButton(context.getString(R.string.crane_scale_pair)) { chooseScale() },
+                    buttonLayout(),
+                )
             } else {
                 body.addView(
                     ui.card {

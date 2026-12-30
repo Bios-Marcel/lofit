@@ -102,7 +102,7 @@ class WorkoutMediaButtonsTest {
         withMainActivity { scenario ->
             openTestScreen(R.string.nav_settings)
             onView(withText("Media controls")).perform(scrollTo(), click())
-            onView(withContentDescription("Map Skip Rest")).perform(scrollTo(), click())
+            onView(withContentDescription("Map skip rest")).perform(scrollTo(), click())
             await("capture") { hasPriority() }
             dispatch("next")
             await("saved assignment") {
@@ -111,18 +111,18 @@ class WorkoutMediaButtonsTest {
             await("capture released") { !hasPriority() }
             scenario.recreate()
             openTestScreen(R.string.nav_settings)
-            onView(withContentDescription("Map Skip Rest")).check(matches(withText("Next")))
-            onView(withContentDescription("Map Add Rest")).perform(scrollTo(), click())
+            onView(withContentDescription("Map skip rest")).check(matches(withText("Next")))
+            onView(withContentDescription("Map add rest")).perform(scrollTo(), click())
             await("new capture") { hasPriority() }
             dispatch("next")
             await("moved button") {
                 LofitRepository(context).data.mediaButtons ==
                     mapOf(WorkoutControl.ADD to MediaButton.NEXT)
             }
-            onView(withContentDescription("Map Skip Rest")).check(matches(withText("Map")))
-            onView(withContentDescription("Map Add Rest")).perform(scrollTo(), click())
+            onView(withContentDescription("Map skip rest")).check(matches(withText("Map")))
+            onView(withContentDescription("Map add rest")).perform(scrollTo(), click())
             onView(withText("Cancel")).inRoot(isDialog()).perform(click())
-            onView(withContentDescription("Map Add Rest"))
+            onView(withContentDescription("Map add rest"))
                 .check(matches(withText("Next")))
                 .perform(click())
             onView(withText("Clear")).inRoot(isDialog()).perform(click())
@@ -204,8 +204,8 @@ class WorkoutMediaButtonsTest {
         workout()
         withMainActivity {
             openTestScreen(R.string.nav_settings)
-            onView(withContentDescription("Map Skip Rest")).perform(scrollTo(), click())
-            onView(withText("Skip Rest")).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withContentDescription("Map skip rest")).perform(scrollTo(), click())
+            onView(withText("Skip rest")).inRoot(isDialog()).check(matches(isDisplayed()))
             await("capture") { hasPriority() }
             dispatch("play-pause")
             await("shared assignment saved") {
@@ -213,7 +213,7 @@ class WorkoutMediaButtonsTest {
                 saved[WorkoutControl.COMPLETE] == MediaButton.PLAY_PAUSE &&
                     saved[WorkoutControl.SKIP] == MediaButton.PLAY_PAUSE
             }
-            for (label in listOf("Skip Rest", "Start Timer / Mark Done")) {
+            for (label in listOf("skip rest", "start timer / mark done")) {
                 onView(withContentDescription("Map $label"))
                     .check(matches(withText("Play / pause")))
             }
@@ -290,7 +290,7 @@ class WorkoutMediaButtonsTest {
         withMainActivity {
             await("workout priority") { hasPriority() }
             openTestScreen(R.string.nav_settings)
-            onView(withContentDescription("Map Add Rest")).perform(scrollTo(), click())
+            onView(withContentDescription("Map add rest")).perform(scrollTo(), click())
             await("listening") {
                 sessions.getActiveSessions(null).any {
                     it.packageName == context.packageName &&
@@ -302,7 +302,7 @@ class WorkoutMediaButtonsTest {
                 LofitRepository(context).data.mediaButtons[WorkoutControl.ADD] ==
                     MediaButton.PLAY_PAUSE
             }
-            onView(withContentDescription("Map Add Rest")).check(matches(withText("Play / pause")))
+            onView(withContentDescription("Map add rest")).check(matches(withText("Play / pause")))
             val controller =
                 sessions.getActiveSessions(null).single { it.packageName == context.packageName }
             await("capture ended") {

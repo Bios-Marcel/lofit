@@ -260,7 +260,7 @@ class LockedWorkoutVoiceTest {
         org.junit.Assume.assumeTrue(Build.HARDWARE == "ranchu")
         withMainActivity {
             openTestScreen(R.string.nav_settings)
-            val permission = onView(withText("Show when locking from other apps"))
+            val permission = onView(withText("Show from other apps"))
             permission.perform(scrollTo(), systemTap())
             await {
                 instrumentation.uiAutomation.rootInActiveWindow?.packageName ==

@@ -14,6 +14,10 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyLeftOf
+import androidx.test.espresso.assertion.PositionAssertions.isLeftAlignedWith
+import androidx.test.espresso.assertion.PositionAssertions.isRightAlignedWith
+import androidx.test.espresso.assertion.PositionAssertions.isTopAlignedWith
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -98,7 +102,14 @@ class BackupFlowTest {
                         .openDrawer(GravityCompat.START, false)
                 }
                 onView(withText(R.string.nav_settings)).perform(systemTap())
-                onView(withText("Create backup")).perform(scrollTo(), tap())
+                val referenceButton = withText("Manage health access")
+                onView(withText("Restore")).check(isRightAlignedWith(referenceButton))
+                onView(withText("Create"))
+                    .perform(scrollTo())
+                    .check(isLeftAlignedWith(referenceButton))
+                    .check(isCompletelyLeftOf(withText("Restore")))
+                    .check(isTopAlignedWith(withText("Restore")))
+                    .perform(tap())
                 if (password.isNotEmpty())
                     onView(withHint("Password (optional)"))
                         .inRoot(isDialog())
@@ -113,7 +124,7 @@ class BackupFlowTest {
                         }
                         .getOrDefault(false)
                 }
-                onView(withContentDescription("Sound cues"))
+                onView(withContentDescription("Sound"))
                     .inRoot(not(isDialog()))
                     .perform(scrollTo(), tap())
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
@@ -125,7 +136,7 @@ class BackupFlowTest {
                         .putString("secret", "changed")
                         .commit()
                 )
-                onView(withText("Restore backup")).perform(scrollTo(), tap())
+                onView(withText("Restore")).perform(scrollTo(), tap())
                 onView(withText("Restore backup?")).inRoot(isDialog()).check(matches(isDisplayed()))
                 assertFalse(LofitRepository(context).data.soundCuesEnabled)
                 if (password.isNotEmpty())

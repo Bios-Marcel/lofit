@@ -168,11 +168,11 @@ class JsonStorageTest {
     fun newInstallSavesSQLiteWithoutCreatingJsonOrReadingXml() {
         val repository = LofitRepository(jsonOnlyContext)
         assertEquals(AppData(), repository.data)
-        assertTrue(repository.data.recordCelebrationsEnabled)
+        assertTrue(repository.data.vibrationCuesEnabled)
         assertTrue(repository.data.progression.enabled)
         val xml = context.legacyXmlFile.readBytes()
         repository.data.soundCuesEnabled = false
-        repository.data.recordCelebrationsEnabled = false
+        repository.data.vibrationCuesEnabled = false
         repository.data.progression = repository.data.progression.copy(enabled = false)
 
         repository.save()
@@ -180,7 +180,7 @@ class JsonStorageTest {
         assertFalse(checkNotNull(context.readRepositoryState()).getBoolean("soundCuesEnabled"))
         val saved = LofitRepository(jsonOnlyContext).data
         assertFalse(saved.soundCuesEnabled)
-        assertFalse(saved.recordCelebrationsEnabled)
+        assertFalse(saved.vibrationCuesEnabled)
         assertFalse(saved.progression.enabled)
         assertFalse(stateFile.exists())
         assertFalse(historyFile.exists())
@@ -189,22 +189,20 @@ class JsonStorageTest {
     }
 
     @Test
-    fun legacyCelebrationsAndProgression_defaultToOffAndPersistExplicitChoice() {
+    fun legacySettings_keepVibrationOnAndProgressionOff() {
         val raw =
             JSONObject(sampleJson()).apply {
-                remove("recordCelebrationsEnabled")
+                remove("vibrationCuesEnabled")
                 remove("progression")
             }
         context.seedLegacyRepository(raw.toString(), context.readRepositoryHistory().toString())
         val repository = LofitRepository(context)
-        assertFalse(repository.data.recordCelebrationsEnabled)
+        assertTrue(repository.data.vibrationCuesEnabled)
+        assertFalse(repository.data.soundCuesEnabled)
         assertFalse(repository.data.progression.enabled)
-        repository.data.recordCelebrationsEnabled = true
+        repository.data.vibrationCuesEnabled = false
         repository.save()
-        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
-        repository.data.recordCelebrationsEnabled = false
-        repository.save()
-        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertFalse(LofitRepository(context).data.vibrationCuesEnabled)
     }
 
     @Test

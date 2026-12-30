@@ -295,11 +295,9 @@ class WorkoutFlowTest {
         onView(withText("Welcome to Lofit")).check(matches(isDisplayed()))
         onView(withText("Biological gender")).check(matches(isDisplayed()))
         onView(withText("Female")).perform(tap())
-        onView(withContentDescription("Android health integration"))
+        onView(withContentDescription("Health Connect integration"))
             .check(matches(not(isChecked())))
-        onView(withContentDescription("Record celebrations"))
-            .perform(scrollTo())
-            .check(matches(isChecked()))
+        onView(withText("Record celebrations")).check(doesNotExist())
         onView(withContentDescription("Progression"))
             .perform(scrollTo())
             .check(matches(isChecked()))
@@ -307,7 +305,6 @@ class WorkoutFlowTest {
         assertEquals(BiologicalGender.FEMALE, LofitRepository(context).data.biologicalGender)
         assertTrue(LofitRepository(context).data.onboardingComplete)
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
-        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
         assertTrue(LofitRepository(context).data.progression.enabled)
         instrumentation.runOnMainSync { activity.finish() }
 
@@ -316,35 +313,33 @@ class WorkoutFlowTest {
         onView(withText(R.string.start_workout)).perform(tap())
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
         assertEquals(null, LofitRepository(context).data.activeWorkout!!.bodyWeightKg)
-        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
         instrumentation.runOnMainSync { restarted.finish() }
     }
 
     @Test
-    fun onboarding_recordCelebrationsChoiceSurvivesRecreationAndPersists() {
+    fun onboarding_soundChoiceSurvivesRecreationAndLeavesVibrationOn() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         LofitRepository(context).apply {
             data.onboardingComplete = false
             save()
         }
         withMainActivity { scenario ->
-            onView(withContentDescription("Record celebrations"))
+            onView(withText("Vibration")).check(doesNotExist())
+            val sound = onView(withContentDescription("Sound"))
+            sound.perform(scrollTo()).check(matches(isChecked())).perform(tap())
+            assertTrue(LofitRepository(context).data.soundCuesEnabled)
+            scenario.recreate()
+            sound.perform(scrollTo()).check(matches(not(isChecked())))
+            onView(withText("Get started")).perform(scrollTo(), tap())
+            val saved = LofitRepository(context).data
+            assertFalse(saved.soundCuesEnabled)
+            assertTrue(saved.vibrationCuesEnabled)
+            scenario.recreate()
+            openTestScreen(R.string.nav_settings)
+            sound.perform(scrollTo()).check(matches(not(isChecked())))
+            onView(withContentDescription("Vibration"))
                 .perform(scrollTo())
                 .check(matches(isChecked()))
-                .perform(tap())
-            assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
-            scenario.recreate()
-            onView(withContentDescription("Record celebrations"))
-                .perform(scrollTo())
-                .check(matches(not(isChecked())))
-            onView(withText("Get started")).perform(scrollTo(), tap())
-            assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
-            scenario.recreate()
-            onView(withText("Welcome to Lofit")).check(doesNotExist())
-            openTestScreen(R.string.nav_settings)
-            onView(withContentDescription("Record celebrations"))
-                .perform(scrollTo())
-                .check(matches(not(isChecked())))
         }
     }
 
@@ -412,7 +407,7 @@ class WorkoutFlowTest {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
 
-        onView(withContentDescription("Android health integration")).perform(tap())
+        onView(withContentDescription("Health Connect integration")).perform(tap())
         assertEquals(null, LofitRepository(context).data.bodyMetricsEnabled)
         onView(withText("Get started")).perform(scrollTo(), tap())
         assertEquals(true, LofitRepository(context).data.bodyMetricsEnabled)
@@ -905,17 +900,23 @@ class WorkoutFlowTest {
                 "Profile" to listOf("Biological gender", "Birth date"),
                 "Workouts" to
                     listOf(
-                        "Record celebrations",
-                        "Sound cues",
-                        "Voice training",
+                        "Workout cues",
+                        "Vibration",
+                        "Sound",
+                        "Voice controls",
                         "Media controls",
                         "Lock screen controls",
                         "Suggested workouts",
                         "Progression",
                     ),
                 "Integrations" to
-                    listOf("Crane scale", "Heart rate monitor", "Health Connect", "Hevy export"),
-                "Data" to listOf("Backup and restore"),
+                    listOf(
+                        "Crane scale",
+                        "Heart rate monitor",
+                        "Health Connect integration",
+                        "Hevy export",
+                    ),
+                "Data" to listOf("Backups"),
                 "Advanced" to listOf("MCP server", "Debug mode"),
             )
         withMainActivity { scenario ->
@@ -938,10 +939,16 @@ class WorkoutFlowTest {
                             .filter { it.text.toString() in options }
                     assertEquals(options, labels.map { it.text.toString() })
                     if (heading.text.toString() == "Workouts") {
+                        val (cues, titles) =
+                            labels.partition { it.text.toString() in setOf("Vibration", "Sound") }
                         assertEquals(
                             1,
-                            labels.map { it.textSize to it.typeface.style }.distinct().size,
+                            titles.map { it.textSize to it.typeface.style }.distinct().size,
                         )
+                        for (cue in cues) {
+                            assertTrue(cue.textSize < titles.first().textSize)
+                            assertEquals(activity.getColor(R.color.sage), cue.currentTextColor)
+                        }
                     }
                 }
             }
@@ -965,6 +972,21 @@ class WorkoutFlowTest {
         }
         withMainActivity {
             openTestScreen(R.string.nav_settings)
+            val optionLabels =
+                listOf(
+                    "Screen sleep",
+                    "Screen dimming",
+                    "Swipe up to dismiss",
+                    "Show from other apps",
+                )
+            val styles = mutableSetOf<Triple<Float, Int, Int>>()
+            for (label in optionLabels) {
+                onView(withText(label)).check { view, _ ->
+                    val text = view as TextView
+                    styles.add(Triple(text.textSize, text.currentTextColor, text.typeface.style))
+                }
+            }
+            assertEquals(1, styles.size)
             dropdown("Screen sleep").check(matches(withSpinnerText("Auto")))
             dropdown("Screen dimming").check(matches(withSpinnerText("Auto")))
             select("Screen dimming", "Never")
@@ -981,7 +1003,7 @@ class WorkoutFlowTest {
             onView(withText("Screen sleep")).check(matches(not(isDisplayed())))
             onView(withText("Screen dimming")).check(matches(not(isDisplayed())))
             onView(withText("Swipe up to dismiss")).check(matches(not(isDisplayed())))
-            onView(withText("Show when locking from other apps")).check(matches(not(isDisplayed())))
+            onView(withText("Show from other apps")).check(matches(not(isDisplayed())))
             onView(withText("Lock screen controls")).perform(tap())
         }
         withMainActivity {
@@ -1036,16 +1058,16 @@ class WorkoutFlowTest {
         openTestScreen(R.string.nav_settings)
         onView(withText("Female")).perform(tap()).check(matches(isChecked()))
         assertEquals(BiologicalGender.FEMALE, LofitRepository(context).data.biologicalGender)
-        onView(withContentDescription("Android health integration"))
+        onView(withContentDescription("Health Connect integration"))
             .check(matches(not(isChecked())))
             .perform(scrollTo(), tap())
             .check(matches(isChecked()))
         assertEquals(true, LofitRepository(context).data.bodyMetricsEnabled)
-        onView(withContentDescription("Android health integration"))
+        onView(withContentDescription("Health Connect integration"))
             .perform(scrollTo(), tap())
             .check(matches(not(isChecked())))
         assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
-        onView(withContentDescription("Sound cues"))
+        onView(withContentDescription("Sound"))
             .check(matches(isChecked()))
             .perform(scrollTo(), tap())
             .check(matches(not(isChecked())))
@@ -1055,12 +1077,13 @@ class WorkoutFlowTest {
             .check(matches(isChecked()))
             .perform(tap())
         assertFalse(LofitRepository(context).data.lockScreenControlsEnabled)
-        onView(withContentDescription("Record celebrations"))
+        onView(withText("Record celebrations")).check(doesNotExist())
+        onView(withContentDescription("Vibration"))
             .perform(scrollTo())
             .check(matches(isChecked()))
             .perform(tap())
             .check(matches(not(isChecked())))
-        assertFalse(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertFalse(LofitRepository(context).data.vibrationCuesEnabled)
         checkMaps(BiologicalGender.FEMALE)
         instrumentation.runOnMainSync { activity.finish() }
 
@@ -1068,18 +1091,17 @@ class WorkoutFlowTest {
         onView(withText("Welcome to Lofit")).check(doesNotExist())
         checkMaps(BiologicalGender.FEMALE)
         openTestScreen(R.string.nav_settings)
-        onView(withContentDescription("Android health integration"))
+        onView(withContentDescription("Health Connect integration"))
             .perform(scrollTo())
             .check(matches(not(isChecked())))
-        onView(withContentDescription("Sound cues"))
-            .perform(scrollTo())
-            .check(matches(not(isChecked())))
-        onView(withContentDescription("Record celebrations"))
+        onView(withContentDescription("Sound")).perform(scrollTo()).check(matches(not(isChecked())))
+        onView(withContentDescription("Vibration"))
             .perform(scrollTo())
             .check(matches(not(isChecked())))
             .perform(tap())
             .check(matches(isChecked()))
-        assertTrue(LofitRepository(context).data.recordCelebrationsEnabled)
+        assertTrue(LofitRepository(context).data.vibrationCuesEnabled)
+        assertFalse(LofitRepository(context).data.soundCuesEnabled)
         onView(withText("Lock screen controls"))
             .perform(scrollTo())
             .check(matches(not(isChecked())))

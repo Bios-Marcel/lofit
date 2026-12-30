@@ -43,7 +43,6 @@ class WorkoutRecordFeedbackTest {
         LofitRepository(context).apply {
             data.onboardingComplete = true
             data.bodyMetricsEnabled = false
-            data.recordCelebrationsEnabled = true
             data.recordWorkout(
                 WorkoutSession(
                     name = "Previous",
@@ -171,19 +170,17 @@ class WorkoutRecordFeedbackTest {
     }
 
     @Test
-    fun disabledCelebrations_hidePopupAndSoundWhileRecordsStillCount() {
-        LofitRepository(context).apply {
-            data.recordCelebrationsEnabled = false
-            save()
-        }
-        withMainActivity { scenario ->
+    fun recordPopup_ignoresOldOptOutAndPlaysSoundWithoutVibration() {
+        val state = checkNotNull(context.readRepositoryState())
+        state.put("recordCelebrationsEnabled", false)
+        state.put("vibrationCuesEnabled", false)
+        context.writeRepositoryState(state)
+        withMainActivity {
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
-            assertTotals("1/2 sets · 560 kg volume · 1 record")
-            onView(withId(popupTextId)).check(doesNotExist())
-            assertFalse("Disabled celebrations remain silent", audioManager.isMusicActive)
-            scenario.recreate()
-            assertTotals("1/2 sets · 560 kg volume · 1 record")
-            onView(withId(popupTextId)).check(doesNotExist())
+            onView(withId(popupTextId))
+                .perform(waitUntilMatches(isDisplayed()))
+                .perform(waitUntil("record fanfare playing") { audioManager.isMusicActive })
+                .check(matches(withText("Bench press\n560 kg set volume")))
         }
     }
 

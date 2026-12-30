@@ -10,6 +10,7 @@ import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
@@ -125,7 +126,8 @@ class CraneScaleScreensTest {
             openDrawer(scenario)
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
             onView(allOf(withText(R.string.nav_settings), isClickable())).perform(tap())
-            onView(withText("Select scale")).perform(scrollTo(), tap())
+            onView(withText("No scale selected")).check(doesNotExist())
+            onView(withText("Pair scale")).perform(scrollTo(), tap())
             onView(withText("Scale model")).inRoot(isDialog()).check(matches(isDisplayed()))
             val model = onView(isAssignableFrom(Spinner::class.java))
             model.check { view, _ -> assertEquals(1, (view as Spinner).count) }
@@ -152,6 +154,7 @@ class CraneScaleScreensTest {
             navigate(scenario, R.string.nav_settings)
             onView(withText("Forget scale")).perform(scrollTo(), tap())
             assertNull(LofitRepository(context).data.craneScale)
+            onView(withText("Pair scale")).perform(scrollTo()).check(matches(isDisplayed()))
             openDrawer(scenario)
             onView(withText(R.string.nav_live_measurement)).check(matches(not(isDisplayed())))
             scenario.recreate()

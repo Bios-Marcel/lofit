@@ -84,7 +84,7 @@ class McpSettingsTest {
                 post("tools/list").getJSONObject("result").getJSONArray("tools").length(),
             )
 
-            onView(withText("MCP Permissions")).perform(scrollTo(), tap())
+            onView(withText("MCP permissions")).perform(scrollTo(), tap())
             onView(withText("routine_read")).inRoot(isDialog()).perform(tap())
             onView(withText("workout_read")).inRoot(isDialog()).check(matches(isChecked()))
             onView(withText("workout_write")).inRoot(isDialog()).perform(tap())
@@ -102,7 +102,7 @@ class McpSettingsTest {
                     .getJSONObject("error")
                     .getInt("code"),
             )
-            onView(withText("MCP Permissions")).perform(scrollTo(), tap())
+            onView(withText("MCP permissions")).perform(scrollTo(), tap())
             onView(withText("routine_read")).inRoot(isDialog()).perform(tap())
             onView(withText("workout_write")).inRoot(isDialog()).perform(tap())
             onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())

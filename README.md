@@ -72,16 +72,16 @@ without an account.
   Add exercise notes and check when you last trained a movement or its
   primary muscles. Add a note for the whole workout when you finish.
 * **Rest and hold timers** — Set a default rest, override it per exercise or
-  rest after both sides. Adjust or skip rest and get vibration cues with
-  optional sound. Compare actual hold time with the goal. Failure sets keep
-  timing past the goal.
+  rest after both sides. Adjust or skip rest. Choose vibration and sound
+  independently in **Settings → Workouts → Workout cues**. Compare actual hold
+  time with the goal. Failure sets keep timing past the goal.
 * **Cardio** — Tap the button under **Zone** to choose a target heart rate zone
   from 1 to 5 or clear it. Set a total duration for a cardio-only workout.
   Let consecutive timed intervals start automatically after rest.
 * **Lock screen and notifications** — Complete sets and adjust rest without
   opening the app. Edit the current set on the lock screen. To see the controls
   when you lock your phone from another app during a workout, go to **Settings →
-  Lock screen controls → Show when locking from other apps** and allow Lofit
+  Lock screen controls → Show from other apps** and allow Lofit
   to appear on top in Android settings. **Unlock** returns to the previous
   app. **Open workout** takes you to Lofit. Swipe up to hide the controls
   without unlocking, or turn off **Swipe up to dismiss** in the same settings.
@@ -89,7 +89,8 @@ without an account.
   for the current workout. Say “time” to start or stop a manual timer,
   “done” to finish a set or “skip” to end rest. Commands also work with
   the screen locked. LoFit offers voice training when you turn on commands
-  without a saved profile. Train or retrain in **Settings → Workouts → Voice training**.
+  without a saved profile. Manage your profile in **Settings → Workouts →
+  Voice controls**. Remove your profile before retraining.
 * **Routine updates** — When you finish, choose whether to save changed sets,
   notes and tags to the routine and whether to include new exercises.
 
@@ -100,8 +101,8 @@ without an account.
   a workout finished today. Breaks between sessions don't count toward
   training time.
 * **Personal records** — Track heaviest weight, highest set volume, most
-  reps or longest hold for non-cardio exercises. See crowns as you train, enable
-  optional celebrations and chart your best sets from one month to all time.
+  reps or longest hold for non-cardio exercises. See a crown and a popup
+  for new records. Chart your best sets from one month to all time.
 * **Insights** — Compare workouts, active days, muscle balance, nutrition
   averages and body weight over 7 days, 4 weeks or 12 weeks. Choose **Custom**
   to pick a start and end date. Both dates count. See average

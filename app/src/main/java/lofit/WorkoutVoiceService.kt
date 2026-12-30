@@ -22,8 +22,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -509,11 +507,9 @@ class WorkoutVoiceService : Service() {
     }
 
     private fun cue(kind: WorkoutVoiceSession.Cue) {
-        getSystemService(VibratorManager::class.java)
-            ?.defaultVibrator
-            ?.takeIf { it.hasVibrator() }
-            ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 100, 180), -1))
-        if (!runtime.repository.data.soundCuesEnabled) return
+        val settings = runtime.repository.data
+        if (settings.vibrationCuesEnabled) vibrateWorkoutCue()
+        if (!settings.soundCuesEnabled) return
         handler.removeCallbacks(releaseFocus)
         audioManager.requestAudioFocus(audioFocus)
         sounds.play(

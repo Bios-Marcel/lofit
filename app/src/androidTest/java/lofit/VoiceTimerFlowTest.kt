@@ -11,12 +11,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.PositionAssertions.isLeftAlignedWith
+import androidx.test.espresso.assertion.PositionAssertions.isRightAlignedWith
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -91,7 +94,7 @@ class VoiceTimerFlowTest {
     }
 
     private fun openTraining() {
-        onView(withText("Voice training")).perform(scrollTo(), tap())
+        onView(withText("Start training")).perform(scrollTo(), tap())
     }
 
     private fun enableUnfilteredCommands() {
@@ -120,6 +123,7 @@ class VoiceTimerFlowTest {
         }
         withMainActivity { scenario ->
             openTestScreen(R.string.nav_settings)
+            onView(withText("Remove profile")).check(matches(not(isEnabled())))
             openTraining()
             onView(withText("Start")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             awaitTraining()
@@ -156,7 +160,7 @@ class VoiceTimerFlowTest {
     }
 
     @Test
-    fun cancelledRetrainingPreservesProfileAndConfirmedDeletionResumesCommands() {
+    fun settingsRequiresConfirmedProfileDeletionBeforeRetraining() {
         val store = VoiceProfileStore(context)
         check(!store.exists())
         val sample = FloatArray(256).apply { this[0] = 1f }
@@ -173,18 +177,25 @@ class VoiceTimerFlowTest {
                 selectMenuItem("Voice commands")
                 ready()
                 openTestScreen(R.string.nav_settings)
-                openTraining()
-                onView(withText("Retrain")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-                awaitTraining()
-                onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-                awaitMicrophone(false)
-                assertTrue(store.load()!!.matches(VoiceCommand.TIME, sample))
-                openTraining()
-                onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                onView(withText("Start training"))
+                    .perform(scrollTo())
+                    .check(matches(not(isEnabled())))
+                onView(withText("Remove profile")).perform(scrollTo(), tap())
                 onView(withText("Delete voice profile?"))
                     .inRoot(isDialog())
                     .check(matches(isDisplayed()))
+                onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                assertTrue(store.load()!!.matches(VoiceCommand.TIME, sample))
+                onView(withText("Start training")).check(matches(not(isEnabled())))
+                onView(withText("Remove profile")).perform(tap())
                 onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                assertNull(store.load())
+                onView(withText("Remove profile")).check(matches(not(isEnabled())))
+                openTraining()
+                onView(withText("Start")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                awaitTraining()
+                onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                awaitMicrophone(false)
                 openTestScreen(R.string.nav_workout)
                 onView(withText("Resume workout")).perform(scrollTo(), tap())
                 ready()
@@ -429,12 +440,15 @@ class VoiceTimerFlowTest {
             }
             ready()
             navigate("Settings")
-            onView(withText("Voice training")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Voice controls")).perform(scrollTo()).check(matches(isDisplayed()))
+            val referenceButton = withText("Manage health access")
+            onView(withText("Start training")).check(isLeftAlignedWith(referenceButton))
+            onView(withText("Remove profile")).check(isRightAlignedWith(referenceButton))
             onView(withText("Voice commands")).check(doesNotExist())
             onView(withContentDescription("Voice commands")).check(doesNotExist())
             scenario.recreate()
             navigate("Settings")
-            onView(withText("Voice training")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Voice controls")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Voice commands")).check(doesNotExist())
             navigate(context.getString(R.string.nav_workout))
             ready()

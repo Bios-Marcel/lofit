@@ -13,8 +13,10 @@ voice start. Use the set fields to edit weight, repetitions and goal time.
 
 ## Voice training
 
-Open **Settings → Workouts → Voice training** to train or retrain at any
-time, including before a workout. If you have no saved profile, turning on
+Open **Settings → Workouts → Voice controls** and tap **Start training**.
+To retrain, tap **Remove profile** and confirm deletion first.
+
+If you have no saved profile, turning on
 **Voice commands** in a workout opens training automatically. Choose **Start**
 to train and enable commands, **Skip** to allow any voice for this workout,
 or **Cancel** to leave commands off.
@@ -23,12 +25,12 @@ Use the microphone and distance you normally use for workouts.
 In a quiet place, say the word on
 screen once, then wait for the counter to advance. Repeat five times each for
 “time”, “done” and “skip”. Training pauses workout commands. Leaving training
-early discards the new samples and preserves any previous profile.
+early discards the samples.
 
 After all three words, LoFit filters commands in every workout where you
 enable voice commands, including with the screen locked. Training from
-Settings keeps the current workout’s voice switch unchanged. You can also
-delete the profile from Settings. Without a profile anyone can use enabled commands.
+Settings keeps the current workout’s voice switch unchanged. Without a
+profile, anyone can use enabled commands.
 
 The filter can miss your commands and accept similar voices or recordings.
 Changing microphones, gym noise and speaking while out of breath can affect

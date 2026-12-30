@@ -894,13 +894,12 @@ internal class LofitViews(
             activityContext.getString(R.string.estimated_workout_time, formatWorkoutTime(seconds))
         )
 
-    fun metaText(value: String): TextView =
-        TextView(activityContext).apply {
-            text = value
-            textSize = 14f
-            setTextColor(color(R.color.sage))
-            setPadding(0, dp(3), 0, dp(3))
-        }
+    fun metaText(value: String, view: TextView = TextView(activityContext)): TextView = view.apply {
+        text = value
+        textSize = 14f
+        setTextColor(color(R.color.sage))
+        setPadding(0, dp(3), 0, dp(3))
+    }
 
     fun accentText(value: String): TextView =
         TextView(activityContext).apply {

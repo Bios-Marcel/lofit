@@ -37,7 +37,7 @@ internal class SettingsScreen(
     private val hevySettings: HevySettings,
     private val onSuggestedWorkoutsChanged: (Boolean) -> Unit,
     private val onHealthChanged: (Boolean) -> Unit,
-    private val onVoiceTraining: () -> Unit,
+    private val voiceTraining: VoiceTrainingDialog,
     private val onMcpChanged: () -> Unit,
     private val onMcpPortChange: (Int, () -> Unit) -> Unit,
     private val heartRateSettings: () -> View,
@@ -98,13 +98,13 @@ internal class SettingsScreen(
     private fun LinearLayout.addToggle(
         title: String,
         checked: Boolean,
-        description: String = title,
+        secondary: Boolean = false,
         onChange: (Boolean) -> Unit,
     ) {
         addView(
             Switch(activityContext).apply {
-                ui.titleText(title, this)
-                contentDescription = description
+                if (secondary) ui.metaText(title, this) else ui.titleText(title, this)
+                contentDescription = title
                 switchPadding = ui.dp(12)
                 minHeight = ui.dp(48)
                 isChecked = checked
@@ -116,13 +116,13 @@ internal class SettingsScreen(
     }
 
     private fun LinearLayout.addHealthConnectToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
-        addToggle("Health Connect", enabled, "Android health integration", onChange)
+        addToggle("Health Connect integration", enabled, onChange = onChange)
         addView(ui.metaText("Save weight and heart rate data with workouts."))
     }
 
-    fun recordCelebrationsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
-        addToggle("Record celebrations", enabled, onChange = onChange)
-        addView(ui.metaText("Show record popups and play a victory sound."))
+    fun soundChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
+        addToggle("Sound", enabled, onChange = onChange)
+        addView(ui.metaText("Play sounds for sets, timers and new records."))
     }
 
     fun suggestedWorkoutsChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
@@ -155,20 +155,8 @@ internal class SettingsScreen(
             )
             body.addView(
                 settingsSection("Workouts") {
-                    addView(
-                        recordCelebrationsChoice(data().recordCelebrationsEnabled) {
-                            data().recordCelebrationsEnabled = it
-                            save()
-                        }
-                    )
-                    addView(soundCuesCard())
-                    addView(
-                        ui.card {
-                            val button =
-                                ui.actionButton("", secondary = true, action = onVoiceTraining)
-                            addView(ui.titleText("Voice training", button))
-                        }
-                    )
+                    addView(workoutCuesCard())
+                    addView(voiceControlsCard())
                     addView(mediaControlsCard())
                     addView(lockScreenCard())
                     addView(suggestedWorkoutsCard())
@@ -243,12 +231,33 @@ internal class SettingsScreen(
             build()
         }
 
-    private fun soundCuesCard(): View = ui.card {
-        addToggle("Sound cues", data().soundCuesEnabled) { enabled ->
+    private fun workoutCuesCard(): View = ui.card {
+        addView(ui.titleText("Workout cues").apply { isAccessibilityHeading = true })
+        addView(
+            ui.metaText(
+                "Get alerts when you finish a set, a timer ends or you break a record. " +
+                    "Record popups still appear with both cues off."
+            )
+        )
+        addToggle("Vibration", data().vibrationCuesEnabled, secondary = true) { enabled ->
+            data().vibrationCuesEnabled = enabled
+            save()
+        }
+        addToggle("Sound", data().soundCuesEnabled, secondary = true) { enabled ->
             data().soundCuesEnabled = enabled
             save()
         }
-        addView(ui.metaText("Play rest and hold sounds. Cues always vibrate."))
+    }
+
+    private fun voiceControlsCard(): View {
+        val trained = voiceTraining.hasProfile()
+        return twoActionCard(
+            "Voice controls",
+            ui.smallButton("Start training") { voiceTraining.show(onComplete = onRefresh) }
+                .apply { isEnabled = !trained },
+            ui.smallButton("Remove profile") { voiceTraining.removeProfile(onRefresh) }
+                .apply { isEnabled = trained },
+        )
     }
 
     private fun healthConnectSettingsCard(): View = ui.card {
@@ -295,25 +304,25 @@ internal class SettingsScreen(
         )
     }
 
-    private fun backupSettingsCard(): View = ui.card {
-        val padding = ui.dp(16)
-        setPadding(padding, padding, padding, padding)
-        addView(ui.titleText("Backup and restore").apply { isAccessibilityHeading = true })
-        addView(
-            ui.actionButton("Create backup", secondary = true, action = onCreateBackup),
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply { topMargin = ui.dp(14) },
+    private fun backupSettingsCard(): View =
+        twoActionCard(
+            "Backups",
+            ui.smallButton("Create", onCreateBackup),
+            ui.smallButton("Restore", onRestoreBackup),
         )
+
+    private fun twoActionCard(title: String, first: View, second: View): View = ui.card {
+        addView(ui.titleText(title).apply { isAccessibilityHeading = true })
         addView(
-            ui.actionButton("Restore backup", secondary = true, action = onRestoreBackup),
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+            LinearLayout(activityContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(first, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(
+                    second,
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(8) },
                 )
-                .apply { topMargin = ui.dp(10) },
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) },
         )
     }
 
@@ -359,7 +368,7 @@ internal class SettingsScreen(
                 WorkoutControl.entries.associateWith { control ->
                     ui.smallButton("") {}
                         .apply {
-                            contentDescription = "Map ${control.mediaLabel}"
+                            contentDescription = "Map ${control.mediaLabel.lowercase()}"
                         }
                 }
             fun updateLabels() {
@@ -398,7 +407,7 @@ internal class SettingsScreen(
             if (removed.isNotEmpty()) {
                 Toast.makeText(
                         activityContext,
-                        "Removed from ${removed.joinToString(" and ") { it.mediaLabel }}",
+                        "Removed from ${removed.joinToString(" and ") { it.mediaLabel.lowercase() }}",
                         Toast.LENGTH_SHORT,
                     )
                     .show()
@@ -502,10 +511,21 @@ internal class SettingsScreen(
             ) {
                 data().lockScreenDimming = LockScreenDimming.entries[it]
             }
-            addToggle("Swipe up to dismiss", data().lockScreenSwipeEnabled) {
-                data().lockScreenSwipeEnabled = it
-                save()
+            fun Switch.bindOption(title: String, checked: Boolean) {
+                ui.metaText(title, this)
+                switchPadding = ui.dp(12)
+                minHeight = ui.dp(48)
+                isChecked = checked
             }
+            addView(
+                Switch(activityContext).apply {
+                    bindOption("Swipe up to dismiss", data().lockScreenSwipeEnabled)
+                    setOnCheckedChangeListener { _, checked ->
+                        data().lockScreenSwipeEnabled = checked
+                        save()
+                    }
+                }
+            )
             addView(
                 object : Switch(activityContext) {
                         override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
@@ -514,10 +534,7 @@ internal class SettingsScreen(
                         }
                     }
                     .apply {
-                        ui.titleText("Show when locking from other apps", this)
-                        switchPadding = ui.dp(12)
-                        minHeight = ui.dp(48)
-                        isChecked = Settings.canDrawOverlays(context)
+                        bindOption("Show from other apps", Settings.canDrawOverlays(context))
                         setOnCheckedChangeListener { _, checked ->
                             // Only Android can change this grant.
                             val granted = Settings.canDrawOverlays(context)
@@ -539,11 +556,8 @@ internal class SettingsScreen(
                                     .show()
                             }
                         }
-                    },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) },
+                    }
             )
-            val appName = activityContext.getString(R.string.app_name)
-            addView(ui.metaText("In Android settings, allow $appName to appear on top."))
         }
 
     private fun progressionCard() =
@@ -949,11 +963,11 @@ internal class SettingsScreen(
                 },
         )
         addView(
-            ui.actionButton("MCP Permissions", secondary = true) {
+            ui.actionButton("MCP permissions", secondary = true) {
                 val names = McpTool.permissions.toTypedArray()
                 val checked = BooleanArray(names.size) { names[it] in data().mcpPermissions }
                 AlertDialog.Builder(activityContext)
-                    .setTitle("MCP Permissions")
+                    .setTitle("MCP permissions")
                     .setMultiChoiceItems(names, checked) { _, index, enabled ->
                         checked[index] = enabled
                     }

@@ -107,7 +107,7 @@ class HealthConnectWeightReaderTest {
             onView(withContentDescription("Workout body weight")).check(doesNotExist())
 
             openScreen(activity, R.string.nav_settings)
-            onView(withContentDescription("Android health integration")).perform(scrollTo(), tap())
+            onView(withContentDescription("Health Connect integration")).perform(scrollTo(), tap())
             assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
             openScreen(activity, R.string.nav_workout)
             onView(withContentDescription("Open active workout")).perform(tap())
@@ -119,7 +119,7 @@ class HealthConnectWeightReaderTest {
             assertNull(LofitRepository(context).data.activeWorkout!!.bodyWeightKg)
 
             openScreen(activity, R.string.nav_settings)
-            onView(withContentDescription("Android health integration")).perform(scrollTo(), tap())
+            onView(withContentDescription("Health Connect integration")).perform(scrollTo(), tap())
             val enabledDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (
                 LofitRepository(context).data.activeWorkout?.bodyWeightKg == null &&

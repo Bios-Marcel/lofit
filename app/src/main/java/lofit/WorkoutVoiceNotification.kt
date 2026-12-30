@@ -1,10 +1,10 @@
 package lofit
 
 enum class WorkoutControl(val label: String, val requestCode: Int, val mediaLabel: String) {
-    SKIP("Skip", 13, "Skip Rest"),
-    COMPLETE("Complete Set", 14, "Start Timer / Mark Done"),
-    ADD("+15s", 12, "Add Rest"),
-    SUBTRACT("−15s", 11, "Subtract Rest");
+    SKIP("Skip", 13, "Skip rest"),
+    COMPLETE("Complete Set", 14, "Start timer / mark done"),
+    ADD("+15s", 12, "Add rest"),
+    SUBTRACT("−15s", 11, "Subtract rest");
 
     val action: String
         get() = "lofit.voice.$name"

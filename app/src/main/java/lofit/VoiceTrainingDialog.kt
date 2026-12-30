@@ -27,50 +27,48 @@ internal class VoiceTrainingDialog(private val activity: AppCompatActivity) {
 
     private fun message(text: String) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
 
-    fun show(enable: (() -> Unit)? = null) {
-        val trained = store.exists()
-        if (trained && enable != null) return enable()
+    fun hasProfile() = store.exists()
+
+    fun show(forWorkout: Boolean = false, onComplete: () -> Unit) {
+        if (hasProfile()) return onComplete()
         val dialog =
             AlertDialog.Builder(activity)
                 .setTitle("Voice training")
                 .setMessage(
-                    if (trained)
-                        "Your profile filters voice commands in every workout. Retraining replaces it only when you finish."
-                    else
-                        "Say each command five times with your usual microphone. Backups include your voice profile. Audio is discarded. Other voices may still get through." +
-                            if (enable != null) "\n\nSkip to allow any voice for this workout."
-                            else ""
+                    "Say each command five times with your usual microphone. Backups include your voice profile. Audio is discarded. Other voices may still get through." +
+                        if (forWorkout) "\n\nSkip to allow any voice for this workout." else ""
                 )
-                .setPositiveButton(if (trained) "Retrain" else "Start") { _, _ ->
+                .setPositiveButton("Start") { _, _ ->
                     if (
                         activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                             PackageManager.PERMISSION_GRANTED
                     )
-                        start(enable)
+                        start(onComplete)
                     else {
-                        pendingStart = { start(enable) }
+                        pendingStart = { start(onComplete) }
                         permission.launch(Manifest.permission.RECORD_AUDIO)
                     }
                 }
                 .setNegativeButton("Cancel", null)
-        if (enable != null) dialog.setNeutralButton("Skip") { _, _ -> enable() }
-        else if (trained)
-            dialog.setNeutralButton("Delete") { _, _ ->
-                AlertDialog.Builder(activity)
-                    .setTitle("Delete voice profile?")
-                    .setMessage("When voice commands are on, anyone can use them.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete") { _, _ ->
-                        runCatching { store.delete() }
-                            .onSuccess {
-                                WorkoutVoiceService.current?.resetVoice()
-                                message("Voice profile deleted")
-                            }
-                            .onFailure { message("Could not delete voice profile") }
-                    }
-                    .show()
-            }
+        if (forWorkout) dialog.setNeutralButton("Skip") { _, _ -> onComplete() }
         dialog.show()
+    }
+
+    fun removeProfile(onRemoved: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle("Delete voice profile?")
+            .setMessage("When voice commands are on, anyone can use them.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                runCatching { store.delete() }
+                    .onSuccess {
+                        WorkoutVoiceService.current?.resetVoice()
+                        onRemoved()
+                        message("Voice profile deleted")
+                    }
+                    .onFailure { message("Could not delete voice profile") }
+            }
+            .show()
     }
 
     fun resume() {
@@ -88,7 +86,7 @@ internal class VoiceTrainingDialog(private val activity: AppCompatActivity) {
         active?.dismiss()
     }
 
-    private fun start(enable: (() -> Unit)?) {
+    private fun start(onComplete: () -> Unit) {
         val service = WorkoutVoiceService.current
         val training = VoiceTraining()
         val dialog =
@@ -133,7 +131,7 @@ internal class VoiceTrainingDialog(private val activity: AppCompatActivity) {
                     val profile = training.profile ?: return prompt(!accepted)
                     runCatching { store.save(profile) }
                         .onSuccess {
-                            enable?.invoke()
+                            onComplete()
                             message(
                                 if (service?.runtime?.session?.enabled == true) "Voice filter on"
                                 else "Voice profile saved"

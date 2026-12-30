@@ -30,8 +30,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.VibratorManager
 import android.provider.Settings
 import android.text.InputType
 import android.text.SpannableStringBuilder
@@ -323,7 +321,7 @@ class MainActivity : AppCompatActivity() {
                 repository.save()
             },
             onHealthChanged = ::setBodyMetricsEnabled,
-            onVoiceTraining = { voiceTraining.show() },
+            voiceTraining = voiceTraining,
             onMcpChanged = ::updateMcpServer,
             onMcpPortChange = ::changeMcpPort,
             heartRateSettings = { heartRateSettings.card(repository.data.heartRateSensor) },
@@ -366,7 +364,7 @@ class MainActivity : AppCompatActivity() {
     private var onboardingBirthDate: LocalDate? = null
     private var onboardingGender = BiologicalGender.MALE
     private var onboardingHealthEnabled = false
-    private var onboardingRecordCelebrationsEnabled = false
+    private var onboardingSoundEnabled = true
     private var onboardingSuggestedWorkoutsEnabled = false
     private var onboardingProgressionEnabled = false
     private var bodyMetricsReadGeneration = 0
@@ -656,9 +654,11 @@ class MainActivity : AppCompatActivity() {
         onboardingHealthEnabled =
             savedInstanceState?.getBoolean("onboardingHealthEnabled")
                 ?: (repository.data.bodyMetricsEnabled == true)
-        onboardingRecordCelebrationsEnabled =
-            savedInstanceState?.getBoolean("onboardingRecordCelebrationsEnabled")
-                ?: repository.data.recordCelebrationsEnabled
+        onboardingSoundEnabled =
+            savedInstanceState?.getBoolean(
+                "onboardingSoundEnabled",
+                repository.data.soundCuesEnabled,
+            ) ?: repository.data.soundCuesEnabled
         onboardingSuggestedWorkoutsEnabled =
             savedInstanceState?.getBoolean("onboardingSuggestedWorkoutsEnabled")
                 ?: repository.data.suggestedWorkoutsEnabled
@@ -922,10 +922,7 @@ class MainActivity : AppCompatActivity() {
         outState.putString("onboardingBirthDate", onboardingBirthDate?.toString())
         outState.putString("onboardingGender", onboardingGender.name)
         outState.putBoolean("onboardingHealthEnabled", onboardingHealthEnabled)
-        outState.putBoolean(
-            "onboardingRecordCelebrationsEnabled",
-            onboardingRecordCelebrationsEnabled,
-        )
+        outState.putBoolean("onboardingSoundEnabled", onboardingSoundEnabled)
         outState.putBoolean(
             "onboardingSuggestedWorkoutsEnabled",
             onboardingSuggestedWorkoutsEnabled,
@@ -1283,16 +1280,13 @@ class MainActivity : AppCompatActivity() {
         ui.page("Welcome to Lofit") { body ->
             body.addView(settings.genderChoice(onboardingGender) { onboardingGender = it })
             body.addView(settings.birthDateChoice(onboardingBirthDate) { onboardingBirthDate = it })
-            body.addView(ui.sectionTitle("Android health integration"))
             body.addView(
                 settings.healthIntegrationChoice(onboardingHealthEnabled) {
                     onboardingHealthEnabled = it
                 }
             )
             body.addView(
-                settings.recordCelebrationsChoice(onboardingRecordCelebrationsEnabled) {
-                    onboardingRecordCelebrationsEnabled = it
-                }
+                settings.soundChoice(onboardingSoundEnabled) { onboardingSoundEnabled = it }
             )
             body.addView(
                 settings.suggestedWorkoutsChoice(onboardingSuggestedWorkoutsEnabled) {
@@ -1308,7 +1302,7 @@ class MainActivity : AppCompatActivity() {
                 ui.actionButton("Get started") {
                     repository.data.biologicalGender = onboardingGender
                     repository.data.birthDate = onboardingBirthDate
-                    repository.data.recordCelebrationsEnabled = onboardingRecordCelebrationsEnabled
+                    repository.data.soundCuesEnabled = onboardingSoundEnabled
                     repository.data.suggestedWorkoutsEnabled = onboardingSuggestedWorkoutsEnabled
                     repository.data.progression =
                         repository.data.progression.copy(enabled = onboardingProgressionEnabled)
@@ -3533,7 +3527,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRecordPopup(records: List<WorkoutRecord>) {
-        if (!repository.data.recordCelebrationsEnabled) return
         val message = SpannableStringBuilder()
         fun appendStyled(text: String, size: Int, color: Int, bold: Boolean = false) {
             val start = message.length
@@ -3737,7 +3730,10 @@ class MainActivity : AppCompatActivity() {
                             isChecked = workout.voiceCommandsEnabled
                             setOnMenuItemClickListener {
                                 if (isChecked) setVoiceCommands(workout, false)
-                                else voiceTraining.show { setVoiceCommands(workout, true) }
+                                else
+                                    voiceTraining.show(forWorkout = true) {
+                                        setVoiceCommands(workout, true)
+                                    }
                                 true
                             }
                         }
@@ -4748,7 +4744,7 @@ class MainActivity : AppCompatActivity() {
             if (automatic) return
             Toast.makeText(
                     this,
-                    "Enable Android health integration in Settings",
+                    "Enable Health Connect integration in Settings",
                     Toast.LENGTH_SHORT,
                 )
                 .show()
@@ -5353,11 +5349,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playCue(soundId: Int = completionCueId, priority: Int = 1): Int {
-        getSystemService(VibratorManager::class.java)
-            ?.defaultVibrator
-            ?.takeIf { it.hasVibrator() }
-            ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 100, 180), -1))
-        if (!repository.data.soundCuesEnabled) return 0
+        val settings = repository.data
+        if (settings.vibrationCuesEnabled) vibrateWorkoutCue()
+        if (!settings.soundCuesEnabled) return 0
         handler.removeCallbacks(releaseCueAudioFocus)
         cueAudioManager.requestAudioFocus(cueAudioFocusRequest)
         // LEGACY: Timer and checkmark sounds keep normal priority beside record fanfares.
