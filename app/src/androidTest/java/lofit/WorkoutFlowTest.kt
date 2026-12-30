@@ -4615,6 +4615,7 @@ class WorkoutFlowTest {
         onView(withText("Set Rest: 01:00")).check(matches(isDisplayed()))
         onView(withText("Set Rest: 01:05")).perform(scrollTo()).check(matches(isDisplayed()))
         onView(withText("Add exercise")).perform(scrollTo(), tap())
+        onView(withHint("Search name or muscle")).perform(replaceText("Plank"))
         onView(withContentDescription("Add Plank")).perform(scrollTo(), tap())
         val plankCard =
             allOf(isAssignableFrom(MaterialCardView::class.java), hasDescendant(withText("Plank")))
@@ -5015,6 +5016,26 @@ class WorkoutFlowTest {
                 }
             )
             stop.perform(tap())
+        }
+    }
+
+    @Test
+    fun holdTimer_finishingInPickerShowsCompletedSetOnBack() {
+        seedWorkout(
+            WorkoutExercise(
+                exerciseId = catalogId("plank"),
+                plannedSets = mutableListOf(PlannedSet(holdSeconds = 2)),
+            )
+        )
+        withMainActivity {
+            onView(withContentDescription("Start set 1 hold")).perform(scrollTo(), tap())
+            onView(withText("Add exercise")).perform(scrollTo(), tap())
+            onView(withHint("Search name or muscle")).check(matches(isDisplayed()))
+            onView(withContentDescription("Rest timer overlay"))
+                .perform(waitUntilMatches(isDisplayed()))
+            pressBackTo(withText("Add exercise"))
+            onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
+            onView(withContentDescription("Start set 1 hold")).check(matches(isEnabled()))
         }
     }
 

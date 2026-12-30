@@ -8,6 +8,7 @@ espressoCore = "3.7.0"
 appcompat = "1.8.0"
 material = "1.14.0"
 drawerLayout = "1.2.0"
+recyclerView = "1.2.1"
 viewPager = "1.0.0"
 vosk = "0.3.75"
 mlkitText = "16.0.1"
@@ -31,6 +32,7 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-drawerlayout = { group = "androidx.drawerlayout", name = "drawerlayout", version.ref = "drawerLayout" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerView" }
 androidx-viewpager = { group = "androidx.viewpager", name = "viewpager", version.ref = "viewPager" }
 
 [plugins]

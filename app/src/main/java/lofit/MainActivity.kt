@@ -73,6 +73,8 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import java.text.DateFormat
@@ -387,6 +389,8 @@ class MainActivity : AppCompatActivity() {
         get() = routineImport?.draft?.editor ?: routineDraft
 
     private var historyEditDraft: WorkoutSession? = null
+    private var workoutBehindPicker: ScrollView? = null
+    private var appendWorkoutCards: ((List<WorkoutExercise>) -> Unit)? = null
     private var exerciseEditUndo: Snackbar? = null
     private val recordNotifications = WorkoutRecordNotifications()
     private var refreshWorkoutSetStates: (() -> Unit)? = null
@@ -1117,6 +1121,55 @@ class MainActivity : AppCompatActivity() {
         render(restoreScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY)
     }
 
+    private fun prepareContentChange() {
+        exerciseEditUndo?.dismiss()
+        exerciseEditUndo = null
+        content.setPadding(0, 0, 0, 0)
+        WindowCompat.getInsetsController(window, root).hide(WindowInsetsCompat.Type.ime())
+        currentFocus?.clearFocus()
+    }
+
+    private fun swapWorkoutPicker(picker: Route.ExercisePicker?) {
+        prepareContentChange()
+        if (picker != null) {
+            // Keep the laid-out set editors attached. Child zero is always the current screen.
+            workoutBehindPicker =
+                (content.getChildAt(0) as ScrollView).apply { visibility = View.GONE }
+            content.addView(exercisePickerScreen(picker), 0)
+        } else {
+            content.removeViewAt(0)
+            checkNotNull(workoutBehindPicker).visibility = View.VISIBLE
+            workoutBehindPicker = null
+        }
+        updateWorkoutTimer()
+        updateWorkoutScaleScan()
+    }
+
+    private fun discardHiddenWorkout() {
+        val workout = workoutBehindPicker ?: return
+        content.removeView(workout)
+        clearWorkoutViews()
+    }
+
+    private fun clearWorkoutViews() {
+        workoutBehindPicker = null
+        appendWorkoutCards = null
+        refreshWorkoutSetStates = null
+        timerText = null
+        holdTimerText = null
+        holdTimerButton = null
+        holdDoneCheckBox = null
+        progressionViews.clear()
+        supersetCards.clear()
+        voiceTimerCards.clear()
+        voiceTimerButtons.clear()
+        voiceDoneButtons.clear()
+        workoutSetRows.clear()
+        liveGraphs.clear()
+        liveStatusViews.clear()
+        liveTimeViews.clear()
+    }
+
     private fun render(
         restoreScrollY: Int? = null,
         scrollToBottom: Boolean = false,
@@ -1124,7 +1177,6 @@ class MainActivity : AppCompatActivity() {
         routineSearch: RoutineSearch = RoutineSearch(),
     ) {
         repository.flushPendingSave()
-        refreshWorkoutSetStates = null
         // Service and scale completion update the model before rebuilding the set checkboxes.
         val newlyCompletedSetId =
             repository.data.activeWorkout
@@ -1139,17 +1191,9 @@ class MainActivity : AppCompatActivity() {
                 ?.id
         workoutVoice.foregroundTarget = null
         WorkoutVoiceService.current?.refresh()
-        progressionViews.clear()
-        supersetCards.clear()
-        voiceTimerCards.clear()
-        voiceTimerButtons.clear()
-        voiceDoneButtons.clear()
-        workoutSetRows.clear()
+        clearWorkoutViews()
         craneScaleScreens.clear()
         liveWorkoutMeasurement.reconcile()
-        liveGraphs.clear()
-        liveStatusViews.clear()
-        liveTimeViews.clear()
         val selectedScreen = if (currentScreen == Screen.WORKOUT) Screen.HOME else currentScreen
         drawerMenuItems.forEach { (screen, item) ->
             item.isSelected = screen == selectedScreen
@@ -1157,9 +1201,6 @@ class MainActivity : AppCompatActivity() {
         }
         drawerMenuItems[Screen.LIVE_MEASUREMENT]?.visibility =
             if (repository.data.craneScale != null) View.VISIBLE else View.GONE
-        exerciseEditUndo?.dismiss()
-        exerciseEditUndo = null
-        content.setPadding(0, 0, 0, 0)
         exerciseScreens.clearPicturePreview()
         if (
             route !is Route.ExerciseEditor &&
@@ -1184,14 +1225,9 @@ class MainActivity : AppCompatActivity() {
             restEndsAt = 0L
             clearActiveHold()
         }
-        WindowCompat.getInsetsController(window, root).hide(WindowInsetsCompat.Type.ime())
-        currentFocus?.clearFocus()
+        prepareContentChange()
         content.removeAllViews()
         historyPager.visibility = View.GONE
-        timerText = null
-        holdTimerText = null
-        holdTimerButton = null
-        holdDoneCheckBox = null
         drawerLayout.setDrawerLockMode(
             if (repository.data.onboardingComplete) {
                 DrawerLayout.LOCK_MODE_UNLOCKED
@@ -1470,6 +1506,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshAfterMcpWrite(tool: McpTool) {
+        discardHiddenWorkout()
         when (tool) {
             McpTool.DELETE_ACTIVE_WORKOUT -> {
                 stopWorkoutControls()
@@ -1801,6 +1838,9 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 val exerciseCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val emptyWorkout by lazy {
+                    ui.emptyText("This workout is empty. Add any exercise when you’re ready.")
+                }
                 val cardViews = mutableMapOf<Long, View>()
                 val reorder =
                     ReorderController(exerciseCards, ui) { from, to ->
@@ -1832,23 +1872,12 @@ class MainActivity : AppCompatActivity() {
                         workoutSetRows.remove(it.id)
                         doneStateUpdaters.remove(it.id)
                     }
-                    if (workout.exercises.isEmpty()) {
-                        exerciseCards.addView(
-                            ui.emptyText(
-                                "This workout is empty. Add any exercise when you’re ready."
-                            )
-                        )
-                    }
+                    if (workout.exercises.isEmpty()) exerciseCards.addView(emptyWorkout)
                     repository.save()
                     updateDoneStates()
                     updateWorkoutNotification(force = true)
                 }
-                if (workout.exercises.isEmpty()) {
-                    exerciseCards.addView(
-                        ui.emptyText("This workout is empty. Add any exercise when you’re ready.")
-                    )
-                }
-                workout.exercises.exerciseBlocks().forEach { block ->
+                fun addBlock(block: List<WorkoutExercise>) {
                     lateinit var handle: View
                     fun editor(
                         item: WorkoutExercise,
@@ -1866,7 +1895,7 @@ class MainActivity : AppCompatActivity() {
                             onSetsChanged = ::updateDoneStates,
                             group = group,
                         )
-                    if (block.any { exercise(it.exerciseId) == null }) return@forEach
+                    if (block.any { exercise(it.exerciseId) == null }) return
                     if (block.size == 2) {
                         val group =
                             SupersetCard(
@@ -1897,14 +1926,18 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                if (workout.exercises.isEmpty()) exerciseCards.addView(emptyWorkout)
+                workout.exercises.exerciseBlocks().forEach(::addBlock)
+                appendWorkoutCards = { added ->
+                    if (workout.exercises.size == added.size) exerciseCards.removeView(emptyWorkout)
+                    added.forEach { addBlock(listOf(it)) }
+                    // New plans have no logged sets, so existing record badges stay unchanged.
+                    updateWorkoutTotals(repository.data.workoutRecords(workout))
+                }
                 updateDoneStates()
                 body.addView(exerciseCards)
                 body.addView(
-                    ui.actionButton("Add exercise") {
-                        val scrollY = (content.getChildAt(0) as? ScrollView)?.scrollY
-                        route = Route.ExercisePicker(PickerTarget.WORKOUT, scrollY)
-                        render()
-                    }
+                    ui.actionButton("Add exercise") { openExercisePicker(PickerTarget.WORKOUT) }
                 )
                 body.addView(ui.divider())
                 body.addView(
@@ -2484,7 +2517,7 @@ class MainActivity : AppCompatActivity() {
                 PickerTarget.HISTORY ->
                     historyEditDraft?.exercises?.firstOrNull { it.id == anchorId }?.exerciseId
             }
-        route =
+        val picker =
             Route.ExercisePicker(
                 target = target,
                 returnScrollY = (content.getChildAt(0) as? ScrollView)?.scrollY,
@@ -2496,16 +2529,20 @@ class MainActivity : AppCompatActivity() {
                 placement = placement,
                 routineEditor = route.takeIf { target == PickerTarget.ROUTINE },
             )
-        render()
+        route = picker
+        // Leaving the workout interrupts a live scale reading and changes the set editor.
+        if (target != PickerTarget.WORKOUT || liveWorkoutMeasurement.active != null) {
+            render()
+            return
+        }
+        repository.flushPendingSave()
+        workoutVoice.foregroundTarget = null
+        WorkoutVoiceService.current?.refresh()
+        swapWorkoutPicker(picker)
+        updateWorkoutNotification()
     }
 
     private fun exercisePickerScreen(picker: Route.ExercisePicker): View {
-        val footer =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(20))
-                background = ui.roundedBackground(R.color.charcoal_light, R.dimen.lofit_corner_card)
-            }
         val target = picker.target
         val replacing = picker.placement == ExercisePlacement.REPLACE
         val anchorMovement = picker.anchorExerciseId?.let(::exercise)
@@ -2551,6 +2588,7 @@ class MainActivity : AppCompatActivity() {
             search.clearFocus()
             val undo: () -> Unit
             val focusId: Long?
+            var appended: List<WorkoutExercise>? = null
             when (target) {
                 PickerTarget.WORKOUT,
                 PickerTarget.HISTORY -> {
@@ -2587,6 +2625,7 @@ class MainActivity : AppCompatActivity() {
                             null -> workout.exercises.size
                         }
                     workout.exercises.addAll(insertionIndex, added)
+                    if (target == PickerTarget.WORKOUT && picker.placement == null) appended = added
                     focusId = if (replacing) added.last().id else added.first().id
                     undo = {
                         workout.exercises.removeAll { item -> added.any { it.id == item.id } }
@@ -2653,6 +2692,15 @@ class MainActivity : AppCompatActivity() {
                     PickerTarget.ROUTINE -> picker.routineEditor ?: return
                 }
             if (target != PickerTarget.HISTORY) repository.save()
+            val retained = workoutBehindPicker
+            val append = appendWorkoutCards
+            if (retained != null && appended != null && append != null) {
+                append(appended)
+                swapWorkoutPicker(null)
+                retained.doOnPreDraw { it.scrollTo(0, retained.getChildAt(0).height) }
+                updateWorkoutNotification()
+                return
+            }
             render(
                 scrollToBottom = picker.placement == null,
                 focusExerciseId = focusId.takeIf { picker.placement != null },
@@ -2705,147 +2753,97 @@ class MainActivity : AppCompatActivity() {
                 else "Add selected (${picker.selectedIds.size})"
         }
         updateSelection()
-        val resultLabel = ui.metaText("").apply { contentDescription = "Exercise results" }
-        val header =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(8))
-                addView(
-                    ui.titleText(
-                            when (picker.placement) {
-                                ExercisePlacement.REPLACE -> "Replace ${picker.anchorName}"
-                                ExercisePlacement.ABOVE -> "Add above ${picker.anchorName}"
-                                ExercisePlacement.BELOW -> "Add below ${picker.anchorName}"
-                                null -> "Add exercise"
-                            }
-                        )
-                        .apply {
-                            textSize = 26f
-                            setPadding(0, ui.dp(5), 0, 0)
-                        }
-                )
-                addView(search)
-                addView(resultLabel)
+        val resultLabel =
+            ui.metaText("").apply {
+                contentDescription = "Exercise results"
+                setPadding(0, 0, 0, ui.dp(8))
+            }
+        val title =
+            when (picker.placement) {
+                ExercisePlacement.REPLACE -> "Replace ${picker.anchorName}"
+                ExercisePlacement.ABOVE -> "Add above ${picker.anchorName}"
+                ExercisePlacement.BELOW -> "Add below ${picker.anchorName}"
+                null -> null
             }
         val results =
-            SearchResultRows(this, Exercise::id).apply {
-                setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(12))
+            ExercisePickerAdapter(
+                ui,
+                picker.selectedIds.takeUnless { replacing },
+                ::updateSelection,
+                actionLabel = { movement ->
+                    if (hasLoggedSets && !keepsLoggedSets(movement)) "Replace remaining"
+                    else if (replacing) "Replace" else "Add"
+                },
+                onPick = { addExercises(listOf(it)) },
+            )
+        // Keep the first ranked match next to the search field, even for short lists.
+        val resultLayout = LinearLayoutManager(this, RecyclerView.VERTICAL, true)
+        val resultsScroll =
+            RecyclerView(this).apply {
+                layoutManager = resultLayout
+                adapter = results
+                itemAnimator = null
             }
         val empty = ui.emptyText("No matching exercises.")
-        val searchTerms = exercises.associate { it.id to exerciseSearchTerms(it) }
-        val resultsScroll =
-            ScrollView(this).apply {
-                isFillViewport = true
-                addView(
-                    LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
-                        addView(empty)
-                        addView(results)
-                    }
-                )
-            }
+        val searchTerms by lazy { exercises.associate { it.id to exerciseSearchTerms(it) } }
         fun updateResults(query: String) {
-            val allMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
-            val matches = allMatches.take(40)
+            val matches =
+                if (query.isBlank()) exercises
+                else exercises.searchExercises(query, searchTerms, lastUsedAt)
             empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
-            resultLabel.text = "Showing 40 of ${allMatches.size}. Search to narrow the list."
-            resultLabel.visibility = if (allMatches.size > matches.size) View.VISIBLE else View.GONE
-            results.update(matches) { movement ->
-                ui.card {
-                    addView(ui.exerciseHeading(movement, large = true))
-                    addView(
-                        ui.metaText(
-                            listOf(
-                                    exerciseTrackingLabel(movement),
-                                    if (movement.asymmetric) "Asymmetrical" else null,
-                                )
-                                .filterNotNull()
-                                .joinToString(" · ")
+            resultLabel.text = "Showing 40 of ${matches.size}. Search to narrow the list."
+            resultLabel.visibility = if (matches.size > 40) View.VISIBLE else View.GONE
+            results.submit(matches.take(40))
+            resultLayout.scrollToPositionWithOffset(0, 0)
+        }
+        search.doAfterTextChanged { updateResults(it.toString()) }
+        val footer = ui.card {
+            addView(resultLabel)
+            addView(search)
+            if (!replacing)
+                addView(
+                    addSelected,
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
                         )
-                    )
-                    if (movement.secondaryMuscles.isNotBlank())
-                        addView(ui.metaText("Secondary: ${movement.secondaryMuscles}"))
-                    addView(
-                        LinearLayout(this@MainActivity).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(0, ui.dp(8), 0, 0)
-                            if (!replacing)
-                                addView(
-                                    ui.largeCheckBox().apply {
-                                        contentDescription = "Select ${movement.name}"
-                                        isChecked = movement.id in picker.selectedIds
-                                        setOnCheckedChangeListener { _, checked ->
-                                            if (checked) picker.selectedIds.add(movement.id)
-                                            else picker.selectedIds.remove(movement.id)
-                                            updateSelection()
-                                        }
-                                    },
-                                    LinearLayout.LayoutParams(ui.dp(56), ui.dp(56)).apply {
-                                        marginEnd = ui.dp(12)
-                                    },
-                                )
-                            addView(
-                                ui.actionButton(
-                                        if (hasLoggedSets && !keepsLoggedSets(movement))
-                                            "Replace remaining"
-                                        else if (replacing) "Replace" else "Add"
-                                    ) {
-                                        addExercises(listOf(movement))
-                                    }
-                                    .apply {
-                                        contentDescription =
-                                            "${if (replacing) "Replace with" else "Add"} ${movement.name}"
-                                    },
-                                LinearLayout.LayoutParams(
-                                    0,
-                                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                                    1f,
-                                ),
-                            )
-                        }
-                    )
-                }
-            }
+                        .apply { topMargin = ui.dp(8) },
+                )
         }
-        search.doAfterTextChanged {
-            updateResults(it.toString())
-            resultsScroll.scrollTo(0, 0)
-        }
-        footer.addView(
-            addSelected,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
-        )
         updateResults("")
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams =
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
+            val inset = ui.dp(14)
+            setPadding(inset, ui.dp(10), inset, inset)
+            if (title != null)
+                addView(
+                    ui.titleText(title).apply {
+                        textSize = 26f
+                        setPadding(0, ui.dp(5), 0, ui.dp(8))
+                    }
                 )
             addView(
-                header,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            addView(
-                resultsScroll,
+                FrameLayout(this@MainActivity).apply {
+                    addView(resultsScroll)
+                    addView(
+                        empty,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM,
+                        ),
+                    )
+                },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
             )
-            if (!replacing)
-                addView(
-                    footer,
-                    LinearLayout.LayoutParams(
+            addView(
+                footer,
+                LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
+                    )
+                    .apply { topMargin = ui.dp(8) },
+            )
         }
     }
 
@@ -4970,6 +4968,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 else -> Route.Root
             }
+        if (workoutBehindPicker != null) {
+            swapWorkoutPicker(null)
+            return
+        }
         render(
             restoreScrollY =
                 when (previousRoute) {
@@ -5030,6 +5032,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun finishRest() {
         if (workoutVoice.session.finishRest()) {
+            discardHiddenWorkout()
             // Rest can expire while a screen is being built; bind the new timer after rendering.
             handler.post {
                 if (!isDestroyed && currentScreen == Screen.WORKOUT && route == Route.Root) {
@@ -5362,6 +5365,8 @@ class MainActivity : AppCompatActivity() {
         }
         val movement = exercise(item.exerciseId)
         if (!holdCuePlayed && movement != null && elapsed >= plannedSet.holdSeconds) {
+            // Don't fire a hidden checkbox listener. Back will bind the completed set.
+            discardHiddenWorkout()
             holdCuePlayed = true
             plannedSet.actualHoldSeconds = elapsed
             loggedSetFor(item, plannedSet)?.let { syncLoggedSet(it, plannedSet, movement) }

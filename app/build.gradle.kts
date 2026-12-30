@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.material)
     implementation(libs.androidx.drawerlayout)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.viewpager)
     testImplementation(libs.junit)
     testImplementation(libs.json)

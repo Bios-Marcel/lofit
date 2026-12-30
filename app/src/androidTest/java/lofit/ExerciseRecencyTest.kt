@@ -3,17 +3,22 @@ package lofit
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.ScrollView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.*
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.card.MaterialCardView
+import org.hamcrest.Matchers.allOf
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
@@ -87,17 +92,19 @@ class ExerciseRecencyTest {
     }
 
     private fun pickerNames(scenario: ActivityScenario<MainActivity>): List<String> {
-        val names = mutableListOf<String>()
+        val names = mutableListOf<Pair<Int, String>>()
         scenario.onActivity { activity ->
             fun visit(view: View) {
-                if (view is Button && view.text == "Add")
-                    names.add(view.contentDescription.toString().removePrefix("Add "))
+                if (view is Button && view.text == "Add") {
+                    val top = IntArray(2).also { view.getLocationOnScreen(it) }[1]
+                    names.add(top to view.contentDescription.toString().removePrefix("Add "))
+                }
                 if (view is ViewGroup)
                     for (index in 0 until view.childCount) visit(view.getChildAt(index))
             }
             visit(activity.findViewById(android.R.id.content))
         }
-        return names
+        return names.sortedByDescending { it.first }.map { it.second }
     }
 
     @Test
@@ -106,7 +113,11 @@ class ExerciseRecencyTest {
         withMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             assertEquals(listOf("Bench press", "Recent curl"), pickerNames(scenario).take(2))
-            assertEquals(40, pickerNames(scenario).size)
+            onView(isAssignableFrom(RecyclerView::class.java)).check { view, _ ->
+                val list = view as RecyclerView
+                assertEquals(40, list.adapter!!.itemCount)
+                assertTrue(list.childCount in 1 until 40)
+            }
 
             onView(withContentDescription("Search exercises")).perform(replaceText("Recent curl"))
             onView(withContentDescription("Add Recent curl")).perform(scrollTo(), tap())
@@ -196,55 +207,64 @@ class ExerciseRecencyTest {
     }
 
     @Test
-    fun pickerHeaderAndAddSelectedStayVisibleWhileScrollingAndTyping() {
+    fun pickerFooterStaysVisibleWhileScrollingAndTyping() {
         seedHistory(workout = true)
         withMainActivity { scenario ->
             onView(withText("Add exercise")).perform(scrollTo(), tap())
             onView(withContentDescription("Select Bench press")).perform(scrollTo(), tap())
-            fun buttonTop(): Int {
-                var top = 0
-                onView(withContentDescription("Add selected exercises"))
-                    .check(matches(isCompletelyDisplayed()))
-                onView(withContentDescription("Add selected exercises")).check { view, _ ->
-                    top = IntArray(2).also { view.getLocationOnScreen(it) }[1]
-                }
-                return top
-            }
-            fun headerPositions(): List<Int> =
-                listOf(
-                        withText("Add exercise"),
-                        withContentDescription("Search exercises"),
-                        withContentDescription("Exercise results"),
-                    )
-                    .map { matcher ->
-                        var top = 0
-                        onView(matcher).check(matches(isCompletelyDisplayed()))
-                        onView(matcher).check { view, _ ->
-                            top = IntArray(2).also { view.getLocationOnScreen(it) }[1]
-                        }
-                        top
+            onView(allOf(withText("Add exercise"), isDisplayed())).check(doesNotExist())
+            val search = withContentDescription("Search exercises")
+            val hint = withContentDescription("Exercise results")
+            val add = withContentDescription("Add selected exercises")
+            onView(isAssignableFrom(RecyclerView::class.java)).check(isCompletelyAbove(hint))
+            onView(hint).check(isCompletelyAbove(search))
+            onView(search).check(isCompletelyAbove(add))
+            fun footerPositions() =
+                listOf(hint, search, add).map { matcher ->
+                    var top = 0
+                    onView(matcher).check(matches(isCompletelyDisplayed())).check { view, _ ->
+                        top = IntArray(2).also { view.getLocationOnScreen(it) }[1]
                     }
-            val headerTop = headerPositions()
-            val top = buttonTop()
-            onView(displayedScrollView())
+                    top
+                }
+            onView(add).check { view, _ ->
+                val card =
+                    generateSequence(view.parent) { it.parent }
+                        .filterIsInstance<MaterialCardView>()
+                        .first()
+                val parent = card.parent as ViewGroup
+                assertTrue(card.left > 0)
+                assertEquals(card.left, parent.width - card.right)
+                assertEquals(card.left, parent.height - card.bottom)
+                val body = view.parent as ViewGroup
+                assertEquals(view.left, body.height - view.bottom)
+            }
+            val before = footerPositions()
+            onView(isAssignableFrom(RecyclerView::class.java))
                 .perform(
                     object : androidx.test.espresso.ViewAction {
-                        override fun getDescription() = "scroll exercise list to bottom"
+                        override fun getDescription() = "scroll up to the last exercise"
 
-                        override fun getConstraints() = isAssignableFrom(ScrollView::class.java)
+                        override fun getConstraints() = isAssignableFrom(RecyclerView::class.java)
 
                         override fun perform(
                             uiController: androidx.test.espresso.UiController,
                             view: View,
                         ) {
-                            val scroll = view as ScrollView
-                            scroll.scrollTo(0, scroll.getChildAt(0).height)
-                            uiController.loopMainThreadUntilIdle()
+                            val scroll = view as RecyclerView
+                            val layout = scroll.layoutManager as LinearLayoutManager
+                            val last = scroll.adapter!!.itemCount - 1
+                            scroll.scrollToPosition(last)
+                            awaitCondition(uiController, "last exercise visible") {
+                                layout.findLastCompletelyVisibleItemPosition() == last
+                            }
+                            assertTrue(layout.findFirstVisibleItemPosition() > 0)
                         }
                     }
                 )
-            assertEquals(top, buttonTop())
-            assertEquals(headerTop, headerPositions())
+            assertEquals(before, footerPositions())
+            onView(withContentDescription("Search exercises")).perform(replaceText("Bench press"))
+            onView(withContentDescription("Select Bench press")).check(matches(isChecked()))
 
             onView(withContentDescription("Search exercises"))
                 .perform(systemTap(), replaceText("Recent curl"))
@@ -259,6 +279,15 @@ class ExerciseRecencyTest {
                 if (!keyboardVisible) android.os.SystemClock.sleep(50)
             }
             assertTrue("Search keyboard opens", keyboardVisible)
+            onView(withContentDescription("Select Recent curl"))
+                .check(matches(org.hamcrest.Matchers.not(isChecked())))
+            onView(isAssignableFrom(RecyclerView::class.java)).check { view, _ ->
+                val list = view as RecyclerView
+                assertEquals(1, list.adapter!!.itemCount)
+                val row = list.getChildAt(0)
+                val margin = (row.layoutParams as RecyclerView.LayoutParams).bottomMargin
+                assertEquals(list.height, row.bottom + margin)
+            }
             onView(withContentDescription("Add selected exercises"))
                 .check(matches(isCompletelyDisplayed()))
             scenario.onActivity { activity ->
