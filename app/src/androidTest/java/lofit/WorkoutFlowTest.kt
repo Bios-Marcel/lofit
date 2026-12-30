@@ -3329,6 +3329,9 @@ class WorkoutFlowTest {
         )
         onView(withContentDescription("Reorder Plank"))
             .perform(scrollTo(), dragExercise(-1, cancel = true))
+        onView(withText("Done")).check(matches(isCompletelyDisplayed()))
+        pressBackTo(withContentDescription("Reorder Plank"))
+        onView(withText("Done")).check(doesNotExist())
         assertEquals(
             listOf("bench-press", "plank", "barbell-squat").map(::catalogId),
             LofitRepository(instrumentation.targetContext).data.activeWorkout!!.exercises.map {
@@ -3336,6 +3339,7 @@ class WorkoutFlowTest {
             },
         )
         onView(withContentDescription("Reorder Plank")).perform(scrollTo(), dragExercise(-1))
+        finishReordering()
         assertEquals(
             listOf("plank", "bench-press", "barbell-squat").map(::catalogId),
             LofitRepository(instrumentation.targetContext).data.activeWorkout!!.exercises.map {
@@ -3347,6 +3351,7 @@ class WorkoutFlowTest {
         }
         onView(withText("Plank")).check { view, _ -> assertSame(survivingHeading[0], view) }
         onView(withContentDescription("Reorder Plank")).perform(scrollTo(), dragExercise(1))
+        finishReordering()
         assertEquals(
             listOf("bench-press", "plank", "barbell-squat").map(::catalogId),
             LofitRepository(instrumentation.targetContext).data.activeWorkout!!.exercises.map {
@@ -3364,7 +3369,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun workoutExerciseDrag_scrollsPastTallCardAndKeepsSetData() {
+    fun workoutExerciseDrag_compactsTallCardsAndKeepsSetData() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val bench =
@@ -3391,14 +3396,87 @@ class WorkoutFlowTest {
             assertEquals("Keep this note", saved.exercises.last().note)
             assertEquals(65.0, saved.exercises.last().plannedSets.single().weightKg, 0.0)
             assertEquals(12, saved.exercises.first().plannedSets.size)
+            finishReordering()
             scenario.recreate()
             saved = LofitRepository(context).data.activeWorkout!!
             assertEquals(listOf(plank.id, bench.id), saved.exercises.map { it.id })
             onView(withContentDescription("Reorder Bench press"))
                 .perform(scrollTo(), dragExercise(-1))
+            finishReordering()
             assertEquals(
                 listOf(bench.id, plank.id),
                 LofitRepository(context).data.activeWorkout!!.exercises.map { it.id },
+            )
+        }
+    }
+
+    @Test
+    fun workoutExerciseDrag_showsBothSupersetExercisesAndMovesThemTogether() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pair = Superset(restSeconds = 30)
+        val bench = WorkoutExercise(exerciseId = catalogId("bench-press"), superset = pair)
+        val plank = WorkoutExercise(exerciseId = catalogId("plank"), superset = pair)
+        val squat = WorkoutExercise(exerciseId = catalogId("barbell-squat"))
+        LofitRepository(context).apply {
+            data.activeWorkout =
+                WorkoutSession(
+                    name = "Pairs",
+                    exercises = mutableListOf(bench, plank, squat),
+                )
+            save()
+        }
+        withMainActivity {
+            onView(withContentDescription("Reorder superset"))
+                .perform(
+                    scrollTo(),
+                    dragExercise(1, names = listOf("Bench press", "Plank", "Barbell Squat")),
+                )
+            finishReordering()
+            onView(withContentDescription("Superset options")).check(matches(isDisplayed()))
+            assertEquals(
+                listOf(squat.id, bench.id, plank.id),
+                LofitRepository(context).data.activeWorkout!!.exercises.map { it.id },
+            )
+        }
+    }
+
+    @Test
+    fun historyExerciseDrag_scrollsToEndOfCompactList() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bench = WorkoutExercise(exerciseId = catalogId("bench-press"))
+        val exercises = MutableList(16) { WorkoutExercise(exerciseId = catalogId("plank")) }
+        exercises.add(0, bench)
+        val workout =
+            WorkoutSession(
+                name = "Long workout",
+                startedAt = 100_000,
+                completedAt = 220_000,
+                exercises = exercises,
+            )
+        LofitRepository(context).apply {
+            data.history.add(workout)
+            saveHistory()
+            save()
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_history)
+            onView(withContentDescription("Edit Long workout")).perform(scrollTo(), tap())
+            onView(withContentDescription("Reorder Bench press")).perform(scrollTo(), tap())
+            val done = onView(withText("Done"))
+            var buttonTop = 0
+            done.check(matches(isCompletelyDisplayed())).check { view, _ -> buttonTop = view.top }
+            onView(allOf(withContentDescription("Reorder Bench press"), isDisplayed()))
+                .perform(dragExercise(exercises.lastIndex, alreadyCompact = true))
+            done.check(matches(isCompletelyDisplayed())).check { view, _ ->
+                assertEquals(buttonTop, view.top)
+            }
+            finishReordering()
+            onView(withContentDescription("Reorder Bench press"))
+                .check(matches(isCompletelyDisplayed()))
+            onView(withText("Save changes")).perform(scrollTo(), tap())
+            assertEquals(
+                bench.id,
+                LofitRepository(context).data.history.single().exercises.last().id,
             )
         }
     }
@@ -3434,8 +3512,11 @@ class WorkoutFlowTest {
         onView(displayedScrollView()).check { view, _ ->
             assertSame(page[0], view)
         }
-        onView(withText("Plank")).check { view, _ -> assertSame(survivingHeading[0], view) }
-        onView(withContentDescription("Reorder Plank")).perform(scrollTo(), dragExercise(1))
+        onView(withText("Done")).check(matches(isCompletelyDisplayed()))
+        onView(withText("Save routine")).check(matches(withEffectiveVisibility(Visibility.GONE)))
+        onView(allOf(withContentDescription("Reorder Plank"), isDisplayed()))
+            .perform(dragExercise(1, alreadyCompact = true))
+        finishReordering()
         onView(withText("Plank")).check { view, _ -> assertSame(survivingHeading[0], view) }
         openOptionsForSetup("Bench press")
         selectMenuItem("Remove exercise")
@@ -5003,8 +5084,19 @@ class WorkoutFlowTest {
         }
     }
 
-    private fun dragExercise(direction: Int, cancel: Boolean = false, longPress: Boolean = true) =
-        dragRow(direction, cancel, longPress) { handle ->
+    private fun finishReordering() {
+        onView(withText("Done")).check(matches(isCompletelyDisplayed())).perform(tap())
+        onView(withText("Done")).check(doesNotExist())
+    }
+
+    private fun dragExercise(
+        direction: Int,
+        cancel: Boolean = false,
+        longPress: Boolean = true,
+        names: List<String>? = null,
+        alreadyCompact: Boolean = false,
+    ) =
+        dragRow(direction, cancel, longPress, compact = !alreadyCompact, names = names) { handle ->
             generateSequence(handle.parent) { it.parent }
                 .filterIsInstance<MaterialCardView>()
                 .first()
@@ -5014,11 +5106,12 @@ class WorkoutFlowTest {
         direction: Int,
         cancel: Boolean = false,
         longPress: Boolean = true,
+        compact: Boolean = false,
+        names: List<String>? = null,
         row: (View) -> View,
     ) =
         object : ViewAction {
-            override fun getDescription() =
-                "drag row one place ${if (direction < 0) "up" else "down"}"
+            override fun getDescription() = "drag row by $direction positions"
 
             override fun getConstraints(): Matcher<View> = isDisplayed()
 
@@ -5032,19 +5125,13 @@ class WorkoutFlowTest {
                 view.getLocationOnScreen(location)
                 val x = location[0] + view.width / 2f
                 val startY = location[1] + view.height / 2f
-                val distance =
-                    neighbor.top + neighbor.height / 2f - card.top - card.height / 2f +
-                        direction * 24 * view.resources.displayMetrics.density
+                val originalHeight = card.height
+                val originalNeighborHeight = neighbor.height
                 val viewport =
                     generateSequence(cards.parent) { it.parent }
                         .filterIsInstance<ScrollView>()
                         .first()
-                viewport.getLocationOnScreen(location)
-                val endY =
-                    (startY + distance).coerceIn(
-                        location[1] + 10f,
-                        location[1] + viewport.height - 10f,
-                    )
+                var endY = startY
                 val downTime = SystemClock.uptimeMillis()
                 fun send(action: Int, y: Float) {
                     val event =
@@ -5063,8 +5150,40 @@ class WorkoutFlowTest {
                             uiController,
                             "${view.contentDescription} starts dragging (direction=$direction, cancel=$cancel)",
                         ) {
-                            card.alpha < 1f
+                            card.alpha < 1f &&
+                                (!compact ||
+                                    (!view.isShown &&
+                                        card.height < originalHeight &&
+                                        neighbor.height < originalNeighborHeight))
                         }
+                    if (longPress && compact) {
+                        card.getLocationOnScreen(location)
+                        assertEquals(startY, location[1] + card.height / 2f, 1f)
+                        if (names != null) {
+                            val visible =
+                                TreeIterables.depthFirstViewTraversal(cards).filter {
+                                    it.isShown && it !is ViewGroup
+                                }
+                            assertEquals(
+                                names,
+                                visible.filterIsInstance<TextView>().map { it.text.toString() },
+                            )
+                            assertEquals(
+                                names.map { "$it illustration" },
+                                visible.filterNot { it is TextView }.map { it.contentDescription },
+                            )
+                        }
+                    }
+                    // Measure the destination after the rows have collapsed.
+                    val distance =
+                        neighbor.top + neighbor.height / 2f - card.top - card.height / 2f +
+                            direction.compareTo(0) * 24 * view.resources.displayMetrics.density
+                    viewport.getLocationOnScreen(location)
+                    endY =
+                        (startY + distance).coerceIn(
+                            location[1] + 10f,
+                            location[1] + viewport.height - 10f,
+                        )
                     // One move also starts edge scrolling. Wait for the preview before releasing.
                     send(MotionEvent.ACTION_MOVE, endY)
                     if (longPress) {
@@ -5083,6 +5202,11 @@ class WorkoutFlowTest {
                     if (!released) runCatching { send(MotionEvent.ACTION_CANCEL, endY) }
                 }
                 uiController.loopMainThreadUntilIdle()
+                if (longPress && compact) {
+                    assertFalse(view.isShown)
+                    assertTrue(card.height < originalHeight)
+                    assertTrue(neighbor.height < originalNeighborHeight)
+                }
             }
         }
 }

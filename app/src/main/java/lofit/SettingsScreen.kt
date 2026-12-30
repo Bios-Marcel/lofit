@@ -245,7 +245,7 @@ internal class SettingsScreen(
         addView(selected)
         addView(available)
         val reorder =
-            ReorderController(selected) { from, to ->
+            ReorderController(selected, ui) { from, to ->
                 data().homeTiles =
                     data().homeTiles.toMutableList().apply { add(to, removeAt(from)) }
                 save()

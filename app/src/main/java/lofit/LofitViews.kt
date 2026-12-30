@@ -214,7 +214,7 @@ internal class LofitViews(
         horizontalPadding: Int = 10,
         cornerRadius: Int? = null,
         build: LinearLayout.() -> Unit,
-    ): View =
+    ): MaterialCardView =
         MaterialCardView(activityContext).apply {
             radius =
                 cornerRadius?.let { dp(it).toFloat() }
@@ -399,6 +399,17 @@ internal class LofitViews(
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             actions?.let(::addView)
+        }
+
+    fun compactExercises(exercises: List<Exercise>): View =
+        LinearLayout(activityContext).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            exercises.forEachIndexed { index, exercise ->
+                val heading = exerciseHeading(exercise, large = false, showMuscle = false)
+                if (index > 0) heading.setPadding(0, dp(6), 0, 0)
+                addView(heading)
+            }
         }
 
     fun reorderHandle(label: String): ImageView =

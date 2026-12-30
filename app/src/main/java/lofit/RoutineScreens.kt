@@ -180,7 +180,7 @@ internal class RoutineScreens(
                 LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
             val cardViews = mutableMapOf<Long, View>()
             val reorder =
-                ReorderController(exerciseCards) { from, to ->
+                ReorderController(exerciseCards, ui) { from, to ->
                     draft.exercises.moveBlock(from, to)
                 }
             fun removeExercise(item: RoutineExercise) {
@@ -226,7 +226,10 @@ internal class RoutineScreens(
             draft.exercises.exerciseBlocks().forEach { block ->
                 if (block.any { it.exerciseId !in catalog }) return@forEach
                 lateinit var handle: View
-                fun editor(item: RoutineExercise, group: SupersetCard<RoutineExercise>?): View {
+                fun editor(
+                    item: RoutineExercise,
+                    group: SupersetCard<RoutineExercise>?,
+                ): ViewGroup {
                     val movement = catalog.getValue(item.exerciseId)
                     val change = options?.changeFor(item)
                     return ui.card(horizontalPadding = 0) {
@@ -394,7 +397,9 @@ internal class RoutineScreens(
                 cardViews[item.id] = exerciseCard
                 exerciseCard.tag = item.id
                 exerciseCards.addView(exerciseCard)
-                reorder.bind(handle, exerciseCard)
+                reorder.bind(handle, exerciseCard) {
+                    ui.compactExercises(listOf(catalog.getValue(item.exerciseId)))
+                }
             }
             body.addView(
                 ui.actionButton("Add Exercise") {

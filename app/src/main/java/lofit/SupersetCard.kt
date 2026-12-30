@@ -262,7 +262,7 @@ internal class SupersetCard<T : ExercisePlan>(
             }
         card.tag = pair.first().id
         cards.addView(card)
-        reorder.bind(handle, card)
+        reorder.bind(handle, card) { ui.compactExercises(pair.map { exercise(it.exerciseId) }) }
         refresh()
         return card
     }

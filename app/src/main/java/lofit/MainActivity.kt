@@ -1803,7 +1803,7 @@ class MainActivity : AppCompatActivity() {
                 val exerciseCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 val cardViews = mutableMapOf<Long, View>()
                 val reorder =
-                    ReorderController(exerciseCards) { from, to ->
+                    ReorderController(exerciseCards, ui) { from, to ->
                         workout.exercises.moveBlock(from, to)
                         repository.save()
                         updateWorkoutNotification(force = true)
@@ -1850,7 +1850,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 workout.exercises.exerciseBlocks().forEach { block ->
                     lateinit var handle: View
-                    fun editor(item: WorkoutExercise, group: SupersetCard<WorkoutExercise>?): View =
+                    fun editor(
+                        item: WorkoutExercise,
+                        group: SupersetCard<WorkoutExercise>?,
+                    ): ViewGroup =
                         workoutExerciseCard(
                             workout = workout,
                             item = item,
@@ -1889,7 +1892,9 @@ class MainActivity : AppCompatActivity() {
                         cardViews[item.id] = card
                         card.tag = item.id
                         exerciseCards.addView(card)
-                        reorder.bind(handle, card)
+                        reorder.bind(handle, card) {
+                            ui.compactExercises(listOf(requireNotNull(exercise(item.exerciseId))))
+                        }
                     }
                 }
                 updateDoneStates()
@@ -2011,7 +2016,7 @@ class MainActivity : AppCompatActivity() {
         onSetsChanged: () -> Unit,
         editingHistory: Boolean = false,
         group: SupersetCard<WorkoutExercise>? = null,
-    ): View =
+    ): ViewGroup =
         ui.card(horizontalPadding = 0) {
             if (!editingHistory) voiceTimerCards[item.id] = this
             val saveChanges: () -> Unit = {
@@ -3230,7 +3235,7 @@ class MainActivity : AppCompatActivity() {
             body.addHistoryCharts(workout, repository.data.exercises.associateBy { it.id })
             val exerciseCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val reorder =
-                ReorderController(exerciseCards) { from, to ->
+                ReorderController(exerciseCards, ui) { from, to ->
                     workout.moveExercise(from, to)
                 }
             val initialRecordSetIds = records.mapTo(mutableSetOf()) { it.setId }
@@ -3262,7 +3267,7 @@ class MainActivity : AppCompatActivity() {
                             )
                         exerciseCards.addView(card)
                         card.tag = item.id
-                        reorder.bind(handle, card)
+                        reorder.bind(handle, card) { ui.compactExercises(listOf(movement)) }
                     } else {
                         exerciseCards.addView(
                             ui.card(horizontalPadding = 0) {
