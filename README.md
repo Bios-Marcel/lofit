@@ -6,9 +6,9 @@ device unless you choose to share or export it. All features work offline and
 without an account.
 
 <p align="center">
-  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="32%" alt="Home calendar with training days and a heart marking cardio"></a>
-  <a href="docs/screenshots/workout.png"><img src="docs/screenshots/workout.png" width="32%" alt="Upper body workout with completed bench press sets and a running rest timer"></a>
-  <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="32%" alt="Four weeks of training frequency, muscle balance and nutrition averages"></a>
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="32%" alt="Home calendar with heart rate zones above the four default tiles"></a>
+  <a href="docs/screenshots/workout.png"><img src="docs/screenshots/workout.png" width="32%" alt="Upper body workout with a new bench press record and a running rest timer"></a>
+  <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="32%" alt="Four weeks of training frequency, muscle balance and weekly cardio goals"></a>
 </p>
 
 ## Features
@@ -41,8 +41,8 @@ tile’s handle, then drag it to change the order.
 
 <p align="center">
   <a href="docs/screenshots/exercises.png"><img src="docs/screenshots/exercises.png" width="32%" alt="Recent exercises with illustrations, target muscles and best sets"></a>
-  <a href="docs/screenshots/routines.png"><img src="docs/screenshots/routines.png" width="32%" alt="Upper body routine with a time estimate and front and back muscle maps"></a>
-  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="32%" alt="Workout history with logged muscle use, heart rate, volume and duration"></a>
+  <a href="docs/screenshots/routines.png"><img src="docs/screenshots/routines.png" width="32%" alt="Recent routines with a time estimate and muscle maps for Legs and core"></a>
+  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="32%" alt="Workout history showing two personal records and a heart rate graph for a 46-minute session"></a>
 </p>
 
 ### During a workout

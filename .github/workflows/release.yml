@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Read semantic version
@@ -95,15 +96,32 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/lofit-$VERSION_NAME.apk"
           (cd dist && sha256sum "lofit-$VERSION_NAME.apk" > "lofit-$VERSION_NAME.apk.sha256")
+
+          notes=""
+          if [[ $(git cat-file -t "$GITHUB_REF") == tag ]]; then
+            # Lofit tags repeat the release title above the changelog.
+            format='%(contents)'
+            if [[ $(git tag --list "$GITHUB_REF_NAME" --format='%(subject)') == "$GITHUB_REF_NAME" ]]; then
+              format='%(contents:body)'
+            fi
+            notes=$(git tag --list "$GITHUB_REF_NAME" --format="$format")
+          fi
+
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            if [[ -n "$notes" ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes "$notes"
+            fi
           else
-            flags=()
+            flags=(--generate-notes)
+            if [[ -n "$notes" ]]; then
+              flags=(--notes "$notes")
+            fi
             if [[ "$PRERELEASE" == true ]]; then
               flags+=(--prerelease)
             fi
             gh release create "$GITHUB_REF_NAME" dist/* \
-              --verify-tag --title "$GITHUB_REF_NAME" --generate-notes "${flags[@]}"
+              --verify-tag --title "$GITHUB_REF_NAME" "${flags[@]}"
           fi
 
       - name: Remove signing key
