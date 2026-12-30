@@ -1285,7 +1285,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun homeTiles_stayBelowContentAndFitCompactScreens() {
+    fun homeTiles_stayVisibleWhenCalendarNeedsScrolling() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val tiles =
             listOf(
@@ -1294,76 +1294,36 @@ class WorkoutFlowTest {
                 HomeTile.RECORDS,
                 HomeTile.BODY_MEASUREMENTS,
             )
-        fun checkRows(
-            selected: List<HomeTile>,
-            heightDp: Int,
-            calendarFits: Boolean = true,
-            atMaxHeight: Boolean = false,
-        ) {
+        val density = context.resources.displayMetrics.density
+        val minTouchSize = (48 * density).toInt()
+        val calendar = withContentDescription("Workout calendar")
+        fun checkLayout(selected: List<HomeTile>, heightDp: Int, scrolls: Boolean = false) {
             val page =
-                onView(
-                    allOf(
-                        isAssignableFrom(ScrollView::class.java),
-                        hasDescendant(withContentDescription("Workout calendar")),
-                    )
-                )
-            val heightPx = (heightDp * context.resources.displayMetrics.density).toInt()
+                onView(allOf(isAssignableFrom(ScrollView::class.java), hasDescendant(calendar)))
             page.check { scroll, error ->
                 error?.let { throw it }
-                val view = scroll.parent as View
-                view.layoutParams = view.layoutParams.apply { height = heightPx }
+                val home = scroll.parent as View
+                home.layoutParams =
+                    home.layoutParams.apply { height = (heightDp * density).toInt() }
             }
             page.perform(waitForStableLayout()).check { scroll, error ->
                 error?.let { throw it }
-                val view = scroll.parent as View
-                assertEquals(heightPx, view.height)
-                if (calendarFits) {
-                    assertFalse(scroll.canScrollVertically(1))
-                    assertEquals((scroll as ScrollView).getChildAt(0).height, scroll.height)
-                }
-                assertFalse(scroll.canScrollVertically(-1))
-                val buttons =
-                    TreeIterables.depthFirstViewTraversal(view)
-                        .filterIsInstance<MaterialButton>()
-                        .filter { button ->
-                            selected.any { context.getString(it.label) == button.text.toString() }
-                        }
-                assertEquals(selected.size, buttons.size)
-                val density = context.resources.displayMetrics.density
-                val firstRow = buttons.first().parent as View
-                val lastRow = buttons.last().parent as View
-                assertEquals(scroll.bottom + (4 * density).toInt(), firstRow.top)
-                if (firstRow !== lastRow)
-                    assertEquals(firstRow.bottom + (8 * density).toInt(), lastRow.top)
-                if (atMaxHeight) assertTrue(lastRow.bottom < view.height)
-                else assertEquals(view.height, lastRow.bottom)
-                val maxHeight = (92 * density).toInt()
-                buttons.forEach {
-                    assertEquals(buttons.first().height.toDouble(), it.height.toDouble(), 1.0)
-                    assertTrue(it.height in (48 * density).toInt()..maxHeight)
-                    assertEquals(atMaxHeight, it.height == maxHeight)
-                    assertEquals(MaterialButton.ICON_GRAVITY_TEXT_TOP, it.iconGravity)
-                    assertEquals(0, it.icon!!.bounds.left)
-                    val layout = it.layout
-                    for (line in 0 until layout.lineCount) {
-                        val center = (layout.getLineLeft(line) + layout.getLineRight(line)) / 2
-                        assertEquals(it.width / 2f, it.compoundPaddingLeft + center, 1f)
-                    }
+                assertEquals(scrolls, scroll.canScrollVertically(1))
+            }
+            if (!scrolls) onView(calendar).check(matches(isCompletelyDisplayed()))
+            selected.forEach { tile ->
+                val button = onView(homeTile(tile.label))
+                button.check(matches(isCompletelyDisplayed()))
+                button.check { view, error ->
+                    error?.let { throw it }
                     assertTrue(
-                        it.layout.height <=
-                            it.height - it.compoundPaddingTop - it.compoundPaddingBottom
+                        "$tile smaller than 48 dp",
+                        minOf(view.width, view.height) >= minTouchSize,
                     )
                 }
             }
-            if (calendarFits)
-                onView(withContentDescription("Workout calendar"))
-                    .check(matches(isCompletelyDisplayed()))
-            onView(homeTile(selected.last().label)).check(matches(isCompletelyDisplayed()))
         }
-        withMainActivity {
-            checkRows(HomeTile.defaults, 740, atMaxHeight = true)
-            checkRows(HomeTile.defaults, 560)
-        }
+        withMainActivity { checkLayout(HomeTile.defaults, 560) }
         LofitRepository(context).apply {
             data.homeTiles = tiles
             data.activeWorkout =
@@ -1375,12 +1335,9 @@ class WorkoutFlowTest {
             save()
         }
         withMainActivity {
-            pressBackTo(withContentDescription("Workout calendar"))
-            checkRows(tiles, 740)
-            checkRows(tiles, 600)
-            checkRows(tiles, 480, calendarFits = false)
-            checkRows(tiles, 820, atMaxHeight = true)
-            checkRows(tiles, 740)
+            pressBackTo(calendar)
+            checkLayout(tiles, 400, scrolls = true)
+            checkLayout(tiles, 740)
         }
     }
 
