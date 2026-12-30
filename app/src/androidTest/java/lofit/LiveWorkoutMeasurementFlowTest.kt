@@ -769,7 +769,7 @@ class LiveWorkoutMeasurementFlowTest {
             assertNull(LofitRepository(context).data.craneScale)
             assertFalse(scanner.running)
             openTestScreen(R.string.nav_workout)
-            onView(withText("Resume workout")).perform(scrollTo(), tap())
+            onView(withText(R.string.resume_active_workout)).perform(scrollTo(), tap())
             onView(withContentDescription("Scale Pull live weight graph")).check(doesNotExist())
             onView(withContentDescription("Set 1 weight")).check(matches(isEnabled()))
             onView(withContentDescription("Start set 1 hold"))

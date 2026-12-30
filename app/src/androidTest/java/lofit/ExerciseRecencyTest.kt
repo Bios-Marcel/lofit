@@ -147,7 +147,7 @@ class ExerciseRecencyTest {
             )
 
             openTestScreen(R.string.nav_workout)
-            onView(withText("Resume workout")).perform(scrollTo(), tap())
+            onView(withText(R.string.resume_active_workout)).perform(scrollTo(), tap())
             onView(withText("Add set")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 done")).perform(scrollTo(), tap())
             scenario.recreate()

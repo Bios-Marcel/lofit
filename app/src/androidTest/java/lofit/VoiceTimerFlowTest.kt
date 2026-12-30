@@ -197,7 +197,7 @@ class VoiceTimerFlowTest {
                 onView(withText("Cancel")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
                 awaitMicrophone(false)
                 openTestScreen(R.string.nav_workout)
-                onView(withText("Resume workout")).perform(scrollTo(), tap())
+                onView(withText(R.string.resume_active_workout)).perform(scrollTo(), tap())
                 ready()
                 assertNull(store.load())
                 assertEquals(0, LofitRepository(context).data.activeWorkout!!.setCount())
@@ -435,7 +435,7 @@ class VoiceTimerFlowTest {
                     )
                     .perform(tap())
                 if (label == context.getString(R.string.nav_workout)) {
-                    onView(withText("Resume workout")).perform(scrollTo(), tap())
+                    onView(withText(R.string.resume_active_workout)).perform(scrollTo(), tap())
                 }
             }
             ready()

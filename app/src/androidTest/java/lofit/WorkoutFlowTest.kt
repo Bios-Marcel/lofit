@@ -1462,7 +1462,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun home_activeWorkoutTileReopensSavedSetsAndDisappearsAfterFinishing() {
+    fun home_activeWorkoutButtonReopensSavedSetsAndDisappearsAfterFinishing() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         LofitRepository(context).apply {
@@ -1486,19 +1486,20 @@ class WorkoutFlowTest {
         try {
             onView(withText("Finish workout")).perform(scrollTo()).check(matches(isDisplayed()))
             pressBackTo(withContentDescription("Workout calendar"))
-            onView(withText("Active workout")).check(matches(isDisplayed()))
-            onView(withText("Resume workout"))
+            onView(withText("Active workout")).check(doesNotExist())
+            onView(withText("Live workout")).check(doesNotExist())
+            onView(withText(R.string.resume_active_workout))
                 .check(matches(isDisplayed()))
                 .check(matches(isClickable()))
             onView(withText(R.string.start_workout)).check(doesNotExist())
             onView(withText("Finish workout")).check(doesNotExist())
-            onView(withContentDescription("Open active workout")).perform(tap())
+            onView(withText(R.string.resume_active_workout)).perform(tap())
             onView(withContentDescription("Set 1 Repetitions")).perform(replaceText("12"))
             onView(withContentDescription("Set 1 done")).perform(tap())
             val storedState = context.readRepositoryStateText()
 
             pressBackTo(withContentDescription("Workout calendar"))
-            onView(withContentDescription("Open active workout")).perform(tap())
+            onView(withText(R.string.resume_active_workout)).perform(tap())
             onView(withContentDescription("Set 1 Repetitions")).check(matches(withText("12")))
             onView(withContentDescription("Set 1 done")).check(matches(isChecked()))
             assertEquals(storedState, context.readRepositoryStateText())
@@ -1517,7 +1518,7 @@ class WorkoutFlowTest {
             onView(withText("Finish workout")).perform(scrollTo(), tap())
             onView(withText("Finish and save")).perform(tap())
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
-            onView(withContentDescription("Open active workout")).check(doesNotExist())
+            onView(withText(R.string.resume_active_workout)).check(doesNotExist())
             onView(withText(R.string.start_workout))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
@@ -1550,7 +1551,7 @@ class WorkoutFlowTest {
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
 
             pressBackTo(withText(R.string.start_workout))
-            onView(withText("Resume workout")).check(doesNotExist())
+            onView(withText(R.string.resume_active_workout)).check(doesNotExist())
             onView(withText("Discard workout?")).check(doesNotExist())
             assertEquals(null, LofitRepository(context).data.activeWorkout)
             assertTrue(LofitRepository(context).data.history.isEmpty())
@@ -1563,12 +1564,12 @@ class WorkoutFlowTest {
 
             scenario.recreate()
             onView(withText(R.string.start_workout)).check(matches(isDisplayed()))
-            onView(withText("Resume workout")).check(doesNotExist())
+            onView(withText(R.string.resume_active_workout)).check(doesNotExist())
         }
     }
 
     @Test
-    fun home_leavingWorkoutWithExerciseShowsTileThenBackLeavesApp() {
+    fun home_leavingWorkoutWithExerciseShowsResumeButtonThenBackLeavesApp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         seedWorkout(WorkoutExercise(exerciseId = catalogId("bench-press")))
         val context = instrumentation.targetContext
@@ -1580,7 +1581,7 @@ class WorkoutFlowTest {
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             val workoutId = LofitRepository(context).data.activeWorkout!!.id
             pressBackTo(withContentDescription("Workout calendar"))
-            onView(withText("Resume workout")).check(matches(isDisplayed()))
+            onView(withText(R.string.resume_active_workout)).check(matches(isDisplayed()))
             pressBackUnconditionally()
             instrumentation.uiAutomation.waitForIdle(100, 5_000)
             instrumentation.runOnMainSync { assertFalse(activity.hasWindowFocus()) }
@@ -1588,12 +1589,12 @@ class WorkoutFlowTest {
             context.startActivity(intent)
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             pressBackTo(withContentDescription("Workout calendar"))
-            onView(withText("Resume workout")).perform(waitForStableLayout(), tap())
+            onView(withText(R.string.resume_active_workout)).perform(waitForStableLayout(), tap())
             onView(withText("Add exercise")).check(matches(isDisplayed()))
             assertEquals(workoutId, LofitRepository(context).data.activeWorkout!!.id)
             onView(withText("Discard workout")).perform(scrollTo(), tap())
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))
-            onView(withText("Resume workout")).check(doesNotExist())
+            onView(withText(R.string.resume_active_workout)).check(doesNotExist())
             assertEquals(null, LofitRepository(context).data.activeWorkout)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

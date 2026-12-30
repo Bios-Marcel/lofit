@@ -110,7 +110,7 @@ class HealthConnectWeightReaderTest {
             onView(withContentDescription("Health Connect integration")).perform(scrollTo(), tap())
             assertEquals(false, LofitRepository(context).data.bodyMetricsEnabled)
             openScreen(activity, R.string.nav_workout)
-            onView(withContentDescription("Open active workout")).perform(tap())
+            onView(withText(R.string.resume_active_workout)).perform(tap())
             onView(withText("Discard workout")).perform(scrollTo(), tap())
             onView(withText(R.string.start_workout)).perform(tap())
             // Real weight data and OS permission remain available while app consent is off.

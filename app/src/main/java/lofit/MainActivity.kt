@@ -1573,40 +1573,26 @@ class MainActivity : AppCompatActivity() {
             ) { body ->
                 body.updatePadding(bottom = 0)
                 val activeWorkout = repository.data.activeWorkout
-                activeWorkout?.let { workout ->
+                if (activeWorkout != null) {
                     body.addView(
-                        ui.card(horizontalPadding = 14, cornerRadius = 16) {
-                                addView(ui.titleText("Active workout"))
-                                addView(ui.metaText(workout.name))
-                                addView(
-                                    homeButton(
-                                            "Resume workout",
-                                            emphasized = true,
-                                            icon = R.drawable.ic_workout_notification,
-                                        ) {
-                                            openActiveWorkout()
-                                        }
-                                        .apply {
-                                            contentDescription = "Open active workout"
-                                        },
-                                    LinearLayout.LayoutParams(
-                                            ViewGroup.LayoutParams.MATCH_PARENT,
-                                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        )
-                                        .apply {
-                                            topMargin = ui.dp(12)
-                                        },
-                                )
-                            }
+                        homeButton(
+                            getString(R.string.resume_active_workout),
+                            emphasized = true,
+                            icon = R.drawable.ic_workout_notification,
+                            action = ::openActiveWorkout,
+                        ),
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
                             .apply {
-                                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(8)
-                            }
+                                topMargin = ui.dp(8)
+                            },
                     )
                 }
                 body.addView(
                     calendar.apply {
-                        (layoutParams as LinearLayout.LayoutParams).topMargin =
-                            ui.dp(if (activeWorkout == null) 10 else 4)
+                        (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(10)
                     }
                 )
                 if (activeWorkout == null) {
