@@ -568,6 +568,12 @@ class WorkoutSessionTest {
             assertTrue(exercises.single { it.id == id }.weighted)
         }
         assertTrue(exercises.single { it.id == catalogId("single-leg-calf-raise") }.asymmetric)
+        val bridge = exercises.single { it.id == catalogId("single-leg-glute-bridge") }
+        assertTrue(bridge.asymmetric)
+        assertEquals(
+            listOf(TrendMetric.WEIGHT, TrendMetric.VOLUME, TrendMetric.REPS),
+            bridge.recordMetrics(),
+        )
         assertTrue(
             exercises.single { it.id == catalogId("alternating-seated-leg-raise") }.asymmetric
         )

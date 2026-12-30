@@ -86,6 +86,7 @@ private val exerciseAliases =
             "bent-over-two-arm-long-bar-row" to "Landmine row",
             "leverage-iso-row" to "Chest-supported machine row",
             "barbell-romanian-deadlift" to "RDL",
+            "hip-banded-romanian-deadlift" to "Barbell RDL",
             "seated-leg-curl" to "Machine",
             "trap-bar-deadlift" to "Hex bar",
             "sumo-deadlift" to "Barbell",

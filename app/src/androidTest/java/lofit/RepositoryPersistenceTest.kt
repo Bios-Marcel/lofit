@@ -209,6 +209,28 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun singleLegGluteBridgeKeepsOldRepRecordAfterAddingWeight() {
+        val repo = LofitRepository(context)
+        val id = catalogId("single-leg-glute-bridge")
+        val bridge = repo.data.exercises.single { it.id == id }
+        val reps = LoggedSet(type = SetType.NORMAL, weightKg = 0.0, reps = 15)
+        repo.data.exerciseRecords[id] =
+            mutableListOf(ExerciseRecord(bridge.copy(weighted = false), reps, null))
+        repo.saveWorkoutChange()
+
+        val loaded = LofitRepository(context)
+        val weighted = LoggedSet(type = SetType.NORMAL, weightKg = 10.0, reps = 8)
+        val item = WorkoutExercise(exerciseId = id, sets = mutableListOf(weighted))
+        loaded.data.recordWorkout(WorkoutSession(name = "Bridges", exercises = mutableListOf(item)))
+        loaded.saveWorkoutChange()
+
+        val record = LofitRepository(context).data.exerciseRecords.getValue(id).last()
+        assertEquals(reps, record.bodyweightRepsSet)
+        assertEquals(weighted, record.set)
+        assertEquals(weighted, record.volumeSet)
+    }
+
+    @Test
     fun recordsAndWorkoutsOmitEmptyLoggedSetFieldsAndRestoreDefaults() {
         val repo = LofitRepository(context)
         val exercise = repo.data.exercises.single { it.id == catalogId("bench-press") }

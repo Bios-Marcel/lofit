@@ -87,7 +87,7 @@ class SearchTest {
     }
 
     @Test
-    fun romanianDeadliftsHaveOneResultPerImplement() {
+    fun romanianDeadliftsMatchByImplementAndHipBand() {
         val catalog = ExerciseCatalog.exercises()
         val terms = catalog.associate { it.id to exerciseSearchTerms(it) }
         fun results(query: String) =
@@ -95,9 +95,15 @@ class SearchTest {
 
         val barbell = catalogId("barbell-romanian-deadlift")
         val dumbbell = catalogId("dumbbell-romanian-deadlift")
+        val banded = catalogId("hip-banded-romanian-deadlift")
+        val exercise = catalog.single { it.id == banded }
+        assertTrue(exercise.weighted)
+        assertFalse(exercise.asymmetric)
+        assertEquals(ExerciseType.REPETITIONS, exercise.type)
         for (query in listOf("Romanian deadlift", "RDL")) {
-            assertEquals(listOf(barbell, dumbbell).sorted(), results(query))
-            assertEquals(listOf(barbell), results("barbell $query"))
+            assertEquals(listOf(barbell, dumbbell, banded).sorted(), results(query))
+            assertEquals(listOf(barbell, banded).sorted(), results("barbell $query"))
+            assertEquals(listOf(banded), results("hip banded $query"))
             assertEquals(listOf(dumbbell), results("dumbbell $query"))
         }
     }

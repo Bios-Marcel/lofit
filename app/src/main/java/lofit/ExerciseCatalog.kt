@@ -477,7 +477,7 @@ object ExerciseCatalog {
                         "Glutes",
                         "Hamstrings, Core",
                         imageName = "exercise_single_leg_glute_bridge",
-                        weighted = false,
+                        weighted = true,
                     ),
                     Exercise(
                         catalogId("split-squat-hold"),
@@ -4446,6 +4446,13 @@ object ExerciseCatalog {
                 asymmetric = false,
             ),
             movement(
+                "hip-banded-romanian-deadlift",
+                "Hip-Banded Romanian Deadlift",
+                "Hamstrings, Glutes",
+                "Erector spinae",
+                asymmetric = false,
+            ),
+            movement(
                 "seated-leg-curl",
                 "Seated Leg Curl",
                 "Hamstrings",
@@ -4982,6 +4989,7 @@ object ExerciseCatalog {
         mergedLoadIds +
             setOf(
                     "single-leg-calf-raise",
+                    "single-leg-glute-bridge",
                     "seated-leg-raise",
                     "alternating-seated-leg-raise",
                     "muscle-up",

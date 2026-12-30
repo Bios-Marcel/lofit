@@ -10,6 +10,12 @@
   ],
   "images": [
     {
+      "source": "app/src/main/res/drawable-nodpi/exercise_hip_banded_romanian_deadlift.webp",
+      "output": "app/src/main/res/drawable-nodpi/exercise_hip_banded_romanian_deadlift_female.webp",
+      "exercise": "Hip-Banded Romanian Deadlift",
+      "prompt": "Use case: stylized-concept. Lofit exercise card illustration, female variant. First image is a strict style and palette reference. Second image is the strict character reference for the adult female athlete, face, build, matte chestnut-brown ponytail, off-white T-shirt, deep green gym shorts, white socks, and plain gray slip-ons. Third image is the edit target. Hip-Banded Romanian Deadlift. Replace the man in the third image with the woman from image two doing the identical exercise. Maintain the exact pose, camera, scale, framing and equipment. Keep the single long silver barbell with matching round graphite weight plates at both ends held close to the shins below the knees with both hands. Preserve the bright orange elastic resistance loop across the front of the hip crease stretched horizontally back from the hips to the gray anchor post on the left. No dumbbells or bands around feet or bar. Show the whole body and all equipment with generous padding. Wide 2:1 frame, single figure, simple softly cel-shaded 2D finish. Solid flat dark blue-gray #1B1F24 background without texture or shadows. No text, logo, border, motion trail or other equipment."
+    },
+    {
       "source": "app/src/main/res/drawable-nodpi/exercise_serratus_push_up.webp",
       "output": "app/src/main/res/drawable-nodpi/exercise_serratus_push_up_female.webp",
       "exercise": "Serratus push-up",

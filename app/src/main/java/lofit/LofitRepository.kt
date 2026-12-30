@@ -481,6 +481,10 @@ class LofitRepository(internal val context: Context) {
             val exerciseId = key.toLong()
             val exercise = exercisesById[exerciseId] ?: return@forEach
             if (exercise.cardio) return@forEach
+            // LEGACY: These exercises stored only a reps record before supporting added weight.
+            val wasRepsOnly =
+                exerciseId == catalogId("seated-leg-raise") ||
+                    exerciseId == catalogId("single-leg-glute-bridge")
             val entries =
                 value.getJSONArray(key).mapObjects { entry ->
                     val set = decodeLoggedSet(entry.getJSONObject("set"))
@@ -490,11 +494,7 @@ class LofitRepository(internal val context: Context) {
                         volumeSet = entry.optJSONObject("volumeSet")?.let(::decodeLoggedSet),
                         bodyweightRepsSet =
                             entry.optJSONObject("bodyweightRepsSet")?.let(::decodeLoggedSet)
-                                // LEGACY: Seated leg raise used to track only a reps record.
-                                ?: set.takeIf {
-                                    exerciseId == catalogId("seated-leg-raise") &&
-                                        it.weightKg == 0.0
-                                },
+                                ?: set.takeIf { wasRepsOnly && it.weightKg == 0.0 },
                     )
                 }
             if (entries.isNotEmpty()) records[exerciseId] = entries.toMutableList()
