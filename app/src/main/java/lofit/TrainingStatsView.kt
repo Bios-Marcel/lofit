@@ -36,6 +36,9 @@ internal class TrainingStatsView(
     private val onOpenWorkout: (WorkoutSession) -> Unit,
 ) {
     private var calendarMonth = YearMonth.now()
+    private val weekHeight = ui.dp(44)
+    private val calendarWeeks = 6
+    val maxCalendarShrink = calendarWeeks * (weekHeight - ui.dp(24))
 
     fun workoutCalendar(): View =
         ui.card(horizontalPadding = 14, cornerRadius = 18) {
@@ -196,7 +199,7 @@ internal class TrainingStatsView(
 
             val first = month.atDay(1)
             var day = first.minusDays((first.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())
-            repeat(6) {
+            repeat(calendarWeeks) {
                 addView(
                     LinearLayout(activityContext).apply {
                         repeat(7) {
@@ -213,14 +216,20 @@ internal class TrainingStatsView(
                                     workouts,
                                     cardioWorkoutIds,
                                 ),
-                                LinearLayout.LayoutParams(0, ui.dp(40), 1f).apply {
-                                    val gap = ui.dp(2)
-                                    setMargins(gap, gap, gap, gap)
-                                },
+                                LinearLayout.LayoutParams(
+                                        0,
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        1f,
+                                    )
+                                    .apply {
+                                        val gap = ui.dp(2)
+                                        setMargins(gap, gap, gap, gap)
+                                    },
                             )
                             day = day.plusDays(1)
                         }
-                    }
+                    },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, weekHeight, 1f),
                 )
             }
         }
@@ -333,8 +342,16 @@ internal class TrainingStatsView(
             addView(
                 TextView(activityContext).apply {
                     text = day.dayOfMonth.toString()
-                    if (zones.isNotEmpty()) setPadding(0, 0, 0, ui.dp(11))
-                    textSize = 15f
+                    if (zones.isNotEmpty()) {
+                        setPadding(0, 0, 0, ui.dp(11))
+                        includeFontPadding = false
+                        setAutoSizeTextTypeUniformWithConfiguration(
+                            8,
+                            15,
+                            1,
+                            TypedValue.COMPLEX_UNIT_SP,
+                        )
+                    } else textSize = 15f
                     gravity = Gravity.CENTER
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setTextColor(

@@ -14,8 +14,8 @@ import kotlin.math.roundToInt
 
 private const val DRAG_HOLD_MILLIS = 250L
 
-/** Keeps the existing cards and their editors alive while changing exercise order. */
-internal class ExerciseReorderController(
+/** Moves rows in a vertical list without rebuilding their controls. */
+internal class ReorderController(
     private val cards: LinearLayout,
     private val onMove: (Int, Int) -> Unit,
 ) {

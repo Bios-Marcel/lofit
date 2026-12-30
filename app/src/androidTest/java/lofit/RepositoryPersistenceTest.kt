@@ -3,6 +3,7 @@ package lofit
 import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
@@ -471,6 +472,38 @@ class RepositoryPersistenceTest {
         assertFalse(loaded.history.single().exercises.single().pauseEverySecondSet)
         assertFalse(loaded.history.single().sourceRoutine!!.exercises.single().manualMeasurement)
         assertFalse(loaded.history.single().sourceRoutine!!.exercises.single().pauseEverySecondSet)
+    }
+
+    @Test
+    fun homeTiles_defaultToFourAndPreserveSavedSelections() {
+        val defaults =
+            listOf(HomeTile.ROUTINES, HomeTile.MEAL_TRACKING, HomeTile.INSIGHTS, HomeTile.HISTORY)
+        val repository = LofitRepository(context)
+        assertEquals(defaults, repository.data.homeTiles)
+        val saved = listOf(HomeTile.ROUTINES, HomeTile.MEAL_TRACKING)
+        repository.data.homeTiles = saved
+        repository.save()
+        assertEquals(saved, LofitRepository(context).data.homeTiles)
+        val root = JSONObject(stored())
+        root.remove("homeTiles")
+        store(root.toString())
+        assertEquals(defaults, LofitRepository(context).data.homeTiles)
+        val names =
+            listOf(
+                "HISTORY",
+                "UNKNOWN",
+                "HISTORY",
+                "INSIGHTS",
+                "RECORDS",
+                "ROUTINES",
+                "MEAL_TRACKING",
+            )
+        root.put("homeTiles", JSONArray(names))
+        store(root.toString())
+        assertEquals(
+            listOf(HomeTile.HISTORY, HomeTile.INSIGHTS, HomeTile.RECORDS, HomeTile.ROUTINES),
+            LofitRepository(context).data.homeTiles,
+        )
     }
 
     @Test

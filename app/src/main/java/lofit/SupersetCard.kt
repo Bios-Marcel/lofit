@@ -6,7 +6,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
@@ -143,15 +142,8 @@ internal class SupersetCard<T : ExercisePlan>(
         }
     }
 
-    fun attach(cards: LinearLayout, reorder: ExerciseReorderController, editor: (T) -> View): View {
-        val handle =
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_drag_handle)
-                imageTintList = ColorStateList.valueOf(ui.color(R.color.cream))
-                contentDescription = "Reorder superset"
-                scaleType = ImageView.ScaleType.CENTER
-                isFocusable = true
-            }
+    fun attach(cards: LinearLayout, reorder: ReorderController, editor: (T) -> View): View {
+        val handle = ui.reorderHandle("superset")
         val card =
             ui.card(horizontalPadding = 0) {
                 addView(

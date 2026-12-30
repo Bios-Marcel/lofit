@@ -419,6 +419,24 @@ enum class LockScreenDimming(val label: String) {
     AUTO("Auto"),
 }
 
+enum class HomeTile(val label: Int, val icon: Int, val accent: Int) {
+    ROUTINES(R.string.nav_routines, R.drawable.ic_routines, R.color.coral),
+    MEAL_TRACKING(R.string.nav_meal_tracking, R.drawable.ic_meal_tracking, R.color.sage),
+    RECORDS(R.string.nav_records, R.drawable.ic_crown, R.color.record_yellow),
+    INSIGHTS(R.string.nav_insights, R.drawable.ic_insights, R.color.insights_blue),
+    HISTORY(R.string.nav_history, R.drawable.ic_history, R.color.history_lavender),
+    BODY_MEASUREMENTS(
+        R.string.nav_body_measurements,
+        R.drawable.ic_measurements,
+        R.color.target_green,
+    );
+
+    companion object {
+        const val LIMIT = 4
+        val defaults = listOf(ROUTINES, MEAL_TRACKING, INSIGHTS, HISTORY)
+    }
+}
+
 internal fun WorkoutSession.lastLoggedExercise(exerciseId: Long, tag: String?) =
     exercises.lastOrNull {
         it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
@@ -454,6 +472,7 @@ data class AppData(
     var weeklyCardioGoals: Map<Int, Int> = DefaultData.weeklyCardioGoals(),
     var mediaControlsEnabled: Boolean = false,
     var mediaButtons: Map<WorkoutControl, MediaButton> = emptyMap(),
+    var homeTiles: List<HomeTile> = HomeTile.defaults,
 ) {
     fun mapMediaButton(control: WorkoutControl, button: MediaButton?): Set<WorkoutControl> {
         val conflicts =

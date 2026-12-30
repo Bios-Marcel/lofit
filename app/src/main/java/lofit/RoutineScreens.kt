@@ -180,7 +180,7 @@ internal class RoutineScreens(
                 LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
             val cardViews = mutableMapOf<Long, View>()
             val reorder =
-                ExerciseReorderController(exerciseCards) { from, to ->
+                ReorderController(exerciseCards) { from, to ->
                     draft.exercises.moveBlock(from, to)
                 }
             fun removeExercise(item: RoutineExercise) {

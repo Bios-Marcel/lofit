@@ -144,14 +144,8 @@ class FoodFlowTest {
     @Test
     fun homeShortcutOpensMealTracking() {
         withMainActivity {
-            val shortcut =
-                onView(
-                    allOf(
-                        withText(R.string.nav_meal_tracking),
-                        hasSibling(withText(R.string.home_show_routines)),
-                    )
-                )
-            shortcut.perform(scrollTo(), tap())
+            val shortcut = onView(homeTile(R.string.nav_meal_tracking))
+            shortcut.perform(tap())
             onView(withText("Logging")).check(matches(isDisplayed()))
             pressBack()
             shortcut.check(matches(isDisplayed()))

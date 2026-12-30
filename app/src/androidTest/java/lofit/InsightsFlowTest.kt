@@ -111,12 +111,10 @@ class InsightsFlowTest {
             onView(withText(R.string.start_workout))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withText("Open .workout file")).perform(scrollTo()).check(matches(isDisplayed()))
             openInsights()
             onView(withContentDescription("Workout calendar")).check(doesNotExist())
             onView(withText(R.string.start_workout)).check(doesNotExist())
-            onView(withText("Open .workout file")).check(doesNotExist())
-            onView(withText(R.string.home_show_routines)).check(doesNotExist())
+            onView(homeTile(R.string.nav_routines)).check(doesNotExist())
 
             onView(withContentDescription("4 weeks")).check(matches(isSelected()))
             val populatedHeights = cardHeights()

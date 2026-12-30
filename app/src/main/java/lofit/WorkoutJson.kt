@@ -209,6 +209,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
         put(name, jsonArray { value(item) })
     }
     setting("schemaVersion", schema)
+    put("homeTiles", jsonArray { arrayValue { data.homeTiles.forEach { value(it.name) } } })
     setting("vibrationCuesEnabled", data.vibrationCuesEnabled)
     setting("soundCuesEnabled", data.soundCuesEnabled)
     setting("mediaControlsEnabled", data.mediaControlsEnabled)

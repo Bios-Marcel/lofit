@@ -3,6 +3,7 @@ package lofit
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.provider.Settings
 import android.text.InputType
@@ -163,6 +164,11 @@ internal class SettingsScreen(
                     addView(progressionCard())
                 }
             )
+            body.addView(
+                settingsSection("Home screen") {
+                    addView(homeTilesCard())
+                }
+            )
             val hevySessionFields =
                 LinearLayout(activityContext).apply {
                     orientation = LinearLayout.VERTICAL
@@ -230,6 +236,72 @@ internal class SettingsScreen(
             )
             build()
         }
+
+    private fun homeTilesCard(): View = ui.card {
+        val title = ui.titleText("").apply { isAccessibilityHeading = true }
+        addView(title)
+        val selected = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
+        val available = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
+        addView(selected)
+        addView(available)
+        val reorder =
+            ReorderController(selected) { from, to ->
+                data().homeTiles =
+                    data().homeTiles.toMutableList().apply { add(to, removeAt(from)) }
+                save()
+            }
+        val switches = mutableListOf<Switch>()
+        fun updateLimit() {
+            val count = data().homeTiles.size
+            title.text = "Tiles ($count of ${HomeTile.LIMIT})"
+            switches.forEach { toggle ->
+                toggle.isEnabled = toggle.isChecked || count < HomeTile.LIMIT
+                toggle.alpha = if (toggle.isEnabled) 1f else 0.45f
+            }
+        }
+        val tiles = data().homeTiles
+        (tiles + HomeTile.entries).distinct().forEach { tile ->
+            val row = LinearLayout(activityContext).apply { gravity = Gravity.CENTER_VERTICAL }
+            val handle = ui.reorderHandle(activityContext.getString(tile.label))
+            row.addView(handle, ui.dp(48), ui.dp(48))
+            val toggle =
+                Switch(activityContext).apply {
+                    setText(tile.label)
+                    setTextColor(ui.color(R.color.cream))
+                    textSize = 16f
+                    minHeight = ui.dp(48)
+                    switchPadding = ui.dp(12)
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(tile.icon, 0, 0, 0)
+                    compoundDrawableTintList = ColorStateList.valueOf(ui.color(tile.accent))
+                    compoundDrawablePadding = ui.dp(12)
+                    isChecked = tile in tiles
+                }
+            switches.add(toggle)
+            row.addView(
+                toggle,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            fun placeRow(checked: Boolean) {
+                handle.visibility = if (checked) View.VISIBLE else View.INVISIBLE
+                if (checked) {
+                    selected.addView(row)
+                    reorder.bind(handle, row)
+                } else {
+                    available.addView(row)
+                }
+            }
+            placeRow(toggle.isChecked)
+            toggle.setOnCheckedChangeListener { _, checked ->
+                val current = data().homeTiles
+                data().homeTiles = if (checked) current + tile else current - tile
+                if (checked) available.removeView(row) else reorder.remove(row)
+                placeRow(checked)
+                updateLimit()
+                save()
+            }
+        }
+        updateLimit()
+    }
 
     private fun workoutCuesCard(): View = ui.card {
         addView(ui.titleText("Workout cues").apply { isAccessibilityHeading = true })

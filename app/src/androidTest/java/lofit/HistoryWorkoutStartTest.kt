@@ -453,8 +453,6 @@ class HistoryWorkoutStartTest {
     @Test
     fun defaultWorkoutSkipsWifiAndLocationWithPermissionGranted() {
         withMainActivity {
-            onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
-                .check(doesNotExist())
             onView(withText(R.string.start_workout)).perform(scrollTo(), tap())
             val active = LofitRepository(context).data.activeWorkout!!
             assertNull(active.startWifiName)

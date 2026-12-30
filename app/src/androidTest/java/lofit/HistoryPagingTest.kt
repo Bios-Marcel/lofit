@@ -15,7 +15,6 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.hasSibling
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
-import androidx.test.espresso.matcher.ViewMatchers.isClickable
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
@@ -94,7 +93,7 @@ class HistoryPagingTest {
 
     private fun openHistory() {
         onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-        onView(allOf(withText(R.string.nav_history), isClickable())).perform(tap())
+        drawerItem(R.string.nav_history).perform(tap())
     }
 
     private fun openDrawer() =

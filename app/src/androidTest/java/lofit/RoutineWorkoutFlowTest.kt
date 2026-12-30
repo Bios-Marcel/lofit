@@ -275,9 +275,9 @@ class RoutineWorkoutFlowTest {
             val duration = context.getString(R.string.estimated_workout_time, "0:30")
             val estimate = onView(allOf(withText(duration), inCard("Strength")))
             onView(withText("Strength")).check(doesNotExist())
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             estimate.perform(scrollTo()).check(matches(isDisplayed()))
-            pressBackTo(withText(R.string.home_show_routines))
+            pressBackTo(homeTile(R.string.nav_routines))
         }
     }
 
@@ -965,7 +965,7 @@ class RoutineWorkoutFlowTest {
             save() // Exercise source preference must survive storage, not rely on object identity.
         }
         launch().useMainActivity {
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("120")))
             onView(withContentDescription("Set 3 Repetitions")).check(matches(withText("2")))
@@ -992,7 +992,7 @@ class RoutineWorkoutFlowTest {
     @Test
     fun unchangedRoutineDoesNotAskToUpdateJustBecauseHistoryPrefilledWeights() {
         launch().useMainActivity {
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Set 1 weight")).check(matches(withText("80")))
             onView(withContentDescription("Set 1 done")).perform(tap())

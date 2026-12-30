@@ -324,6 +324,16 @@ class LofitRepository(internal val context: Context) {
             exercises = exercises,
             routines = root.getJSONArray("routines").mapObjects(::decodeRoutine).toMutableList(),
             history = history,
+            // LEGACY: Saves without tile preferences use the current Home defaults.
+            homeTiles =
+                root.optJSONArray("homeTiles")?.let { tiles ->
+                    (0 until tiles.length())
+                        .mapNotNull { index ->
+                            HomeTile.entries.find { it.name == tiles.optString(index) }
+                        }
+                        .distinct()
+                        .take(HomeTile.LIMIT)
+                } ?: HomeTile.defaults,
             activeWorkout =
                 if (root.isNull("activeWorkout")) null
                 else

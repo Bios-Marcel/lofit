@@ -21,6 +21,7 @@ import android.widget.EditText
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -42,6 +43,7 @@ import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.swipeLeft
 import androidx.test.espresso.action.ViewActions.swipeRight
 import androidx.test.espresso.assertion.PositionAssertions.isCompletelyAbove
+import androidx.test.espresso.assertion.PositionAssertions.isCompletelyLeftOf
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
@@ -370,7 +372,7 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun onboarding_suggestedWorkoutsChoiceSurvivesRecreationAndEnablesHomeMenu() {
+    fun onboarding_suggestedWorkoutsChoiceSurvivesRecreationAndShowsMenuItem() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         LofitRepository(context).apply {
             data.onboardingComplete = false
@@ -390,6 +392,7 @@ class WorkoutFlowTest {
             onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
                 .perform(scrollTo(), tap())
             onMenuItem("Suggest workout").check(matches(isDisplayed()))
+            onMenuItem("Open .workout file").check(matches(isDisplayed()))
         }
     }
 
@@ -507,7 +510,7 @@ class WorkoutFlowTest {
                 onView(withContentDescription("Muscle maps, page 1 of 2"))
                     .perform(scrollTo(), tap())
             }
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             checkMaps(chest = 100, triceps = 25, cossacks = true)
             openTestScreen(R.string.nav_history)
             checkMaps(chest = 50, triceps = 13, cossacks = false)
@@ -909,6 +912,16 @@ class WorkoutFlowTest {
                         "Suggested workouts",
                         "Progression",
                     ),
+                "Home screen" to
+                    listOf(
+                        "Tiles (4 of 4)",
+                        "Routines",
+                        "Meal Tracking",
+                        "Insights",
+                        "History",
+                        "Records",
+                        "Body Measurements",
+                    ),
                 "Integrations" to
                     listOf(
                         "Crane scale",
@@ -1185,7 +1198,7 @@ class WorkoutFlowTest {
                 )
                 .forEach { tab ->
                     onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-                    onView(allOf(withText(tab), isClickable())).perform(tap())
+                    drawerItem(tab).perform(tap())
                     pressBackTo(withContentDescription("Workout calendar"))
                 }
 
@@ -1213,11 +1226,11 @@ class WorkoutFlowTest {
             )
         try {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(tap())
+            drawerItem(R.string.nav_routines).perform(tap())
             onView(withText("Create routine")).perform(tap())
             editRoutineName("Unsaved draft")
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(tap())
+            drawerItem(R.string.nav_exercises).perform(tap())
             pressBackTo(withContentDescription("Edit routine name"))
             checkRoutineName("Unsaved draft")
             onView(withText("Add Exercise")).perform(scrollTo(), tap())
@@ -1241,9 +1254,9 @@ class WorkoutFlowTest {
             )
         try {
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(allOf(withText(R.string.nav_routines), isClickable())).perform(tap())
+            drawerItem(R.string.nav_routines).perform(tap())
             onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-            onView(allOf(withText(R.string.nav_exercises), isClickable())).perform(tap())
+            drawerItem(R.string.nav_exercises).perform(tap())
             pressBackTo(withText("Create routine"))
             pressBackTo(withContentDescription("Workout calendar"))
         } finally {
@@ -1268,6 +1281,183 @@ class WorkoutFlowTest {
             pressBackTo(withContentDescription("Workout calendar"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun homeTiles_stayBelowContentAndFitCompactScreens() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val tiles =
+            listOf(
+                HomeTile.ROUTINES,
+                HomeTile.HISTORY,
+                HomeTile.RECORDS,
+                HomeTile.BODY_MEASUREMENTS,
+            )
+        fun checkRows(
+            selected: List<HomeTile>,
+            heightDp: Int,
+            calendarFits: Boolean = true,
+            atMaxHeight: Boolean = false,
+        ) {
+            val page =
+                onView(
+                    allOf(
+                        isAssignableFrom(ScrollView::class.java),
+                        hasDescendant(withContentDescription("Workout calendar")),
+                    )
+                )
+            val heightPx = (heightDp * context.resources.displayMetrics.density).toInt()
+            page.check { scroll, error ->
+                error?.let { throw it }
+                val view = scroll.parent as View
+                view.layoutParams = view.layoutParams.apply { height = heightPx }
+            }
+            page.perform(waitForStableLayout()).check { scroll, error ->
+                error?.let { throw it }
+                val view = scroll.parent as View
+                assertEquals(heightPx, view.height)
+                if (calendarFits) {
+                    assertFalse(scroll.canScrollVertically(1))
+                    assertEquals((scroll as ScrollView).getChildAt(0).height, scroll.height)
+                }
+                assertFalse(scroll.canScrollVertically(-1))
+                val buttons =
+                    TreeIterables.depthFirstViewTraversal(view)
+                        .filterIsInstance<MaterialButton>()
+                        .filter { button ->
+                            selected.any { context.getString(it.label) == button.text.toString() }
+                        }
+                assertEquals(selected.size, buttons.size)
+                val density = context.resources.displayMetrics.density
+                val firstRow = buttons.first().parent as View
+                val lastRow = buttons.last().parent as View
+                assertEquals(scroll.bottom + (4 * density).toInt(), firstRow.top)
+                if (firstRow !== lastRow)
+                    assertEquals(firstRow.bottom + (8 * density).toInt(), lastRow.top)
+                if (atMaxHeight) assertTrue(lastRow.bottom < view.height)
+                else assertEquals(view.height, lastRow.bottom)
+                val maxHeight = (92 * density).toInt()
+                buttons.forEach {
+                    assertEquals(buttons.first().height.toDouble(), it.height.toDouble(), 1.0)
+                    assertTrue(it.height in (48 * density).toInt()..maxHeight)
+                    assertEquals(atMaxHeight, it.height == maxHeight)
+                    assertEquals(MaterialButton.ICON_GRAVITY_TEXT_TOP, it.iconGravity)
+                    assertEquals(0, it.icon!!.bounds.left)
+                    val layout = it.layout
+                    for (line in 0 until layout.lineCount) {
+                        val center = (layout.getLineLeft(line) + layout.getLineRight(line)) / 2
+                        assertEquals(it.width / 2f, it.compoundPaddingLeft + center, 1f)
+                    }
+                    assertTrue(
+                        it.layout.height <=
+                            it.height - it.compoundPaddingTop - it.compoundPaddingBottom
+                    )
+                }
+            }
+            if (calendarFits)
+                onView(withContentDescription("Workout calendar"))
+                    .check(matches(isCompletelyDisplayed()))
+            onView(homeTile(selected.last().label)).check(matches(isCompletelyDisplayed()))
+        }
+        withMainActivity {
+            checkRows(HomeTile.defaults, 740, atMaxHeight = true)
+            checkRows(HomeTile.defaults, 560)
+        }
+        LofitRepository(context).apply {
+            data.homeTiles = tiles
+            data.activeWorkout =
+                WorkoutSession(
+                    name = "Live workout",
+                    exercises =
+                        mutableListOf(WorkoutExercise(exerciseId = catalogId("bench-press"))),
+                )
+            save()
+        }
+        withMainActivity {
+            pressBackTo(withContentDescription("Workout calendar"))
+            checkRows(tiles, 740)
+            checkRows(tiles, 600)
+            checkRows(tiles, 480, calendarFits = false)
+            checkRows(tiles, 820, atMaxHeight = true)
+            checkRows(tiles, 740)
+        }
+    }
+
+    @Test
+    fun homeTiles_limitSelectionAndOpenSavedDestinations() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun option(label: Int) =
+            onView(allOf(withText(label), isAssignableFrom(Switch::class.java)))
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_settings)
+            option(R.string.nav_history).check(matches(isChecked()))
+            option(R.string.nav_insights).check(matches(isChecked()))
+            option(R.string.nav_records).check(matches(not(isEnabled())))
+            option(R.string.nav_body_measurements).check(matches(not(isEnabled())))
+            option(R.string.nav_routines).perform(scrollTo(), tap())
+            option(R.string.nav_meal_tracking).perform(scrollTo(), tap())
+            option(R.string.nav_records).perform(scrollTo(), tap())
+            option(R.string.nav_body_measurements).perform(scrollTo(), tap())
+            onView(withContentDescription("Reorder Insights"))
+                .perform(scrollTo(), dragRow(1) { it.parent as View })
+            onView(withContentDescription("Reorder Records"))
+                .perform(scrollTo(), dragRow(-1) { it.parent as View })
+            onView(withContentDescription("Reorder Records"))
+                .check(isCompletelyAbove(withContentDescription("Reorder Insights")))
+            assertEquals(
+                listOf(
+                    HomeTile.HISTORY,
+                    HomeTile.RECORDS,
+                    HomeTile.INSIGHTS,
+                    HomeTile.BODY_MEASUREMENTS,
+                ),
+                LofitRepository(context).data.homeTiles,
+            )
+            pressBackTo(withContentDescription("Workout calendar"))
+            scenario.recreate()
+            onView(homeTile(R.string.nav_routines)).check(doesNotExist())
+            onView(homeTile(R.string.nav_meal_tracking)).check(doesNotExist())
+            onView(homeTile(R.string.nav_history))
+                .check(isCompletelyLeftOf(homeTile(R.string.nav_records)))
+            onView(homeTile(R.string.nav_records))
+                .check(isCompletelyAbove(homeTile(R.string.nav_insights)))
+            onView(homeTile(R.string.nav_insights))
+                .check(isCompletelyLeftOf(homeTile(R.string.nav_body_measurements)))
+            fun openTile(label: Int, destination: Matcher<View>) {
+                onView(homeTile(label))
+                    .check { view, error ->
+                        error?.let { throw it }
+                        assertTrue((view as MaterialButton).icon != null)
+                    }
+                    .perform(tap())
+                onView(destination).check(matches(isDisplayed()))
+                pressBackTo(withContentDescription("Workout calendar"))
+            }
+            openTile(R.string.nav_history, withText("Complete a workout and it will appear here."))
+            openTile(R.string.nav_records, withHint("Search records"))
+            openTile(R.string.nav_insights, withContentDescription("4 weeks"))
+            openTile(R.string.nav_body_measurements, withText(R.string.progress_photos))
+        }
+    }
+
+    @Test
+    fun homeTiles_canHideAllAndRestoreOne() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_settings)
+            fun toggle(label: Int) =
+                onView(allOf(withText(label), isAssignableFrom(Switch::class.java)))
+                    .perform(scrollTo(), tap())
+            HomeTile.defaults.forEach { toggle(it.label) }
+            pressBackTo(withContentDescription("Workout calendar"))
+            scenario.recreate()
+            assertTrue(LofitRepository(context).data.homeTiles.isEmpty())
+            HomeTile.entries.forEach { onView(homeTile(it.label)).check(doesNotExist()) }
+            openTestScreen(R.string.nav_settings)
+            toggle(R.string.nav_body_measurements)
+            pressBackTo(withContentDescription("Workout calendar"))
+            onView(homeTile(R.string.nav_body_measurements)).check(matches(isCompletelyDisplayed()))
         }
     }
 
@@ -1825,7 +2015,11 @@ class WorkoutFlowTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         try {
-            onView(withText("Open .workout file")).perform(scrollTo(), tap())
+            onView(withText("Open .workout file")).check(doesNotExist())
+            onView(withContentDescription("${context.getString(R.string.start_workout)} options"))
+                .perform(scrollTo(), tap())
+            onMenuItem("Suggest workout").check(doesNotExist())
+            selectMenuItem("Open .workout file")
             awaitWindowText("Shared file plan")
             assertEquals(1, monitor.hits)
             onView(withText("Shared file plan")).inRoot(isDialog()).check(matches(isDisplayed()))
@@ -3322,7 +3516,7 @@ class WorkoutFlowTest {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         try {
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             val workout = LofitRepository(context).data.activeWorkout!!
             assertEquals(listOf(3, 1), workout.exercises.map { it.plannedSets.size })
@@ -4810,19 +5004,28 @@ class WorkoutFlowTest {
     }
 
     private fun dragExercise(direction: Int, cancel: Boolean = false, longPress: Boolean = true) =
+        dragRow(direction, cancel, longPress) { handle ->
+            generateSequence(handle.parent) { it.parent }
+                .filterIsInstance<MaterialCardView>()
+                .first()
+        }
+
+    private fun dragRow(
+        direction: Int,
+        cancel: Boolean = false,
+        longPress: Boolean = true,
+        row: (View) -> View,
+    ) =
         object : ViewAction {
             override fun getDescription() =
-                "drag exercise one place ${if (direction < 0) "up" else "down"}"
+                "drag row one place ${if (direction < 0) "up" else "down"}"
 
             override fun getConstraints(): Matcher<View> = isDisplayed()
 
             override fun perform(uiController: UiController, view: View) {
                 // A preceding short swipe can leave the ScrollView flinging after scrollTo().
                 waitForStableLayout().perform(uiController, view)
-                val card =
-                    generateSequence(view.parent) { it.parent }
-                        .filterIsInstance<MaterialCardView>()
-                        .first()
+                val card = row(view)
                 val cards = card.parent as ViewGroup
                 val neighbor = cards.getChildAt(cards.indexOfChild(card) + direction)
                 val location = IntArray(2)

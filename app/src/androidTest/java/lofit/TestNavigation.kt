@@ -31,12 +31,20 @@ internal fun openDrawer() =
         }
     }
 
+internal fun homeTile(label: Int): Matcher<View> =
+    allOf(
+        withText(label),
+        isAssignableFrom(Button::class.java),
+        not(hasSibling(withText(R.string.lofit_brand))),
+    )
+
+internal fun drawerItem(label: Int) =
+    onView(allOf(withText(label), hasSibling(withText(R.string.lofit_brand))))
+
 /** Navigation and gesture tests still tap the drawer buttons. */
 internal fun openTestScreen(label: Int) {
     onView(isAssignableFrom(DrawerLayout::class.java)).perform(openDrawer())
-    // The home screen also has a meal tracking button.
-    onView(allOf(withText(label), hasSibling(withText(R.string.lofit_brand))))
-        .perform(scrollTo(), setupButtonClick)
+    drawerItem(label).perform(scrollTo(), setupButtonClick)
 }
 
 /**

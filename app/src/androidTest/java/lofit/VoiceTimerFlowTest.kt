@@ -405,7 +405,7 @@ class VoiceTimerFlowTest {
             onView(withText("Discard workout")).perform(scrollTo(), tap())
             awaitMicrophone(false)
             assertNull(LofitRepository(context).data.activeWorkout)
-            onView(withText(R.string.home_show_routines)).perform(scrollTo(), tap())
+            onView(homeTile(R.string.nav_routines)).perform(tap())
             onView(withText("Start")).perform(scrollTo(), tap())
             onView(withContentDescription("Start set 1 hold"))
                 .perform(scrollTo(), waitForStableLayout())

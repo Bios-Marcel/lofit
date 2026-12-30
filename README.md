@@ -13,6 +13,10 @@ without an account.
 
 ## Features
 
+Home starts with Routines, Meal Tracking, Insights and History. In
+**Settings → Home screen**, choose up to four tiles. Press and hold a
+tile’s handle, then drag it to change the order.
+
 ### Exercises and routines
 
 * **Exercise library** — Search over 400 built-in exercises by name or muscle.
@@ -154,8 +158,9 @@ without an account.
 ### Sharing, backups and integrations
 
 * **Workout sharing** — In an active workout, choose **⋮ → Share .workout file**.
-  Open the file directly or tap **Open .workout file** on Home. Preview
-  the plan and start with the shared sets or your own last sets.
+  Open the file directly or tap the arrow next to **Start empty workout**
+  on Home and choose **Open .workout file**. Preview the plan and start
+  with the shared sets or your own last sets.
 * **Routine sharing** — In **Routines**, choose **⋮ → Share** on a saved routine
   to send a `.routine` file.
   Open the file directly or from **Routines** to edit it and save a new copy.

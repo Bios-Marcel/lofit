@@ -48,7 +48,7 @@ internal class BodyMeasurementScreens(
     }
 
     fun overview(): View =
-        ui.page("Body measurements") { body ->
+        ui.page(context.getString(R.string.nav_body_measurements)) { body ->
             draftPart = null
             draftValues.clear()
             val measurements = repository.bodyMeasurements()

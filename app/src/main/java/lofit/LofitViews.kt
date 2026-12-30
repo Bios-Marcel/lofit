@@ -401,6 +401,15 @@ internal class LofitViews(
             actions?.let(::addView)
         }
 
+    fun reorderHandle(label: String): ImageView =
+        ImageView(activityContext).apply {
+            setImageResource(R.drawable.ic_drag_handle)
+            imageTintList = ColorStateList.valueOf(color(R.color.cream))
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Reorder $label"
+            isFocusable = true
+        }
+
     fun exerciseActions(
         exercise: Exercise,
         tag: String?,
@@ -419,14 +428,7 @@ internal class LofitViews(
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val handle =
-                ImageView(activityContext).apply {
-                    setImageResource(R.drawable.ic_drag_handle)
-                    imageTintList = ColorStateList.valueOf(color(R.color.cream))
-                    scaleType = ImageView.ScaleType.CENTER
-                    contentDescription = "Reorder ${exercise.name}"
-                    isFocusable = true
-                }
+            val handle = reorderHandle(exercise.name)
             addView(handle, LinearLayout.LayoutParams(dp(42), dp(48)))
             onReorderHandleReady(handle)
             addView(
