@@ -1572,41 +1572,32 @@ class MainActivity : AppCompatActivity() {
                 scrollable = false,
             ) { body ->
                 body.updatePadding(bottom = 0)
-                val activeWorkout = repository.data.activeWorkout
-                if (activeWorkout != null) {
-                    body.addView(
-                        homeButton(
-                            getString(R.string.resume_active_workout),
-                            emphasized = true,
-                            icon = R.drawable.ic_workout_notification,
-                            action = ::openActiveWorkout,
-                        ),
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply {
-                                topMargin = ui.dp(8)
-                            },
-                    )
-                }
                 body.addView(
                     calendar.apply {
                         (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(10)
                     }
                 )
-                if (activeWorkout == null) {
-                    body.addView(
-                        startWorkoutButton(),
-                        LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply {
-                                bottomMargin = ui.dp(10)
-                            },
-                    )
-                }
+                val workoutButton =
+                    if (repository.data.activeWorkout == null) {
+                        startWorkoutButton()
+                    } else {
+                        homeButton(
+                            getString(R.string.resume_active_workout),
+                            emphasized = true,
+                            icon = R.drawable.ic_workout_notification,
+                            action = ::openActiveWorkout,
+                        )
+                    }
+                body.addView(
+                    workoutButton,
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply {
+                            bottomMargin = ui.dp(10)
+                        },
+                )
             }
         val page = ScrollView(this).apply { addView(header) }
         if (rows.isEmpty()) return page

@@ -1451,6 +1451,8 @@ class WorkoutFlowTest {
             pressBackTo(withContentDescription("Workout calendar"))
             onView(withText("Active workout")).check(doesNotExist())
             onView(withText("Live workout")).check(doesNotExist())
+            onView(withContentDescription("Workout calendar"))
+                .check(isCompletelyAbove(withText(R.string.resume_active_workout)))
             onView(withText(R.string.resume_active_workout))
                 .check(matches(isDisplayed()))
                 .check(matches(isClickable()))
