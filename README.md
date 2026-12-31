@@ -5,6 +5,10 @@ log sets and meals, and track your progress over time. Your data stays on your
 device unless you choose to share or export it. All features work offline and
 without an account.
 
+Download `lofit-<version>.apk` from [GitHub Releases](https://github.com/Bios-Marcel/lofit/releases/latest)
+for most phones (ARM64). Choose `lofit-<version>-arm32.apk` if your phone runs
+32-bit Android.
+
 <p align="center">
   <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="32%" alt="Home calendar with heart rate zones above the four default tiles"></a>
   <a href="docs/screenshots/workout.png"><img src="docs/screenshots/workout.png" width="32%" alt="Upper body workout with a new bench press record and a running rest timer"></a>
@@ -220,6 +224,10 @@ tile’s handle, then drag it to change the order.
   Set and edit tool permissions independently for each key.
 
 ## Development
+
+The debug APK supports ARM64 phones and x86_64 emulators. Local release builds
+default to ARM64. To build both GitHub release APKs, run
+`./gradlew :app:assembleRelease -PsplitApksByAbi=true`.
 
 Kotlin uses ktfmt 0.64 (Kotlin style). Zed formats on save with the same version.
 To format or check all Kotlin source and Gradle scripts:

@@ -74,7 +74,7 @@ jobs:
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
-      - name: Test and build release APK
+      - name: Test and build release APKs
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -85,7 +85,7 @@ jobs:
         run: |
           ./gradlew --no-daemon --no-configuration-cache --stacktrace \
             :app:testDebugUnitTest :app:lintRelease :app:assembleRelease \
-            -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+            -PsplitApksByAbi=true -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Publish GitHub release
         env:
@@ -94,8 +94,15 @@ jobs:
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/lofit-$VERSION_NAME.apk"
-          (cd dist && sha256sum "lofit-$VERSION_NAME.apk" > "lofit-$VERSION_NAME.apk.sha256")
+          apk_dir=app/build/outputs/apk/release
+          cp "$apk_dir/app-arm64-v8a-release.apk" "dist/lofit-$VERSION_NAME.apk"
+          cp "$apk_dir/app-armeabi-v7a-release.apk" "dist/lofit-$VERSION_NAME-arm32.apk"
+          (
+            cd dist
+            for apk in *.apk; do
+              sha256sum "$apk" > "$apk.sha256"
+            done
+          )
 
           notes=""
           if [[ $(git cat-file -t "$GITHUB_REF") == tag ]]; then

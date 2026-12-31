@@ -23,6 +23,18 @@ val localVersion =
 
 android {
     namespace = "lofit"
+
+    // ABI splits affect every build type. Only opt in when packaging GitHub releases.
+    val splitApksByAbi = providers.gradleProperty("splitApksByAbi").orNull.toBoolean()
+    if (splitApksByAbi) {
+        splits.abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     packaging.resources {
         merges += "META-INF/LICENSE.md"
         excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
@@ -56,12 +68,14 @@ android {
 
     buildTypes {
         debug {
+            if (!splitApksByAbi) ndk.abiFilters += setOf("arm64-v8a", "x86_64")
             applicationIdSuffix = ".test"
             buildConfigField("int", "MCP_PORT", "8765")
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
         }
         release {
+            if (!splitApksByAbi) ndk.abiFilters += "arm64-v8a"
             buildConfigField("int", "MCP_PORT", "8766")
             signingConfig =
                 signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
