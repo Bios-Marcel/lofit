@@ -1845,7 +1845,9 @@ class WorkoutFlowTest {
                         scrollTo(),
                         systemTap(),
                         keyboard.awaitVisible(true),
+                        waitForStableLayout(),
                         scrollTo(),
+                        waitUntilMatches(isDisplayed()),
                         replaceText("72.5"),
                     )
                 weight
