@@ -82,6 +82,9 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.guava) { because("CVE-2026-102554 in Guava pulled in by CameraX") }
+    }
     implementation(libs.bcpkix)
     implementation(libs.litert)
     implementation(libs.zip4j)

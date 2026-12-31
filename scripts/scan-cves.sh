@@ -77,23 +77,8 @@ import json
 import sys
 from pathlib import Path
 
-# Baseline from 2026-12-31. Keep exact versions and scopes so changes stand out.
-baseline = {
-    ("release", "com.google.guava:guava:33.3.1-android"): {"GHSA-xxph-c9ww-hj94"},
-    ("other", "com.google.guava:guava:32.0.1-android"): {"GHSA-xxph-c9ww-hj94"},
-    ("build", "com.google.guava:guava:33.4.0-jre"): {"GHSA-xxph-c9ww-hj94"},
-    ("build", "org.apache.commons:commons-lang3:3.16.0"): {"GHSA-j288-q9x7-2f5v"},
-    ("build", "org.bitbucket.b_c:jose4j:0.9.5"): {"GHSA-3677-xxcr-wjqv"},
-    ("build", "org.bouncycastle:bcpkix-jdk18on:1.80.2"): {"GHSA-wg6q-6289-32hp"},
-    ("build", "org.bouncycastle:bcprov-jdk18on:1.80.2"): {
-        "GHSA-9pwp-9qqc-pr26", "GHSA-cggx-vw4r-j93f", "GHSA-qp49-qgx5-5m26",
-    },
-    ("build", "org.jdom:jdom2:2.0.6"): {"GHSA-2363-cqg2-863c"},
-    ("build", "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"): {"GHSA-r937-wjx7-w2jp"},
-    ("build", "org.gradle:gradle-core:9.6.0"): {
-        f"GRADLE-2026-{n:04d}" for n in (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15)
-    },
-}
+# Map (scope, "group:artifact:version") to reviewed OSV IDs. Remove entries once fixed.
+baseline = {}
 
 work = Path(sys.argv[1])
 expected = {

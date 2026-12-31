@@ -75,7 +75,7 @@ internal class TimeKeywordDetector(
         if (text.isBlank()) return null
         val command = parseVoiceCommand(text)
         val word = result.optJSONArray("result")?.optJSONObject(0)
-        if (command == null || word?.optString("word") != text || speaker == null) {
+        if (command == null || word == null || word.optString("word") != text || speaker == null) {
             training?.invoke(VoiceSample(null, null))
             return null
         }
