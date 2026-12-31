@@ -6,11 +6,36 @@ import java.util.UUID
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HevySettingsTest {
+    @Test
+    fun removesOldKeyAndKeepsTokensAndExportHistory() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "hevy-test-${UUID.randomUUID()}"
+        val preferences = context.getSharedPreferences(name, 0)
+        try {
+            val settings = HevySettings(context, name)
+            val workout = WorkoutSession(name = "Bench", startedAt = 1000, completedAt = 2000)
+            settings.saveTokenPair("access", "refresh")
+            assertTrue(settings.canExport(workout))
+            settings.markExported(workout, "remote-id")
+            preferences.edit().putString("api-key", "old-key").commit()
+
+            val reloaded = HevySettings(context, name)
+            assertFalse(preferences.contains("api-key"))
+            assertEquals("access", reloaded.accessToken)
+            assertEquals("refresh", reloaded.refreshToken)
+            assertEquals("remote-id", reloaded.remoteWorkoutId(workout))
+            assertFalse(reloaded.canExport(workout))
+        } finally {
+            preferences.edit().clear().commit()
+        }
+    }
+
     @Test
     fun rotatedTokenPairIsSavedTogether() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -39,8 +64,7 @@ class HevySettingsTest {
             settings.saveTokenPair("old-access", "old-refresh")
             val usedTokens = mutableListOf<String>()
             val session =
-                HevySession(settings) { method, path, body, key, bearer, refresh ->
-                    assertEquals(null, key)
+                HevySession(settings) { method, path, body, bearer, refresh ->
                     if (refresh) {
                         assertEquals("POST", method)
                         assertEquals("/auth/refresh_token", path)
@@ -53,14 +77,14 @@ class HevySettingsTest {
                     } else {
                         assertEquals("GET", method)
                         assertEquals("/custom_exercise_templates", path)
-                        usedTokens.add(bearer.orEmpty())
+                        usedTokens.add(bearer)
                         HevyResponse(if (bearer == "old-access") 401 else 200, "{}")
                     }
                 }
 
             assertEquals(
                 200,
-                session.request("GET", "/custom_exercise_templates", null, null, true).status,
+                session.request("GET", "/custom_exercise_templates").status,
             )
             assertEquals(listOf("old-access", "new-access"), usedTokens)
             assertEquals("new-access", HevySettings(context, name).accessToken)

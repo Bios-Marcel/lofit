@@ -202,8 +202,9 @@ tile’s handle, then drag it to change the order.
   use them for averages and zones instead of importing heart rate from Health Connect.
 * **Bluetooth crane scale** — Connect a WH-C06 to see live weight readings
   and graphs, time weighted holds automatically and view average pull weight.
-* **Hevy** — Export completed workouts and update previously exported
-  sessions with a Hevy Pro API key. This requires internet access.
+* **Hevy** — Export each completed workout once using a bearer token.
+  Add a refresh token from the same session for automatic renewal.
+  This requires internet access.
 * **[MCP server](docs/MCP.md)** — Choose which tools can manage routines,
   custom exercises, active workouts, workout history, food items and recipes.
   The server is off by default and supports local and Tailscale connections.

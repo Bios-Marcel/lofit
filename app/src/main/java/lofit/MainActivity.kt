@@ -3100,16 +3100,10 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         if (workout.setCount() > 0 && hevySettings.canExport(workout)) {
-                            val hevyWorkoutId = hevySettings.remoteWorkoutId(workout)
-                            menu
-                                .add(
-                                    if (hevyWorkoutId == null) "Export to Hevy"
-                                    else "Update on Hevy"
-                                )
-                                .setOnMenuItemClickListener {
-                                    exportWorkoutToHevy(workout, repository.data.exercises.toList())
-                                    true
-                                }
+                            menu.add("Export to Hevy").setOnMenuItemClickListener {
+                                exportWorkoutToHevy(workout, repository.data.exercises.toList())
+                                true
+                            }
                         }
                         show()
                     }

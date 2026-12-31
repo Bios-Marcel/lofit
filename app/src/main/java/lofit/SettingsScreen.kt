@@ -169,17 +169,12 @@ internal class SettingsScreen(
                     addView(homeTilesCard())
                 }
             )
-            val hevySessionFields =
-                LinearLayout(activityContext).apply {
-                    orientation = LinearLayout.VERTICAL
-                    visibility = if (data().debugMode) View.VISIBLE else View.GONE
-                }
             body.addView(
                 settingsSection("Integrations") {
                     addView(craneScaleSettings())
                     addView(heartRateSettings())
                     addView(healthConnectSettingsCard())
-                    addView(hevySettingsCard(hevySessionFields))
+                    addView(hevySettingsCard())
                 }
             )
             body.addView(
@@ -197,7 +192,6 @@ internal class SettingsScreen(
                 addToggle("Debug mode", data().debugMode) { enabled ->
                     if (!(body.parent as ScrollView).canScrollVertically(1)) anchorToBottom()
                     data().debugMode = enabled
-                    hevySessionFields.visibility = if (enabled) View.VISIBLE else View.GONE
                     if (!enabled && tapsRemaining > 0) debugCard.visibility = View.GONE
                     save()
                 }
@@ -911,71 +905,45 @@ internal class SettingsScreen(
             )
         }
 
-    private fun hevySettingsCard(sessionFields: LinearLayout): View = ui.card {
+    private fun hevySettingsCard(): View = ui.card {
         addView(ui.titleText("Hevy export"))
-        sessionFields.addView(
+        addView(
             ui.metaText(
-                "Use access and refresh tokens from one Hevy session, or a Hevy Pro API key. Refreshing a browser session may sign it out."
+                "Use tokens from the same Hevy session. Refreshing a browser session may sign it out."
             )
         )
-        val initialToken = hevySettings.accessToken
-        val initialRefresh = hevySettings.refreshToken
-        val initialKey = hevySettings.apiKey
+        var savedToken = hevySettings.accessToken
+        var savedRefresh = hevySettings.refreshToken
         val tokenField =
             ui.textField("Bearer token").apply {
-                setText(initialToken)
+                setText(savedToken)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 contentDescription = "Hevy bearer token"
             }
-        val keyField =
-            ui.textField("API key (optional)").apply {
-                setText(initialKey)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                contentDescription = "Hevy API key"
-            }
         val refreshField =
-            ui.textField("Refresh token (for auto renewal)").apply {
-                setText(initialRefresh)
+            ui.textField("Refresh token (optional, for auto renewal)").apply {
+                setText(savedRefresh)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 contentDescription = "Hevy refresh token"
             }
-        addView(sessionFields)
-        listOf(tokenField, refreshField, keyField).forEach { field ->
-            val parent = if (field === keyField) this else sessionFields
-            parent.addView(
-                field,
-                LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    )
-                    .apply {
-                        topMargin = ui.dp(10)
-                        if (field === keyField) bottomMargin = ui.dp(10)
-                    },
-            )
+        listOf(tokenField, refreshField).forEach { field ->
+            addView(field, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         }
         addView(
             ui.actionButton("Save Hevy tokens", secondary = true) {
-                val access = tokenField.text.toString().trim()
+                val access = normalizeHevyBearer(tokenField.text.toString())
                 val refresh = refreshField.text.toString().trim()
-                val accessChanged =
-                    data().debugMode &&
-                        access.replace(Regex("^Bearer\\s+", RegexOption.IGNORE_CASE), "") !=
-                            initialToken
-                val refreshChanged = data().debugMode && refresh != initialRefresh
-                if (accessChanged || refreshChanged) {
-                    hevySettings.saveTokenPair(
-                        access,
-                        if (accessChanged && !refreshChanged) "" else refresh,
-                    )
-                    refreshField.setText(hevySettings.refreshToken)
+                if (access != savedToken || refresh != savedRefresh) {
+                    // A new bearer token may belong to a different session.
+                    hevySettings.saveTokenPair(access, if (refresh == savedRefresh) "" else refresh)
+                    savedToken = hevySettings.accessToken
+                    savedRefresh = hevySettings.refreshToken
+                    tokenField.setText(savedToken)
+                    refreshField.setText(savedRefresh)
                 }
-                hevySettings.apiKey =
-                    if (accessChanged && keyField.text.toString() == initialKey) ""
-                    else keyField.text.toString()
-                keyField.setText(hevySettings.apiKey)
                 Toast.makeText(activityContext, "Hevy tokens saved", Toast.LENGTH_SHORT).show()
-            }
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) },
         )
     }
 

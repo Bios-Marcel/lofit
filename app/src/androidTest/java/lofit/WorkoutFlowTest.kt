@@ -793,31 +793,37 @@ class WorkoutFlowTest {
     }
 
     @Test
-    fun settings_hevySessionFieldsFollowDebugMode() {
-        withMainActivity { scenario ->
-            fun checkFields(sessionVisibility: Visibility) {
-                onView(withContentDescription("Hevy API key"))
-                    .check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
-                for (label in listOf("Hevy bearer token", "Hevy refresh token")) {
-                    onView(withContentDescription(label))
-                        .check(matches(withEffectiveVisibility(sessionVisibility)))
-                }
+    fun settings_hevyTokensSaveWithoutDebugMode() {
+        val settings = HevySettings(InstrumentationRegistry.getInstrumentation().targetContext)
+        val originalAccess = settings.accessToken
+        val originalRefresh = settings.refreshToken
+        try {
+            settings.saveTokenPair("", "")
+            withMainActivity { scenario ->
+                openTestScreen(R.string.nav_settings)
+                onView(withText("Debug mode"))
+                    .check(matches(withEffectiveVisibility(Visibility.GONE)))
+                onView(withContentDescription("Hevy API key")).check(doesNotExist())
+                val bearer = onView(withContentDescription("Hevy bearer token"))
+                val refresh = onView(withContentDescription("Hevy refresh token"))
+                val save = onView(withText("Save Hevy tokens"))
+                bearer.perform(scrollTo(), replaceText("Bearer test-access"))
+                refresh.perform(scrollTo(), replaceText("test-refresh"))
+                save.perform(scrollTo(), tap())
+                assertEquals("test-access", settings.accessToken)
+                assertEquals("test-refresh", settings.refreshToken)
+
+                scenario.recreate()
+                openTestScreen(R.string.nav_settings)
+                bearer.perform(scrollTo()).check(matches(withText("test-access")))
+                refresh.perform(scrollTo()).check(matches(withText("test-refresh")))
+                bearer.perform(scrollTo(), replaceText("other-access"))
+                save.perform(scrollTo(), tap())
+                assertEquals("other-access", settings.accessToken)
+                assertEquals("", settings.refreshToken)
             }
-            openTestScreen(R.string.nav_settings)
-            val toggle = onView(withText("Debug mode"))
-            val version = onView(withText("v${BuildConfig.VERSION_NAME}"))
-            version.perform(scrollTo())
-            repeat(7) { version.perform(tap()) }
-            checkFields(Visibility.GONE)
-            toggle.perform(tap())
-            checkFields(Visibility.VISIBLE)
-            scenario.recreate()
-            openTestScreen(R.string.nav_settings)
-            toggle.perform(scrollTo()).check(matches(isChecked()))
-            checkFields(Visibility.VISIBLE)
-            toggle.perform(tap())
-            toggle.check(matches(withEffectiveVisibility(Visibility.GONE)))
-            checkFields(Visibility.GONE)
+        } finally {
+            settings.saveTokenPair(originalAccess, originalRefresh)
         }
     }
 
@@ -2754,7 +2760,6 @@ class WorkoutFlowTest {
     @Test
     fun finishWorkout_hevyExportRequiresCredentials() {
         val settings = HevySettings(InstrumentationRegistry.getInstrumentation().targetContext)
-        val originalKey = settings.apiKey
         val originalAccess = settings.accessToken
         val originalRefresh = settings.refreshToken
         val plan = PlannedSet(weightKg = 60.0, reps = 5)
@@ -2774,7 +2779,6 @@ class WorkoutFlowTest {
             )
         )
         try {
-            settings.apiKey = ""
             settings.saveTokenPair("", "")
             withMainActivity {
                 onView(withText("Finish workout")).perform(scrollTo(), tap())
@@ -2784,24 +2788,17 @@ class WorkoutFlowTest {
                 settings.saveTokenPair("test-access", "")
                 onView(withText("Finish workout")).perform(scrollTo(), tap())
                 onView(withText("Export to Hevy")).check(matches(not(isChecked())))
-                onView(withText("Cancel")).perform(scrollTo(), tap())
-
-                settings.saveTokenPair("", "")
-                settings.apiKey = "test-key"
-                onView(withText("Finish workout")).perform(scrollTo(), tap())
-                onView(withText("Export to Hevy")).check(matches(not(isChecked())))
                 onView(withText("Finish and save")).perform(scrollTo(), tap())
 
                 openTestScreen(R.string.nav_history)
                 openOptionsForSetup("Open workout")
                 onMenuItem("Export to Hevy").check(matches(isDisplayed()))
                 pressBack()
-                settings.apiKey = ""
+                settings.saveTokenPair("", "test-refresh")
                 openOptionsForSetup("Open workout")
                 onMenuItem("Export to Hevy").check(doesNotExist())
             }
         } finally {
-            settings.apiKey = originalKey
             settings.saveTokenPair(originalAccess, originalRefresh)
         }
     }
