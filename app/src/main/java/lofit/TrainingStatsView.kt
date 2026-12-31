@@ -59,7 +59,11 @@ internal class TrainingStatsView(
         ui.card(horizontalPadding = 14, cornerRadius = 12) {
             val rhythm = data().weeklyRhythm(cardio = false)
             val weekLabel = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
-            addView(ui.titleText("Strength rhythm").apply { isAccessibilityHeading = true })
+            addView(
+                ui.titleText(InsightCard.STRENGTH_RHYTHM.label).apply {
+                    isAccessibilityHeading = true
+                }
+            )
             addView(
                 LinearLayout(activityContext).apply {
                     gravity = Gravity.CENTER_VERTICAL

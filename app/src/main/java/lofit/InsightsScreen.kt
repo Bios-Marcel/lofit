@@ -49,18 +49,17 @@ internal class InsightsScreen(
     }
 
     fun addOverview(body: LinearLayout, trainingStats: TrainingStatsView) {
+        val cards = InsightCard.entries - repository.data.hiddenInsightCards
+        if (cards.isEmpty()) {
+            body.addView(ui.metaText("Choose cards in Settings → Insight cards."))
+            return
+        }
         val zone = ZoneId.systemDefault()
         val period =
             if (range == InsightsRange.CUSTOM) {
                 val dates = requireNotNull(customDates)
                 InsightsPeriod(dates.start, dates.endInclusive, zone)
             } else InsightsPeriod(range, LocalDate.now(zone), zone)
-        val training = period.training(repository.data.history)
-        val nutrition = period.nutrition(food.dailyTotalsBetween(period.start, period.end))
-        val readings =
-            repository.bodyWeightsBetween(period.startTime, period.endExclusive).filter {
-                it.kilograms.isFinite() && it.kilograms > 0
-            }
         body.addView(
             ui.trendSpanSelector(
                 InsightsRange.entries,
@@ -79,16 +78,21 @@ internal class InsightsScreen(
             if (range == InsightsRange.CUSTOM) datePickers(period)
             else ui.metaText(dateRange(period))
         body.addView(dates, withBottomMargin(10))
-        body.addView(trainingCard(period, training))
-        body.addView(strengthProgressCard(period))
-        body.addView(muscleBalanceCard(period))
-        body.addView(cardioCard(period))
-        body.addView(
-            if (range == InsightsRange.CUSTOM) customStrengthCard(period)
-            else trainingStats.strengthRhythmCard()
-        )
-        body.addView(nutritionCard(period, nutrition))
-        body.addView(weightCard(period, readings))
+        for (card in cards) {
+            body.addView(
+                when (card) {
+                    InsightCard.TRAINING -> trainingCard(period)
+                    InsightCard.STRENGTH_PROGRESS -> strengthProgressCard(period)
+                    InsightCard.MUSCLE_BALANCE -> muscleBalanceCard(period)
+                    InsightCard.CARDIO -> cardioCard(period)
+                    InsightCard.STRENGTH_RHYTHM ->
+                        if (range == InsightsRange.CUSTOM) customStrengthCard(period)
+                        else trainingStats.strengthRhythmCard()
+                    InsightCard.NUTRITION -> nutritionCard(period)
+                    InsightCard.WEIGHT_TREND -> weightCard(period)
+                }
+            )
+        }
     }
 
     private fun datePickers(period: InsightsPeriod): View {
@@ -112,8 +116,9 @@ internal class InsightsScreen(
         )
     }
 
-    private fun trainingCard(period: InsightsPeriod, training: TrainingInsights): View =
-        insightCard("Training") {
+    private fun trainingCard(period: InsightsPeriod): View =
+        insightCard(InsightCard.TRAINING.label) {
+            val training = period.training(repository.data.history)
             addView(
                 row(
                     listOf(
@@ -153,7 +158,7 @@ internal class InsightsScreen(
                     contentDescription = "Strength progress details"
                     isEnabled = groups.isNotEmpty()
                 }
-        return insightCard("Strength progress", details) {
+        return insightCard(InsightCard.STRENGTH_PROGRESS.label, details) {
             addView(
                 ui.metaText(
                     if (groups.isEmpty()) "Need two workouts per exercise"
@@ -227,7 +232,7 @@ internal class InsightsScreen(
                 }
             }
         AlertDialog.Builder(context)
-            .setTitle("Strength progress")
+            .setTitle(InsightCard.STRENGTH_PROGRESS.label)
             .setView(ScrollView(context).apply { addView(content) })
             .setPositiveButton("Close", null)
             .show()
@@ -241,7 +246,7 @@ internal class InsightsScreen(
     }
 
     private fun customStrengthCard(period: InsightsPeriod): View =
-        insightCard("Strength rhythm") {
+        insightCard(InsightCard.STRENGTH_RHYTHM.label) {
             val buckets = period.strengthDays(repository.data)
             val days = buckets.sumOf { it.count }
             val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
@@ -262,7 +267,7 @@ internal class InsightsScreen(
         }
 
     private fun muscleBalanceCard(period: InsightsPeriod): View =
-        insightCard("Muscle balance") {
+        insightCard(InsightCard.MUSCLE_BALANCE.label) {
             val percentages =
                 repository.data
                     .recentMuscleWorkload(period.days.toLong(), period.end, period.zone)
@@ -291,7 +296,11 @@ internal class InsightsScreen(
                     addView(
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
-                            addView(ui.titleText("Cardio").apply { isAccessibilityHeading = true })
+                            addView(
+                                ui.titleText(InsightCard.CARDIO.label).apply {
+                                    isAccessibilityHeading = true
+                                }
+                            )
                             if (goals.isNotEmpty()) addView(ui.metaText("Minutes per week"))
                         },
                         LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
@@ -407,8 +416,9 @@ internal class InsightsScreen(
         }
     }
 
-    private fun nutritionCard(period: InsightsPeriod, nutrition: NutritionInsights): View =
-        insightCard("Nutrition") {
+    private fun nutritionCard(period: InsightsPeriod): View =
+        insightCard(InsightCard.NUTRITION.label) {
+            val nutrition = period.nutrition(food.dailyTotalsBetween(period.start, period.end))
             addView(ui.metaText("Daily averages on logged days"))
             val configuration = context.resources.configuration
             val columns =
@@ -457,8 +467,12 @@ internal class InsightsScreen(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-    private fun weightCard(period: InsightsPeriod, readings: List<BodyWeightMeasurement>): View =
-        insightCard("Weight trend") {
+    private fun weightCard(period: InsightsPeriod): View =
+        insightCard(InsightCard.WEIGHT_TREND.label) {
+            val readings =
+                repository.bodyWeightsBetween(period.startTime, period.endExclusive).filter {
+                    it.kilograms.isFinite() && it.kilograms > 0
+                }
             val latest = readings.lastOrNull()?.kilograms
             addView(
                 row(

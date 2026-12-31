@@ -334,6 +334,13 @@ class LofitRepository(internal val context: Context) {
                         .distinct()
                         .take(HomeTile.LIMIT)
                 } ?: HomeTile.defaults,
+            // LEGACY: Saves without hidden cards show all cards, including newly added ones.
+            hiddenInsightCards =
+                root.optJSONArray("hiddenInsightCards")?.let { hidden ->
+                    (0 until hidden.length()).mapNotNullTo(mutableSetOf()) { index ->
+                        InsightCard.entries.find { it.name == hidden.optString(index) }
+                    }
+                } ?: emptySet(),
             activeWorkout =
                 if (root.isNull("activeWorkout")) null
                 else

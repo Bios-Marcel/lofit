@@ -529,6 +529,27 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun insightCardsOnlyHideSavedNamesAndDefaultToAllVisible() {
+        val repository = LofitRepository(context)
+        assertTrue(repository.data.hiddenInsightCards.isEmpty())
+        val hidden = setOf(InsightCard.CARDIO, InsightCard.STRENGTH_RHYTHM)
+        repository.data.hiddenInsightCards = hidden
+        repository.save()
+        assertEquals(hidden, LofitRepository(context).data.hiddenInsightCards)
+
+        val root = JSONObject(stored())
+        root.put("hiddenInsightCards", JSONArray(listOf("CARDIO", "UNKNOWN", "CARDIO")))
+        store(root.toString())
+        assertEquals(setOf(InsightCard.CARDIO), LofitRepository(context).data.hiddenInsightCards)
+        root.put("hiddenInsightCards", JSONArray())
+        store(root.toString())
+        assertTrue(LofitRepository(context).data.hiddenInsightCards.isEmpty())
+        root.remove("hiddenInsightCards")
+        store(root.toString())
+        assertTrue(LofitRepository(context).data.hiddenInsightCards.isEmpty())
+    }
+
+    @Test
     fun cardioGoalsDefaultForNewAndLegacyDataAndStayClearedAfterSave() {
         val defaults = mapOf(2 to 150, 4 to 75)
         val repository = LofitRepository(context)

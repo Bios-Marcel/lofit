@@ -437,6 +437,16 @@ enum class HomeTile(val label: Int, val icon: Int, val accent: Int) {
     }
 }
 
+enum class InsightCard(val label: String) {
+    TRAINING("Training"),
+    STRENGTH_PROGRESS("Strength progress"),
+    MUSCLE_BALANCE("Muscle balance"),
+    CARDIO("Cardio"),
+    STRENGTH_RHYTHM("Strength rhythm"),
+    NUTRITION("Nutrition"),
+    WEIGHT_TREND("Weight trend"),
+}
+
 internal fun WorkoutSession.lastLoggedExercise(exerciseId: Long, tag: String?) =
     exercises.lastOrNull {
         it.exerciseId == exerciseId && it.tag == tag && it.sets.isNotEmpty()
@@ -474,6 +484,7 @@ data class AppData(
     var mediaControlsEnabled: Boolean = false,
     var mediaButtons: Map<WorkoutControl, MediaButton> = emptyMap(),
     var homeTiles: List<HomeTile> = HomeTile.defaults,
+    var hiddenInsightCards: Set<InsightCard> = emptySet(),
 ) {
     fun mapMediaButton(control: WorkoutControl, button: MediaButton?): Set<WorkoutControl> {
         val conflicts =

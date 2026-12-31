@@ -104,6 +104,37 @@ class InsightsFlowTest {
     }
 
     @Test
+    fun settingsCanHideAllCardsAndRestoreCardsInFixedOrder() {
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_settings)
+            for (card in InsightCard.entries) {
+                onView(withContentDescription(card.label))
+                    .check(matches(isChecked()))
+                    .perform(scrollTo(), tap())
+            }
+            openInsights()
+            onView(withText("Choose cards in Settings → Insight cards."))
+                .check(matches(isDisplayed()))
+            onView(withContentDescription("4 weeks")).check(doesNotExist())
+            for (card in InsightCard.entries) onView(withText(card.label)).check(doesNotExist())
+
+            openTestScreen(R.string.nav_settings)
+            for (label in listOf("Nutrition", "Training")) {
+                onView(withContentDescription(label))
+                    .check(matches(isNotChecked()))
+                    .perform(scrollTo(), tap())
+            }
+            openInsights()
+            scenario.recreate()
+            onView(withText("Nutrition")).check(isCompletelyBelow(withText("Training")))
+            onView(withText("Strength rhythm")).check(doesNotExist())
+            onView(withContentDescription("Custom")).perform(scrollTo(), tap())
+            onView(withText("Strength rhythm")).check(doesNotExist())
+            onView(withText("Nutrition")).check(isCompletelyBelow(withText("Training")))
+        }
+    }
+
+    @Test
     fun drawerInsightsShowsLiveDataAndUpdatesAllSectionsAcrossRanges() {
         withMainActivity { scenario ->
             onView(withContentDescription("Workout calendar")).check(matches(isDisplayed()))

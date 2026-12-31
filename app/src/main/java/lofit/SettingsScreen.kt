@@ -205,6 +205,11 @@ internal class SettingsScreen(
                 }
             )
             body.addView(
+                settingsSection("Insight cards") {
+                    addView(insightCards())
+                }
+            )
+            body.addView(
                 settingsSection("Integrations") {
                     addView(craneScaleSettings())
                     addView(heartRateSettings())
@@ -330,6 +335,16 @@ internal class SettingsScreen(
             }
         }
         updateLimit()
+    }
+
+    private fun insightCards(): View = ui.card {
+        for (card in InsightCard.entries) {
+            addToggle(card.label, card !in data().hiddenInsightCards) { visible ->
+                val hidden = data().hiddenInsightCards
+                data().hiddenInsightCards = if (visible) hidden - card else hidden + card
+                save()
+            }
+        }
     }
 
     private fun workoutCuesCard(): View = ui.card {

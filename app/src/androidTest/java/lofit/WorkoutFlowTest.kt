@@ -955,6 +955,16 @@ class WorkoutFlowTest {
                         "Records",
                         "Body Measurements",
                     ),
+                "Insight cards" to
+                    listOf(
+                        "Training",
+                        "Strength progress",
+                        "Muscle balance",
+                        "Cardio",
+                        "Strength rhythm",
+                        "Nutrition",
+                        "Weight trend",
+                    ),
                 "Integrations" to
                     listOf(
                         "Crane scale",
