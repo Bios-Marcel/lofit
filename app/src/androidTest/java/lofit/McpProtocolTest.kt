@@ -725,9 +725,17 @@ class McpProtocolTest {
     @Test
     fun oldDataDefaultsOffAndEnabledStatePersistsAndResets() {
         repository.save()
-        val old = JSONObject(context.readRepositoryStateText()).apply { remove("mcpEnabled") }
+        val old =
+            JSONObject(context.readRepositoryStateText()).apply {
+                remove("mcpEnabled")
+                remove("mcpAuth")
+                McpNetwork.entries.forEach { remove("mcpNetwork_${it.name}") }
+            }
         context.writeRepositoryState(old)
-        assertFalse(LofitRepository(context).data.mcpEnabled)
+        val upgraded = LofitRepository(context).data
+        assertFalse(upgraded.mcpEnabled)
+        assertTrue(upgraded.mcpAuth)
+        assertEquals(McpNetwork.entries.associateWith { McpTransport.HTTPS }, upgraded.mcpNetworks)
         repository.data.mcpEnabled = true
         repository.save()
         assertTrue(LofitRepository(context).data.mcpEnabled)

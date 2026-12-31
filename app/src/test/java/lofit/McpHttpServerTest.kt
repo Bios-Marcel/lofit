@@ -8,32 +8,43 @@ import org.junit.Test
 
 class McpHttpServerTest {
     @Test
-    fun onlyLoopbackAndTailscaleConnectionsAreAllowed() {
-        val allowed =
-            listOf("127.0.0.1", "::1", "100.64.0.1", "100.127.255.254", "fd7a:115c:a1e0::1")
-        val denied =
-            listOf(
-                "100.63.255.255",
-                "100.128.0.1",
-                "192.168.1.2",
-                "10.0.0.1",
-                "8.8.8.8",
-                "fd7a:115c:a1df::1",
-                "fd7a:115c:a1e1::1",
-                "2001:db8::1",
+    fun networksSelectTransportByBothEndpoints() {
+        val modes =
+            mapOf(
+                McpNetwork.LOCAL to McpTransport.HTTP,
+                McpNetwork.TAILSCALE to McpTransport.HTTPS,
+                McpNetwork.LAN to McpTransport.OFF,
             )
-        for (local in allowed + denied) for (remote in allowed + denied) {
-            assertEquals(
-                "$local <- $remote",
-                local in allowed && remote in allowed,
-                McpHttpServer.allowsConnection(
-                    InetAddress.getByName(local),
-                    InetAddress.getByName(remote),
-                ),
+        val cases =
+            mapOf(
+                McpNetwork.LOCAL to listOf("127.0.0.1", "::1"),
+                McpNetwork.LAN to listOf("192.168.1.2", "10.0.0.1", "172.31.0.2"),
+                McpNetwork.TAILSCALE to
+                    listOf("100.64.0.1", "100.127.255.254", "fd7a:115c:a1e0::1"),
+                null to
+                    listOf(
+                        "100.63.255.255",
+                        "100.128.0.1",
+                        "8.8.8.8",
+                        "fd7a:115c:a1df::1",
+                        "fd7a:115c:a1e1::1",
+                        "2001:db8::1",
+                    ),
             )
+        for ((network, hosts) in cases) for (local in hosts) {
+            val address = InetAddress.getByName(local)
+            assertEquals(network, McpNetwork.of(address))
+            for ((other, peers) in cases) for (remote in peers) {
+                val expected =
+                    if (network == null || network != other) McpTransport.OFF
+                    else modes.getValue(network)
+                assertEquals(
+                    "$local <- $remote",
+                    expected,
+                    modes.transport(address, InetAddress.getByName(remote)),
+                )
+            }
         }
-        assertFalse(McpHttpServer.isTailscaleAddress(InetAddress.getByName("127.0.0.1")))
-        assertFalse(McpHttpServer.isTailscaleAddress(InetAddress.getByName("::1")))
     }
 
     private fun request(
@@ -58,11 +69,41 @@ class McpHttpServerTest {
         }
 
     @Test
+    fun unauthorizedRequestsNeverDispatch() {
+        var calls = 0
+        McpHttpServer(
+                0,
+                authorize = { if (it == "Bearer valid") setOf("routine_read") else null },
+            ) {
+                assertEquals(setOf("routine_read"), it.permissions)
+                calls++
+                "{}"
+            }
+            .use { server ->
+                for (headers in
+                    listOf(
+                        "",
+                        "Authorization: Bearer revoked\r\n",
+                        "Authorization: Basic valid\r\n",
+                    )) {
+                    val result = request(server, headers)
+                    assertTrue(result, result.startsWith("HTTP/1.1 401"))
+                    assertTrue(result.contains("WWW-Authenticate: Bearer"))
+                }
+                assertEquals(0, calls)
+                assertTrue(
+                    request(server, "Authorization: Bearer valid\r\n").startsWith("HTTP/1.1 200")
+                )
+                assertEquals(1, calls)
+            }
+    }
+
+    @Test
     fun postDispatchesAndNotificationsReturnAccepted() {
         val received = mutableListOf<String>()
         McpHttpServer(0) {
-                received.add(it)
-                if (it == "notification") null else "{\"result\":{}}"
+                received.add(it.body)
+                if (it.body == "notification") null else "{\"result\":{}}"
             }
             .use { server ->
                 val result = request(server, body = "{\"name\":\"力量\"}")
@@ -121,7 +162,7 @@ class McpHttpServerTest {
     @Test
     fun chunkedRequestsWorkAndOversizedBodiesAreRejectedBeforeReading() {
         McpHttpServer(0) {
-                assertEquals("{}", it)
+                assertEquals("{}", it.body)
                 "{}"
             }
             .use { server ->

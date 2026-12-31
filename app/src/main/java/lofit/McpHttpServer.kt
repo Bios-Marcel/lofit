@@ -6,7 +6,6 @@ import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
@@ -20,44 +19,22 @@ import java.util.concurrent.TimeUnit
 /** Small, bounded HTTP transport. Each connection carries one request and is then closed. */
 internal class McpHttpServer(
     port: Int = PORT,
-    private val dispatch: (String) -> String?,
+    private val networks: Map<McpNetwork, McpTransport> =
+        mapOf(McpNetwork.LOCAL to McpTransport.HTTP),
+    private val interfaces: McpInterfaces? = null,
+    private val authorize: (String?) -> Set<String>? = { emptySet() },
+    private val dispatch: (Request) -> String?,
 ) : Closeable {
+    class Request(val body: String, val permissions: Set<String>)
+
     companion object {
         const val PORT = BuildConfig.MCP_PORT
-        const val URL = "http://127.0.0.1:$PORT/mcp"
         val PROTOCOL_VERSIONS = listOf("2025-03-26", "2025-06-18", "2025-11-25")
         internal const val MAX_BODY_BYTES = 8 * 1024 * 1024
         private const val MAX_HEADER_BYTES = 16 * 1024
-
-        fun isTailscaleAddress(address: InetAddress): Boolean {
-            val bytes = address.address.map { it.toInt() and 255 }
-            return when (bytes.size) {
-                4 -> bytes[0] == 100 && bytes[1] in 64..127
-                16 -> bytes.take(6) == listOf(0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0)
-                else -> false
-            }
-        }
-
-        fun allowsConnection(local: InetAddress, remote: InetAddress): Boolean =
-            (local.isLoopbackAddress || isTailscaleAddress(local)) &&
-                (remote.isLoopbackAddress || isTailscaleAddress(remote))
-
-        private fun tailscaleAddresses(): List<InetAddress> = runCatching {
-            NetworkInterface.getNetworkInterfaces()
-                .toList()
-                .flatMap { it.inetAddresses.toList() }
-                .filter(::isTailscaleAddress)
-        }
-            .getOrDefault(emptyList())
-
-        fun urls(port: Int = PORT): List<String> =
-            listOf("http://127.0.0.1:$port/mcp") +
-                tailscaleAddresses().map {
-                    val host = it.hostAddress!!.substringBefore('%')
-                    "http://${if (':' in host) "[$host]" else host}:$port/mcp"
-                }
     }
 
+    private val tls = if (McpTransport.HTTPS in networks.values) McpTls.load() else null
     private val listener = ServerSocket()
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val workers =
@@ -99,7 +76,7 @@ internal class McpHttpServer(
             try {
                 workers.execute {
                     try {
-                        client.use(::serve)
+                        client.use(::acceptConnection)
                     } finally {
                         clients.remove(client)
                     }
@@ -124,12 +101,32 @@ internal class McpHttpServer(
         }
     }
 
-    private fun serve(client: Socket) {
+    private fun acceptConnection(client: Socket) {
         try {
             client.soTimeout = 5_000
-            if (!allowsConnection(client.localAddress, client.inetAddress)) {
-                throw HttpFailure(403, "Use loopback or Tailscale")
+            val local = client.localAddress
+            val mode =
+                if (local.isLoopbackAddress || local in interfaces?.addresses.orEmpty())
+                    networks.transport(local, client.inetAddress)
+                else McpTransport.OFF
+            when (mode) {
+                McpTransport.OFF -> respond(client, 403, "Network disabled")
+                McpTransport.HTTP -> serve(client, "http")
+                McpTransport.HTTPS ->
+                    checkNotNull(tls).wrap(client).use {
+                        it.startHandshake()
+                        serve(it, "https")
+                    }
             }
+        } catch (_: IOException) {
+            // Disconnected, invalid handshake or listener stopped.
+        } catch (_: Exception) {
+            // A keystore error must close the connection without falling back to HTTP.
+        }
+    }
+
+    private fun serve(client: Socket, scheme: String) {
+        try {
             val input = BufferedInputStream(client.getInputStream())
             var headerBytes = 0
             fun line(): String {
@@ -158,17 +155,14 @@ internal class McpHttpServer(
                     throw HttpFailure(400, "Duplicate header")
                 }
             }
-            val addresses =
-                tailscaleAddresses() +
-                    InetAddress.getByName("127.0.0.1") +
-                    InetAddress.getByName("::1")
-            if (!allowsAuthority(headers["host"], addresses)) throw HttpFailure(403, "Invalid host")
+            if (!allowsAuthority(headers["host"], client.localAddress))
+                throw HttpFailure(403, "Invalid host")
             headers["origin"]?.let { origin ->
                 val uri = runCatching { URI(origin) }.getOrNull()
                 if (
                     uri == null ||
-                        uri.scheme != "http" ||
-                        !allowsAuthority(uri.rawAuthority, addresses) ||
+                        uri.scheme != scheme ||
+                        !allowsAuthority(uri.rawAuthority, client.localAddress) ||
                         !uri.rawPath.isNullOrEmpty() ||
                         uri.rawQuery != null ||
                         uri.rawFragment != null
@@ -181,6 +175,9 @@ internal class McpHttpServer(
                 respond(client, 405, "Method not allowed", "Allow: POST\r\n")
                 return
             }
+            fun permissions() =
+                authorize(headers["authorization"]) ?: throw HttpFailure(401, "API key required")
+            permissions()
             headers["mcp-protocol-version"]?.let {
                 if (it !in PROTOCOL_VERSIONS)
                     throw HttpFailure(400, "Unsupported MCP protocol version")
@@ -224,10 +221,13 @@ internal class McpHttpServer(
                     if (size > MAX_BODY_BYTES) throw HttpFailure(413, "Body too large")
                     readBody(input, size.toInt())
                 }
-            val response = dispatch(body.toString(Charsets.UTF_8))
+            // The key may have been revoked during a slow upload.
+            val response = dispatch(Request(body.toString(Charsets.UTF_8), permissions()))
             if (response == null) respond(client, 202, "") else respond(client, 200, response)
         } catch (failure: HttpFailure) {
-            runCatching { respond(client, failure.status, failure.message.orEmpty()) }
+            val challenge =
+                if (failure.status == 401) "WWW-Authenticate: Bearer realm=\"Lofit\"\r\n" else ""
+            runCatching { respond(client, failure.status, failure.message.orEmpty(), challenge) }
         } catch (_: IOException) {
             // Client disconnected or the toggle closed this socket.
         } catch (_: Exception) {
@@ -235,7 +235,7 @@ internal class McpHttpServer(
         }
     }
 
-    private fun allowsAuthority(authority: String?, addresses: List<InetAddress>): Boolean {
+    private fun allowsAuthority(authority: String?, local: InetAddress): Boolean {
         if (authority == null) return false
         val uri = runCatching { URI("http://$authority") }.getOrNull() ?: return false
         if (
@@ -247,11 +247,11 @@ internal class McpHttpServer(
         )
             return false
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
-        if (host == "localhost") return true
+        if (host == "localhost") return local.isLoopbackAddress
         // Only numeric addresses: do not resolve untrusted DNS names from Host/Origin.
         if (!host.matches(Regex("[0-9.]+|\\[[0-9a-f:]+]"))) return false
         val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
-        return address in addresses
+        return address == local
     }
 
     private fun readBody(input: BufferedInputStream, size: Int): ByteArray {
@@ -272,6 +272,7 @@ internal class McpHttpServer(
                 200 -> "OK"
                 202 -> "Accepted"
                 400 -> "Bad Request"
+                401 -> "Unauthorized"
                 403 -> "Forbidden"
                 404 -> "Not Found"
                 405 -> "Method Not Allowed"

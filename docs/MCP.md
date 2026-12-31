@@ -1,22 +1,93 @@
 # MCP
 
-Enable **MCP server** in Settings in each app. Debug uses port **8765**; release
-uses **8766**, so both apps can run MCP at the same time. The server listens at
-`http://127.0.0.1:PORT/mcp` while the app's activity exists, including in the
-background. Reopen the app after Android stops it. Turning the switch off or
-resetting app data closes the server. The setting persists across app restarts.
-The listener starts in the background. A client connecting immediately at
-launch may need to retry while the port opens.
+Open **Settings → Advanced** and enable **MCP server** to show its settings.
+Turning the server off hides the controls and keeps your configuration.
+HTTPS and **Require API key** default to on, including on upgrade. Existing
+HTTP clients need to change their URL, trust the PEM and provide a key.
 
-Choose **Settings → Advanced → MCP permissions** and tap **Save** to change access
-for all clients. Changes take effect immediately. Disabled tools disappear from
-`tools/list` and direct calls fail, even from a client with a cached tool list.
-Refresh the client's tools after changing access. You can configure tools while
-the server is off. New setups start with all tools selected, including deletes.
+## Connect a client
 
-**Upgrading from individual tool permissions clears all MCP access**, including
-earlier workout grants. The server switch and port stay unchanged. Choose the
-permissions you want and refresh your client. New selections persist across restarts.
+1. Choose **Off**, **HTTP** or **HTTPS** for each network. All use the same
+   port, **8765** for debug and **8766** for release. Turn off unused networks.
+2. Tap **Download PEM**. Lofit generates a certificate authority (CA) on
+   first use. Transfer this public certificate to your client over a trusted
+   channel. The CA private key stays in Android Keystore.
+3. Tap **Add API key**, enter a unique name, select permissions and tap
+   **Create**. Copy the key now. It appears only once. Use a separate key
+   per client.
+4. On Android 17 and later, tap **Allow local network** if shown for LAN
+   access. Copy the appropriate URL from Settings.
+5. Configure the client's Streamable HTTP transport to trust the PEM and
+   send `Authorization: Bearer YOUR_KEY` with each request.
+
+| Network | Addresses |
+| --- | --- |
+| Localhost / USB | Loopback, including ADB port forwarding |
+| Private LAN | Private IPv4 addresses on Wi-Fi or Ethernet |
+| VPN | VPN addresses in `100.64.0.0/10` or `fd7a:115c:a1e0::/48` |
+
+Both ends of each connection must be in the same address group. The VPN
+option works with any Android VPN using the listed ranges.
+For Tailscale, allow the port in your tailnet policy. Use numeric IPs
+instead of MagicDNS names. When a phone IP changes, update the URL in the
+client. Lofit issues a new server certificate for the new IP automatically.
+
+**HTTP exposes data and keys on an unencrypted network.** Use HTTPS for Wi-Fi.
+Disabling HTTPS keeps the CA. **Regenerate** replaces the CA after confirmation.
+Replace the PEM in every HTTPS client and restart those clients. Keys stay valid.
+
+The trash icon revokes one key after confirmation. Lofit stores names, key hashes and permissions
+on the device, outside app backups. With **Require API key** on and no keys,
+clients cannot call tools.
+
+### Codex CLI
+
+Save the downloaded PEM as `~/.codex/lofit-mcp-ca.pem`. In Bash, use your
+phone's URL in place of the example and paste the key at the hidden prompt.
+
+```bash
+export CODEX_CA_CERTIFICATE="$HOME/.codex/lofit-mcp-ca.pem"
+read -rsp 'Lofit API key: ' LOFIT_TOKEN && echo
+export LOFIT_TOKEN
+codex mcp add lofit --url https://192.168.1.42:8766/mcp --bearer-token-env-var LOFIT_TOKEN
+codex
+```
+
+Register the server once. Supply both environment variables whenever you start
+Codex. [Codex CA trust](https://learn.chatgpt.com/docs/auth) applies across
+Codex connections. If using another custom CA, include both certificates in
+the PEM bundle. See [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+
+### USB and emulator
+
+For debug, run `adb forward tcp:8765 tcp:8765` and use
+`https://127.0.0.1:8765/mcp`. For release, substitute 8766 in both places.
+When multiple devices are connected, use `adb -s DEVICE_SERIAL forward ...`.
+If you selected HTTP for localhost, use `http://` and skip the PEM step.
+
+### Availability
+
+The listener runs while the app's activity exists, including in the background.
+It starts asynchronously, so a client may need to retry immediately after launch.
+Android may pause network access while the phone sleeps. Wake the phone and
+reopen Lofit if the endpoint times out. Turning MCP off closes the server.
+The settings persist across restarts.
+
+## Permissions
+
+Each new key starts with no permissions selected. Existing keys keep the
+permissions previously shared by all clients. Tap the shield beside a
+key’s name, change the selection and tap **Save**. The key stays valid.
+Changes take effect immediately for that key. Disabled tools disappear from
+`tools/list` and direct calls fail even with a cached tool list. Refresh the
+client's tools after editing.
+
+Turning **Require API key** off enables **Permissions without a key**.
+Anyone who can reach the server can omit the key to get that access,
+including other apps on the phone. Check this selection carefully. Fresh
+installations allow all tools without a key if you disable authentication.
+Requests that supply a key still use that key's permissions. Invalid or
+revoked keys are rejected.
 
 Each entity has separate read and write permissions. Write access includes
 deletion, including discarding the active workout under `workout_write`.
@@ -33,35 +104,12 @@ deletion, including discarding the active workout under `workout_write`.
 To use another port, enter it in Settings and tap **Apply**. When MCP is on,
 the current listener stays available until the new port opens. If the port is
 unavailable, the old setting stays in effect. Use the new port in your MCP URL,
-ADB forward command, and Tailscale rules.
+ADB forward command, and VPN rules.
 
-To connect the debug app from a computer over USB or an emulator:
-
-```sh
-adb forward tcp:8765 tcp:8765
-```
-
-Set your MCP client's Streamable HTTP URL to `http://127.0.0.1:8765/mcp`.
-For release, forward `tcp:8766 tcp:8766` and use `http://127.0.0.1:8766/mcp`.
-When multiple devices are connected, use `adb -s DEVICE_SERIAL forward ...`.
-For direct access over Tailscale, enable Tailscale on both devices and use
-`http://PHONE_TAILSCALE_IP:8765/mcp` (IPv6: `http://[PHONE_TAILSCALE_IPV6]:8765/mcp`).
-Settings shows the phone's numeric Tailscale URLs while MCP is enabled. Use an IP
-address rather than a MagicDNS name. Use port 8766 for release. Tailnet access
-rules must permit TCP 8765 for debug and TCP 8766 for release.
-The listener handles VPN reconnects without an app restart; reopen Settings to
-refresh the displayed addresses after connecting Tailscale.
-Android may pause network access while the phone is locked or asleep. Wake and
-unlock the phone and reopen Lofit if the endpoint times out.
-
-Only loopback and Tailscale source/destination addresses are accepted; ordinary
-LAN and public network requests receive HTTP 403. Tailscale authenticates remote
-devices and encrypts traffic; there is no separate MCP login. Devices permitted
-by your tailnet rules can call every enabled tool while MCP is on. Write
-tools return the saved object even if the corresponding read tool is off.
+Write tools return the saved object even if the corresponding read tool is off.
 Delete tools act immediately without an on-device confirmation.
-Host and Origin checks accept only localhost, loopback IPs and the phone's current
-Tailscale IPs. The Android internet permission permits the listening socket.
+
+## Protocol
 
 The server implements [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 with JSON responses, supporting protocol versions `2025-03-26`, `2025-06-18`

@@ -17,7 +17,7 @@ internal class McpProtocol(
     private val beforeWrite: (McpTool, JSONObject) -> Unit = { _, _ -> },
     private val onDataChanged: (McpTool) -> Unit = {},
 ) {
-    fun handle(body: String): String? {
+    fun handle(body: String, permissions: Set<String> = data.mcpPermissions): String? {
         val request =
             try {
                 val tokens = JSONTokener(body)
@@ -53,11 +53,11 @@ internal class McpProtocol(
                         "ping" -> Unit
                         "tools/list" ->
                             key("tools").arrayValue {
-                                enabledTools().forEach { tool ->
+                                enabledTools(permissions).forEach { tool ->
                                     objectValue { toolDefinition(tool) }
                                 }
                             }
-                        "tools/call" -> callTool(params)
+                        "tools/call" -> callTool(params, permissions)
                         else -> throw RpcFailure(-32601, "Method not found")
                     }
                 }
@@ -72,7 +72,8 @@ internal class McpProtocol(
     private val data
         get() = repository.data
 
-    private fun enabledTools() = McpTool.entries.filter { it.permission in data.mcpPermissions }
+    private fun enabledTools(permissions: Set<String>) =
+        McpTool.entries.filter { it.permission in permissions }
 
     private fun JSONStringer.initialize(params: JSONObject) {
         val version =
@@ -95,10 +96,10 @@ internal class McpProtocol(
         }
     }
 
-    private fun JSONStringer.callTool(params: JSONObject) {
+    private fun JSONStringer.callTool(params: JSONObject, permissions: Set<String>) {
         val name = params.opt("name") as? String ?: throw RpcFailure(-32602, "Tool name required")
         val tool =
-            enabledTools().find { it.key == name }
+            enabledTools(permissions).find { it.key == name }
                 ?: throw RpcFailure(-32602, "Unknown or disabled tool: $name")
         val arguments =
             if (params.has("arguments"))

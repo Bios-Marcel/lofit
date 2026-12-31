@@ -215,7 +215,9 @@ tile’s handle, then drag it to change the order.
   This requires internet access.
 * **[MCP server](docs/MCP.md)** — Choose which tools can manage routines,
   custom exercises, active workouts, workout history, food items and recipes.
-  The server is off by default and supports local and Tailscale connections.
+  The server starts off. Choose HTTP, HTTPS or Off separately for localhost,
+  private LAN and VPN. HTTPS and API keys are enabled by default.
+  Set and edit tool permissions independently for each key.
 
 ## Development
 

@@ -23,6 +23,10 @@ val localVersion =
 
 android {
     namespace = "lofit"
+    packaging.resources {
+        merges += "META-INF/LICENSE.md"
+        excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+    }
     buildFeatures {
         buildConfig = true
     }
@@ -78,6 +82,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.bcpkix)
     implementation(libs.litert)
     implementation(libs.zip4j)
     implementation(libs.vosk.android)

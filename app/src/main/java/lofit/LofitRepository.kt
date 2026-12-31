@@ -401,6 +401,13 @@ class LofitRepository(internal val context: Context) {
                     ?: DEFAULT_SUGGESTED_WORKOUT_SETS,
             debugMode = root.optBoolean("debugMode", false),
             mcpEnabled = root.optBoolean("mcpEnabled", false),
+            mcpNetworks =
+                McpNetwork.entries.associateWith { network ->
+                    val value =
+                        root.optString("mcpNetwork_${network.name}", McpTransport.HTTPS.name)
+                    McpTransport.entries.firstOrNull { it.name == value } ?: McpTransport.OFF
+                },
+            mcpAuth = root.optBoolean("mcpAuth", true),
             // LEGACY: Discard all old mcpTools grants, including earlier workout groups.
             mcpPermissions =
                 root.optJSONArray("mcpPermissions")?.let { names ->

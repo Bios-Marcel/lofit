@@ -465,6 +465,9 @@ data class AppData(
     val exerciseRecords: MutableMap<Long, MutableList<ExerciseRecord>> = mutableMapOf(),
     val exerciseLastSelectedAt: MutableMap<Long, Long> = mutableMapOf(),
     var mcpEnabled: Boolean = false,
+    var mcpNetworks: Map<McpNetwork, McpTransport> =
+        McpNetwork.entries.associateWith { McpTransport.HTTPS },
+    var mcpAuth: Boolean = true,
     var mcpPort: Int = BuildConfig.MCP_PORT,
     var mcpPermissions: Set<String> = McpTool.permissions,
     var craneScale: CraneScaleDevice? = null,

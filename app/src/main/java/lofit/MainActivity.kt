@@ -336,7 +336,8 @@ class MainActivity : AppCompatActivity() {
             },
             onHealthChanged = ::setBodyMetricsEnabled,
             voiceTraining = voiceTraining,
-            onMcpChanged = ::updateMcpServer,
+            onMcpChanged = ::restartMcpServer,
+            mcpSecurity = mcpSecurity,
             onMcpPortChange = ::changeMcpPort,
             heartRateSettings = { heartRateSettings.card(repository.data.heartRateSensor) },
             craneScaleSettings = { craneScaleScreens.settingsCard() },
@@ -348,6 +349,10 @@ class MainActivity : AppCompatActivity() {
 
     private val hevySettings by lazy { HevySettings(this) }
     private val hevyWorker = Executors.newSingleThreadExecutor()
+    private val mcpSecurity =
+        McpSecurityActions(this, ::restartMcpServer, { repository.data.mcpPermissions }) {
+            if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
+        }
     private val mcpServer by lazy { McpServerLifecycle(mainExecutor, ::createMcpServer) }
     private var restoringBackup = false
     private val backupActions =
@@ -983,6 +988,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         backupActions.close()
+        mcpSecurity.watchNetworks(false)
         locationSignal?.cancel()
         workoutVoice.onCommand = null
         workoutVoice.onChanged = null
@@ -1398,17 +1404,22 @@ class MainActivity : AppCompatActivity() {
     private fun changeMcpPort(port: Int, unavailable: () -> Unit) {
         if (restoringBackup) return
         fun savePort() {
+            mcpSecurity.startFailed = false
             repository.data.mcpPort = port
             repository.save()
             if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
         }
-        if (!repository.data.mcpEnabled) return savePort()
+        if (
+            !repository.data.mcpEnabled ||
+                repository.data.mcpNetworks.values.all { it == McpTransport.OFF }
+        )
+            return savePort()
         mcpServer.start(port) { started ->
             if (started) savePort()
             else {
                 unavailable()
                 // Applying a port can supersede an initial bind still in progress.
-                if (!mcpServer.running) updateMcpServer()
+                if (!mcpServer.running) updateMcpServer(fromSettings = true)
             }
         }
     }
@@ -1442,15 +1453,36 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun updateMcpServer() {
+    private fun restartMcpServer() {
+        mcpServer.stop()
+        updateMcpServer(fromSettings = true)
+    }
+
+    private fun updateMcpServer(fromSettings: Boolean = false) {
         if (restoringBackup) return
-        if (!repository.data.mcpEnabled) {
+        mcpSecurity.startFailed = false
+        val modes = repository.data.mcpNetworks
+        val enabled = repository.data.mcpEnabled && modes.values.any { it != McpTransport.OFF }
+        mcpSecurity.watchNetworks(
+            enabled &&
+                modes.any { (network, mode) ->
+                    network != McpNetwork.LOCAL && mode != McpTransport.OFF
+                }
+        )
+        if (!enabled) {
             mcpServer.stop()
             return
         }
         if (mcpServer.running) return
         mcpServer.start(repository.data.mcpPort) { started ->
             if (started) return@start
+            // Keep the port and certificate controls available after a manual start fails.
+            if (fromSettings) {
+                mcpSecurity.startFailed = true
+                if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
+                return@start
+            }
+            mcpSecurity.watchNetworks(false)
             repository.data.mcpEnabled = false
             repository.save()
             if (currentScreen == Screen.SETTINGS) renderKeepingScroll()
@@ -1535,10 +1567,18 @@ class MainActivity : AppCompatActivity() {
                 },
                 onDataChanged = ::refreshAfterMcpWrite,
             )
-        return McpHttpServer(port) { body ->
+        return McpHttpServer(
+            port,
+            networks = repository.data.mcpNetworks,
+            interfaces = mcpSecurity.interfaces,
+            authorize = { header ->
+                if (header == null && !repository.data.mcpAuth) repository.data.mcpPermissions
+                else mcpSecurity.keys.permissionsFor(header)
+            },
+        ) { request ->
             val task = FutureTask {
                 check(isCurrent() && repository.data.mcpEnabled && !isDestroyed)
-                protocol.handle(body)
+                protocol.handle(request.body, request.permissions)
             }
             handler.post(task)
             try {

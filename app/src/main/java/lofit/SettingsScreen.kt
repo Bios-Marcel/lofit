@@ -4,20 +4,25 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnDetach
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import java.time.LocalDate
@@ -39,6 +44,7 @@ internal class SettingsScreen(
     private val onSuggestedWorkoutsChanged: (Boolean) -> Unit,
     private val onHealthChanged: (Boolean) -> Unit,
     private val voiceTraining: VoiceTrainingDialog,
+    private val mcpSecurity: McpSecurityActions,
     private val onMcpChanged: () -> Unit,
     private val onMcpPortChange: (Int, () -> Unit) -> Unit,
     private val heartRateSettings: () -> View,
@@ -998,12 +1004,58 @@ internal class SettingsScreen(
     }
 
     private fun mcpSettings(): View = ui.card {
+        val details = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
         addToggle("MCP server", data().mcpEnabled) { enabled ->
             data().mcpEnabled = enabled
             save()
             onMcpChanged()
-            onRefresh()
+            if (enabled) details.addMcpDetails() else details.removeAllViews()
         }
+        if (data().mcpEnabled) details.addMcpDetails()
+        addView(details)
+    }
+
+    private fun LinearLayout.addMcpHeading(title: String) {
+        addView(
+            View(activityContext).apply {
+                setBackgroundColor(ui.color(R.color.sage))
+                alpha = 0.3f
+            },
+            LinearLayout.LayoutParams(-1, ui.dp(1)).apply {
+                topMargin = ui.dp(14)
+                bottomMargin = ui.dp(8)
+            },
+        )
+        addView(ui.accentText(title).apply { isAccessibilityHeading = true })
+    }
+
+    private fun LinearLayout.addMcpDetails() {
+        addMcpHeading("Network access")
+        addMcpNetworkSettings()
+        addMcpHeading("HTTPS certificate")
+        addView(
+            ui.horizontalActions(
+                ui.smallButton("Download PEM", mcpSecurity::download),
+                ui.smallButton("Regenerate", mcpSecurity::regenerate),
+            )
+        )
+        addMcpHeading("Authentication")
+        addMcpAuthentication()
+        addMcpHeading("API keys")
+        addMcpKeys()
+        if (mcpSecurity.startFailed) return
+        val urls = LinearLayout(activityContext).apply { orientation = LinearLayout.VERTICAL }
+        urls.doOnAttach {
+            mcpSecurity.onAddressesChanged = { urls.showMcpUrls() }
+            urls.showMcpUrls()
+            urls.doOnDetach { mcpSecurity.onAddressesChanged = null }
+        }
+        addView(urls)
+    }
+
+    private fun LinearLayout.addMcpNetworkSettings() {
+        if (mcpSecurity.startFailed)
+            addView(ui.metaText("MCP could not start. Check the port and certificate."))
         addView(
             LinearLayout(activityContext).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1052,42 +1104,155 @@ internal class SettingsScreen(
                     topMargin = ui.dp(12)
                 },
         )
-        addView(
-            ui.actionButton("MCP permissions", secondary = true) {
-                val names = McpTool.permissions.toTypedArray()
-                val checked = BooleanArray(names.size) { names[it] in data().mcpPermissions }
-                AlertDialog.Builder(activityContext)
-                    .setTitle("MCP permissions")
-                    .setMultiChoiceItems(names, checked) { _, index, enabled ->
-                        checked[index] = enabled
+        for (network in McpNetwork.entries) {
+            val heading = ui.titleText(network.label)
+            val row =
+                if (network == McpNetwork.TAILSCALE) {
+                    LinearLayout(activityContext).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(heading)
+                        addView(
+                            ui.metaText(McpNetwork.vpnRanges.joinToString(", ")),
+                            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(10) },
+                        )
                     }
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Save") { _, _ ->
-                        data().mcpPermissions =
-                            names.filterIndexed { index, _ -> checked[index] }.toSet()
+                } else heading
+            addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+            val current = data().mcpNetworks.getValue(network)
+            val group = ui.choiceGroup(McpTransport.entries.map { it.label }, current.ordinal)
+            McpTransport.entries.forEach { mode ->
+                group.getChildAt(mode.ordinal).contentDescription = "${network.label} ${mode.label}"
+            }
+            group.setOnCheckedChangeListener { _, _ ->
+                val selected = McpTransport.entries[ui.selectedChoice(group)]
+                if (selected == current) return@setOnCheckedChangeListener
+                data().mcpNetworks = data().mcpNetworks + (network to selected)
+                save()
+                onMcpChanged()
+                onRefresh()
+            }
+            addView(group)
+        }
+        if (McpTransport.HTTP in data().mcpNetworks.values) {
+            addView(
+                ui.metaText(
+                    "HTTP sends data and keys in cleartext. Use USB or an encrypted tunnel."
+                )
+            )
+        }
+        if (
+            data().mcpNetworks[McpNetwork.LAN] != McpTransport.OFF &&
+                mcpSecurity.needsLocalPermission()
+        ) {
+            addView(
+                ui.actionButton("Allow local network", secondary = true) {
+                    mcpSecurity.allowLocalNetwork()
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) },
+            )
+        }
+    }
+
+    private fun LinearLayout.addMcpAuthentication() {
+        addToggle("Require API key", data().mcpAuth) { enabled ->
+            data().mcpAuth = enabled
+            save()
+            onMcpChanged()
+            onRefresh()
+        }
+        if (!data().mcpAuth) {
+            addView(
+                ui.metaText(
+                    "Anyone who can reach the server can use the tools allowed without a key."
+                )
+            )
+            addView(
+                ui.actionButton("Permissions without a key", secondary = true) {
+                    mcpSecurity.editPermissions(
+                        "Permissions without a key",
+                        data().mcpPermissions,
+                    ) {
+                        data().mcpPermissions = it
                         save()
                     }
-                    .show()
-            },
-            LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                .apply { topMargin = ui.dp(12) },
-        )
-        if (data().mcpEnabled) {
-            McpHttpServer.urls(data().mcpPort).forEachIndexed { index, url ->
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) },
+            )
+        }
+    }
+
+    private fun LinearLayout.addMcpKeys() {
+        val grants = runCatching { mcpSecurity.keys.permissionsByName() }.getOrNull()
+        when {
+            grants == null -> addView(ui.metaText("Could not load API keys"))
+            grants.isEmpty() -> addView(ui.metaText("No API keys yet"))
+            else ->
                 addView(
-                    ui.metaText(url).apply { setTextIsSelectable(true) },
-                    LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply {
-                            if (index == 0) topMargin = ui.dp(10)
-                        },
+                    LinearLayout(activityContext).apply {
+                        orientation = LinearLayout.VERTICAL
+                        dividerDrawable =
+                            GradientDrawable().apply {
+                                setColor(ui.color(R.color.charcoal_surface_high))
+                                setSize(-1, ui.dp(1))
+                            }
+                        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+                        grants.forEach { (name, permissions) ->
+                            addView(apiKeyRow(name, permissions))
+                        }
+                    }
+                )
+        }
+        addView(
+            ui.actionButton("Add API key", secondary = true) { mcpSecurity.addKey(ui) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) },
+        )
+    }
+
+    private fun apiKeyRow(name: String, permissions: Set<String>): View =
+        LinearLayout(activityContext).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                ui.metaText(name).apply {
+                    textSize = 16f
+                    setTextColor(ui.color(R.color.cream))
+                    isSingleLine = true
+                    ellipsize = TextUtils.TruncateAt.MIDDLE
+                    tooltipText = name
+                },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            fun action(label: String, icon: Int, tint: Int, click: () -> Unit) {
+                addView(
+                    ImageButton(activityContext, null, android.R.attr.borderlessButtonStyle).apply {
+                        setImageResource(icon)
+                        imageTintList = ColorStateList.valueOf(ui.color(tint))
+                        val inset = ui.dp(13)
+                        setPadding(inset, inset, inset, inset)
+                        contentDescription = label
+                        tooltipText = label
+                        setOnClickListener { click() }
+                    },
+                    LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply {
+                        marginStart = ui.dp(6)
+                    },
                 )
             }
+            action("Permissions for $name", R.drawable.ic_permissions, R.color.sage) {
+                mcpSecurity.editPermissions("Permissions · $name", permissions) {
+                    mcpSecurity.keys.updatePermissions(name, it)
+                }
+            }
+            action("Revoke $name", R.drawable.ic_delete, R.color.coral) { mcpSecurity.revoke(name) }
+        }
+
+    private fun LinearLayout.showMcpUrls() {
+        removeAllViews()
+        val urls =
+            data().mcpNetworks.urls(data().mcpPort, mcpSecurity.interfaces?.addresses.orEmpty())
+        if (urls.isEmpty()) return
+        addMcpHeading("Server URLs")
+        urls.forEach { url ->
+            addView(ui.metaText(url).apply { setTextIsSelectable(true) })
         }
     }
 }
