@@ -2995,12 +2995,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun historyDateAndDuration(workout: WorkoutSession, dateFormat: DateFormat) =
-        historyMetaRow(
+        workoutMetaRow(
             ui.metaText(dateFormat.format(Date(workout.startedAt))),
-            "Duration: ${formatDuration(workout.durationMillis())}",
+            ui.metaText("Duration: ${formatDuration(workout.durationMillis())}"),
         )
 
-    private fun historyMetaRow(start: TextView, end: String) =
+    private fun workoutMetaRow(start: TextView, end: TextView) =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(
@@ -3009,7 +3009,7 @@ class MainActivity : AppCompatActivity() {
                     marginEnd = ui.dp(8)
                 },
             )
-            addView(ui.metaText(end))
+            addView(end)
         }
 
     private fun historyTotals(workout: WorkoutSession) =
@@ -3201,7 +3201,7 @@ class MainActivity : AppCompatActivity() {
         ) { body ->
             body.addView(historyDateAndDuration(workout, dateFormat))
             val rest = formatMinutesSeconds(workout.defaultRestSeconds)
-            body.addView(historyMetaRow(historyTotals(workout), "Set Rest: $rest"))
+            body.addView(workoutMetaRow(historyTotals(workout), ui.metaText("Set Rest: $rest")))
             workout.bodyWeightKg?.let { body.addView(bodyWeightText(it)) }
             if (editing) {
                 body.addView(ui.workoutNote(workout.note) { workout.note = it })
@@ -3389,15 +3389,28 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
+    private fun finishWorkoutSummary(workout: WorkoutSession) = ui.card {
+        // Preview the same trimmed intervals that will be saved to history.
+        val preview = workout.editableCopy().apply { finish() }
+        val duration = formatDuration(preview.durationMillis())
+        val exercises = workout.exercises.count { it.sets.isNotEmpty() }
+        val sets = workout.setCount()
+        val volume = formatWeight(workout.totalVolume(repository.data.exercises))
+        val exerciseLabel = if (exercises == 1) "1 exercise" else "$exercises exercises"
+        val setLabel = if (sets == 1) "1 set" else "$sets sets"
+        addView(workoutMetaRow(ui.titleText(workout.name), ui.metaText("Duration: $duration")))
+        addView(
+            workoutMetaRow(
+                ui.metaText("$exerciseLabel · $setLabel · $volume kg volume"),
+                ui.recordCount(repository.data.workoutRecords(workout).size),
+            )
+        )
+    }
+
     private fun confirmationScreen(confirm: Route.Confirm): View {
         val (title, message, buttonLabel) =
             when (confirm.action) {
-                ConfirmAction.FINISH_WORKOUT ->
-                    Triple(
-                        "Finish workout?",
-                        "The workout and all logged sets will be saved to history.",
-                        "Finish and save",
-                    )
+                ConfirmAction.FINISH_WORKOUT -> Triple("Finish workout?", null, "Finish and save")
                 ConfirmAction.DELETE_EXERCISE ->
                     Triple(
                         "Delete exercise?",
@@ -3410,6 +3423,7 @@ class MainActivity : AppCompatActivity() {
                 if (confirm.action == ConfirmAction.FINISH_WORKOUT) repository.data.activeWorkout
                 else null
             finishingWorkout?.let { workout ->
+                body.addView(finishWorkoutSummary(workout))
                 body.addView(
                     ui.workoutNote(workout.note) {
                         workout.note = it

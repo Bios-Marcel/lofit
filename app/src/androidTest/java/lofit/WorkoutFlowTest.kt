@@ -2787,6 +2787,53 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun finishWorkout_previewsLoggedWorkAndSavedDuration() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val start = System.currentTimeMillis() - 600_000L
+        val plan = PlannedSet(weightKg = 60.0, reps = 5)
+        val bench =
+            WorkoutExercise(
+                exerciseId = catalogId("bench-press"),
+                plannedSets = mutableListOf(plan, PlannedSet()),
+            )
+        val skipped =
+            WorkoutExercise(
+                exerciseId = catalogId("barbell-squat"),
+                plannedSets = mutableListOf(PlannedSet()),
+            )
+        val workout =
+            WorkoutSession(
+                name = "Strength",
+                startedAt = start,
+                exercises = mutableListOf(bench, skipped),
+            )
+        workout.addLoggedSet(
+            bench,
+            LoggedSet(
+                type = SetType.NORMAL,
+                weightKg = 60.0,
+                reps = 5,
+                plannedSetId = plan.id,
+                completedAt = start + 300_000L,
+            ),
+        )
+        LofitRepository(context).apply {
+            data.activeWorkout = workout
+            save()
+        }
+        withMainActivity {
+            onView(withText("Finish workout")).perform(scrollTo(), tap())
+            onView(withText("Strength")).check(matches(isDisplayed()))
+            onView(withText("Duration: 2:00")).check(matches(isDisplayed()))
+            onView(withText("1 exercise · 1 set · 300 kg volume")).check(matches(isDisplayed()))
+            onView(withText("The workout and all logged sets will be saved to history."))
+                .check(doesNotExist())
+            onView(withText("Finish and save")).perform(scrollTo(), tap())
+            assertEquals(120_000L, LofitRepository(context).data.history.single().durationMillis())
+        }
+    }
+
+    @Test
     fun finishWorkout_hevyExportRequiresCredentials() {
         val settings = HevySettings(InstrumentationRegistry.getInstrumentation().targetContext)
         val originalAccess = settings.accessToken
