@@ -38,4 +38,8 @@ Read the repository's `AGENTS.md` and release workflow before continuing.
 4. Create an annotated tag at `HEAD`. Its message must start with the tag name on the first line, followed by a blank line and the changelog. Use the same changelog as the tag message. Verify the tag points to `HEAD` and the message is correct.
 5. For a release request, push the tested branch and its verified tag to GitHub together unless the user requests a local-only release. With the release branch in `branch` and the verified tag name in `tag`, run `git push --atomic origin "refs/heads/$branch:refs/heads/$branch" "refs/tags/$tag:refs/tags/$tag"`. If Git rejects the push, report the rejection and leave the remote refs intact.
 
-A successful push ends the local release workflow. Skip GitHub Actions build status checks unless the user asks for them. Do not deploy a release build to a phone.
+Skip GitHub Actions build status checks unless the user asks for them. Do not deploy a release build to a phone.
+
+## Emulator cleanup
+
+At the end of the release, including on failure or cancellation, shut down all isolated test emulators this release started or reused. Keep them running between retries. Once the test runner has stopped, match each `emulator-*` serial to this release's exact shard names under `build/test-avds/` using `adb -s "$serial" emu avd name`. Run `adb -s "$serial" emu kill` only for confirmed matches. Wait up to 30 seconds for them to disappear from `adb devices` and report any that remain. Leave unrelated devices and AVD data untouched.
