@@ -10,6 +10,12 @@
 - If you want to show me an image or webpage, open using `xdg-open`
 - After finishing / changing an app feature., deploy to physical phone if attached.
 
+## Websites
+
+- Websites must run locally only.
+- Never use ChatGPT Sites or external hosting unless explicitly requested.
+- Open local websites using `xdg-open`.
+
 ## Testing
 
 - Test on emulator if started.
