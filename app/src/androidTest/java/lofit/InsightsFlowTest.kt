@@ -119,6 +119,19 @@ class InsightsFlowTest {
             onView(withContentDescription("4 weeks")).check(matches(isSelected()))
             val populatedHeights = cardHeights()
             checkTraining("2", "1")
+            checkMetric("Improving", "0")
+            checkMetric("Stalled", "0")
+            onView(withText("1 unchanged · Stalled after 4 sessions"))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            checkMetric("Declining", "0")
+            onView(withContentDescription("Strength progress details")).perform(scrollTo(), tap())
+            onView(withText("Unchanged")).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText("Press")).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText("10 kg × 8 reps → 10 kg × 8 reps"))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
+            onView(withText("Close")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             onView(withContentDescription("Workout activity"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
@@ -150,6 +163,9 @@ class InsightsFlowTest {
             }
             assertEquals(populatedHeights, cardHeights())
             checkTraining("0", "0")
+            checkMetric("Stalled", "0")
+            onView(withContentDescription("Strength progress details"))
+                .check(matches(isNotEnabled()))
             onView(withContentDescription("Workout activity"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
@@ -193,6 +209,25 @@ class InsightsFlowTest {
     }
 
     @Test
+    fun stalledExerciseShowsSessionCountAndDaysBetweenWorkouts() {
+        val repository = LofitRepository(context)
+        val press = repository.data.exercises.single { it.id == catalogId("insights-press") }
+        seedWorkout(repository, daysAgo = 18, hour = 12, weight = 74.0, exercise = press)
+        seedWorkout(repository, daysAgo = 4, hour = 12, weight = 73.0, exercise = press)
+        repository.save()
+
+        withMainActivity {
+            openInsights()
+            checkMetric("Stalled", "1")
+            onView(withContentDescription("Strength progress details")).perform(scrollTo(), tap())
+            onView(allOf(withText("4 sessions · 14 days"), hasSibling(withText("Press"))))
+                .inRoot(isDialog())
+                .check(matches(isDisplayed()))
+            onView(withText("Close")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+        }
+    }
+
+    @Test
     fun customDatesApplyToEveryCardAndSurviveRecreationAndPresetSwitches() {
         fun pick(label: String, daysAgo: Long) {
             onView(withContentDescription(label)).perform(scrollTo(), tap())
@@ -206,6 +241,7 @@ class InsightsFlowTest {
             pick("Start date", 12)
             pick("End date", 11)
             checkTraining("2", "1")
+            checkMetric("Stalled", "0")
             onView(withContentDescription("Chest, 100% of credited sets"))
                 .perform(scrollTo())
                 .check(matches(isDisplayed()))
@@ -232,6 +268,7 @@ class InsightsFlowTest {
             // Moving the end before the start makes both endpoints the chosen day.
             pick("End date", 40)
             checkTraining("0", "0")
+            checkMetric("Stalled", "0")
             onView(withText("1 of 1 day")).perform(scrollTo()).check(matches(isDisplayed()))
             checkMetric("Calories", NumberFormat.getIntegerInstance().format(1000))
             checkMetric("Latest weight", "—")

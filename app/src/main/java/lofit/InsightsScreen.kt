@@ -10,7 +10,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -81,6 +80,7 @@ internal class InsightsScreen(
             else ui.metaText(dateRange(period))
         body.addView(dates, withBottomMargin(10))
         body.addView(trainingCard(period, training))
+        body.addView(strengthProgressCard(period))
         body.addView(muscleBalanceCard(period))
         body.addView(cardioCard(period))
         body.addView(
@@ -133,6 +133,112 @@ internal class InsightsScreen(
             7 -> "week"
             else -> "${daysPerBucket / 7} weeks"
         }
+
+    private val StrengthChange.color: Int
+        get() =
+            when (this) {
+                StrengthChange.IMPROVING -> R.color.target_green
+                StrengthChange.STALLED -> R.color.sage
+                StrengthChange.DECLINING -> R.color.coral
+                StrengthChange.UNCHANGED -> R.color.insights_blue
+            }
+
+    private fun strengthProgressCard(period: InsightsPeriod): View {
+        val groups = period.strengthProgress(repository.data).groupBy { it.change }
+        val details =
+            ui.actionButton("Details", secondary = true) {
+                    showStrengthProgress(groups)
+                }
+                .apply {
+                    contentDescription = "Strength progress details"
+                    isEnabled = groups.isNotEmpty()
+                }
+        return insightCard("Strength progress", details) {
+            addView(
+                ui.metaText(
+                    if (groups.isEmpty()) "Need two workouts per exercise"
+                    else "Top sets · First vs latest workout"
+                )
+            )
+            val bar = LinearLayout(context)
+            val metrics =
+                StrengthChange.entries
+                    .filter { it != StrengthChange.UNCHANGED }
+                    .map { change ->
+                        val count = groups[change].orEmpty().size
+                        if (count > 0) {
+                            bar.addView(
+                                View(context).apply { setBackgroundColor(ui.color(change.color)) },
+                                LinearLayout.LayoutParams(0, MATCH_PARENT, count.toFloat()).apply {
+                                    if (bar.childCount > 0) marginStart = ui.dp(2)
+                                },
+                            )
+                        }
+                        metric(change.label, wholeNumber.format(count), valueColor = change.color)
+                    }
+            addView(row(metrics), withBottomMargin(8))
+            bar.setBackgroundColor(ui.color(R.color.charcoal_surface_high))
+            addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(6)))
+            groups[StrengthChange.UNCHANGED]?.let { items ->
+                addView(
+                    ui.metaText("${items.size} unchanged · Stalled after $STALL_SESSIONS sessions")
+                )
+            }
+        }
+    }
+
+    private fun showStrengthProgress(groups: Map<StrengthChange, List<StrengthProgress>>) {
+        val content =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ui.dp(24), ui.dp(12), ui.dp(24), 0)
+                addView(
+                    ui.metaText(
+                        "First → latest workout. Heaviest working set, then most reps or longest hold."
+                    )
+                )
+                for (change in StrengthChange.entries) {
+                    val items = groups[change] ?: continue
+                    addView(
+                        ui.sectionTitle(change.label).apply {
+                            setTextColor(ui.color(change.color))
+                            isAccessibilityHeading = true
+                        }
+                    )
+                    for (item in items) {
+                        val name = listOfNotNull(item.exercise.name, item.tag).joinToString(" · ")
+                        addView(ui.metaText(name).apply { setTextColor(ui.color(R.color.cream)) })
+                        if (change == StrengthChange.STALLED) {
+                            val span =
+                                when (val days = item.elapsedDays) {
+                                    0L -> "same day"
+                                    1L -> "1 day"
+                                    else -> "$days days"
+                                }
+                            addView(ui.metaText("${item.sessions} sessions · $span"))
+                        }
+                        addView(
+                            ui.metaText(
+                                "${item.describe(item.first)} → ${item.describe(item.latest)}"
+                            ),
+                            withBottomMargin(6),
+                        )
+                    }
+                }
+            }
+        AlertDialog.Builder(context)
+            .setTitle("Strength progress")
+            .setView(ScrollView(context).apply { addView(content) })
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun StrengthProgress.describe(set: LoggedSet) = buildString {
+        if (set.side != Side.BOTH) append("${set.side.marker} ")
+        if (exercise.weighted) append("${formatWeight(set.weightKg)} kg × ")
+        if (exercise.type.tracksDuration) append(formatExerciseTime(set.holdSeconds, true))
+        else append(if (set.reps == 1) "1 rep" else "${set.reps} reps")
+    }
 
     private fun customStrengthCard(period: InsightsPeriod): View =
         insightCard("Strength rhythm") {
@@ -378,23 +484,37 @@ internal class InsightsScreen(
         return "${if (change < 0) "−" else "+"}${formatBodyWeight(abs(change))} kg in this range"
     }
 
-    private fun insightCard(title: String, build: LinearLayout.() -> Unit): View =
-        (ui.card(horizontalPadding = 14) {
+    private fun insightCard(
+        title: String,
+        action: View? = null,
+        build: LinearLayout.() -> Unit,
+    ): View =
+        ui.card(horizontalPadding = 14, cornerRadius = 12) {
+            val heading = ui.titleText(title).apply { isAccessibilityHeading = true }
+            if (action == null) addView(heading, withBottomMargin(5))
+            else
                 addView(
-                    ui.titleText(title).apply { isAccessibilityHeading = true },
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            heading,
+                            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                                marginEnd = ui.dp(8)
+                            },
+                        )
+                        addView(action)
+                    },
                     withBottomMargin(5),
                 )
-                build()
-            } as MaterialCardView)
-            .apply {
-                radius = ui.dp(12).toFloat()
-            }
+            build()
+        }
 
     private fun metric(
         label: String,
         value: String,
         unit: String? = null,
         accent: Boolean = false,
+        valueColor: Int = if (accent) R.color.coral else R.color.cream,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -402,7 +522,7 @@ internal class InsightsScreen(
             addView(
                 ui.titleText(value).apply {
                     textSize = if (accent) 25f else 20f
-                    if (accent) setTextColor(ui.color(R.color.coral))
+                    setTextColor(ui.color(valueColor))
                 }
             )
             if (unit != null) addView(ui.metaText(unit))

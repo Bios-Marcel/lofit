@@ -117,6 +117,12 @@ tile’s handle, then drag it to change the order.
   Tap **Goals** on the Cardio chart to set weekly minutes for each zone.
   Leave a field blank to clear its goal.
   Strength rhythm shows how many days you trained strength each week.
+  **Strength progress** compares each exercise's top working set in its first
+  and latest workouts in the range. Heavier loads rank first, with reps or
+  hold time breaking ties. Tags count separately. Matching first and latest
+  sets count as unchanged until the fourth session in the range, then as
+  stalled. Tap **Details** to see both sets and, for stalled exercises,
+  the session count and days between the first and latest workouts.
 
 <p align="center">
   <a href="docs/screenshots/trend.png"><img src="docs/screenshots/trend.png" width="32%" alt="Three months of bench press records for weight and set volume"></a>

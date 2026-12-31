@@ -38,6 +38,154 @@ class InsightsTest {
     }
 
     @Test
+    fun strengthUsesTopWorkingSetsFromFirstAndLatestWorkoutPerTag() {
+        val period = InsightsPeriod(InsightsRange.WEEK, today, zone)
+        val press = Exercise(2, "Press", ExerciseType.REPETITIONS, false, "Chest", "")
+        val data = AppData(exercises = mutableListOf(press, run))
+        fun pressSet(
+            weight: Double,
+            reps: Int,
+            tag: String? = null,
+            type: SetType = SetType.NORMAL,
+        ) =
+            WorkoutExercise(
+                exerciseId = press.id,
+                tag = tag,
+                sets = mutableListOf(LoggedSet(type = type, weightKg = weight, reps = reps)),
+            )
+        val first =
+            workout(period.startTime).apply {
+                exercises.add(pressSet(60.0, 5))
+                exercises.add(pressSet(60.0, 8))
+                exercises.add(pressSet(100.0, 2, type = SetType.WARMUP))
+                exercises.add(pressSet(50.0, 10, "Incline"))
+                exercises.add(pressSet(45.0, 8, "Pause"))
+                exercises.add(pressSet(30.0, 8, "Single workout"))
+                exercises.add(pressSet(35.0, 8, "Single workout"))
+            }
+        val latest =
+            workout(period.endExclusive - 1).apply {
+                exercises.add(pressSet(50.0, 12))
+                exercises.add(pressSet(62.5, 6, type = SetType.FAILURE))
+                exercises.add(pressSet(50.0, 9, "Incline"))
+                exercises.add(pressSet(45.0, 8, "Pause"))
+            }
+        fun heavier(time: Long) = workout(time).apply { exercises.add(pressSet(80.0, 8)) }
+        data.history.addAll(
+            listOf(
+                latest,
+                heavier(period.endExclusive),
+                heavier(period.startTime + 1),
+                first,
+                heavier(period.startTime - 1),
+                WorkoutSession(name = "Active", startedAt = period.startTime + 2).apply {
+                    exercises.add(pressSet(50.0, 8, "Single workout"))
+                },
+            )
+        )
+
+        val progress = period.strengthProgress(data)
+        assertEquals(listOf(null, "Incline", "Pause"), progress.map { it.tag })
+        assertEquals(8, progress.first().first.reps)
+        assertEquals(62.5, progress.first().latest.weightKg, 0.0)
+        assertEquals(
+            listOf(StrengthChange.IMPROVING, StrengthChange.DECLINING, StrengthChange.UNCHANGED),
+            progress.map { it.change },
+        )
+    }
+
+    @Test
+    fun matchingTopSetsStallFromFourthEligibleWorkoutInRange() {
+        val period = InsightsPeriod(InsightsRange.WEEK, today, zone)
+        val hold = run.copy(id = 2, name = "Plank", cardio = false)
+        val data = AppData(exercises = mutableListOf(hold))
+        fun log(time: Long, tag: String? = null, type: SetType = SetType.NORMAL) {
+            data.history.add(
+                workout(time).apply {
+                    repeat(2) {
+                        exercises.add(
+                            WorkoutExercise(
+                                exerciseId = hold.id,
+                                tag = tag,
+                                sets =
+                                    mutableListOf(
+                                        LoggedSet(type = type, weightKg = 0.0, holdSeconds = 30)
+                                    ),
+                            )
+                        )
+                    }
+                }
+            )
+        }
+        log(period.startTime - 1)
+        log(period.startTime, tag = "Weighted")
+        log(period.startTime + 1, type = SetType.WARMUP)
+        for (sessions in 1..5) {
+            log(
+                period.start
+                    .plusDays(sessions.toLong())
+                    .atStartOfDay(zone)
+                    .toInstant()
+                    .toEpochMilli()
+            )
+            val expected =
+                when (sessions) {
+                    1 -> null
+                    2,
+                    3 -> StrengthChange.UNCHANGED
+                    else -> StrengthChange.STALLED
+                }
+            val progress = period.strengthProgress(data).singleOrNull()
+            assertEquals(expected, progress?.change)
+            if (sessions >= 2) {
+                assertEquals(sessions, progress!!.sessions)
+                assertEquals(sessions - 1L, progress.elapsedDays)
+            }
+        }
+    }
+
+    @Test
+    fun strengthUsesRepsAndHoldTimesAndSkipsCardioAndInvalidSets() {
+        val period = InsightsPeriod(today, today, zone)
+        val hold = run.copy(id = 2, name = "Plank", cardio = false)
+        val reps = hold.copy(id = 3, name = "Push-up", type = ExerciseType.REPETITIONS)
+        val assisted = reps.copy(id = catalogId("muscle-up"), name = "Muscle-up", weighted = true)
+        val data = AppData(exercises = mutableListOf(run, hold, reps, assisted))
+        fun session(offset: Long, seconds: Int, count: Int, weight: Double) =
+            workout(period.startTime + offset).apply {
+                for (exercise in data.exercises) {
+                    exercises.add(
+                        WorkoutExercise(
+                            exerciseId = exercise.id,
+                            sets =
+                                mutableListOf(
+                                    LoggedSet(
+                                        type = SetType.NORMAL,
+                                        weightKg = if (exercise.weighted) weight else 0.0,
+                                        holdSeconds =
+                                            if (exercise.type.tracksDuration) seconds else 0,
+                                        reps = if (exercise.type.tracksDuration) 0 else count,
+                                    )
+                                ),
+                        )
+                    )
+                }
+            }
+        data.history.addAll(
+            listOf(session(0, 60, 7, -5.0), session(1000, 45, 9, 0.0), session(2000, 0, 0, 5.0))
+        )
+
+        assertEquals(
+            mapOf(
+                hold.id to StrengthChange.DECLINING,
+                reps.id to StrengthChange.IMPROVING,
+                assisted.id to StrengthChange.IMPROVING,
+            ),
+            period.strengthProgress(data).associate { it.exercise.id to it.change },
+        )
+    }
+
+    @Test
     fun longerRangesUseConsecutiveSevenDayBucketsEndingToday() {
         val fourWeeks = InsightsPeriod(InsightsRange.FOUR_WEEKS, today, zone)
         val twelveWeeks = InsightsPeriod(InsightsRange.TWELVE_WEEKS, today, zone)

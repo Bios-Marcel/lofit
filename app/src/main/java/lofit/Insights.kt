@@ -3,6 +3,7 @@ package lofit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 internal enum class InsightsRange(override val label: String, val days: Int? = null) : GraphSpan {
     WEEK("7 days", 7),
@@ -62,6 +63,70 @@ internal fun InsightsPeriod.strengthDays(data: AppData): List<TrainingBucket> {
             .map { day(it.startedAt) }
             .toSet()
     return buckets(dates)
+}
+
+internal const val STALL_SESSIONS = 4
+
+internal enum class StrengthChange(val label: String) {
+    IMPROVING("Improving"),
+    STALLED("Stalled"),
+    DECLINING("Declining"),
+    UNCHANGED("Unchanged"),
+}
+
+internal data class StrengthProgress(
+    val exercise: Exercise,
+    val tag: String?,
+    val first: LoggedSet,
+    val firstDay: LocalDate,
+    val latest: LoggedSet = first,
+    val latestDay: LocalDate = firstDay,
+    val sessions: Int = 1,
+) {
+    val elapsedDays: Long
+        get() = ChronoUnit.DAYS.between(firstDay, latestDay)
+
+    val change: StrengthChange
+        get() {
+            val comparison = exercise.topSetOrder().compare(latest, first)
+            return when {
+                comparison > 0 -> StrengthChange.IMPROVING
+                comparison < 0 -> StrengthChange.DECLINING
+                sessions >= STALL_SESSIONS -> StrengthChange.STALLED
+                else -> StrengthChange.UNCHANGED
+            }
+        }
+}
+
+private fun Exercise.topSetOrder() =
+    compareBy<LoggedSet> { if (weighted) it.weightKg else 0.0 }
+        .thenBy { if (type.tracksDuration) it.holdSeconds else it.reps }
+
+internal fun InsightsPeriod.strengthProgress(data: AppData): List<StrengthProgress> {
+    val catalog = data.exercises.associateBy { it.id }
+    val results = mutableMapOf<ProgressionKey, StrengthProgress>()
+    for (workout in completedWorkouts(data.history).sortedBy { it.startedAt }) {
+        val date = day(workout.startedAt)
+        // Multiple rows for the same variant still count as one workout.
+        val variants = workout.exercises.groupBy { ProgressionKey(it.exerciseId, it.tag) }
+        for ((key, items) in variants) {
+            val exercise = catalog[key.exerciseId] ?: continue
+            val best =
+                items
+                    .asSequence()
+                    .flatMap { it.sets }
+                    .filter { it.type != SetType.WARMUP && it.isRecordEligible(exercise) }
+                    .maxWithOrNull(exercise.topSetOrder()) ?: continue
+            val previous = results[key]
+            results[key] =
+                if (previous == null) StrengthProgress(exercise, key.tag, best, date)
+                else
+                    previous.copy(latest = best, latestDay = date, sessions = previous.sessions + 1)
+        }
+    }
+    return results.values
+        .filter { it.sessions >= 2 }
+        .sortedWith(compareBy({ it.exercise.name.lowercase() }, { it.tag }))
 }
 
 private fun InsightsPeriod.buckets(dates: Collection<LocalDate>): List<TrainingBucket> {
