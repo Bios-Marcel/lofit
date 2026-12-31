@@ -263,6 +263,7 @@ class WorkoutFlowTest {
         val date = LocalDate.of(1992, 2, 29)
         val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         withMainActivity { scenario ->
+            onView(withContentDescription("Maximum heart rate")).check(doesNotExist())
             onView(withText("Set birth date")).perform(scrollTo(), tap())
             pick(date)
             scenario.recreate()
@@ -278,6 +279,32 @@ class WorkoutFlowTest {
             onView(withText(changed.format(format))).perform(scrollTo(), tap())
             onView(withText("Clear")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
             assertNull(LofitRepository(context).data.birthDate)
+        }
+    }
+
+    @Test
+    fun settings_maximumHeartRatePersistsAndCanBeCleared() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val field = withContentDescription("Maximum heart rate")
+        LofitRepository(context).apply {
+            data.birthDate = LocalDate.now().minusYears(30)
+            save()
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_settings)
+            onView(field).check(matches(withHint("Automatic · 187 bpm")))
+            onView(withText("Female")).perform(tap())
+            onView(field).check(matches(withHint("Automatic · 187 bpm")))
+            onView(field).perform(scrollTo(), replaceText("188"))
+            assertEquals(188, LofitRepository(context).data.maximumHeartRateBpm)
+            onView(field).perform(replaceText("0"))
+            assertEquals(188, LofitRepository(context).data.maximumHeartRateBpm)
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_settings)
+            onView(field).perform(scrollTo()).check(matches(withText("188")))
+            onView(field).perform(replaceText("")).check(matches(withHint("Automatic · 187 bpm")))
+            assertNull(LofitRepository(context).data.maximumHeartRateBpm)
         }
     }
 
@@ -906,7 +933,7 @@ class WorkoutFlowTest {
     fun settings_groupsControlsUnderOrderedHeadings() {
         val sections =
             linkedMapOf(
-                "Profile" to listOf("Biological gender", "Birth date"),
+                "Profile" to listOf("Biological gender", "Birth date", "Maximum heart rate (bpm)"),
                 "Workouts" to
                     listOf(
                         "Workout cues",

@@ -413,7 +413,7 @@ class LockedWorkoutVoiceTest {
         LofitRepository(context).apply {
             data.heartRateSensor = HeartRateSensor("00:11:22:33:44:55", "My strap", true)
             data.birthDate = LocalDate.now().minusYears(40)
-            data.biologicalGender = BiologicalGender.FEMALE
+            data.maximumHeartRateBpm = 171
             val run =
                 Exercise(
                     newId(),

@@ -437,6 +437,8 @@ class LofitRepository(internal val context: Context) {
             birthDate =
                 if (root.isNull("birthDate")) null
                 else LocalDate.parse(root.getString("birthDate")),
+            maximumHeartRateBpm =
+                root.optInt("maximumHeartRateBpm").takeIf { it in MAXIMUM_HEART_RATE_RANGE },
             biologicalGender =
                 BiologicalGender.valueOf(
                     root.optString("biologicalGender", BiologicalGender.MALE.name)

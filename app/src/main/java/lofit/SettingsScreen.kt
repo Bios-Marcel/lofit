@@ -52,7 +52,7 @@ internal class SettingsScreen(
         onChange: (BiologicalGender) -> Unit,
     ): View = ui.card {
         addView(ui.titleText("Biological gender"))
-        addView(ui.metaText("Only changes appearances in the app."))
+        addView(ui.metaText("Changes exercise illustrations and muscle maps."))
         addView(
             ui.choiceGroup(BiologicalGender.entries.map { it.label }, selected.ordinal).apply {
                 setOnCheckedChangeListener { group, _ ->
@@ -67,7 +67,7 @@ internal class SettingsScreen(
         val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         fun label() = date?.format(format) ?: "Set birth date"
         addView(ui.titleText("Birth date"))
-        addView(ui.metaText("Optional. Used to estimate heart rate zones."))
+        addView(ui.metaText("Used to estimate maximum heart rate."))
         val button = ui.smallButton(label()) {}
         fun select(value: LocalDate?) {
             date = value
@@ -136,24 +136,59 @@ internal class SettingsScreen(
         addView(ui.metaText(PROGRESSION_DESCRIPTION))
     }
 
-    fun settingsScreen(): View =
-        ui.page("Settings") { body ->
-            body.addView(
-                settingsSection("Profile") {
-                    addView(
-                        genderChoice(data().biologicalGender) {
-                            data().biologicalGender = it
-                            save()
-                        }
-                    )
-                    addView(
-                        birthDateChoice(data().birthDate) {
-                            data().birthDate = it
-                            save()
-                        }
-                    )
+    private fun profileSettings() =
+        settingsSection("Profile") {
+            fun automaticHint() =
+                data().estimatedHeartRateMaximum(LocalDate.now())?.let { "Automatic · $it bpm" }
+                    ?: "Automatic"
+            val maximum = ui.numberField(automaticHint())
+            addView(
+                genderChoice(data().biologicalGender) {
+                    data().biologicalGender = it
+                    save()
                 }
             )
+            addView(
+                birthDateChoice(data().birthDate) {
+                    data().birthDate = it
+                    maximum.hint = automaticHint()
+                    save()
+                }
+            )
+            addView(
+                ui.card {
+                    addView(ui.titleText("Maximum heart rate (bpm)"))
+                    maximum.contentDescription = "Maximum heart rate"
+                    maximum.setText(data().maximumHeartRateBpm?.toString().orEmpty())
+                    maximum.doAfterTextChanged {
+                        val bpm = it.toString().toIntOrNull()
+                        if (!it.isNullOrEmpty() && bpm !in MAXIMUM_HEART_RATE_RANGE) {
+                            maximum.error =
+                                "Enter ${MAXIMUM_HEART_RATE_RANGE.first}–${MAXIMUM_HEART_RATE_RANGE.last} bpm"
+                            return@doAfterTextChanged
+                        }
+                        maximum.error = null
+                        if (bpm != data().maximumHeartRateBpm) {
+                            data().maximumHeartRateBpm = bpm
+                            save()
+                        }
+                    }
+                    addView(
+                        maximum,
+                        LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = ui.dp(8) },
+                    )
+                    addView(ui.metaText("Clear to estimate from your birth date."))
+                }
+            )
+        }
+
+    fun settingsScreen(): View =
+        ui.page("Settings") { body ->
+            body.addView(profileSettings())
             body.addView(
                 settingsSection("Workouts") {
                     addView(workoutCuesCard())

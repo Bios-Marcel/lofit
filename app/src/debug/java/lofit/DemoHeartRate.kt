@@ -12,13 +12,12 @@ private const val BAND_WIDTH = 9
 
 internal fun zoneDemoWorkout(
     date: LocalDate,
-    birthDate: LocalDate?,
+    data: AppData,
     zones: List<Int>,
-    gender: BiologicalGender = BiologicalGender.MALE,
 ): WorkoutSession {
     val start = date.atTime(18, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    // Model a 30-year-old athlete when no birth date has been entered.
-    val maximum = heartRateMaximum(date, birthDate, gender) ?: 190
+    // Model a 30-year-old athlete when no maximum is available.
+    val maximum = data.heartRateMaximum(date) ?: DEMO_HEART_RATE_MAXIMUM
     val bands = zones.map { zone ->
         val center = (maximum * (zone + 4.5) / 10).roundToInt()
         List(BAND_WIDTH) { center + it - BAND_WIDTH / 2 }

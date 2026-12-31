@@ -38,7 +38,7 @@ class DemoHistoryActivity : Activity() {
             do {
                 date = date.minusDays(1)
             } while (date in taken)
-            zoneDemoWorkout(date, data.birthDate, zones, data.biologicalGender)
+            zoneDemoWorkout(date, data, zones)
         }
     }
 

@@ -3775,7 +3775,8 @@ class MainActivity : AppCompatActivity() {
                                         else
                                             FakeHeartRate(
                                                 workout.id,
-                                                workout.heartRateMaximum(repository.data) ?: 190,
+                                                workout.heartRateMaximum(repository.data)
+                                                    ?: DEMO_HEART_RATE_MAXIMUM,
                                                 SystemClock.elapsedRealtime(),
                                             )
                                     updateRestBar()

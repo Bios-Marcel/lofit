@@ -261,6 +261,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     }
     setting("bodyMetricsEnabled", data.bodyMetricsEnabled)
     data.birthDate?.let { setting("birthDate", it.toString()) }
+    data.maximumHeartRateBpm?.let { setting("maximumHeartRateBpm", it) }
     setting("biologicalGender", data.biologicalGender.name)
     if (data.weeklyCardioGoals.isEmpty()) setting("weeklyCardioGoals", null)
     else

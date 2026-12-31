@@ -190,8 +190,13 @@ class InsightsTest {
         val expected = mapOf(1 to 2.0, 2 to 0.0, 3 to 1.5, 4 to 0.0, 5 to 0.0)
         assertEquals(expected, period.weeklyCardioMinutes(data))
         workout.heartRateMillisByBpm = mapOf(140 to 60_000L)
-        // Without a birth date, the readings cannot be assigned to zones.
+        // Without a maximum, the readings cannot be assigned to zones.
         assertEquals(expected, period.weeklyCardioMinutes(data))
+        data.maximumHeartRateBpm = 200
+        assertEquals(
+            mapOf(1 to 0.0, 2 to 0.0, 3 to 1.0, 4 to 0.0, 5 to 0.0),
+            period.weeklyCardioMinutes(data),
+        )
     }
 
     @Test

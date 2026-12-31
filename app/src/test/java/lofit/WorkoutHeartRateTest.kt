@@ -168,12 +168,16 @@ class WorkoutHeartRateTest {
     @Test
     fun zoneRangesUseWholeBpmAndAgeOnWorkoutDay() {
         val day = LocalDate.of(2026, 4, 17)
-        val birth = day.minusYears(40)
-        assertEquals(180, heartRateMaximum(day, birth, BiologicalGender.MALE))
-        val maximum = requireNotNull(heartRateMaximum(day, birth, BiologicalGender.FEMALE))
+        val data = AppData(birthDate = day.minusYears(53))
+        assertEquals(171, data.heartRateMaximum(day))
+        data.biologicalGender = BiologicalGender.FEMALE
+        val maximum = requireNotNull(data.heartRateMaximum(day))
         assertEquals(171, maximum)
-        assertEquals(172, heartRateMaximum(day.minusDays(1), birth, BiologicalGender.FEMALE))
-        assertNull(heartRateMaximum(day, null, BiologicalGender.FEMALE))
+        assertEquals(172, data.heartRateMaximum(day.minusDays(1)))
+        data.birthDate = day.minusYears(30)
+        assertEquals(187, data.heartRateMaximum(day))
+        data.birthDate = null
+        assertNull(data.heartRateMaximum(day))
         assertEquals("Below Zone 1 · <86 bpm", heartRateZoneLabel(0, maximum))
         assertEquals("Zone 1 · 86–102 bpm", heartRateZoneLabel(1, maximum))
         assertEquals("Zone 5 · 154+ bpm", heartRateZoneLabel(5, maximum))
@@ -185,6 +189,20 @@ class WorkoutHeartRateTest {
             assertEquals(index + 1, heartRateZone(lower, maximum))
         }
         assertEquals(5, heartRateZone(190, maximum))
+    }
+
+    @Test
+    fun customMaximumOverridesEstimatesAndWorksWithoutBirthDate() {
+        val day = LocalDate.of(2026, 8, 15)
+        val data = AppData(maximumHeartRateBpm = 200)
+        val workout = workout(600_000)
+        workout.heartRateMillisByBpm = mapOf(150 to 600_000L)
+        assertEquals(200, workout.heartRateMaximum(data))
+        data.birthDate = day.minusYears(40)
+        data.biologicalGender = BiologicalGender.FEMALE
+        assertEquals(listOf(3), workout.heartRateZones(data.heartRateMaximum(day)))
+        data.maximumHeartRateBpm = null
+        assertEquals(listOf(4), workout.heartRateZones(data.heartRateMaximum(day)))
     }
 
     @Test
@@ -203,24 +221,24 @@ class WorkoutHeartRateTest {
         val day = LocalDate.of(2026, 8, 15)
         val workout = workout(3_600_000)
         workout.averageHeartRateBpm = 130.0
-        assertTrue(workout.heartRateZones(day, day.minusYears(20)).isEmpty())
+        val data = AppData(birthDate = day.minusYears(40))
+        assertTrue(workout.heartRateZones(data.heartRateMaximum(day)).isEmpty())
         workout.heartRateMillisByBpm =
             mapOf(
-                99 to 600_000L,
-                100 to 600_000L,
-                120 to 360_000L,
-                139 to 240_000L,
-                140 to 599_999L,
-                160 to 600_000L,
-                180 to 600_000L,
+                89 to 600_000L,
+                90 to 600_000L,
+                108 to 360_000L,
+                125 to 240_000L,
+                126 to 599_999L,
+                144 to 600_000L,
+                162 to 600_000L,
             )
-        assertTrue(workout.heartRateZones(day, null).isEmpty())
-        assertTrue(workout.heartRateZones(day, day.plusDays(1)).isEmpty())
-        val birthday = day.minusYears(20)
-        assertEquals(listOf(1, 2, 4, 5), workout.heartRateZones(day, birthday))
-        workout.heartRateMillisByBpm = mapOf(120 to 600_000L)
-        assertEquals(listOf(1), workout.heartRateZones(day.minusDays(1), birthday))
-        assertEquals(listOf(2), workout.heartRateZones(day, birthday))
+        assertTrue(workout.heartRateZones(null).isEmpty())
+        assertNull(data.heartRateMaximum(day.minusYears(41)))
+        assertEquals(listOf(1, 2, 4, 5), workout.heartRateZones(data.heartRateMaximum(day)))
+        workout.heartRateMillisByBpm = mapOf(108 to 600_000L)
+        assertEquals(listOf(1), workout.heartRateZones(data.heartRateMaximum(day.minusDays(1))))
+        assertEquals(listOf(2), workout.heartRateZones(data.heartRateMaximum(day)))
     }
 
     @Test

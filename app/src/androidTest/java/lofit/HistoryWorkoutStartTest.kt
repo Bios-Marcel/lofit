@@ -147,13 +147,12 @@ class HistoryWorkoutStartTest {
             data.debugMode = true
             data.birthDate = birthDate
             plans.forEachIndexed { index, zones ->
-                data.history.add(
-                    zoneDemoWorkout(date.minusDays((2 - index).toLong()), birthDate, zones)
-                )
+                data.history.add(zoneDemoWorkout(date.minusDays((2 - index).toLong()), data, zones))
             }
             saveWorkoutChange()
         }
-        val saved = LofitRepository(context).data.history.drop(1)
+        val profile = LofitRepository(context).data
+        val saved = profile.history.drop(1)
         assertEquals(plans.size, saved.size)
         saved.zip(plans).forEachIndexed { index, (workout, zones) ->
             val day = date.minusDays((2 - index).toLong())
@@ -165,9 +164,9 @@ class HistoryWorkoutStartTest {
             assertTrue(readings.zipWithNext().all { (a, b) -> b.time - a.time == 5000L })
             assertEquals(workout.averageHeartRateBpm, samples.summary().average)
             assertEquals(workout.heartRateMillisByBpm, samples.summary().millisByBpm)
-            assertTrue(workout.heartRateZones(day, null).isEmpty())
-            assertEquals(zones, workout.heartRateZones(day, birthDate))
-            val maximum = heartRateMaximum(day, birthDate)!!
+            assertTrue(workout.heartRateZones(null).isEmpty())
+            val maximum = profile.heartRateMaximum(day)!!
+            assertEquals(zones, workout.heartRateZones(maximum))
             val totals =
                 workout.heartRateMillisByBpm.entries.groupBy { heartRateZone(it.key, maximum) }
             zones.forEach {

@@ -15,8 +15,7 @@ internal fun Activity.showHeartRateData(
     sensorSamples: List<HeartRateReading>? = null,
 ) {
     val zone = ZoneId.systemDefault()
-    val day = Instant.ofEpochMilli(workout.startedAt).atZone(zone).toLocalDate()
-    val maximum = heartRateMaximum(day, data.birthDate, data.biologicalGender)
+    val maximum = workout.heartRateMaximum(data)
     fun rate(bpm: Int): String {
         val number = maximum?.let { heartRateZone(bpm, it) } ?: 0
         return if (number > 0) "$bpm bpm · Zone $number" else "$bpm bpm"

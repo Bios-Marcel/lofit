@@ -317,9 +317,8 @@ internal class TrainingStatsView(
                     1 -> ", 1 workout with cardio"
                     else -> ", $cardioCount workouts with cardio"
                 }
-            val zonesByWorkout = workouts.associate {
-                it.id to it.heartRateZones(day, data().birthDate, data().biologicalGender)
-            }
+            val maximum = data().heartRateMaximum(day)
+            val zonesByWorkout = workouts.associate { it.id to it.heartRateZones(maximum) }
             val zones = zonesByWorkout.values.flatten().toSortedSet()
             val zoneDescription =
                 if (zones.isEmpty()) "" else ", heart rate zones ${zones.joinToString()}"

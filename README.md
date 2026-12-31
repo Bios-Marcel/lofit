@@ -180,14 +180,16 @@ tile’s handle, then drag it to change the order.
   ZIP filenames remain visible. A blank password saves an unencrypted ZIP.
   Restore only backups you trust. Older LoFit backups still import.
 * **Health Connect** — Save body weight at the start of a workout and average
-  heart rate across training intervals. Add a birth date during onboarding or
-  in Settings to show heart rate zones beside the calendar heart. Each number
-  marks at least ten minutes in that zone in one workout, including separate
-  stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90% of estimated maximum
-  heart rate. Using age on the workout date, Lofit estimates maximum BPM as
-  [220 − age](https://pmc.ncbi.nlm.nih.gov/articles/PMC7523886/) for male profiles
-  and [206 − 0.88 × age](https://doi.org/10.1161/CIRCULATIONAHA.110.939249)
-  for female profiles. Lofit refreshes weight and heart rate silently the first
+  heart rate across training intervals. To show zones beside the calendar heart,
+  enter a birth date during onboarding or in **Settings → Profile**, or set
+  **Maximum heart rate (bpm)** in your profile. This value overrides the estimate
+  for all workouts, including past ones. Clear it to restore automatic estimates.
+  Each zone number marks at least ten minutes in that zone in one workout,
+  including separate stretches. Zones 1–5 start at 50%, 60%, 70%, 80% and 90%
+  of maximum heart rate. Lofit uses the [Tanaka formula](https://pubmed.ncbi.nlm.nih.gov/11153730/)
+  for all profiles, calculating 208 − (0.7 × age) with age on the workout date
+  and rounding to the nearest whole BPM.
+  Lofit refreshes weight and heart rate silently the first
   time you open the app each day. You can also
   use **Update health data** in History. Both add readings newer than the last
   saved workout sample and update averages and zone times for partial workouts.
@@ -195,8 +197,8 @@ tile’s handle, then drag it to change the order.
 * **Bluetooth heart rate** — Wear your monitor and select **Settings → Integrations
   → Heart rate monitor → Pair monitor**. Lofit reconnects during workouts and
   shows live BPM above the rest timer and on the lock screen controls. With a
-  birth date set, the lock screen shows the current zone and the set’s target
-  zone with their BPM ranges.
+  birth date or maximum heart rate set, the lock screen shows the current zone
+  and the set’s target zone with their BPM ranges.
   BPM turns yellow below the set’s target zone and red above it. A dash
   above the rest timer means no recent reading. Workouts with monitor readings
   use them for averages and zones instead of importing heart rate from Health Connect.

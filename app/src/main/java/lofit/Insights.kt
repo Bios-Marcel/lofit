@@ -79,12 +79,7 @@ internal fun InsightsPeriod.weeklyCardioMinutes(data: AppData): Map<Int, Double>
     val totals = LongArray(6)
     for (workout in completedWorkouts(data.history)) {
         if (!workout.hasCardio(catalog)) continue
-        val measured =
-            workout.measuredZoneMillis(
-                day(workout.startedAt),
-                data.birthDate,
-                data.biologicalGender,
-            )
+        val measured = workout.measuredZoneMillis(data.heartRateMaximum(day(workout.startedAt)))
         if (measured != null) {
             for (zone in 1..5) totals[zone] += measured[zone]
             continue

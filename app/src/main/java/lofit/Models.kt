@@ -468,6 +468,7 @@ data class AppData(
     var lockScreenDimming: LockScreenDimming = LockScreenDimming.AUTO,
     var progression: ProgressionSettings = ProgressionSettings(enabled = true),
     var birthDate: LocalDate? = null,
+    var maximumHeartRateBpm: Int? = null,
     var heartRateSensor: HeartRateSensor? = null,
     var weeklyCardioGoals: Map<Int, Int> = DefaultData.weeklyCardioGoals(),
     var mediaControlsEnabled: Boolean = false,

@@ -12,27 +12,26 @@ internal const val HEART_RATE_NEARBY_WINDOW_MILLIS = 120_000L
 private const val MAX_SAMPLE_DURATION_MILLIS = 60_000L
 internal const val MIN_ZONE_MILLIS = 10 * 60_000L
 
+internal val MAXIMUM_HEART_RATE_RANGE = 50..300
+
 internal fun WorkoutSession.heartRateMaximum(data: AppData): Int? {
     val day = Instant.ofEpochMilli(startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    return heartRateMaximum(day, data.birthDate, data.biologicalGender)
+    return data.heartRateMaximum(day)
 }
 
-internal fun heartRateMaximum(
-    day: LocalDate,
-    birthDate: LocalDate?,
-    gender: BiologicalGender = BiologicalGender.MALE,
-): Int? {
-    if (birthDate == null || birthDate > day) return null
+internal fun AppData.heartRateMaximum(day: LocalDate): Int? =
+    maximumHeartRateBpm ?: estimatedHeartRateMaximum(day)
+
+internal fun AppData.estimatedHeartRateMaximum(day: LocalDate): Int? {
+    val birthDate = birthDate ?: return null
+    if (birthDate > day) return null
     val age = ChronoUnit.YEARS.between(birthDate, day).toInt()
-    val maximum =
-        when (gender) {
-            // LEGACY: Keep the original estimate for male profiles.
-            BiologicalGender.MALE -> 220 - age
-            // Gulati et al., Circulation 2010.
-            BiologicalGender.FEMALE -> (206 - 0.88 * age).roundToInt()
-        }
-    return maximum.takeIf { it > 0 }
+    return tanakaMaximum(age).takeIf { it > 0 }
 }
+
+private fun tanakaMaximum(age: Int) = (208 - 0.7 * age).roundToInt()
+
+internal val DEMO_HEART_RATE_MAXIMUM = tanakaMaximum(30)
 
 // Zones begin at 50%, 60%, 70%, 80% and 90% of maximum heart rate.
 internal fun heartRateZone(bpm: Int, maximum: Int): Int = (bpm * 10 / maximum - 4).coerceIn(0, 5)
@@ -54,22 +53,13 @@ internal fun heartRateZoneLabel(zone: Int, maximum: Int): String {
     }
 }
 
-internal fun WorkoutSession.heartRateZones(
-    day: LocalDate,
-    birthDate: LocalDate?,
-    gender: BiologicalGender = BiologicalGender.MALE,
-): List<Int> {
-    val totals = measuredZoneMillis(day, birthDate, gender) ?: return emptyList()
+internal fun WorkoutSession.heartRateZones(maximum: Int?): List<Int> {
+    val totals = measuredZoneMillis(maximum) ?: return emptyList()
     return (1..5).filter { totals[it] >= MIN_ZONE_MILLIS }
 }
 
-internal fun WorkoutSession.measuredZoneMillis(
-    day: LocalDate,
-    birthDate: LocalDate?,
-    gender: BiologicalGender,
-): LongArray? {
-    if (heartRateMillisByBpm.isEmpty()) return null
-    val maximum = heartRateMaximum(day, birthDate, gender) ?: return null
+internal fun WorkoutSession.measuredZoneMillis(maximum: Int?): LongArray? {
+    if (maximum == null || heartRateMillisByBpm.isEmpty()) return null
     val totals = LongArray(6)
     for ((bpm, millis) in heartRateMillisByBpm) {
         totals[heartRateZone(bpm, maximum)] += millis
