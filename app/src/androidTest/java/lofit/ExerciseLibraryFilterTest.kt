@@ -3,11 +3,14 @@ package lofit
 import android.Manifest
 import android.widget.EditText
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.*
 import androidx.test.espresso.assertion.ViewAssertions.*
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.time.LocalDate
+import java.time.ZoneId
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.junit.Assert.assertTrue
@@ -78,6 +81,74 @@ class ExerciseLibraryFilterTest {
         onView(allOf(withText(name), not(isAssignableFrom(EditText::class.java))))
 
     private fun expandedNote() = onView(withText("No matches in Recent. Searching all exercises."))
+
+    @Test
+    fun libraryShowsLoggedSetsWithPresetsAndInclusiveCustomDates() {
+        val today = LocalDate.now()
+        LofitRepository(context).apply {
+            for (days in listOf(0L, 35L, 70L)) {
+                val time =
+                    today
+                        .minusDays(days)
+                        .atStartOfDay(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
+                val item =
+                    WorkoutExercise(
+                        exerciseId = catalogId("Recent curl"),
+                        sets =
+                            mutableListOf(
+                                LoggedSet(
+                                    type = SetType.NORMAL,
+                                    weightKg = 15.0,
+                                    reps = 9,
+                                    completedAt = time,
+                                )
+                            ),
+                    )
+                data.history.add(
+                    WorkoutSession(
+                        name = "Session $days",
+                        startedAt = time,
+                        completedAt = time,
+                        exercises = mutableListOf(item),
+                    )
+                )
+            }
+            saveHistory()
+        }
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_exercises)
+            onView(withText("Custom")).perform(scrollTo(), tap())
+            search("Recent curl")
+            exerciseName("Recent curl").perform(scrollTo(), tap())
+            onView(withText("4 weeks")).check(matches(isSelected()))
+            onView(withText("Session 0")).check(matches(isDisplayed()))
+            onView(withText("1.  15 kg × 9 reps")).check(matches(isDisplayed()))
+            onView(withText("Session 35")).check(doesNotExist())
+            onView(withText("8 weeks")).perform(tap())
+            onView(withText("Session 35")).check(matches(isDisplayed()))
+            onView(withText("Session 70")).check(doesNotExist())
+            onView(withText("12 weeks")).perform(tap())
+            onView(withText("Session 70")).check(matches(isDisplayed()))
+            onView(withContentDescription("From date")).perform(tap())
+            selectDate(today.minusDays(35))
+            onView(withText("Session 70")).check(doesNotExist())
+            onView(withContentDescription("To date")).perform(tap())
+            selectDate(today.minusDays(35))
+            scenario.recreate()
+            onView(withText("Session 0")).check(doesNotExist())
+            onView(withText("Session 35")).check(matches(isDisplayed()))
+            onView(withText("12 weeks")).check(matches(not(isSelected())))
+            pressBack()
+            onView(withText("Custom")).check(matches(isChecked()))
+            onView(withHint("Search name or muscle")).check(matches(withText("Recent curl")))
+            search("Unused curl")
+            exerciseName("Unused curl").perform(scrollTo(), tap())
+            onView(withText("4 weeks")).check(matches(isSelected()))
+            onView(withText("No sets in this date range.")).check(matches(isDisplayed()))
+        }
+    }
 
     @Test
     fun recentIsDefaultAndFiltersKeepSearchQuery() {

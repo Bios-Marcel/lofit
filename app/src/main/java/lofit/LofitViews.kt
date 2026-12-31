@@ -684,7 +684,7 @@ internal class LofitViews(
 
     fun <T : GraphSpan> trendSpanSelector(
         choices: List<T>,
-        span: T,
+        span: T?,
         onSpanChange: (T) -> Unit,
     ): View =
         LinearLayout(activityContext).apply {

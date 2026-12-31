@@ -162,6 +162,12 @@ class MainActivity : AppCompatActivity() {
 
         data class ExerciseEditor(val exerciseId: Long?) : Route()
 
+        data class ExerciseHistory(
+            val exerciseId: Long,
+            val returnScrollY: Int,
+            val dates: ClosedRange<LocalDate> = ExerciseHistorySpan.FOUR_WEEKS.dates(),
+        ) : Route()
+
         data class WorkoutHistory(
             val workoutId: Long,
             val returnScrollY: Int,
@@ -212,6 +218,11 @@ class MainActivity : AppCompatActivity() {
             ui = ui,
             data = { repository.data },
             save = repository::save,
+            onHistory = { id ->
+                route =
+                    Route.ExerciseHistory(id, (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0)
+                render()
+            },
             onEdit = { id ->
                 route = Route.ExerciseEditor(id)
                 render()
@@ -671,6 +682,18 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState?.getBoolean("onboardingProgressionEnabled")
                 ?: repository.data.progression.enabled
         exerciseDraft = savedInstanceState?.getBundle("exerciseDraft")
+        savedInstanceState?.getBundle("exerciseHistory")?.let {
+            currentScreen = Screen.EXERCISES
+            exerciseScreens.restoreSearch(it)
+            route =
+                Route.ExerciseHistory(
+                    it.getLong("exerciseId"),
+                    it.getInt("returnScrollY"),
+                    LocalDate.ofEpochDay(it.getLong("from"))..LocalDate.ofEpochDay(
+                            it.getLong("to")
+                        ),
+                )
+        }
         exerciseDraft?.let {
             currentScreen = Screen.EXERCISES
             route = Route.ExerciseEditor(it.getLong("exerciseId").takeUnless { id -> id == 0L })
@@ -859,6 +882,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        (route as? Route.ExerciseHistory)?.let { history ->
+            outState.putBundle(
+                "exerciseHistory",
+                Bundle().apply {
+                    exerciseScreens.saveSearch(this)
+                    putLong("exerciseId", history.exerciseId)
+                    putInt("returnScrollY", history.returnScrollY)
+                    putLong("from", history.dates.start.toEpochDay())
+                    putLong("to", history.dates.endInclusive.toEpochDay())
+                },
+            )
+        }
         if (currentScreen == Screen.INSIGHTS) {
             insights.saveState(outState)
         }
@@ -1264,6 +1299,14 @@ class MainActivity : AppCompatActivity() {
                         else repository.data.history.firstOrNull { it.id == activeRoute.workoutId }
                     workout?.let { pastWorkoutScreen(it, activeRoute.editing) } ?: historyScreen()
                 }
+                is Route.ExerciseHistory ->
+                    exercise(activeRoute.exerciseId)?.let { movement ->
+                        ui.exerciseHistoryScreen(repository.data, movement, activeRoute.dates) {
+                            dates ->
+                            route = activeRoute.copy(dates = dates)
+                            render()
+                        }
+                    } ?: exerciseScreens.exercisesScreen()
                 is Route.ExerciseTrend ->
                     records.exerciseTrendScreen(activeRoute.exerciseId, activeRoute.span) { span ->
                         route = activeRoute.copy(span = span)
@@ -4894,6 +4937,7 @@ class MainActivity : AppCompatActivity() {
         }
         currentScreen = screen
         if (screen == Screen.FOOD) foodScreens.enterLogging()
+        if (screen == Screen.EXERCISES) exerciseScreens.restoreSearch()
         if (screen == Screen.RECORDS) records.resetSearch()
         if (screen == Screen.HISTORY) historyPage = 0
         route = Route.Root
@@ -4973,6 +5017,7 @@ class MainActivity : AppCompatActivity() {
                     is Route.ExercisePicker -> previousRoute.returnScrollY
                     is Route.RoutineEditor -> previousRoute.returnScrollY
                     is Route.WorkoutHistory -> previousRoute.returnScrollY
+                    is Route.ExerciseHistory -> previousRoute.returnScrollY
                     is Route.ExerciseTrend -> previousRoute.returnScrollY
                     is Route.WorkoutSuggestion ->
                         previousRoute.homeScrollY.takeUnless { previousRoute.preview }

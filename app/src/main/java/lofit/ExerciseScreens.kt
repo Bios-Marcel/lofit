@@ -15,6 +15,7 @@ internal class ExerciseScreens(
     private val ui: LofitViews,
     private val data: () -> AppData,
     private val save: () -> Unit,
+    private val onHistory: (Long) -> Unit,
     private val onEdit: (Long?) -> Unit,
     private val onDelete: (Long) -> Unit,
     private val onChoosePicture: () -> Unit,
@@ -23,6 +24,18 @@ internal class ExerciseScreens(
     private val onCancel: () -> Unit,
 ) {
     private var updatePicturePreview: (() -> Unit)? = null
+    private var query = ""
+    private var filterIndex = 0
+
+    fun restoreSearch(state: Bundle? = null) {
+        query = state?.getString("exerciseQuery").orEmpty()
+        filterIndex = state?.getInt("exerciseFilter") ?: 0
+    }
+
+    fun saveSearch(state: Bundle) {
+        state.putString("exerciseQuery", query)
+        state.putInt("exerciseFilter", filterIndex)
+    }
 
     fun clearPicturePreview() {
         updatePicturePreview = null
@@ -62,8 +75,8 @@ internal class ExerciseScreens(
                         bottomMargin = ui.dp(16)
                     },
             )
-            val search = ui.textField("Search name or muscle")
-            val filters = ui.choiceGroup(listOf("Recent", "Custom", "All"), 0)
+            val search = ui.textField("Search name or muscle").apply { setText(query) }
+            val filters = ui.choiceGroup(listOf("Recent", "Custom", "All"), filterIndex)
             val results = SearchResultRows(activityContext, Exercise::id)
             val expandedNote = ui.metaText("No matches in Recent. Searching all exercises.")
             val empty = ui.emptyText("No matching exercises.")
@@ -72,16 +85,17 @@ internal class ExerciseScreens(
             val lastUsedAt = data().exerciseLastUsedAt()
             val recent = data().exercisesByRecency(includeUnused = false, lastUsedAt = lastUsedAt)
             val all = data().exercises.filter { !it.retired }
-            fun updateResults(query: String) {
-                val filter = ui.selectedChoice(filters)
+            fun updateResults() {
+                query = search.text.toString()
+                filterIndex = ui.selectedChoice(filters)
                 val exercises =
-                    when (filter) {
+                    when (filterIndex) {
                         0 -> recent
                         1 -> data().exercises.filter { it.custom }
                         else -> all
                     }
                 val filteredMatches = exercises.searchExercises(query, searchTerms, lastUsedAt)
-                val expanded = filter == 0 && query.isNotBlank() && filteredMatches.isEmpty()
+                val expanded = filterIndex == 0 && query.isNotBlank() && filteredMatches.isEmpty()
                 expandedNote.visibility = if (expanded) View.VISIBLE else View.GONE
                 val allMatches =
                     if (expanded) all.searchExercises(query, searchTerms, lastUsedAt)
@@ -93,36 +107,40 @@ internal class ExerciseScreens(
                     if (allMatches.size > matches.size) View.VISIBLE else View.GONE
                 results.update(matches) { movement ->
                     ui.card {
-                        addView(ui.exerciseHeading(movement, large = true))
-                        addView(
-                            ui.metaText(
-                                listOf(
-                                        exerciseTrackingLabel(movement),
-                                        if (movement.asymmetric) "Asymmetrical" else null,
-                                    )
-                                    .filterNotNull()
-                                    .joinToString(" · ")
-                            )
-                        )
-                        if (movement.secondaryMuscles.isNotBlank())
-                            addView(ui.metaText("Secondary: ${movement.secondaryMuscles}"))
-                        recordFor(movement)?.let { addView(ui.accentText(it)) }
-                        if (movement.custom)
+                            addView(ui.exerciseHeading(movement, large = true))
                             addView(
-                                ui.horizontalActions(
-                                    ui.actionButton("Edit", secondary = true) {
-                                        onEdit(movement.id)
-                                    },
-                                    ui.actionButton("Delete", secondary = true) {
-                                        onDelete(movement.id)
-                                    },
+                                ui.metaText(
+                                    listOf(
+                                            exerciseTrackingLabel(movement),
+                                            if (movement.asymmetric) "Asymmetrical" else null,
+                                        )
+                                        .filterNotNull()
+                                        .joinToString(" · ")
                                 )
                             )
-                    }
+                            if (movement.secondaryMuscles.isNotBlank())
+                                addView(ui.metaText("Secondary: ${movement.secondaryMuscles}"))
+                            recordFor(movement)?.let { addView(ui.accentText(it)) }
+                            if (movement.custom)
+                                addView(
+                                    ui.horizontalActions(
+                                        ui.actionButton("Edit", secondary = true) {
+                                            onEdit(movement.id)
+                                        },
+                                        ui.actionButton("Delete", secondary = true) {
+                                            onDelete(movement.id)
+                                        },
+                                    )
+                                )
+                        }
+                        .apply {
+                            contentDescription = "View ${movement.name} set history"
+                            setOnClickListener { onHistory(movement.id) }
+                        }
                 }
             }
-            search.doAfterTextChanged { updateResults(it.toString()) }
-            filters.setOnCheckedChangeListener { _, _ -> updateResults(search.text.toString()) }
+            search.doAfterTextChanged { updateResults() }
+            filters.setOnCheckedChangeListener { _, _ -> updateResults() }
             body.addView(search)
             body.addView(
                 filters,
@@ -136,7 +154,7 @@ internal class ExerciseScreens(
             body.addView(empty)
             body.addView(resultLabel)
             body.addView(results)
-            updateResults("")
+            updateResults()
         }
 
     fun exerciseEditorScreen(exerciseId: Long?, draft: Bundle): View {
@@ -371,6 +389,7 @@ internal class ExerciseScreens(
                     if (existing == null) data().exercises.add(movement)
                     save()
                     oldPicture?.takeIf { it != movement.imageFile }?.let(onDeletePicture)
+                    restoreSearch()
                     onSaved()
                 },
                 LinearLayout.LayoutParams(
