@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 15) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 17) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -79,6 +79,7 @@ internal open class LofitDatabase(private val context: Context) :
         )
         createFoodGoals(db)
         createBodyTables(db)
+        createHealthMeasurements(db)
         createWorkoutTables(db)
         createHeartRateTable(db)
     }
@@ -93,7 +94,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..14) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..16) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -113,6 +114,48 @@ internal open class LofitDatabase(private val context: Context) :
         }
         if (oldVersion < 12) db.migrateCardioRecords()
         if (oldVersion < 15) db.migrateExerciseCatalog()
+        if (oldVersion == 16) splitHealthMeasurements(db) else createHealthMeasurements(db)
+    }
+
+    private fun splitHealthMeasurements(db: SQLiteDatabase) {
+        // LEGACY: Version 16 could store pressure and pulse together. Give each value
+        // its own ID so changing its date or deleting it leaves the other readings intact.
+        db.execSQL("ALTER TABLE health_measurements RENAME TO combined_health")
+        createHealthMeasurements(db)
+        db.loadIdSequence()
+        db.rawQuery(
+                "SELECT measured_at, systolic, diastolic, resting_bpm FROM combined_health ORDER BY id",
+                null,
+            )
+            .use { rows ->
+                while (rows.moveToNext()) {
+                    fun copy(column: Int, metric: HealthMetric) {
+                        if (!rows.isNull(column))
+                            db.saveHealthMeasurement(
+                                HealthMeasurement(metric, rows.getInt(column), rows.getLong(0))
+                            )
+                    }
+                    copy(1, HealthMetric.SYSTOLIC)
+                    copy(2, HealthMetric.DIASTOLIC)
+                    copy(3, HealthMetric.RESTING_HEART_RATE)
+                }
+            }
+        db.saveIdSequence()
+        db.execSQL("DROP TABLE combined_health")
+    }
+
+    private fun createHealthMeasurements(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS health_measurements (
+                id INTEGER PRIMARY KEY,
+                measured_at INTEGER NOT NULL,
+                metric TEXT NOT NULL,
+                value INTEGER NOT NULL CHECK (value > 0)
+            )
+            """
+                .trimIndent()
+        )
     }
 
     private fun createHeartRateTable(db: SQLiteDatabase) {

@@ -136,10 +136,10 @@ tile’s handle, then drag it to change the order.
 
 ### Body measurements and progress photos
 
-* **Measurements** — Select a body part on the map, log dated measurements
+* **Circumference** — Select a body part on the map, log dated measurements
   in centimeters and graph changes over time. Compare left and right upper arms,
   forearms, thighs and calves.
-* **Progress photos** — Capture front, side and back views with a self-timer,
+* **Photos** — Capture front, side and back views with a self-timer,
   angle guide and first-photo overlay. Turn on **Pose chime** to hear
   a sample at your media volume. The chime repeats when your shoulders
   line up with the first photo for half a second. Hips help when visible.
@@ -151,6 +151,12 @@ tile’s handle, then drag it to change the order.
   Tap **Auto capture** to take one photo on the next match, even with sound
   off. **Take photo** uses the manual timer. Matching runs on your phone.
   Play each sequence at different speeds or export it as an MP4 timelapse.
+* **Health** — Open **Blood pressure** to track systolic and diastolic
+  readings in mmHg. Enter either or both and compare their lines on one
+  graph. **Resting heart rate** has its own graph in bpm. Enter your pulse
+  or tap **Measure** with a paired Bluetooth monitor, then **Use reading**.
+  Choose the date and tap **Save measurement**. You can edit or
+  delete each reading independently.
 
 ### Meal tracking
 

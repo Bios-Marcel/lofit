@@ -29,7 +29,7 @@ internal fun heartRateBpm(value: ByteArray): Int? {
     return bpm.takeIf { it > 0 }
 }
 
-private const val HEART_RATE_STALE_MS = 6_000L
+internal const val HEART_RATE_STALE_MS = 6_000L
 private const val BATCH_SIZE = 15
 private const val BATCH_DURATION_MS = 15_000L
 
@@ -62,8 +62,10 @@ internal class LiveHeartRate(private val save: (Long, List<HeartRateReading>) ->
         if (++readingCount >= BATCH_SIZE) flush()
     }
 
+    fun currentBpm(elapsed: Long): Int? = bpm?.takeIf { elapsed < staleAt }
+
     fun tick(elapsed: Long) {
-        if (elapsed >= staleAt) bpm = null
+        bpm = currentBpm(elapsed)
         if (pending.isNotEmpty() && elapsed >= flushAt) flush()
     }
 

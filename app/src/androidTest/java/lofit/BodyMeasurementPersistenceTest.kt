@@ -45,6 +45,65 @@ class BodyMeasurementPersistenceTest {
     }
 
     @Test
+    fun upgradePreservesCircumferenceAndAddsHealthHistory() {
+        val waist =
+            BodyMeasurement(
+                bodyPart = BodyPart.WAIST,
+                side = Side.BOTH,
+                centimeters = 80.0,
+                measuredAt = 123,
+            )
+        BodyStore(context).use {
+            it.saveMeasurements(listOf(waist))
+            it.writableDatabase.execSQL("DROP TABLE health_measurements")
+            it.writableDatabase.version = 15
+        }
+        val repository = LofitRepository(context)
+        assertEquals(listOf(waist), repository.bodyMeasurements())
+        val pressure = HealthMeasurement(HealthMetric.SYSTOLIC, 120, 123)
+        val pulse = HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 65, 124)
+        repository.saveHealthMeasurements(listOf(pulse, pressure))
+        assertEquals(listOf(pulse, pressure), LofitRepository(context).healthMeasurements())
+        repository.reset()
+        assertTrue(LofitRepository(context).healthMeasurements().isEmpty())
+    }
+
+    @Test
+    fun upgradeSplitsCombinedReadingsWithoutChangingTimestampsOrLosingSingleValues() {
+        BodyStore(context).use { store ->
+            store.writableDatabase.apply {
+                execSQL("DROP TABLE health_measurements")
+                execSQL(
+                    "CREATE TABLE health_measurements(id INTEGER PRIMARY KEY, measured_at INTEGER, systolic INTEGER, diastolic INTEGER, resting_bpm INTEGER)"
+                )
+                execSQL(
+                    "INSERT INTO health_measurements VALUES (1, 100, 120, 80, 63), (2, 200, NULL, NULL, 60), (3, 300, 112, 78, NULL)"
+                )
+                version = 16
+            }
+        }
+        val repo = LofitRepository(context)
+        val readings = repo.healthMeasurements()
+        assertEquals(6, readings.map { it.id }.distinct().size)
+        assertEquals(listOf(300L, 300L, 200L, 100L, 100L, 100L), readings.map { it.measuredAt })
+        assertEquals(
+            listOf(112, 120),
+            readings.filter { it.metric == HealthMetric.SYSTOLIC }.map { it.value },
+        )
+        assertEquals(
+            listOf(78, 80),
+            readings.filter { it.metric == HealthMetric.DIASTOLIC }.map { it.value },
+        )
+        assertEquals(
+            listOf(60, 63),
+            readings.filter { it.metric == HealthMetric.RESTING_HEART_RATE }.map { it.value },
+        )
+        val pulse = readings.single { it.value == 63 }
+        repo.deleteHealthMeasurement(pulse.id)
+        assertEquals(readings - pulse, LofitRepository(context).healthMeasurements())
+    }
+
+    @Test
     fun oldFilesWithoutMeasurementsLoadAsEmpty() {
         LofitRepository(context).save()
         val root = checkNotNull(context.readRepositoryState()).put("schemaVersion", 5)
@@ -114,7 +173,7 @@ class BodyMeasurementPersistenceTest {
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(15, store.readableDatabase.version)
+            assertEquals(17, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

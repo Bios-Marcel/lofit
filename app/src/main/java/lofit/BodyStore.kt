@@ -34,6 +34,37 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
                 }
             }
 
+    fun healthMeasurements(): List<HealthMeasurement> =
+        readableDatabase
+            .rawQuery(
+                "SELECT id, measured_at, metric, value FROM health_measurements ORDER BY measured_at DESC, id DESC",
+                null,
+            )
+            .use { rows ->
+                buildList {
+                    while (rows.moveToNext()) {
+                        add(
+                            HealthMeasurement(
+                                id = rows.getLong(0),
+                                measuredAt = rows.getLong(1),
+                                metric = HealthMetric.valueOf(rows.getString(2)),
+                                value = rows.getInt(3),
+                            )
+                        )
+                    }
+                }
+            }
+
+    fun saveHealthMeasurements(readings: List<HealthMeasurement>) {
+        writableDatabase.writeData {
+            for (reading in readings) saveHealthMeasurement(reading)
+        }
+    }
+
+    fun deleteHealthMeasurement(id: Long) {
+        writableDatabase.delete("health_measurements", "id = ?", arrayOf(id.toString()))
+    }
+
     fun measurements(): List<BodyMeasurement> =
         readableDatabase
             .rawQuery(
@@ -73,9 +104,21 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
     }
 }
 
+internal fun SQLiteDatabase.saveHealthMeasurement(reading: HealthMeasurement) {
+    val values =
+        ContentValues().apply {
+            put("id", reading.id)
+            put("measured_at", reading.measuredAt)
+            put("metric", reading.metric.name)
+            put("value", reading.value)
+        }
+    replaceOrThrow("health_measurements", null, values)
+}
+
 internal fun SQLiteDatabase.clearBodyData() {
     delete("body_weights", null, null)
     delete("body_measurements", null, null)
+    delete("health_measurements", null, null)
 }
 
 internal fun SQLiteDatabase.saveBodyWeight(workoutId: Long, reading: BodyWeightMeasurement) {

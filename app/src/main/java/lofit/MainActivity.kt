@@ -183,6 +183,8 @@ class MainActivity : AppCompatActivity() {
 
         data class BodyMeasurementDetail(val bodyPart: BodyPart) : Route()
 
+        data class HealthDetail(val tracker: HealthTracker) : Route()
+
         data class WorkoutSuggestion(
             val suggestion: SuggestedWorkout,
             val homeScrollY: Int,
@@ -267,8 +269,24 @@ class MainActivity : AppCompatActivity() {
     private val records by lazy {
         RecordScreens(this, ui, { repository.data }, ::openExerciseTrend)
     }
+    private val progressPhotos by lazy {
+        ProgressPhotosTab(this, ui) { repository.data.soundCuesEnabled }
+    }
+    private val healthMeasurements by lazy {
+        HealthMeasurementsTab(this, ui, repository, heartRateSettings, { render() }) { tracker ->
+            route = Route.HealthDetail(tracker)
+            render()
+        }
+    }
     private val bodyMeasurements by lazy {
-        BodyMeasurementScreens(this, ui, repository, { render() }) { part ->
+        BodyMeasurementScreens(
+            this,
+            ui,
+            repository,
+            progressPhotos,
+            healthMeasurements,
+            { render() },
+        ) { part ->
             route = Route.BodyMeasurementDetail(part)
             render()
         }
@@ -496,7 +514,19 @@ class MainActivity : AppCompatActivity() {
             uri?.let(::importPlanFile)
         }
     private val heartRateSettings by lazy {
-        HeartRateSettings(this, ui, ::withBluetooth) { sensor ->
+        HeartRateSettings(
+            this,
+            ui,
+            ::withBluetooth,
+            {
+                if (
+                    repository.data.activeWorkout != null &&
+                        WorkoutVoiceService.currentRuntime === workoutVoice
+                )
+                    workoutVoice.heartRate
+                else null
+            },
+        ) { sensor ->
             repository.data.heartRateSensor = sensor
             WorkoutVoiceService.current?.refresh()
             repository.save()
@@ -640,6 +670,8 @@ class MainActivity : AppCompatActivity() {
                 intent.getBooleanExtra(EXTRA_BACKUP_RESTORED, false)
             } ?: WorkoutVoiceRuntime(LofitRepository(applicationContext))
         repository = workoutVoice.repository
+        // Register camera and export results before the activity starts.
+        progressPhotos
         voiceRevision = workoutVoice.revision
         val cueAudioAttributes =
             AudioAttributes.Builder()
@@ -715,9 +747,11 @@ class MainActivity : AppCompatActivity() {
                     .getString("measurementBodyPart")
                     ?.let(BodyPart::valueOf)
                     ?.takeIf { it.selectable }
-                    ?.let {
-                        Route.BodyMeasurementDetail(it)
-                    } ?: Route.Root
+                    ?.let { Route.BodyMeasurementDetail(it) }
+                    ?: savedInstanceState.getString("healthTracker")?.let {
+                        Route.HealthDetail(HealthTracker.valueOf(it))
+                    }
+                    ?: Route.Root
         }
         savedInstanceState?.getString("foodScreen")?.let { screen ->
             currentScreen = Screen.FOOD
@@ -927,6 +961,7 @@ class MainActivity : AppCompatActivity() {
         if (currentScreen == Screen.BODY_MEASUREMENTS) {
             outState.putBundle("bodyMeasurementDraft", bodyMeasurements.saveDraft())
         }
+        (route as? Route.HealthDetail)?.let { outState.putString("healthTracker", it.tracker.name) }
         (route as? Route.BodyMeasurementDetail)?.let {
             outState.putString("measurementBodyPart", it.bodyPart.name)
         }
@@ -1319,6 +1354,7 @@ class MainActivity : AppCompatActivity() {
                         render()
                     }
                 is Route.BodyMeasurementDetail -> bodyMeasurements.detail(activeRoute.bodyPart)
+                is Route.HealthDetail -> healthMeasurements.detail(activeRoute.tracker)
                 is Route.WorkoutSuggestion -> workoutSuggestionScreen(activeRoute)
                 is Route.Confirm -> confirmationScreen(activeRoute)
             }

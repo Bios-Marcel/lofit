@@ -12,17 +12,19 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.max
 
-class BodyMeasurementGraphView(
+internal class BodyMeasurementGraphView(
     context: Context,
     val bodyPart: BodyPart,
     measurements: List<BodyMeasurement>,
-) : View(context) {
+) :
+    MeasurementGraphView(
+        context,
+        bodyPart.sides.map { it.label },
+        measurements.forBodyPart(bodyPart).map {
+            MeasurementPoint(it.measuredAt, it.centimeters, bodyPart.sides.indexOf(it.side))
+        },
+    ) {
     val measurements = measurements.forBodyPart(bodyPart)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val date = DateTimeFormatter.ofPattern("d MMM yy").withZone(ZoneId.systemDefault())
-    private val sage = ContextCompat.getColor(context, R.color.sage)
-    private val coral = ContextCompat.getColor(context, R.color.coral)
-    private val tickFormat = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
 
     init {
         contentDescription = "${bodyPart.label} measurements graph in centimeters"
@@ -30,6 +32,25 @@ class BodyMeasurementGraphView(
             this.measurements.joinToString("; ") {
                 "${date.format(Instant.ofEpochMilli(it.measuredAt))}, ${if (bodyPart.paired) "${it.side.label}: " else ""}${formatWeight(it.centimeters)} cm"
             }
+    }
+}
+
+internal data class MeasurementPoint(val measuredAt: Long, val value: Double, val series: Int)
+
+internal open class MeasurementGraphView(
+    context: Context,
+    private val labels: List<String>,
+    points: List<MeasurementPoint>,
+) : View(context) {
+    private val points = points.sortedBy { it.measuredAt }
+    private val paired = labels.size == 2
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    protected val date = DateTimeFormatter.ofPattern("d MMM yy").withZone(ZoneId.systemDefault())
+    private val sage = ContextCompat.getColor(context, R.color.sage)
+    private val coral = ContextCompat.getColor(context, R.color.coral)
+    private val tickFormat = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+
+    init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
@@ -42,14 +63,14 @@ class BodyMeasurementGraphView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (measurements.isEmpty()) return
-        val first = measurements.first().measuredAt
-        val last = measurements.last().measuredAt
-        val timePadding = max((last - first) / 20, 12 * 60 * 60 * 1000L)
+        if (points.isEmpty()) return
+        val first = points.first().measuredAt
+        val last = points.last().measuredAt
+        val timePadding = max((last - first) / 20, 1L)
         val start = first - timePadding
         val end = last + timePadding
-        val low = measurements.minOf { it.centimeters }
-        val high = measurements.maxOf { it.centimeters }
+        val low = points.minOf { it.value }
+        val high = points.maxOf { it.value }
         val valuePadding = max((high - low) * .15, 1.0)
         val minimum = max(0.0, low - valuePadding)
         val maximum = high + valuePadding
@@ -58,7 +79,7 @@ class BodyMeasurementGraphView(
         val left = ticks.maxOf { paint.measureText(tickFormat.format(it)) } + dp(12)
         val right = width - dp(12)
         val top = dp(16)
-        val bottom = height - dp(if (bodyPart.paired) 60 else 34)
+        val bottom = height - dp(if (paired) 60 else 34)
         if (right <= left || bottom <= top) return
         fun x(time: Long) =
             left + ((time - start).toDouble() / (end - start)).toFloat() * (right - left)
@@ -74,37 +95,40 @@ class BodyMeasurementGraphView(
             paint.textAlign = Paint.Align.RIGHT
             canvas.drawText(tickFormat.format(value), left - dp(8), y(value) + dp(4), paint)
         }
-        listOf(first, last).distinct().forEachIndexed { index, time ->
-            paint.textAlign = if (index == 0) Paint.Align.LEFT else Paint.Align.RIGHT
-            canvas.drawText(
-                date.format(Instant.ofEpochMilli(time)),
-                if (index == 0) left else right,
-                bottom + dp(24),
-                paint,
-            )
-        }
-        bodyPart.sides.forEach { side ->
-            val points = measurements.filter { it.side == side }
-            if (points.isEmpty()) return@forEach
-            paint.color = if (side == Side.RIGHT) sage else coral
+        listOf(first, last)
+            .map { date.format(Instant.ofEpochMilli(it)) }
+            .distinct()
+            .forEachIndexed { index, label ->
+                paint.textAlign = if (index == 0) Paint.Align.LEFT else Paint.Align.RIGHT
+                canvas.drawText(
+                    label,
+                    if (index == 0) left else right,
+                    bottom + dp(24),
+                    paint,
+                )
+            }
+        labels.indices.forEach { series ->
+            val seriesPoints = points.filter { it.series == series }
+            if (seriesPoints.isEmpty()) return@forEach
+            paint.color = if (series == 1) sage else coral
             paint.strokeWidth = dp(2.5f)
             paint.style = Paint.Style.STROKE
             val line = Path()
-            points.forEachIndexed { index, point ->
-                if (index == 0) line.moveTo(x(point.measuredAt), y(point.centimeters))
-                else line.lineTo(x(point.measuredAt), y(point.centimeters))
+            seriesPoints.forEachIndexed { index, point ->
+                if (index == 0) line.moveTo(x(point.measuredAt), y(point.value))
+                else line.lineTo(x(point.measuredAt), y(point.value))
             }
             canvas.drawPath(line, paint)
             paint.style = Paint.Style.FILL
-            points.forEach { canvas.drawCircle(x(it.measuredAt), y(it.centimeters), dp(4), paint) }
+            seriesPoints.forEach { canvas.drawCircle(x(it.measuredAt), y(it.value), dp(4), paint) }
         }
-        if (bodyPart.paired) {
-            listOf(Side.LEFT, Side.RIGHT).forEachIndexed { index, side ->
+        if (paired) {
+            labels.forEachIndexed { index, label ->
                 val position = left + index * (right - left) / 2
-                paint.color = if (side == Side.RIGHT) sage else coral
+                paint.color = if (index == 1) sage else coral
                 canvas.drawCircle(position + dp(4), height - dp(10), dp(4), paint)
                 paint.textAlign = Paint.Align.LEFT
-                canvas.drawText(side.label, position + dp(15), height - dp(6), paint)
+                canvas.drawText(label, position + dp(15), height - dp(6), paint)
             }
         }
     }

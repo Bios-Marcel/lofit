@@ -11,17 +11,21 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.doOnDetach
 
 internal class HeartRateSettings(
     private val context: Context,
     private val ui: LofitViews,
     private val withBluetooth: (() -> Unit) -> Unit,
+    private val workoutMonitor: () -> LiveHeartRate?,
     private val select: (HeartRateSensor?) -> Unit,
 ) {
     private var picker: AlertDialog? = null
+    private var measurement: AlertDialog? = null
 
     fun card(sensor: HeartRateSensor?): View = ui.card {
         addView(ui.titleText(context.getString(R.string.heart_rate_monitor)))
@@ -31,10 +35,7 @@ internal class HeartRateSettings(
         }
         val button =
             if (sensor == null) {
-                ui.actionButton(context.getString(R.string.heart_rate_pair), secondary = true) {
-                    val card = this
-                    withBluetooth { if (card.isAttachedToWindow) choose() }
-                }
+                pairButton()
             } else {
                 ui.actionButton(context.getString(R.string.heart_rate_forget), secondary = true) {
                     select(null)
@@ -43,7 +44,39 @@ internal class HeartRateSettings(
         addView(button, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
     }
 
+    fun pairButton(): View {
+        val button =
+            ui.actionButton(context.getString(R.string.heart_rate_pair), secondary = true) {}
+        button.setOnClickListener {
+            withBluetooth { if (button.isAttachedToWindow) choose() }
+        }
+        return button
+    }
+
+    fun measure(sensor: HeartRateSensor, field: EditText) {
+        withBluetooth {
+            if (!field.isAttachedToWindow) return@withBluetooth
+            close()
+            val dialog =
+                showRestingHeartRate(
+                    context,
+                    ui,
+                    sensor,
+                    HeartRateGatt(context),
+                    workoutMonitor(),
+                ) {
+                    field.setText(it.toString())
+                }
+            measurement = dialog
+            dialog.window?.decorView?.doOnDetach {
+                if (measurement === dialog) measurement = null
+            }
+        }
+    }
+
     fun close() {
+        measurement?.dismiss()
+        measurement = null
         picker?.dismiss()
         picker = null
     }

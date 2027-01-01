@@ -151,6 +151,14 @@ class LofitRepository(internal val context: Context) {
         }
     }
 
+    internal fun healthMeasurements() = BodyStore(context).use { it.healthMeasurements() }
+
+    internal fun saveHealthMeasurements(readings: List<HealthMeasurement>) =
+        BodyStore(context).use { it.saveHealthMeasurements(readings) }
+
+    internal fun deleteHealthMeasurement(id: Long) =
+        BodyStore(context).use { it.deleteHealthMeasurement(id) }
+
     fun bodyMeasurements(): List<BodyMeasurement> = BodyStore(context).use { it.measurements() }
 
     fun saveBodyMeasurements(measurements: List<BodyMeasurement>) {

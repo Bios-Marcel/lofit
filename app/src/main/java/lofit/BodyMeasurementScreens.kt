@@ -1,13 +1,13 @@
 package lofit
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.card.MaterialCardView
@@ -20,6 +20,8 @@ internal class BodyMeasurementScreens(
     private val context: Context,
     private val ui: LofitViews,
     private val repository: LofitRepository,
+    private val photos: ProgressPhotosTab,
+    private val health: HealthMeasurementsTab,
     private val refresh: () -> Unit,
     private val openPart: (BodyPart) -> Unit,
 ) {
@@ -29,12 +31,22 @@ internal class BodyMeasurementScreens(
 
     private fun date(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
 
+    private enum class Tab {
+        CIRCUMFERENCE,
+        PHOTOS,
+        HEALTH,
+    }
+
+    private var tab = Tab.CIRCUMFERENCE
     private var draftPart: BodyPart? = null
     private var draftDate = LocalDate.now()
     private val draftValues = mutableMapOf<Side, String>()
 
     fun saveDraft() =
         Bundle().apply {
+            putString("tab", tab.name)
+            photos.save(this)
+            health.saveDraft(this)
             putString("part", draftPart?.name)
             putString("date", draftDate.toString())
             draftValues.forEach { (side, value) -> putString(side.name, value) }
@@ -42,127 +54,117 @@ internal class BodyMeasurementScreens(
 
     fun restoreDraft(bundle: Bundle?) {
         if (bundle == null) return
+        tab = bundle.getString("tab")?.let(Tab::valueOf) ?: Tab.CIRCUMFERENCE
+        photos.restore(bundle)
+        health.restoreDraft(bundle)
         draftPart = bundle.getString("part")?.let(BodyPart::valueOf)?.takeIf { it.selectable }
         draftDate = bundle.getString("date")?.let(LocalDate::parse) ?: LocalDate.now()
         Side.entries.forEach { side -> bundle.getString(side.name)?.let { draftValues[side] = it } }
     }
 
     fun overview(): View =
-        ui.page(context.getString(R.string.nav_body_measurements)) { body ->
+        ui.page(context.getString(R.string.nav_body_measurements), scrollable = false) { body ->
             draftPart = null
             draftValues.clear()
-            val measurements = repository.bodyMeasurements()
+            val labels =
+                listOf("Circumference", context.getString(R.string.progress_photos), "Health")
             body.addView(
-                ui.actionButton(context.getString(R.string.progress_photos), secondary = true) {
-                    context.startActivity(
-                        Intent(context, ProgressPhotosActivity::class.java)
-                            .putExtra(
-                                ProgressCameraActivity.CHIME,
-                                repository.data.soundCuesEnabled,
-                            )
-                    )
+                ui.tabs(labels, tab.ordinal) { index ->
+                    tab = Tab.entries[index]
+                    refresh()
                 },
                 LinearLayout.LayoutParams(-1, -2).apply {
                     topMargin = ui.dp(8)
                     bottomMargin = ui.dp(10)
                 },
             )
-            body.addView(
-                measurementCard {
-                    addView(
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            MuscleMapSide.entries.forEach { side ->
-                                addView(
-                                    LinearLayout(context).apply {
-                                        orientation = LinearLayout.VERTICAL
-                                        addView(
-                                            ui.metaText(
-                                                    if (side == MuscleMapSide.FRONT) "FRONT"
-                                                    else "BACK"
-                                                )
-                                                .apply {
-                                                    textSize = 11f
-                                                    letterSpacing = .12f
-                                                    gravity = Gravity.CENTER
-                                                    setPadding(0, ui.dp(4), 0, ui.dp(8))
-                                                }
-                                        )
-                                        addView(
-                                            BodyMeasurementMapView(
-                                                context,
-                                                side,
-                                                repository.data.biologicalGender,
-                                            ) { part, _ ->
-                                                openPart(part)
-                                            },
-                                            LinearLayout.LayoutParams(
-                                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                                ui.dp(330),
-                                            ),
-                                        )
-                                    },
-                                    LinearLayout.LayoutParams(
-                                        0,
-                                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        1f,
-                                    ),
-                                )
+            val content =
+                if (tab == Tab.PHOTOS) photos.content()
+                else
+                    ScrollView(context).apply {
+                        addView(
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                if (tab == Tab.HEALTH) health.build(this) else circumference(this)
                             }
-                        }
-                    )
-                }
-            )
-            BodyPart.tracked.chunked(2).forEach { parts ->
-                body.addView(
+                        )
+                    }
+            body.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+
+    private fun circumference(body: LinearLayout) {
+        val measurements = repository.bodyMeasurements()
+        body.addView(
+            measurementCard {
+                addView(
                     LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        parts.forEachIndexed { index, part ->
-                            val latest =
-                                part.sides
-                                    .mapNotNull { side ->
-                                        measurements.forBodyPart(part, side).lastOrNull()?.let {
-                                            "${if (part.paired) "${side.marker} " else ""}${formatWeight(it.centimeters)}"
-                                        }
-                                    }
-                                    .joinToString("  ·  ")
-                                    .let { if (it.isEmpty()) "—" else "$it cm" }
+                        MuscleMapSide.entries.forEach { side ->
                             addView(
-                                measurementCard {
-                                    minimumHeight = ui.dp(72)
-                                    gravity = Gravity.CENTER_VERTICAL
-                                    addView(ui.titleText(part.label).apply { textSize = 16f })
-                                    addView(ui.metaText(latest).apply { textSize = 13f })
-                                }
-                                    .apply {
-                                        contentDescription = "Track ${part.label}"
-                                        stateDescription = latest
-                                        isFocusable = true
-                                        setOnClickListener { openPart(part) }
-                                    },
-                                LinearLayout.LayoutParams(
-                                        0,
-                                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                                        1f,
-                                    )
-                                    .apply {
-                                        if (index > 0) marginStart = ui.dp(10)
-                                        topMargin = ui.dp(2)
-                                        bottomMargin = ui.dp(8)
-                                    },
+                                BodyMeasurementMapView(
+                                    context,
+                                    side,
+                                    repository.data.biologicalGender,
+                                ) { part, _ ->
+                                    openPart(part)
+                                },
+                                LinearLayout.LayoutParams(0, ui.dp(330), 1f),
                             )
                         }
-                        if (parts.size == 1)
-                            addView(
-                                View(context),
-                                LinearLayout.LayoutParams(0, 0, 1f).apply {
-                                    marginStart = ui.dp(10)
-                                },
-                            )
                     }
                 )
             }
+        )
+        BodyPart.tracked.chunked(2).forEach { parts ->
+            body.addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    parts.forEachIndexed { index, part ->
+                        val latest =
+                            part.sides
+                                .mapNotNull { side ->
+                                    measurements.forBodyPart(part, side).lastOrNull()?.let {
+                                        "${if (part.paired) "${side.marker} " else ""}${formatWeight(it.centimeters)}"
+                                    }
+                                }
+                                .joinToString("  ·  ")
+                                .let { if (it.isEmpty()) "—" else "$it cm" }
+                        addView(
+                            measurementCard {
+                                minimumHeight = ui.dp(72)
+                                gravity = Gravity.CENTER_VERTICAL
+                                addView(ui.titleText(part.label).apply { textSize = 16f })
+                                addView(ui.metaText(latest).apply { textSize = 13f })
+                            }
+                                .apply {
+                                    contentDescription = "Track ${part.label}"
+                                    stateDescription = latest
+                                    isFocusable = true
+                                    setOnClickListener { openPart(part) }
+                                },
+                            LinearLayout.LayoutParams(
+                                    0,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    1f,
+                                )
+                                .apply {
+                                    if (index > 0) marginStart = ui.dp(10)
+                                    topMargin = ui.dp(2)
+                                    bottomMargin = ui.dp(8)
+                                },
+                        )
+                    }
+                    if (parts.size == 1)
+                        addView(
+                            View(context),
+                            LinearLayout.LayoutParams(0, 0, 1f).apply {
+                                marginStart = ui.dp(10)
+                            },
+                        )
+                }
+            )
         }
+    }
 
     private fun measurementCard(build: LinearLayout.() -> Unit): View =
         (ui.card(horizontalPadding = 14, build = build) as MaterialCardView).apply {

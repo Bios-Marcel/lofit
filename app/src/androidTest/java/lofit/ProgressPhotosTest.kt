@@ -52,6 +52,27 @@ class ProgressPhotosTest {
         if (saved.exists()) check(saved.renameTo(directory))
     }
 
+    private fun withPhotos(test: (ActivityScenario<MainActivity>) -> Unit) {
+        val original = context.readRepositoryState()
+        try {
+            LofitRepository(context).apply {
+                data.onboardingComplete = true
+                data.activeWorkout = null
+                data.bodyMetricsEnabled = false
+                data.soundCuesEnabled = true
+                data.mcpEnabled = false
+                save()
+            }
+            withMainActivity { scenario ->
+                openTestScreen(R.string.nav_body_measurements)
+                onView(withText(R.string.progress_photos)).perform(tap())
+                test(scenario)
+            }
+        } finally {
+            context.writeRepositoryState(original)
+        }
+    }
+
     private fun seed(time: Long, color: Int) {
         val file = File.createTempFile("photo", ".jpg", context.cacheDir)
         val bitmap = Bitmap.createBitmap(120, 160, Bitmap.Config.ARGB_8888)
@@ -187,7 +208,7 @@ class ProgressPhotosTest {
     fun playsByPoseAndDeletesOnlyConfirmedPhoto() {
         seed(1000, Color.RED)
         seed(2000, Color.GREEN)
-        ActivityScenario.launch(ProgressPhotosActivity::class.java).use { scenario ->
+        withPhotos { scenario ->
             onView(withText("Delete")).perform(waitUntilMatches(isEnabled()))
             onView(withContentDescription("Front photo 2")).check(matches(isDisplayed()))
             onView(withText("2 fps")).perform(tap())
@@ -265,7 +286,7 @@ class ProgressPhotosTest {
             context.packageName,
             Manifest.permission.CAMERA,
         )
-        ActivityScenario.launch(ProgressPhotosActivity::class.java).use {
+        withPhotos {
             onView(withText("Add photo")).perform(click())
             onView(withContentDescription("Framing guide")).check(matches(isDisplayed()))
             onView(withText("Pose chime")).check(matches(isChecked()))

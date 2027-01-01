@@ -1,10 +1,13 @@
 package lofit
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -14,7 +17,11 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnDetach
 import androidx.core.view.isVisible
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import java.time.Instant
@@ -26,8 +33,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class ProgressPhotosActivity : AppCompatActivity() {
-    private val ui by lazy { LofitViews(this, ExercisePictures(this)) { BiologicalGender.MALE } }
+internal class ProgressPhotosTab(
+    private val activity: AppCompatActivity,
+    private val ui: LofitViews,
+    private val chime: () -> Boolean,
+) : DefaultLifecycleObserver {
+    init {
+        activity.lifecycle.addObserver(this)
+    }
+
+    private var index: Int? = null
     private val date =
         DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm").withZone(ZoneId.systemDefault())
     private var pose = PhotoPose.FRONT
@@ -36,14 +51,16 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
     private var playing = false
     private var display: Job? = null
     private val picture by lazy {
-        ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     }
     private val empty by lazy { ui.emptyText("") }
     private val caption by lazy { ui.metaText("").apply { gravity = Gravity.CENTER } }
-    private val timeline by lazy { SeekBar(this).apply { contentDescription = "Timelapse frame" } }
+    private val timeline by lazy {
+        SeekBar(activity).apply { contentDescription = "Timelapse frame" }
+    }
     private val delete by lazy { ui.smallButton("Delete") { confirmDelete() } }
     private val play by lazy {
-        ui.smallButton(getString(R.string.play_timelapse)) {
+        ui.smallButton(activity.getString(R.string.play_timelapse)) {
             if (playing) pause()
             else
                 showPhoto(if (timeline.progress == photos.lastIndex) 0 else timeline.progress, true)
@@ -63,22 +80,48 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
     }
     private var exportDialog: AlertDialog? = null
     private val camera =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) load()
+        activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) load()
         }
     private val createVideo =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
+        activity.registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
             it?.let(::exportVideo)
         }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        pose = PhotoPose.entries[savedInstanceState?.getInt("pose") ?: 0]
-        fps = savedInstanceState?.getInt("fps") ?: 2
-        updateSpeed()
+    fun restore(state: Bundle) {
+        pose = PhotoPose.entries[state.getInt("pose")]
+        fps = state.getInt("fps", 2)
+        index = state.getInt("index", -1).takeIf { it >= 0 }
+    }
+
+    fun save(state: Bundle) {
+        state.putInt("pose", pose.ordinal)
+        state.putInt("index", if (photos.isEmpty()) index ?: -1 else timeline.progress)
+        state.putInt("fps", fps)
+    }
+
+    fun content(): View {
+        (panel.parent as? ViewGroup)?.removeView(panel)
+        panel.doOnAttach {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            panel.doOnDetach {
+                display?.cancel()
+                playing = false
+                if (photos.isNotEmpty()) index = timeline.progress
+                photos = emptyList()
+                picture.setImageDrawable(null)
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            updateSpeed()
+            load(index)
+        }
+        return panel
+    }
+
+    private val panel by lazy {
         val page =
-            ui.page(getString(R.string.progress_photos), scrollable = false) { body ->
+            LinearLayout(activity).also { body ->
+                body.orientation = LinearLayout.VERTICAL
                 val choices = ui.choiceGroup(PhotoPose.entries.map { it.label }, pose.ordinal)
                 choices.setOnCheckedChangeListener { group, _ ->
                     pose = PhotoPose.entries[ui.selectedChoice(group)]
@@ -86,7 +129,7 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
                 }
                 body.addView(choices)
                 body.addView(
-                    FrameLayout(this).apply {
+                    FrameLayout(activity).apply {
                         addView(picture)
                         addView(empty, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
                     },
@@ -101,17 +144,16 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
                         ui.actionButton("Add photo") {
                             pause()
                             camera.launch(
-                                Intent(this, ProgressCameraActivity::class.java)
+                                Intent(activity, ProgressCameraActivity::class.java)
                                     .putExtra(ProgressCameraActivity.POSE, pose.name)
                                     .putExtra(
                                         ProgressCameraActivity.CHIME,
-                                        intent.getBooleanExtra(ProgressCameraActivity.CHIME, true),
+                                        chime(),
                                     )
                             )
                         },
                     )
                 )
-                body.addView(ui.metaText("Manual backups include progress photos."))
             }
         timeline.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
@@ -124,39 +166,28 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
                 }
             }
         )
-        setInsetContent(FrameLayout(this).apply { addView(page) })
-        load(savedInstanceState?.getInt("index"))
+        page
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt("pose", pose.ordinal)
-        outState.putInt("index", timeline.progress)
-        outState.putInt("fps", fps)
-        super.onSaveInstanceState(outState)
-    }
+    override fun onPause(owner: LifecycleOwner) = pause()
 
-    override fun onPause() {
-        pause()
-        super.onPause()
-    }
-
-    override fun onDestroy() {
+    override fun onDestroy(owner: LifecycleOwner) {
         exportDialog?.dismiss()
-        super.onDestroy()
     }
 
     private fun updateSpeed() {
-        speed.text = getString(R.string.timelapse_fps, fps)
+        speed.text = activity.getString(R.string.timelapse_fps, fps)
     }
 
     private fun load(index: Int? = null) {
         display?.cancel()
         playing = false
-        photos = ProgressPhotos(this, pose).list()
+        this.index = null
+        photos = ProgressPhotos(activity, pose).list()
         picture.setImageDrawable(null)
         picture.contentDescription = null
         caption.text = ""
-        empty.text = getString(R.string.timelapse_empty, pose.label.lowercase())
+        empty.text = activity.getString(R.string.timelapse_empty, pose.label.lowercase())
         empty.isVisible = photos.isEmpty()
         delete.isVisible = photos.isNotEmpty()
         timeline.max = photos.lastIndex.coerceAtLeast(0)
@@ -170,37 +201,38 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
         play.setText(if (loop) R.string.pause_timelapse else R.string.play_timelapse)
         timeline.progress = index
         delete.isEnabled = false
-        display = lifecycleScope.launch {
-            var next = index
-            do {
-                val start = SystemClock.uptimeMillis()
-                val photo = photos[next]
-                val bitmap =
-                    withContext(Dispatchers.IO) {
-                        runCatching { photo.decode(if (loop) 960 else 1440) }.getOrNull()
+        display =
+            activity.lifecycleScope.launch {
+                var next = index
+                do {
+                    val start = SystemClock.uptimeMillis()
+                    val photo = photos[next]
+                    val bitmap =
+                        withContext(Dispatchers.IO) {
+                            runCatching { photo.decode(if (loop) 960 else 1440) }.getOrNull()
+                        }
+                    picture.setImageBitmap(bitmap)
+                    empty.isVisible = bitmap == null
+                    if (bitmap == null) empty.setText(R.string.unreadable_photo)
+                    timeline.progress = next
+                    caption.text =
+                        activity.getString(
+                            R.string.timelapse_frame,
+                            date.format(Instant.ofEpochMilli(photo.time)),
+                            next + 1,
+                            photos.size,
+                        )
+                    picture.contentDescription = "${pose.label} photo ${next + 1}"
+                    if (!loop || bitmap == null) {
+                        playing = false
+                        play.setText(R.string.play_timelapse)
+                        delete.isEnabled = true
+                        break
                     }
-                picture.setImageBitmap(bitmap)
-                empty.isVisible = bitmap == null
-                if (bitmap == null) empty.setText(R.string.unreadable_photo)
-                timeline.progress = next
-                caption.text =
-                    getString(
-                        R.string.timelapse_frame,
-                        date.format(Instant.ofEpochMilli(photo.time)),
-                        next + 1,
-                        photos.size,
-                    )
-                picture.contentDescription = "${pose.label} photo ${next + 1}"
-                if (!loop || bitmap == null) {
-                    playing = false
-                    play.setText(R.string.play_timelapse)
-                    delete.isEnabled = true
-                    break
-                }
-                next = (next + 1) % photos.size
-                delay(start + 1000 / fps - SystemClock.uptimeMillis())
-            } while (playing)
-        }
+                    next = (next + 1) % photos.size
+                    delay(start + 1000 / fps - SystemClock.uptimeMillis())
+                } while (playing)
+            }
     }
 
     private fun pause() {
@@ -210,13 +242,13 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
     private fun confirmDelete() {
         val index = timeline.progress
         val photo = photos[index]
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(activity)
             .setTitle("Delete photo?")
             .setMessage("${pose.label} · ${date.format(Instant.ofEpochMilli(photo.time))}")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 if (photo.file.delete()) load(index)
-                else Toast.makeText(this, "Could not delete photo", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(activity, "Could not delete photo", Toast.LENGTH_SHORT).show()
             }
             .show()
     }
@@ -225,18 +257,21 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
         val frames = photos
         val rate = fps
         exportDialog =
-            AlertDialog.Builder(this).setTitle("Exporting timelapse…").setCancelable(false).show()
-        lifecycleScope.launch {
+            AlertDialog.Builder(activity)
+                .setTitle("Exporting timelapse…")
+                .setCancelable(false)
+                .show()
+        activity.lifecycleScope.launch {
             val result =
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        val video = File.createTempFile("timelapse-", ".mp4", cacheDir)
+                        val video = File.createTempFile("timelapse-", ".mp4", activity.cacheDir)
                         try {
                             Timelapse.write(video, frames, rate)
-                            checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { output
-                                ->
-                                video.inputStream().use { it.copyTo(output) }
-                            }
+                            checkNotNull(activity.contentResolver.openOutputStream(uri, "wt"))
+                                .use { output ->
+                                    video.inputStream().use { it.copyTo(output) }
+                                }
                         } finally {
                             video.delete()
                         }
@@ -245,7 +280,7 @@ internal class ProgressPhotosActivity : AppCompatActivity() {
             exportDialog?.dismiss()
             exportDialog = null
             Toast.makeText(
-                    this@ProgressPhotosActivity,
+                    activity,
                     if (result.isSuccess) "Timelapse saved" else "Export failed",
                     Toast.LENGTH_SHORT,
                 )

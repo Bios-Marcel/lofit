@@ -36,6 +36,8 @@ class LiveHeartRateTest {
         live.record(a, 97, 50, 0)
         live.record(a, 100, 100, 100)
         assertEquals(100, live.bpm)
+        assertEquals(100, live.currentBpm(6099))
+        assertNull(live.currentBpm(6100))
         live.tick(6100)
         assertNull(live.bpm)
         assertTrue(batches.isEmpty())

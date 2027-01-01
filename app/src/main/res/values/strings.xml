@@ -1,6 +1,6 @@
 <resources>
     <string name="nav_body_measurements">Body Measurements</string>
-    <string name="progress_photos">Progress photos</string>
+    <string name="progress_photos">Photos</string>
     <string name="play_timelapse">Play</string>
     <string name="pause_timelapse">Pause</string>
     <string name="timelapse_fps">%1$d fps</string>
