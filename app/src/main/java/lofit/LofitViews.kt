@@ -5,10 +5,12 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -37,6 +39,7 @@ import androidx.viewpager.widget.PagerAdapter
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.tabs.TabLayout
 import java.time.LocalDate
 import java.util.Locale
 
@@ -236,6 +239,62 @@ internal class LofitViews(
                     )
                     .apply { bottomMargin = dp(8) }
         }
+
+    fun tabs(labels: List<String>, current: Int, onSelect: (Int) -> Unit): TabLayout =
+        (LayoutInflater.from(activityContext).inflate(R.layout.tracking_tabs, null, false)
+                as TabLayout)
+            .apply {
+                val accent = color(R.color.coral)
+                val surface = color(R.color.charcoal_light)
+                val selection = ColorUtils.blendARGB(surface, accent, 0.26f)
+                setTabTextColors(color(R.color.sage), color(R.color.cream))
+                // Material's default ripple covers the whole tab, including the indicator insets.
+                tabRippleColor = null
+                val feedback =
+                    ColorStateList(
+                        arrayOf(
+                            intArrayOf(android.R.attr.state_pressed),
+                            intArrayOf(android.R.attr.state_focused),
+                            intArrayOf(android.R.attr.state_hovered),
+                            intArrayOf(),
+                        ),
+                        intArrayOf(
+                            ColorUtils.setAlphaComponent(accent, 48),
+                            ColorUtils.setAlphaComponent(accent, 32),
+                            ColorUtils.setAlphaComponent(accent, 24),
+                            android.graphics.Color.TRANSPARENT,
+                        ),
+                    )
+                fun tabShape(fill: ColorStateList) =
+                    InsetDrawable(
+                        GradientDrawable().apply {
+                            cornerRadius = dp(12).toFloat()
+                            setColor(fill)
+                        },
+                        dp(2),
+                        dp(3),
+                        dp(2),
+                        dp(3),
+                    )
+                setSelectedTabIndicator(tabShape(ColorStateList.valueOf(selection)))
+                setSelectedTabIndicatorColor(selection)
+                labels.forEachIndexed { index, label ->
+                    val tab = newTab().setText(label)
+                    tab.view.foreground = tabShape(feedback)
+                    addTab(tab, index == current)
+                }
+                addOnTabSelectedListener(
+                    object : TabLayout.OnTabSelectedListener {
+                        override fun onTabSelected(selected: TabLayout.Tab) {
+                            onSelect(selected.position)
+                        }
+
+                        override fun onTabUnselected(unselected: TabLayout.Tab) = Unit
+
+                        override fun onTabReselected(reselected: TabLayout.Tab) = Unit
+                    }
+                )
+            }
 
     fun pagedContent(
         description: String,

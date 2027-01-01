@@ -1,5 +1,5 @@
 <resources>
-    <style name="MealTrackingTabLabel" parent="TextAppearance.MaterialComponents.Button">
+    <style name="TrackingTabLabel" parent="TextAppearance.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0</item>

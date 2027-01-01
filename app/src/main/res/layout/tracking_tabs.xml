@@ -5,8 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@android:color/transparent"
+    app:tabPaddingStart="4dp"
+    app:tabPaddingEnd="4dp"
     app:tabGravity="fill"
     app:tabIndicatorFullWidth="true"
     app:tabIndicatorGravity="stretch"
     app:tabMode="fixed"
-    app:tabTextAppearance="@style/MealTrackingTabLabel" />
+    app:tabTextAppearance="@style/TrackingTabLabel" />

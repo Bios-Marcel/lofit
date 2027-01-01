@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -19,12 +17,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.tabs.TabLayout
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -167,45 +163,12 @@ internal class FoodScreens(
                 }
             }
 
-    private fun foodTabs(): TabLayout =
-        (LayoutInflater.from(context).inflate(R.layout.meal_tracking_tabs, null, false)
-                as TabLayout)
-            .apply {
-                val accent = ui.color(R.color.coral)
-                val surface = ui.color(R.color.charcoal_light)
-                val selection = ColorUtils.blendARGB(surface, accent, 0.26f)
-                setTabTextColors(ui.color(R.color.sage), ui.color(R.color.cream))
-                tabRippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 32))
-                setSelectedTabIndicator(
-                    InsetDrawable(
-                        GradientDrawable().apply {
-                            cornerRadius = ui.dp(12).toFloat()
-                            setColor(selection)
-                        },
-                        ui.dp(2),
-                        ui.dp(3),
-                        ui.dp(2),
-                        ui.dp(3),
-                    )
-                )
-                setSelectedTabIndicatorColor(selection)
-                Tab.entries.forEach { entry ->
-                    addTab(newTab().setText(entry.label), entry == this@FoodScreens.tab)
-                }
-                addOnTabSelectedListener(
-                    object : TabLayout.OnTabSelectedListener {
-                        override fun onTabSelected(selected: TabLayout.Tab) {
-                            val next = Tab.entries[selected.position]
-                            if (next == Tab.LOGGING) enterLogging() else tab = next
-                            refresh()
-                        }
-
-                        override fun onTabUnselected(unselected: TabLayout.Tab) = Unit
-
-                        override fun onTabReselected(reselected: TabLayout.Tab) = Unit
-                    }
-                )
-            }
+    private fun foodTabs() =
+        ui.tabs(Tab.entries.map { it.label }, tab.ordinal) { index ->
+            val next = Tab.entries[index]
+            if (next == Tab.LOGGING) enterLogging() else tab = next
+            refresh()
+        }
 
     private fun loggingActions(): View =
         LinearLayout(context).apply {
