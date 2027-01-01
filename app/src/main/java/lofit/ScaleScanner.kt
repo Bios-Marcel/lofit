@@ -5,25 +5,69 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelUuid
 
-internal interface CraneScaleScanner {
+internal interface ScaleScanner<T> {
     fun start(
         address: String?,
-        onReading: (CraneScaleDevice, Double) -> Unit,
+        onReading: (ScaleDevice, T) -> Unit,
         onError: (String) -> Unit,
     )
 
     fun stop()
 }
 
-/** Reads every matching advertisement. WH-C06 does not expose a GATT measurement service. */
+data class ScaleDevice(val address: String, val name: String)
+
+internal data class BodyScaleReading(
+    val kilograms: Double,
+    val stable: Boolean,
+    val impedanceOhms: Int? = null,
+)
+
+enum class BodyScaleModel(val label: String) {
+    XMTZC05HM("Mi Body Composition Scale 2")
+}
+
+data class PairedBodyScale(val model: BodyScaleModel, val device: ScaleDevice)
+
+internal typealias CraneScaleScanner = ScaleScanner<Double>
+
+internal fun bluetoothCraneScaleScanner(context: Context): CraneScaleScanner =
+    BluetoothScaleScanner(
+        context,
+        "WH-C06",
+        { setManufacturerData(WhC06.MANUFACTURER_ID, byteArrayOf()) },
+        { WhC06.kilograms(it.getManufacturerSpecificData(WhC06.MANUFACTURER_ID)) },
+    )
+
+internal fun BodyScaleModel.scanner(context: Context): ScaleScanner<BodyScaleReading> =
+    when (this) {
+        BodyScaleModel.XMTZC05HM -> {
+            val service = ParcelUuid.fromString(MiBodyScale.SERVICE)
+            BluetoothScaleScanner(
+                context,
+                label,
+                { setServiceData(service, byteArrayOf()) },
+                { MiBodyScale.decode(it.getServiceData(service)) },
+            )
+        }
+    }
+
+/** Reads advertisements without opening a GATT connection or bonding. */
 @SuppressLint("MissingPermission") // Activity grants Nearby devices before starting.
-internal class BluetoothCraneScaleScanner(context: Context) : CraneScaleScanner {
+private class BluetoothScaleScanner<T : Any>(
+    context: Context,
+    private val model: String,
+    private val filterData: ScanFilter.Builder.() -> Unit,
+    private val decode: (ScanRecord) -> T?,
+) : ScaleScanner<T> {
     private val context = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
     private var scanner: BluetoothLeScanner? = null
@@ -32,7 +76,7 @@ internal class BluetoothCraneScaleScanner(context: Context) : CraneScaleScanner 
 
     override fun start(
         address: String?,
-        onReading: (CraneScaleDevice, Double) -> Unit,
+        onReading: (ScaleDevice, T) -> Unit,
         onError: (String) -> Unit,
     ) {
         stop()
@@ -53,15 +97,12 @@ internal class BluetoothCraneScaleScanner(context: Context) : CraneScaleScanner 
                         handler.post {
                             if (token != generation) return@post
                             val record = result.scanRecord ?: return@post
-                            val kilograms =
-                                WhC06.kilograms(
-                                    record.getManufacturerSpecificData(WhC06.MANUFACTURER_ID)
-                                ) ?: return@post
+                            val reading = decode(record) ?: return@post
                             val deviceAddress = result.device.address
                             if (address != null && deviceAddress != address) return@post
                             onReading(
-                                CraneScaleDevice(deviceAddress, record.deviceName ?: "WH-C06"),
-                                kilograms,
+                                ScaleDevice(deviceAddress, record.deviceName ?: model),
+                                reading,
                             )
                         }
                     }
@@ -77,7 +118,7 @@ internal class BluetoothCraneScaleScanner(context: Context) : CraneScaleScanner 
             callback = listener
             val filter =
                 ScanFilter.Builder()
-                    .setManufacturerData(WhC06.MANUFACTURER_ID, byteArrayOf())
+                    .apply(filterData)
                     .apply { if (address != null) setDeviceAddress(address) }
                     .build()
             scanner?.startScan(

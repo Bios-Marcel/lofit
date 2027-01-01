@@ -241,18 +241,22 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
     setting("mcpAuth", data.mcpAuth)
     setting("mcpPort", data.mcpPort)
     put("mcpPermissions", jsonArray { arrayValue { data.mcpPermissions.forEach { value(it) } } })
-    val scale = data.craneScale
-    if (scale == null) setting("craneScale", null)
-    else
-        put(
-            "craneScale",
-            jsonArray {
-                objectValue {
-                    key("address").value(scale.address)
-                    key("name").value(scale.name)
-                }
-            },
-        )
+    fun scaleSetting(name: String, scale: ScaleDevice?, model: BodyScaleModel? = null) {
+        if (scale == null) setting(name, null)
+        else
+            put(
+                name,
+                jsonArray {
+                    objectValue {
+                        key("address").value(scale.address)
+                        key("name").value(scale.name)
+                        if (model != null) key("model").value(model.name)
+                    }
+                },
+            )
+    }
+    scaleSetting("craneScale", data.craneScale)
+    scaleSetting("bodyScale", data.bodyScale?.device, data.bodyScale?.model)
     data.heartRateSensor?.let {
         put(
             "heartRateSensor",
@@ -266,6 +270,7 @@ internal fun encodeSettings(data: AppData, schema: Int): Map<String, String> = b
         )
     }
     setting("bodyMetricsEnabled", data.bodyMetricsEnabled)
+    data.heightCm?.let { setting("heightCm", it) }
     data.birthDate?.let { setting("birthDate", it.toString()) }
     data.maximumHeartRateBpm?.let { setting("maximumHeartRateBpm", it) }
     setting("biologicalGender", data.biologicalGender.name)

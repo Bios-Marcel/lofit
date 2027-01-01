@@ -2,10 +2,14 @@ package lofit
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
+import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -41,9 +45,39 @@ internal open class MeasurementGraphView(
     context: Context,
     private val labels: List<String>,
     points: List<MeasurementPoint>,
+    private val accentColor: Int? = null,
+    private val period: InsightsPeriod? = null,
 ) : View(context) {
     private val points = points.sortedBy { it.measuredAt }
     private val paired = labels.size == 2
+    private var selected = this.points.lastIndex
+    private var pointLocations = emptyList<Pair<Float, Float>>()
+    private var tap: Pair<Float, Float>? = null
+
+    fun onPointSelected(select: (MeasurementPoint) -> Unit) {
+        setOnClickListener {
+            if (points.isEmpty()) return@setOnClickListener
+            val location = tap
+            selected =
+                if (location == null) (selected + 1) % points.size
+                else
+                    pointLocations.indices.minByOrNull {
+                        val (x, y) = pointLocations[it]
+                        (x - location.first) * (x - location.first) +
+                            (y - location.second) * (y - location.second)
+                    } ?: selected
+            tap = null
+            select(points[selected])
+            invalidate()
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isClickable)
+            tap = if (event.actionMasked == MotionEvent.ACTION_UP) event.x to event.y else null
+        return super.onTouchEvent(event)
+    }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val date = DateTimeFormatter.ofPattern("d MMM yy").withZone(ZoneId.systemDefault())
     private val sage = ContextCompat.getColor(context, R.color.sage)
@@ -64,8 +98,8 @@ internal open class MeasurementGraphView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (points.isEmpty()) return
-        val first = points.first().measuredAt
-        val last = points.last().measuredAt
+        val first = period?.startTime ?: points.first().measuredAt
+        val last = period?.endExclusive?.minus(1) ?: points.last().measuredAt
         val timePadding = max((last - first) / 20, 1L)
         val start = first - timePadding
         val end = last + timePadding
@@ -107,10 +141,13 @@ internal open class MeasurementGraphView(
                     paint,
                 )
             }
+        if (accentColor != null) {
+            pointLocations = points.map { x(it.measuredAt) to y(it.value) }
+        }
         labels.indices.forEach { series ->
             val seriesPoints = points.filter { it.series == series }
             if (seriesPoints.isEmpty()) return@forEach
-            paint.color = if (series == 1) sage else coral
+            paint.color = if (series == 1) sage else accentColor ?: coral
             paint.strokeWidth = dp(2.5f)
             paint.style = Paint.Style.STROKE
             val line = Path()
@@ -118,9 +155,43 @@ internal open class MeasurementGraphView(
                 if (index == 0) line.moveTo(x(point.measuredAt), y(point.value))
                 else line.lineTo(x(point.measuredAt), y(point.value))
             }
+            if (accentColor != null && seriesPoints.size > 1) {
+                val area =
+                    Path(line).apply {
+                        lineTo(x(seriesPoints.last().measuredAt), bottom)
+                        lineTo(x(seriesPoints.first().measuredAt), bottom)
+                        close()
+                    }
+                paint.style = Paint.Style.FILL
+                paint.shader =
+                    LinearGradient(
+                        0f,
+                        top,
+                        0f,
+                        bottom,
+                        ColorUtils.setAlphaComponent(accentColor, 80),
+                        ColorUtils.setAlphaComponent(accentColor, 0),
+                        Shader.TileMode.CLAMP,
+                    )
+                canvas.drawPath(area, paint)
+                paint.shader = null
+                paint.style = Paint.Style.STROKE
+                paint.strokeJoin = Paint.Join.ROUND
+            }
             canvas.drawPath(line, paint)
             paint.style = Paint.Style.FILL
-            seriesPoints.forEach { canvas.drawCircle(x(it.measuredAt), y(it.value), dp(4), paint) }
+            val radius =
+                if (accentColor == null) dp(4) else if (points.size > 40) dp(1.5) else dp(3)
+            seriesPoints.forEach { canvas.drawCircle(x(it.measuredAt), y(it.value), radius, paint) }
+            if (accentColor != null) {
+                val (px, py) = pointLocations[selected]
+                paint.alpha = 60
+                canvas.drawCircle(px, py, dp(10), paint)
+                paint.alpha = 255
+                canvas.drawCircle(px, py, dp(5), paint)
+                paint.color = ContextCompat.getColor(context, R.color.charcoal_light)
+                canvas.drawCircle(px, py, dp(2), paint)
+            }
         }
         if (paired) {
             labels.forEachIndexed { index, label ->

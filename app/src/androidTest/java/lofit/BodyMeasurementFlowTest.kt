@@ -3,8 +3,10 @@ package lofit
 import android.view.View
 import android.view.WindowManager
 import android.widget.DatePicker
+import android.widget.Spinner
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
@@ -13,11 +15,13 @@ import androidx.test.espresso.assertion.PositionAssertions.isCompletelyRightOf
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
 import java.time.ZoneId
+import org.hamcrest.Matchers.equalTo
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -38,6 +42,7 @@ class BodyMeasurementFlowTest {
             originalMeasurements = bodyMeasurements()
             originalHealth = healthMeasurements()
             data.heartRateSensor = null
+            data.bodyScale = null
             data.onboardingComplete = true
             data.activeWorkout = null
             data.bodyMetricsEnabled = false
@@ -61,8 +66,8 @@ class BodyMeasurementFlowTest {
         context.writeRepositoryState(original)
     }
 
-    private fun chooseDay(day: LocalDate) {
-        onView(withContentDescription("Measurement date")).perform(scrollTo(), tap())
+    private fun chooseDay(day: LocalDate, button: String = "Measurement date") {
+        onView(withContentDescription(button)).perform(scrollTo(), tap())
         onView(isAssignableFrom(DatePicker::class.java))
             .inRoot(isDialog())
             .perform(
@@ -81,6 +86,407 @@ class BodyMeasurementFlowTest {
                 }
             )
         onView(withText("OK")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+    }
+
+    @Test
+    fun weightSupportsManualEntryHistoryAndEditingWithoutBluetooth() {
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_settings)
+            onView(withText("Pair body scale")).perform(scrollTo()).check(matches(isDisplayed()))
+            openTestScreen(R.string.nav_body_measurements)
+            onView(withText("Health")).perform(tap())
+            val tracker = withContentDescription("Track Weight")
+            onView(tracker).perform(scrollTo(), tap())
+            val input = withContentDescription("Weight")
+            onView(input).perform(replaceText(formatBodyWeight(71.25)))
+            scenario.recreate()
+            onView(input).check(matches(withText(formatBodyWeight(71.25))))
+            onView(withText("Save measurement")).perform(scrollTo(), tap())
+            val reading = LofitRepository(context).healthMeasurements().single()
+            assertEquals(HealthMetric.WEIGHT, reading.metric)
+            assertEquals(7125, reading.value)
+            onView(withContentDescription("Edit measurement ${reading.id}"))
+                .perform(scrollTo(), tap())
+            onView(input).inRoot(isDialog()).perform(replaceText(formatBodyWeight(72.05)))
+            closeSoftKeyboard()
+            onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            pressBackTo(tracker)
+            onView(withContentDescription("Weight measurements graph in kg")).check { view, _ ->
+                assertTrue(
+                    view.stateDescription.toString().contains("${formatBodyWeight(72.05)} kg")
+                )
+            }
+            onView(tracker).perform(scrollTo(), tap())
+            onView(withContentDescription("Delete measurement ${reading.id}"))
+                .perform(scrollTo(), tap())
+            onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            assertTrue(LofitRepository(context).healthMeasurements().isEmpty())
+        }
+    }
+
+    private class BodyScanner : ScaleScanner<BodyScaleReading> {
+        var running = false
+        var address: String? = null
+        lateinit var emit: (ScaleDevice, BodyScaleReading) -> Unit
+        lateinit var fail: (String) -> Unit
+
+        override fun start(
+            address: String?,
+            onReading: (ScaleDevice, BodyScaleReading) -> Unit,
+            onError: (String) -> Unit,
+        ) {
+            running = true
+            this.address = address
+            emit = onReading
+            fail = onError
+        }
+
+        override fun stop() {
+            running = false
+        }
+    }
+
+    @Test
+    fun changingScaleModelSwitchesScannersAndDropsEarlierResults() {
+        val first = BodyScanner()
+        val second = BodyScanner()
+        val device = ScaleDevice("AA:BB:CC:DD:EE:01", "Test")
+        var selected: ScaleDevice? = null
+        withMainActivity { scenario ->
+            scenario.onActivity { activity ->
+                val ui = LofitViews(activity, ExercisePictures(activity)) { BiologicalGender.MALE }
+                showScalePicker(
+                    activity,
+                    ui,
+                    "Select scale",
+                    listOf(
+                        ScaleOption("First", first) { fail("Wrong scanner") },
+                        ScaleOption("Second", second) { selected = it },
+                    ),
+                )
+                first.emit(device, BodyScaleReading(0.0, false))
+            }
+            val result = withText("${device.name}\n${device.address}")
+            onView(result).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(isAssignableFrom(Spinner::class.java)).inRoot(isDialog()).perform(click())
+            onData(equalTo("Second")).inRoot(isPlatformPopup()).perform(click())
+            scenario.onActivity {
+                assertFalse(first.running)
+                assertTrue(second.running)
+                first.emit(device, BodyScaleReading(0.0, false))
+            }
+            onView(result).inRoot(isDialog()).check(doesNotExist())
+            scenario.onActivity { second.emit(device, BodyScaleReading(0.0, false)) }
+            onView(result).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            assertEquals(device, selected)
+            assertFalse(second.running)
+        }
+    }
+
+    @Test
+    fun bodyScalePairsFiltersAndOnlyFillsStableReadings() {
+        val scanner = BodyScanner()
+        val model = BodyScaleModel.XMTZC05HM
+        val device = ScaleDevice("AA:BB:CC:DD:EE:01", "MIBFS")
+        val other = device.copy(address = "AA:BB:CC:DD:EE:02")
+        val repo =
+            LofitRepository(context).apply {
+                data.birthDate = LocalDate.now().minusYears(35)
+                data.heightCm = 180.0
+                data.biologicalGender = BiologicalGender.MALE
+            }
+        withMainActivity { scenario ->
+            lateinit var screens: BodyScaleScreens
+            lateinit var health: HealthMeasurementsTab
+            scenario.onActivity { activity ->
+                val ui = LofitViews(activity, ExercisePictures(activity)) { BiologicalGender.MALE }
+                screens =
+                    BodyScaleScreens(activity, ui, repo, { it() }, {}, mapOf(model to scanner))
+                val monitor = HeartRateSettings(activity, ui, { it() }, { null }, {})
+                health = HealthMeasurementsTab(activity, ui, repo, monitor, screens, {}, {})
+                activity.setContentView(screens.settingsCard())
+            }
+            onView(withText(model.label)).check(doesNotExist())
+            onView(withText("Pair body scale")).perform(tap())
+            onView(withText("Scale model")).inRoot(isDialog()).check(matches(isDisplayed()))
+            val picker = onView(isAssignableFrom(Spinner::class.java)).inRoot(isDialog())
+            picker.check { view, _ -> assertEquals(1, (view as Spinner).count) }
+            picker.perform(click())
+            onData(equalTo("Mi Body Composition Scale 2"))
+                .inRoot(isPlatformPopup())
+                .perform(click())
+            picker.check(matches(withSpinnerText(model.label)))
+            scenario.onActivity {
+                assertTrue(scanner.running)
+                assertNull(scanner.address)
+                repeat(2) { scanner.emit(device, BodyScaleReading(0.0, false)) }
+            }
+            onView(withText("${device.name}\n${device.address}"))
+                .inRoot(isDialog())
+                .perform(tapAndAwaitDismissal())
+            assertEquals(PairedBodyScale(model, device), LofitRepository(context).data.bodyScale)
+            scenario.onActivity { activity ->
+                assertFalse(scanner.running)
+                activity.setContentView(health.detail(HealthTracker.WEIGHT))
+                assertEquals(device.address, scanner.address)
+                scanner.emit(device, BodyScaleReading(69.95, false))
+                scanner.emit(other, BodyScaleReading(99.0, true))
+            }
+            val field = onView(withContentDescription("Weight"))
+            field.check(matches(withText("")))
+            onView(withContentDescription("Live body weight"))
+                .check(matches(withText("${formatBodyWeight(69.95)} kg")))
+            scenario.onActivity {
+                scanner.emit(device, BodyScaleReading(70.05, true))
+            }
+            onView(withText("Stable · waiting for impedance…")).check(matches(isDisplayed()))
+            scenario.onActivity {
+                scanner.emit(device, BodyScaleReading(70.05, true, 500))
+                scanner.emit(device, BodyScaleReading(70.05, true))
+                scanner.emit(device, BodyScaleReading(0.0, false))
+            }
+            field.check(matches(withText(formatBodyWeight(70.05))))
+            onView(withText("Impedance · 500 Ω")).check(matches(isDisplayed()))
+            onView(withContentDescription("Show Body fat trend"))
+                .perform(scrollTo())
+                .check(matches(hasDescendant(withText("%.1f%%".format(16.2)))))
+            assertTrue(repo.healthMeasurements().isEmpty())
+            onView(withText("Save measurement")).perform(scrollTo(), tap())
+            assertEquals(7005, repo.healthMeasurements().single().value)
+            assertEquals(500, repo.healthMeasurements().single().impedanceOhms)
+            scenario.onActivity {
+                scanner.emit(device, BodyScaleReading(70.05, true))
+            }
+            onView(withText("Impedance · 500 Ω")).check(doesNotExist())
+            scenario.onActivity {
+                scanner.fail("Scan failed")
+            }
+            val old = scanner.emit
+            onView(withText("Scan failed")).check(matches(isDisplayed()))
+            onView(withText("Retry")).perform(tap())
+            field.perform(replaceText("71"))
+            scenario.onActivity {
+                assertTrue(scanner.running)
+                scanner.emit(device, BodyScaleReading(71.05, true, 490))
+                old(device, BodyScaleReading(88.0, true))
+            }
+            field.check(matches(withText("71")))
+            onView(withText("Impedance · 490 Ω")).check(doesNotExist())
+            onView(withContentDescription("Live body weight"))
+                .check(matches(withText("${formatBodyWeight(71.05)} kg")))
+            scenario.onActivity { activity ->
+                activity.setContentView(screens.settingsCard())
+                assertFalse(scanner.running)
+            }
+            onView(withText(model.label)).check(matches(isDisplayed()))
+            onView(withText(device.address)).check(matches(isDisplayed()))
+            onView(withText("Forget body scale")).perform(tap())
+            assertNull(LofitRepository(context).data.bodyScale)
+            assertEquals(7005, repo.healthMeasurements().single().value)
+        }
+    }
+
+    @Test
+    fun weightTrendSelectsOneStatisticAndFiltersDatesWithoutLosingDraft() {
+        val today = LocalDate.now()
+        val zone = ZoneId.systemDefault()
+        val readings =
+            listOf(42L, 24L, 18L, 10L, 6L, 4L, 2L, 1L, 0L).mapIndexed { index, days ->
+                HealthMeasurement(
+                    HealthMetric.WEIGHT,
+                    7500 - index * 36,
+                    today.minusDays(days).atStartOfDay(zone).toInstant().toEpochMilli(),
+                    impedanceOhms =
+                        if (days == 1L) null
+                        else listOf(495, 540, 512, 470, 499, 480, 530, 500, 485)[index],
+                )
+            }
+        LofitRepository(context).apply {
+            data.heightCm = 180.0
+            data.birthDate = today.minusYears(35)
+            data.biologicalGender = BiologicalGender.MALE
+            save()
+            saveHealthMeasurements(readings)
+        }
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_body_measurements)
+            onView(withText("Health")).perform(tap())
+            onView(withContentDescription("Track Weight")).perform(scrollTo(), tap())
+            val selector = withContentDescription("Graph statistic")
+            val fat = withContentDescription("Body fat measurements graph in %")
+            fun assertCount(expected: Int) =
+                onView(fat).check { view, _ ->
+                    assertEquals(expected, view.stateDescription.toString().split("; ").size)
+                }
+            onView(withContentDescription("7 days")).check(doesNotExist())
+            onView(withContentDescription("30 days")).check(matches(isSelected()))
+            onView(withContentDescription("Weight")).perform(replaceText("76"))
+            onView(selector).perform(scrollTo(), tap())
+            onView(withText("Body fat")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            assertCount(7)
+            val selected = withContentDescription("Selected Body fat value")
+            var latest = ""
+            onView(selected).check { view, _ -> latest = view.stateDescription.toString() }
+            onView(fat).perform(scrollTo(), tap())
+            onView(selected).check { view, _ ->
+                assertNotEquals(latest, view.stateDescription.toString())
+            }
+            onView(withContentDescription("90 days")).perform(scrollTo(), tap())
+            assertCount(8)
+            onView(withContentDescription("Weight")).check(matches(withText("76")))
+            onView(withContentDescription("Custom range")).perform(scrollTo(), tap())
+            chooseDay(today.minusDays(18), "Start date")
+            chooseDay(today.minusDays(10), "End date")
+            assertCount(2)
+            scenario.recreate()
+            assertCount(2)
+            onView(withContentDescription("Custom range")).check(matches(isSelected()))
+            chooseDay(today.minusDays(8), "Start date")
+            onView(fat).check(doesNotExist())
+            onView(withText("No body fat readings in this range."))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+            onView(withContentDescription("All time")).perform(scrollTo(), tap())
+            assertCount(8)
+            onView(withText("Impedance · 485 Ω")).perform(scrollTo(), tap())
+            onView(withContentDescription("Impedance measurements graph in Ω")).check { view, _ ->
+                assertTrue(view.stateDescription.toString().contains("485 Ω"))
+            }
+        }
+    }
+
+    @Test
+    fun invalidGlutesExplainMissingMuscleWithoutAlteringMeasurements() {
+        val today = LocalDate.now()
+        val time = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val weight = HealthMeasurement(HealthMetric.WEIGHT, 6690, time, impedanceOhms = 470)
+        val entries =
+            listOf(
+                BodyMeasurement(bodyPart = BodyPart.WAIST, centimeters = 80.4, measuredAt = time),
+                BodyMeasurement(bodyPart = BodyPart.HIPS, centimeters = 1.0, measuredAt = time),
+            )
+        LofitRepository(context).apply {
+            data.heightCm = 172.0
+            data.birthDate = today.minusYears(28)
+            data.biologicalGender = BiologicalGender.MALE
+            save()
+            saveHealthMeasurements(listOf(weight))
+            saveBodyMeasurements(entries)
+        }
+        withMainActivity {
+            openTestScreen(R.string.nav_body_measurements)
+            onView(withText("Health")).perform(tap())
+            onView(withContentDescription("Track Weight")).perform(scrollTo(), tap())
+            onView(withContentDescription("Show Skeletal muscle trend")).check(doesNotExist())
+            onView(withSubstring("Check 1 cm"))
+                .perform(scrollTo())
+                .check(matches(withSubstring("Circumference → Glutes")))
+            onView(withContentDescription("Graph statistic")).perform(scrollTo(), tap())
+            onView(withText("Skeletal muscle")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            onView(withContentDescription("Skeletal muscle measurements graph in kg"))
+                .check(doesNotExist())
+            onView(withSubstring("Check 1 cm")).perform(scrollTo()).check(matches(isDisplayed()))
+            assertEquals(entries, LofitRepository(context).bodyMeasurements())
+            assertEquals(weight, LofitRepository(context).healthMeasurements().single())
+        }
+    }
+
+    @Test
+    fun skeletalMuscleGraphComparesModelsWithoutMixingThemOrChangingTheWeighIn() {
+        val today = LocalDate.now()
+        val time = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val weight = HealthMeasurement(HealthMetric.WEIGHT, 8000, time)
+        LofitRepository(context).apply {
+            data.heightCm = 180.0
+            data.birthDate = today.minusYears(35)
+            data.biologicalGender = BiologicalGender.MALE
+            save()
+            saveHealthMeasurements(listOf(weight))
+            saveBodyMeasurements(
+                listOf(
+                    BodyMeasurement(
+                        bodyPart = BodyPart.WAIST,
+                        centimeters = 90.0,
+                        measuredAt = time,
+                    ),
+                    BodyMeasurement(
+                        bodyPart = BodyPart.HIPS,
+                        centimeters = 100.0,
+                        measuredAt = time,
+                    ),
+                    BodyMeasurement(
+                        bodyPart = BodyPart.UPPER_ARM,
+                        side = Side.LEFT,
+                        centimeters = 33.0,
+                        measuredAt = time,
+                    ),
+                    BodyMeasurement(
+                        bodyPart = BodyPart.CALF,
+                        side = Side.RIGHT,
+                        centimeters = 38.0,
+                        measuredAt = time,
+                    ),
+                )
+            )
+        }
+        withMainActivity { scenario ->
+            openTestScreen(R.string.nav_body_measurements)
+            onView(withText("Health")).perform(tap())
+            onView(withContentDescription("Track Weight")).perform(scrollTo(), tap())
+            val tile = withContentDescription("Show Skeletal muscle trend")
+            onView(tile)
+                .perform(scrollTo())
+                .check(matches(hasDescendant(withText("%.1f kg".format(31.4)))))
+            onView(tile).perform(tap())
+            val value = withContentDescription("Selected Skeletal muscle value")
+            onView(value)
+                .perform(waitForStableLayout())
+                .check(matches(withText("%.1f kg".format(31.4))))
+            onView(withContentDescription("Muscle estimate with upper arm"))
+                .perform(scrollTo(), tap())
+            onView(value).check(matches(withText("%.1f kg".format(31.3))))
+            val limbs = withContentDescription("Muscle estimate with upper arm and calf")
+            onView(limbs).perform(scrollTo(), tap())
+            scenario.recreate()
+            onView(limbs).check(matches(isSelected()))
+            onView(value).check(matches(withText("%.1f kg".format(32.3))))
+            onView(tile).perform(scrollTo(), tap())
+            onView(value).check(matches(withText("%.1f kg".format(31.4))))
+            assertEquals(weight, LofitRepository(context).healthMeasurements().single())
+        }
+    }
+
+    @Test
+    fun changingHeightRecalculatesPastCompositionWithoutRewritingReadings() {
+        val day = LocalDate.now().minusDays(1)
+        val time = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val reading = HealthMeasurement(HealthMetric.WEIGHT, 7005, time, impedanceOhms = 500)
+        LofitRepository(context).apply {
+            data.heightCm = 180.0
+            data.biologicalGender = BiologicalGender.MALE
+            data.birthDate = day.minusYears(35)
+            save()
+            saveHealthMeasurements(listOf(reading))
+        }
+        withMainActivity {
+            fun checkFat(percent: Double) {
+                openTestScreen(R.string.nav_body_measurements)
+                onView(withText("Health")).perform(tap())
+                onView(withContentDescription("Track Weight")).perform(scrollTo(), tap())
+                onView(withContentDescription("Show Body fat trend"))
+                    .perform(scrollTo())
+                    .check(matches(hasDescendant(withText("%.1f%%".format(percent)))))
+            }
+            checkFat(16.2)
+            onView(withContentDescription("Show Body fat trend")).perform(tap())
+            onView(withContentDescription("Body fat measurements graph in %"))
+                .perform(waitForStableLayout())
+                .check(matches(isDisplayed()))
+            openTestScreen(R.string.nav_settings)
+            onView(withContentDescription("Height")).perform(scrollTo(), replaceText("170"))
+            checkFat(20.7)
+            assertEquals(reading, LofitRepository(context).healthMeasurements().single())
+        }
     }
 
     @Test

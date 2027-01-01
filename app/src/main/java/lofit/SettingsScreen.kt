@@ -49,6 +49,7 @@ internal class SettingsScreen(
     private val onMcpPortChange: (Int, () -> Unit) -> Unit,
     private val heartRateSettings: () -> View,
     private val craneScaleSettings: () -> View,
+    private val bodyScaleSettings: () -> View,
     private val onCreateBackup: () -> Unit,
     private val onRestoreBackup: () -> Unit,
     private val onRefresh: () -> Unit,
@@ -58,7 +59,7 @@ internal class SettingsScreen(
         onChange: (BiologicalGender) -> Unit,
     ): View = ui.card {
         addView(ui.titleText("Biological gender"))
-        addView(ui.metaText("Changes exercise illustrations and muscle maps."))
+        addView(ui.metaText("Used for exercise illustrations, muscle maps and body composition."))
         addView(
             ui.choiceGroup(BiologicalGender.entries.map { it.label }, selected.ordinal).apply {
                 setOnCheckedChangeListener { group, _ ->
@@ -73,7 +74,7 @@ internal class SettingsScreen(
         val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         fun label() = date?.format(format) ?: "Set birth date"
         addView(ui.titleText("Birth date"))
-        addView(ui.metaText("Used to estimate maximum heart rate."))
+        addView(ui.metaText("Used to estimate maximum heart rate and body composition."))
         val button = ui.smallButton(label()) {}
         fun select(value: LocalDate?) {
             date = value
@@ -96,6 +97,23 @@ internal class SettingsScreen(
                 )
                 .apply { topMargin = ui.dp(8) },
         )
+    }
+
+    fun heightChoice(initial: String, onChange: (String) -> Unit): View = ui.card {
+        addView(ui.titleText("Height (cm)"))
+        val height =
+            ui.measurementField("cm").apply {
+                contentDescription = "Height"
+                setText(initial)
+                doAfterTextChanged {
+                    val text = it.toString()
+                    error =
+                        if (text.isNotBlank() && parseHeightCm(text) == null) "Enter 30–300 cm"
+                        else null
+                    onChange(text)
+                }
+            }
+        addView(height, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
     }
 
     fun healthIntegrationChoice(enabled: Boolean, onChange: (Boolean) -> Unit): View = ui.card {
@@ -162,6 +180,15 @@ internal class SettingsScreen(
                 }
             )
             addView(
+                heightChoice(data().heightCm?.let { formatWeight(it) }.orEmpty()) { text ->
+                    val cm = parseHeightCm(text)
+                    if ((text.isBlank() || cm != null) && data().heightCm != cm) {
+                        data().heightCm = cm
+                        save()
+                    }
+                }
+            )
+            addView(
                 ui.card {
                     addView(ui.titleText("Maximum heart rate (bpm)"))
                     maximum.contentDescription = "Maximum heart rate"
@@ -218,6 +245,7 @@ internal class SettingsScreen(
             body.addView(
                 settingsSection("Integrations") {
                     addView(craneScaleSettings())
+                    addView(bodyScaleSettings())
                     addView(heartRateSettings())
                     addView(healthConnectSettingsCard())
                     addView(hevySettingsCard())

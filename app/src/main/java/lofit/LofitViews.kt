@@ -9,6 +9,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.method.DigitsKeyListener
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -744,6 +745,7 @@ internal class LofitViews(
     fun <T : GraphSpan> trendSpanSelector(
         choices: List<T>,
         span: T?,
+        selectedColor: Int = R.color.coral,
         onSpanChange: (T) -> Unit,
     ): View =
         LinearLayout(activityContext).apply {
@@ -757,7 +759,7 @@ internal class LofitViews(
                             isSelected = choice == span
                             contentDescription = choice.description
                             if (isSelected) {
-                                backgroundTintList = ColorStateList.valueOf(color(R.color.coral))
+                                backgroundTintList = ColorStateList.valueOf(color(selectedColor))
                                 setTextColor(color(R.color.charcoal))
                                 setTypeface(typeface, Typeface.BOLD)
                             }
@@ -1198,6 +1200,13 @@ internal class LofitViews(
                 if (action == EditorInfo.IME_ACTION_DONE) normalize()
                 false
             }
+        }
+
+    fun measurementField(unit: String): EditText =
+        decimalField(unit).apply {
+            val numeric = inputType
+            keyListener = DigitsKeyListener.getInstance("0123456789.,")
+            setRawInputType(numeric)
         }
 
     fun decimalField(hint: String, signed: Boolean = false): EditText =

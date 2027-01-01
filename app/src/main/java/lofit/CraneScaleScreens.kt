@@ -6,9 +6,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 
@@ -20,7 +18,7 @@ internal class CraneScaleScreens(
     private val save: () -> Unit,
     private val withBluetooth: (() -> Unit) -> Unit,
     private val onRefresh: () -> Unit,
-    private val scanner: CraneScaleScanner = BluetoothCraneScaleScanner(context),
+    private val scanner: CraneScaleScanner = bluetoothCraneScaleScanner(context),
     private val staleMillis: Long = 5_000,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -31,7 +29,6 @@ internal class CraneScaleScreens(
     private var status: TextView? = null
     private var graph: LiveMeasurementGraphView? = null
     private var picker: AlertDialog? = null
-    private var pickerTimeout: Runnable? = null
     private val stale = Runnable {
         weight?.text = "—"
         showStatus("No signal · waiting for scale…")
@@ -168,8 +165,6 @@ internal class CraneScaleScreens(
         liveRequested = false
         scanner.stop()
         handler.removeCallbacks(stale)
-        pickerTimeout?.let(handler::removeCallbacks)
-        pickerTimeout = null
         weight?.text = "—"
         showStatus("Waiting for scale…")
         graph?.endSegment()
@@ -184,94 +179,23 @@ internal class CraneScaleScreens(
 
     private fun showPicker() {
         stopScan()
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8))
-            }
-        val modelPicker =
-            Spinner(context, Spinner.MODE_DROPDOWN).apply {
-                id = View.generateViewId()
-                minimumHeight = ui.dp(48)
-                adapter =
-                    ArrayAdapter(context, android.R.layout.simple_spinner_item, listOf("WH-C06"))
-                        .apply {
-                            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                        }
-            }
-        body.addView(ui.fieldLabel("Scale model").apply { labelFor = modelPicker.id })
-        body.addView(modelPicker)
-        val scanStatus = ui.metaText("")
-        body.addView(scanStatus)
-        val devices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(devices)
-        val dialog =
-            AlertDialog.Builder(context)
-                .setTitle("Select crane scale")
-                .setView(android.widget.ScrollView(context).apply { addView(body) })
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Scan again", null)
-                .create()
-        var selected = false
-        picker = dialog
-        dialog.setOnDismissListener {
-            picker = null
-            stopScan()
-            if (!selected) startLive()
-        }
-        dialog.setOnShowListener {
-            fun scan() {
-                stopScan()
-                val token = generation
-                val model = modelPicker.selectedItem
-                scanStatus.text = "Looking for $model scales…"
-                devices.removeAllViews()
-                val seen = mutableSetOf<String>()
-                scanner.start(
-                    null,
-                    { device, _ ->
-                        if (token == generation && seen.add(device.address)) {
-                            scanStatus.text = "Select your scale"
-                            devices.addView(
-                                ui.actionButton(
-                                    "${device.name}\n${device.address}",
-                                    secondary = true,
-                                ) {
-                                    selected = true
-                                    data().craneScale = device
-                                    save()
-                                    dialog.dismiss()
-                                    onRefresh()
-                                },
-                                buttonLayout(),
-                            )
-                        }
-                    },
-                    { message ->
-                        if (token == generation) {
-                            stopScan()
-                            scanStatus.text = message
-                        }
-                    },
-                )
-                if (token == generation) {
-                    pickerTimeout =
-                        Runnable {
-                            if (token == generation) {
-                                stopScan()
-                                scanStatus.text =
-                                    if (seen.isEmpty())
-                                        "No scales found. Turn on your $model and scan again."
-                                    else "Scan ended · select your scale"
-                            }
-                        }
-                            .also { handler.postDelayed(it, 30_000) }
-                }
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { scan() }
-            scan()
-        }
-        dialog.show()
+        picker =
+            showScalePicker(
+                context,
+                ui,
+                "Select crane scale",
+                listOf(
+                    ScaleOption("WH-C06", scanner) { device ->
+                        data().craneScale = device
+                        save()
+                        onRefresh()
+                    }
+                ),
+                onDismiss = {
+                    picker = null
+                    startLive()
+                },
+            )
     }
 
     private fun buttonLayout() =

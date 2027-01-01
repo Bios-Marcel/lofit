@@ -17,6 +17,46 @@ class BodyMeasurementPersistenceTest {
     @Before fun clear() = context.clearRepositoryTestData()
 
     @Test
+    fun upgradeAddsImpedanceWithoutChangingEarlierWeights() {
+        BodyStore(context).use { store ->
+            store.writableDatabase.apply {
+                execSQL("DROP TABLE health_measurements")
+                execSQL(
+                    "CREATE TABLE health_measurements(id INTEGER PRIMARY KEY, measured_at INTEGER, metric TEXT, value INTEGER)"
+                )
+                execSQL("INSERT INTO health_measurements VALUES (1, 100, 'WEIGHT', 7525)")
+                version = 17
+            }
+        }
+        val repo = LofitRepository(context)
+        val old = repo.healthMeasurements().single()
+        assertEquals(75.25, old.amount, 0.0)
+        assertNull(old.impedanceOhms)
+        val updated = old.copy(impedanceOhms = 510)
+        repo.saveHealthMeasurements(listOf(updated))
+        assertEquals(updated, LofitRepository(context).healthMeasurements().single())
+        repo.deleteHealthMeasurement(old.id)
+        assertTrue(repo.healthMeasurements().isEmpty())
+    }
+
+    @Test
+    fun standaloneWeightsAppearInInsightsAndLeaveWorkoutWeightsIntact() {
+        val repo = LofitRepository(context)
+        val workout = BodyWeightMeasurement(100, 72.5)
+        BodyStore(context).use { it.saveWeight(1, workout) }
+        val reading = HealthMeasurement(HealthMetric.WEIGHT, 7215, 200)
+        repo.saveHealthMeasurements(
+            listOf(reading, HealthMeasurement(HealthMetric.SYSTOLIC, 120, 300))
+        )
+        val latest = BodyWeightMeasurement(200, 72.15)
+        assertEquals(latest, repo.latestBodyWeight())
+        assertEquals(listOf(workout, latest), repo.bodyWeightsBetween(100, 300))
+        assertEquals(listOf(workout), repo.bodyWeightsBetween(100, 200))
+        repo.deleteHealthMeasurement(reading.id)
+        assertEquals(workout, repo.latestBodyWeight())
+    }
+
+    @Test
     fun everyBodyPartAndSideSurvivesSaveEditDeleteAndReset() {
         val repository = LofitRepository(context)
         val entries =
@@ -173,7 +213,7 @@ class BodyMeasurementPersistenceTest {
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(17, store.readableDatabase.version)
+            assertEquals(18, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

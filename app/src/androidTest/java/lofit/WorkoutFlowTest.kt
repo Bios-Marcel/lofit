@@ -234,6 +234,33 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun onboarding_heightSurvivesRecreationAndCanBeChangedOrCleared() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        LofitRepository(context).apply {
+            data.onboardingComplete = false
+            data.heightCm = null
+            save()
+        }
+        val height = withContentDescription("Height")
+        withMainActivity { scenario ->
+            onView(height).perform(scrollTo(), replaceText("178,5"))
+            scenario.recreate()
+            onView(height).check(matches(withText("178,5")))
+            assertNull(LofitRepository(context).data.heightCm)
+            onView(withText("Get started")).perform(scrollTo(), tap())
+            assertEquals(178.5, LofitRepository(context).data.heightCm!!, 0.0)
+            openTestScreen(R.string.nav_settings)
+            onView(height).perform(scrollTo(), replaceText("180"))
+            onView(height).perform(replaceText("0"))
+            assertEquals(180.0, LofitRepository(context).data.heightCm!!, 0.0)
+            scenario.recreate()
+            openTestScreen(R.string.nav_settings)
+            onView(height).check(matches(withText("180"))).perform(scrollTo(), replaceText(""))
+            assertNull(LofitRepository(context).data.heightCm)
+        }
+    }
+
+    @Test
     fun onboarding_birthDateSurvivesRecreationAndCanBeChangedAndClearedInSettings() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         LofitRepository(context).apply {
@@ -933,7 +960,13 @@ class WorkoutFlowTest {
     fun settings_groupsControlsUnderOrderedHeadings() {
         val sections =
             linkedMapOf(
-                "Profile" to listOf("Biological gender", "Birth date", "Maximum heart rate (bpm)"),
+                "Profile" to
+                    listOf(
+                        "Biological gender",
+                        "Birth date",
+                        "Height (cm)",
+                        "Maximum heart rate (bpm)",
+                    ),
                 "Workouts" to
                     listOf(
                         "Workout cues",

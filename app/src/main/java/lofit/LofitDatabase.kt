@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 17) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 18) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -94,7 +94,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..16) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..17) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -114,7 +114,12 @@ internal open class LofitDatabase(private val context: Context) :
         }
         if (oldVersion < 12) db.migrateCardioRecords()
         if (oldVersion < 15) db.migrateExerciseCatalog()
-        if (oldVersion == 16) splitHealthMeasurements(db) else createHealthMeasurements(db)
+        when (oldVersion) {
+            16 -> splitHealthMeasurements(db)
+            // LEGACY: Earlier weight entries have no paired impedance.
+            17 -> db.execSQL("ALTER TABLE health_measurements ADD COLUMN impedance_ohms INTEGER")
+            else -> createHealthMeasurements(db)
+        }
     }
 
     private fun splitHealthMeasurements(db: SQLiteDatabase) {
@@ -151,7 +156,8 @@ internal open class LofitDatabase(private val context: Context) :
                 id INTEGER PRIMARY KEY,
                 measured_at INTEGER NOT NULL,
                 metric TEXT NOT NULL,
-                value INTEGER NOT NULL CHECK (value > 0)
+                value INTEGER NOT NULL CHECK (value > 0),
+                impedance_ohms INTEGER
             )
             """
                 .trimIndent()

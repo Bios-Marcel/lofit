@@ -568,6 +568,24 @@ class RepositoryPersistenceTest {
     }
 
     @Test
+    fun bodyScaleRemembersModelAndLoadsEarlierXiaomiPairings() {
+        val repo = LofitRepository(context)
+        val pairing =
+            PairedBodyScale(BodyScaleModel.XMTZC05HM, ScaleDevice("AA:BB:CC:DD:EE:FF", "MIBFS"))
+        repo.data.bodyScale = pairing
+        repo.save()
+        val root = JSONObject(stored())
+        val scale = root.getJSONObject("bodyScale")
+        assertEquals("XMTZC05HM", scale.getString("model"))
+        scale.remove("model")
+        store(root.toString())
+        assertEquals(pairing, LofitRepository(context).data.bodyScale)
+        scale.put("model", "unknown")
+        store(root.toString())
+        assertNull(LofitRepository(context).data.bodyScale)
+    }
+
+    @Test
     fun craneScaleSelectionIsOptionalPersistsAndResets() {
         val repository = LofitRepository(context)
         assertNull(repository.data.craneScale)

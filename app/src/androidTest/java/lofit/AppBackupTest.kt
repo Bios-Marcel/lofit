@@ -61,11 +61,16 @@ class AppBackupTest {
         VoiceProfileStore(source).save(training.profile!!)
         val health =
             listOf(
+                HealthMeasurement(HealthMetric.WEIGHT, 7315, 90, impedanceOhms = 478),
                 HealthMeasurement(HealthMetric.SYSTOLIC, 118, 100),
                 HealthMeasurement(HealthMetric.DIASTOLIC, 76, 100),
                 HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 63, 100),
             )
-        LofitRepository(source).saveHealthMeasurements(health)
+        LofitRepository(source).apply {
+            data.heightCm = 174.5
+            save()
+            saveHealthMeasurements(health)
+        }
         val samples = listOf(HeartRateReading(110, 125), HeartRateReading(120, 139))
         LofitRepository(source).apply {
             val workout = data.history.single()
@@ -126,6 +131,7 @@ class AppBackupTest {
         assertEquals(BodyWeightMeasurement(100, 72.5), restored.latestBodyWeight())
         assertEquals(listOf(waist), restored.bodyMeasurements())
         assertEquals(health.reversed(), restored.healthMeasurements())
+        assertEquals(174.5, restored.data.heightCm!!, 0.0)
         FoodStore(target).use {
             assertEquals(8L, it.meals().single().id)
             assertEquals(2, it.meals().single().items.single().count)

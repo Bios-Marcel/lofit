@@ -273,7 +273,14 @@ class MainActivity : AppCompatActivity() {
         ProgressPhotosTab(this, ui) { repository.data.soundCuesEnabled }
     }
     private val healthMeasurements by lazy {
-        HealthMeasurementsTab(this, ui, repository, heartRateSettings, { render() }) { tracker ->
+        HealthMeasurementsTab(
+            this,
+            ui,
+            repository,
+            heartRateSettings,
+            bodyScaleScreens,
+            { render() },
+        ) { tracker ->
             route = Route.HealthDetail(tracker)
             render()
         }
@@ -359,6 +366,7 @@ class MainActivity : AppCompatActivity() {
             onMcpPortChange = ::changeMcpPort,
             heartRateSettings = { heartRateSettings.card(repository.data.heartRateSensor) },
             craneScaleSettings = { craneScaleScreens.settingsCard() },
+            bodyScaleSettings = { bodyScaleScreens.settingsCard() },
             onCreateBackup = backupActions::create,
             onRestoreBackup = backupActions::select,
             onRefresh = ::renderKeepingScroll,
@@ -398,6 +406,7 @@ class MainActivity : AppCompatActivity() {
     private val healthHeartRateReader by lazy { HealthConnectHeartRateReader(this) }
     private var historyHealthReadPending = false
     private var healthPermissionPending = false
+    private var onboardingHeight = ""
     private var onboardingBirthDate: LocalDate? = null
     private var onboardingGender = BiologicalGender.MALE
     private var onboardingHealthEnabled = false
@@ -533,6 +542,9 @@ class MainActivity : AppCompatActivity() {
             renderKeepingScroll()
         }
     }
+    private val bodyScaleScreens by lazy {
+        BodyScaleScreens(this, ui, repository, ::withBluetooth, ::renderKeepingScroll)
+    }
     private val craneScaleScreens by lazy {
         CraneScaleScreens(
             context = this,
@@ -555,7 +567,7 @@ class MainActivity : AppCompatActivity() {
     private var workoutScaleStatus: String? = "Waiting for scale…"
     private val workoutScaleReader by lazy {
         WorkoutScaleReader(
-            scanner = BluetoothCraneScaleScanner(this),
+            scanner = bluetoothCraneScaleScanner(this),
             withBluetooth = ::withBluetooth,
             onReading = { onWorkoutScaleReading(liveMeasurementNow(), it) },
             onInterrupted = {
@@ -697,6 +709,9 @@ class MainActivity : AppCompatActivity() {
             currentScreen = Screen.WORKOUT
         }
         healthPermissionPending = savedInstanceState?.getBoolean("healthPermissionPending") ?: false
+        onboardingHeight =
+            savedInstanceState?.getString("onboardingHeight")
+                ?: repository.data.heightCm?.let { formatWeight(it) }.orEmpty()
         onboardingBirthDate =
             if (savedInstanceState?.containsKey("onboardingBirthDate") == true)
                 savedInstanceState.getString("onboardingBirthDate")?.let(LocalDate::parse)
@@ -999,6 +1014,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         outState.putBoolean("healthPermissionPending", healthPermissionPending)
+        outState.putString("onboardingHeight", onboardingHeight)
         outState.putString("onboardingBirthDate", onboardingBirthDate?.toString())
         outState.putString("onboardingGender", onboardingGender.name)
         outState.putBoolean("onboardingHealthEnabled", onboardingHealthEnabled)
@@ -1402,6 +1418,8 @@ class MainActivity : AppCompatActivity() {
         ui.page("Welcome to Lofit") { body ->
             body.addView(settings.genderChoice(onboardingGender) { onboardingGender = it })
             body.addView(settings.birthDateChoice(onboardingBirthDate) { onboardingBirthDate = it })
+            val height = settings.heightChoice(onboardingHeight) { onboardingHeight = it }
+            body.addView(height)
             body.addView(
                 settings.healthIntegrationChoice(onboardingHealthEnabled) {
                     onboardingHealthEnabled = it
@@ -1422,6 +1440,16 @@ class MainActivity : AppCompatActivity() {
             )
             body.addView(
                 ui.actionButton("Get started") {
+                    val cm = parseHeightCm(onboardingHeight)
+                    if (onboardingHeight.isNotBlank() && cm == null) {
+                        height.requestRectangleOnScreen(
+                            android.graphics.Rect(0, 0, height.width, height.height)
+                        )
+                        Toast.makeText(this, "Enter 30–300 cm or clear height", Toast.LENGTH_SHORT)
+                            .show()
+                        return@actionButton
+                    }
+                    repository.data.heightCm = cm
                     repository.data.biologicalGender = onboardingGender
                     repository.data.birthDate = onboardingBirthDate
                     repository.data.soundCuesEnabled = onboardingSoundEnabled

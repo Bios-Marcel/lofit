@@ -4,11 +4,20 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 
+// Include standalone Health weigh-ins in Insights and latest weight without copying into workouts.
+private const val ALL_WEIGHTS =
+    """
+    SELECT id, time, kilograms FROM body_weights
+    UNION ALL
+    SELECT id, measured_at AS time, value / 100.0 AS kilograms
+    FROM health_measurements WHERE metric = 'WEIGHT'
+"""
+
 internal class BodyStore(context: Context) : LofitDatabase(context) {
     fun latestWeight(): BodyWeightMeasurement? =
         readableDatabase
             .rawQuery(
-                "SELECT time, kilograms FROM body_weights ORDER BY time DESC, id DESC LIMIT 1",
+                "SELECT time, kilograms FROM ($ALL_WEIGHTS) ORDER BY time DESC, id DESC LIMIT 1",
                 null,
             )
             .use {
@@ -23,7 +32,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
     fun weightsBetween(start: Long, endExclusive: Long): List<BodyWeightMeasurement> =
         readableDatabase
             .rawQuery(
-                "SELECT time, kilograms FROM body_weights WHERE time >= ? AND time < ? ORDER BY time, id",
+                "SELECT time, kilograms FROM ($ALL_WEIGHTS) WHERE time >= ? AND time < ? ORDER BY time, id",
                 arrayOf(start.toString(), endExclusive.toString()),
             )
             .use { rows ->
@@ -37,7 +46,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
     fun healthMeasurements(): List<HealthMeasurement> =
         readableDatabase
             .rawQuery(
-                "SELECT id, measured_at, metric, value FROM health_measurements ORDER BY measured_at DESC, id DESC",
+                "SELECT id, measured_at, metric, value, impedance_ohms FROM health_measurements ORDER BY measured_at DESC, id DESC",
                 null,
             )
             .use { rows ->
@@ -49,6 +58,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
                                 measuredAt = rows.getLong(1),
                                 metric = HealthMetric.valueOf(rows.getString(2)),
                                 value = rows.getInt(3),
+                                impedanceOhms = if (rows.isNull(4)) null else rows.getInt(4),
                             )
                         )
                     }
@@ -111,6 +121,7 @@ internal fun SQLiteDatabase.saveHealthMeasurement(reading: HealthMeasurement) {
             put("measured_at", reading.measuredAt)
             put("metric", reading.metric.name)
             put("value", reading.value)
+            put("impedance_ohms", reading.impedanceOhms)
         }
     replaceOrThrow("health_measurements", null, values)
 }

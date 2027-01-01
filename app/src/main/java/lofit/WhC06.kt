@@ -12,4 +12,4 @@ internal object WhC06 {
     }
 }
 
-data class CraneScaleDevice(val address: String, val name: String)
+typealias CraneScaleDevice = ScaleDevice

@@ -442,20 +442,12 @@ class LofitRepository(internal val context: Context) {
                             )
                         }
                 },
-            craneScale =
-                root.optJSONObject("craneScale")?.let { scale ->
-                    scale
-                        .optString("address")
-                        .takeIf {
-                            it.matches(Regex("(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))
-                        }
-                        ?.let { address ->
-                            CraneScaleDevice(address.uppercase(), scale.optString("name", "WH-C06"))
-                        }
-                },
+            craneScale = root.scaleDevice("craneScale", "WH-C06"),
+            bodyScale = root.pairedBodyScale(),
             bodyMetricsEnabled =
                 if (root.isNull("bodyMetricsEnabled")) null
                 else root.getBoolean("bodyMetricsEnabled"),
+            heightCm = root.optDouble("heightCm").takeIf { it in HEIGHT_CM_RANGE },
             birthDate =
                 if (root.isNull("birthDate")) null
                 else LocalDate.parse(root.getString("birthDate")),
@@ -830,3 +822,19 @@ private fun decodeProgression(json: JSONObject) =
                 }
             },
     )
+
+private fun JSONObject.scaleDevice(key: String, model: String): ScaleDevice? {
+    val scale = optJSONObject(key) ?: return null
+    val address = scale.optString("address").uppercase()
+    if (!address.matches(Regex("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"))) return null
+    return ScaleDevice(address, scale.optString("name", model))
+}
+
+private fun JSONObject.pairedBodyScale(): PairedBodyScale? {
+    val scale = optJSONObject("bodyScale") ?: return null
+    // LEGACY: Pairings saved before model selection only supported the Xiaomi XMTZC05HM.
+    val code = scale.optString("model", BodyScaleModel.XMTZC05HM.name)
+    val model = BodyScaleModel.entries.firstOrNull { it.name == code } ?: return null
+    val device = scaleDevice("bodyScale", model.label) ?: return null
+    return PairedBodyScale(model, device)
+}
