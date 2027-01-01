@@ -40,13 +40,60 @@ class BodyMeasurementPersistenceTest {
     }
 
     @Test
+    fun upgradeGroupsConsecutivePairsWithoutMixingSameDayValuesOrLosingSingles() {
+        BodyStore(context).use { store ->
+            store.writableDatabase.apply {
+                execSQL("ALTER TABLE health_measurements DROP COLUMN diastolic")
+                execSQL(
+                    """
+                    INSERT INTO health_measurements (id, measured_at, metric, value) VALUES
+                    (1, 100, 'SYSTOLIC', 120), (2, 100, 'DIASTOLIC', 80),
+                    (3, 100, 'SYSTOLIC', 125), (4, 100, 'DIASTOLIC', 82),
+                    (5, 100, 'SYSTOLIC', 115), (6, 200, 'DIASTOLIC', 74)
+                    """
+                        .trimIndent()
+                )
+                version = 18
+            }
+        }
+        val repo = LofitRepository(context)
+        val readings = repo.healthMeasurements()
+        assertEquals(
+            listOf("—/74 mmHg", "115/— mmHg", "125/82 mmHg", "120/80 mmHg"),
+            readings.map { it.summary },
+        )
+        val single = readings.first()
+        assertEquals("", single.fieldValue(HealthMetric.SYSTOLIC))
+        assertEquals("74", single.fieldValue(HealthMetric.DIASTOLIC))
+        for (incomplete in readings.take(2)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                repo.saveHealthMeasurements(listOf(incomplete))
+            }
+        }
+        val completed =
+            HealthMeasurement(
+                HealthMetric.SYSTOLIC,
+                117,
+                single.measuredAt,
+                single.id,
+                diastolic = 74,
+            )
+        repo.saveHealthMeasurements(listOf(completed))
+        repo.deleteHealthMeasurement(3)
+        assertEquals(
+            listOf(completed, readings[1], readings.last()),
+            LofitRepository(context).healthMeasurements(),
+        )
+    }
+
+    @Test
     fun standaloneWeightsAppearInInsightsAndLeaveWorkoutWeightsIntact() {
         val repo = LofitRepository(context)
         val workout = BodyWeightMeasurement(100, 72.5)
         BodyStore(context).use { it.saveWeight(1, workout) }
         val reading = HealthMeasurement(HealthMetric.WEIGHT, 7215, 200)
         repo.saveHealthMeasurements(
-            listOf(reading, HealthMeasurement(HealthMetric.SYSTOLIC, 120, 300))
+            listOf(reading, HealthMeasurement(HealthMetric.SYSTOLIC, 120, 300, diastolic = 80))
         )
         val latest = BodyWeightMeasurement(200, 72.15)
         assertEquals(latest, repo.latestBodyWeight())
@@ -100,7 +147,7 @@ class BodyMeasurementPersistenceTest {
         }
         val repository = LofitRepository(context)
         assertEquals(listOf(waist), repository.bodyMeasurements())
-        val pressure = HealthMeasurement(HealthMetric.SYSTOLIC, 120, 123)
+        val pressure = HealthMeasurement(HealthMetric.SYSTOLIC, 120, 123, diastolic = 80)
         val pulse = HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 65, 124)
         repository.saveHealthMeasurements(listOf(pulse, pressure))
         assertEquals(listOf(pulse, pressure), LofitRepository(context).healthMeasurements())
@@ -124,15 +171,15 @@ class BodyMeasurementPersistenceTest {
         }
         val repo = LofitRepository(context)
         val readings = repo.healthMeasurements()
-        assertEquals(6, readings.map { it.id }.distinct().size)
-        assertEquals(listOf(300L, 300L, 200L, 100L, 100L, 100L), readings.map { it.measuredAt })
+        assertEquals(4, readings.map { it.id }.distinct().size)
+        assertEquals(listOf(300L, 200L, 100L, 100L), readings.map { it.measuredAt })
         assertEquals(
             listOf(112, 120),
             readings.filter { it.metric == HealthMetric.SYSTOLIC }.map { it.value },
         )
         assertEquals(
             listOf(78, 80),
-            readings.filter { it.metric == HealthMetric.DIASTOLIC }.map { it.value },
+            readings.mapNotNull { it.diastolic },
         )
         assertEquals(
             listOf(60, 63),
@@ -213,7 +260,7 @@ class BodyMeasurementPersistenceTest {
         assertFalse(oldFood.exists())
         assertFalse(oldWeight.exists())
         FoodStore(context).use { store ->
-            assertEquals(18, store.readableDatabase.version)
+            assertEquals(19, store.readableDatabase.version)
             assertEquals(currentDb.path, store.readableDatabase.path)
             assertEquals(listOf(meal), store.meals())
         }

@@ -70,7 +70,7 @@ internal class HealthMeasurementsTab(
         val readings = readings()
         for (tracker in HealthTracker.entries) {
             val history = readings.filter { it.metric in tracker.metrics }
-            val latest = latestSummary(tracker, history)
+            val latest = history.firstOrNull { it.complete }?.summary ?: "—"
             body.addView(
                 card {
                     minimumHeight = ui.dp(72)
@@ -103,7 +103,7 @@ internal class HealthMeasurementsTab(
                             )
                         }
                     )
-                    if (history.isNotEmpty())
+                    if (history.any { it.complete })
                         addView(graph(tracker, history), LinearLayout.LayoutParams(-1, ui.dp(170)))
                 }
                     .apply {
@@ -116,40 +116,28 @@ internal class HealthMeasurementsTab(
         }
     }
 
-    private fun latestSummary(tracker: HealthTracker, history: List<HealthMeasurement>): String {
-        if (history.isEmpty()) return "—"
-        val latest =
-            tracker.metrics.mapNotNull { metric -> history.firstOrNull { it.metric == metric } }
-        return latest.joinToString("\n", transform = ::title)
-    }
-
-    private fun title(reading: HealthMeasurement) =
-        if (reading.metric !in HealthTracker.BLOOD_PRESSURE.metrics) reading.summary
-        else "${reading.metric.label} · ${reading.summary}"
-
     private fun card(build: LinearLayout.() -> Unit) =
         ui.card(horizontalPadding = 14, cornerRadius = 12, build = build)
 
-    private fun graph(tracker: HealthTracker, history: List<HealthMeasurement>) =
-        MeasurementGraphView(
-                context,
-                tracker.metrics.map { it.label },
-                history.asReversed().map {
-                    MeasurementPoint(
-                        if (tracker == HealthTracker.WEIGHT) it.measuredAt
-                        else date(it).startMillis(),
-                        it.amount,
-                        tracker.metrics.indexOf(it.metric),
-                    )
-                },
-            )
-            .apply {
-                contentDescription = "${tracker.label} measurements graph in ${tracker.unit}"
-                stateDescription =
-                    history.asReversed().joinToString("; ") {
-                        "${dateFormat.format(date(it))}, ${title(it)}"
-                    }
+    private fun graph(tracker: HealthTracker, history: List<HealthMeasurement>): View {
+        val readings = history.asReversed().filter { it.complete }
+        val points = buildList {
+            for (reading in readings) {
+                val time =
+                    if (tracker == HealthTracker.WEIGHT) reading.measuredAt
+                    else date(reading).startMillis()
+                add(MeasurementPoint(time, reading.amount, 0))
+                reading.diastolic?.let { add(MeasurementPoint(time, it.toDouble(), 1)) }
             }
+        }
+        return MeasurementGraphView(context, tracker.metrics.map { it.label }, points).apply {
+            contentDescription = "${tracker.label} measurements graph in ${tracker.unit}"
+            stateDescription =
+                readings.joinToString("; ") {
+                    "${dateFormat.format(date(it))}, ${it.summary}"
+                }
+        }
+    }
 
     fun detail(tracker: HealthTracker): View =
         ui.page(tracker.label) { body ->
@@ -191,19 +179,7 @@ internal class HealthMeasurementsTab(
                         )
                     }
                     if (tracker == HealthTracker.BLOOD_PRESSURE) {
-                        addView(
-                            ui.horizontalActions(
-                                *fields
-                                    .map { (metric, input) ->
-                                        LinearLayout(context).apply {
-                                            orientation = LinearLayout.VERTICAL
-                                            addView(ui.fieldLabel("${metric.label} (mmHg)"))
-                                            addView(input)
-                                        }
-                                    }
-                                    .toTypedArray()
-                            )
-                        )
+                        addView(pressureFields(fields))
                     } else if (tracker == HealthTracker.WEIGHT) {
                         val weight = fields.getValue(HealthMetric.WEIGHT)
                         var filling = false
@@ -285,7 +261,7 @@ internal class HealthMeasurementsTab(
                     card {
                         addView(ui.titleText("History · ${tracker.unit}"))
                         if (history.isEmpty()) addView(ui.emptyText("No measurements yet."))
-                        else addView(graph(tracker, history))
+                        else if (history.any { it.complete }) addView(graph(tracker, history))
                     }
                 )
             for (reading in history) {
@@ -304,7 +280,7 @@ internal class HealthMeasurementsTab(
                                         )
                                     )
                                     addView(
-                                        ui.titleText(title(reading)),
+                                        ui.titleText(reading.summary),
                                         LinearLayout.LayoutParams(0, -2, 1f),
                                     )
                                     addView(ui.metaText(whenTaken))
@@ -317,12 +293,12 @@ internal class HealthMeasurementsTab(
                                 date(reading),
                             )
                         } else {
-                            addView(ui.titleText(title(reading)))
+                            addView(ui.titleText(reading.summary))
                             addView(ui.metaText(whenTaken))
                         }
                         addView(
                             ui.horizontalActions(
-                                ui.smallButton("Edit") { edit(reading) }
+                                ui.smallButton("Edit") { edit(tracker, reading) }
                                     .apply {
                                         contentDescription = "Edit measurement ${reading.id}"
                                         iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
@@ -333,7 +309,7 @@ internal class HealthMeasurementsTab(
                                 ui.smallButton("Delete") {
                                         AlertDialog.Builder(context)
                                             .setTitle("Delete measurement?")
-                                            .setMessage("${title(reading)}\n$whenTaken")
+                                            .setMessage("${reading.summary}\n$whenTaken")
                                             .setNegativeButton("Cancel", null)
                                             .setPositiveButton("Delete") { _, _ ->
                                                 repository.deleteHealthMeasurement(reading.id)
@@ -363,6 +339,19 @@ internal class HealthMeasurementsTab(
                 setText(text)
             }
 
+    private fun pressureFields(fields: Map<HealthMetric, EditText>) =
+        ui.horizontalActions(
+            *fields
+                .map { (metric, input) ->
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(ui.fieldLabel("${metric.label} (mmHg)"))
+                        addView(input)
+                    }
+                }
+                .toTypedArray()
+        )
+
     private fun positiveValue(metric: HealthMetric, field: EditText): Int? {
         if (metric == HealthMetric.WEIGHT) {
             val value = parseHealthWeight(field.text.toString())
@@ -374,36 +363,40 @@ internal class HealthMeasurementsTab(
         return value
     }
 
+    private fun measurement(
+        tracker: HealthTracker,
+        fields: Map<HealthMetric, EditText>,
+        measuredAt: Long,
+        impedanceOhms: Int?,
+        id: Long? = null,
+    ): HealthMeasurement? {
+        fields.values.forEach { it.error = null }
+        val metric = tracker.metrics.first()
+        val primary = fields.getValue(metric)
+        val value = positiveValue(metric, primary) ?: return null
+        val diastolic =
+            fields[HealthMetric.DIASTOLIC]?.let {
+                positiveValue(HealthMetric.DIASTOLIC, it) ?: return null
+            }
+        if (diastolic != null && value <= diastolic) {
+            primary.error = "Systolic must be higher than diastolic"
+            return null
+        }
+        return HealthMeasurement(metric, value, measuredAt, id ?: newId(), impedanceOhms, diastolic)
+    }
+
     private fun save(
         tracker: HealthTracker,
         fields: Map<HealthMetric, EditText>,
         impedanceOhms: Int?,
     ) {
-        val values = mutableMapOf<HealthMetric, Int>()
-        for ((metric, field) in fields) {
-            field.error = null
-            if (field.text.isNotBlank()) values[metric] = positiveValue(metric, field) ?: return
-        }
-        if (values.isEmpty()) {
-            fields.values.first().error = "Enter a measurement"
-            return
-        }
-        val upper = values[HealthMetric.SYSTOLIC]
-        val lower = values[HealthMetric.DIASTOLIC]
-        if (upper != null && lower != null && upper <= lower) {
-            fields.getValue(HealthMetric.SYSTOLIC).error = "Systolic must be higher than diastolic"
-            return
-        }
         val date = dates[tracker] ?: LocalDate.now()
         val measuredAt =
             if (tracker == HealthTracker.WEIGHT && date == LocalDate.now())
                 System.currentTimeMillis()
             else date.startMillis()
-        repository.saveHealthMeasurements(
-            values.map { (metric, value) ->
-                HealthMeasurement(metric, value, measuredAt, impedanceOhms = impedanceOhms)
-            }
-        )
+        val reading = measurement(tracker, fields, measuredAt, impedanceOhms) ?: return
+        repository.saveHealthMeasurements(listOf(reading))
         tracker.metrics.forEach { drafts.remove(it) }
         dates.remove(tracker)
         refresh()
@@ -424,15 +417,18 @@ internal class HealthMeasurementsTab(
             }
     }
 
-    private fun edit(reading: HealthMeasurement) {
-        val field = field(reading.metric, reading.displayValue)
+    private fun edit(tracker: HealthTracker, reading: HealthMeasurement) {
+        val fields = tracker.metrics.associateWith { field(it, reading.fieldValue(it)) }
         val original = date(reading)
         var selected = original
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(12))
-                addView(field)
+                addView(
+                    if (tracker == HealthTracker.BLOOD_PRESSURE) pressureFields(fields)
+                    else fields.values.single()
+                )
                 addView(
                     dateButton(original) { selected = it },
                     LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) },
@@ -440,23 +436,18 @@ internal class HealthMeasurementsTab(
             }
         val dialog =
             AlertDialog.Builder(context)
-                .setTitle("Edit ${reading.metric.label} (${reading.metric.unit})")
+                .setTitle("Edit ${tracker.label} (${tracker.unit})")
                 .setView(content)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Save", null)
                 .show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val value = positiveValue(reading.metric, field) ?: return@setOnClickListener
-            repository.saveHealthMeasurements(
-                listOf(
-                    reading.copy(
-                        value = value,
-                        measuredAt =
-                            if (selected == original) reading.measuredAt
-                            else selected.startMillis(),
-                    )
-                )
-            )
+            val measuredAt =
+                if (selected == original) reading.measuredAt else selected.startMillis()
+            val updated =
+                measurement(tracker, fields, measuredAt, reading.impedanceOhms, reading.id)
+                    ?: return@setOnClickListener
+            repository.saveHealthMeasurements(listOf(updated))
             dialog.dismiss()
             refresh()
         }

@@ -62,8 +62,7 @@ class AppBackupTest {
         val health =
             listOf(
                 HealthMeasurement(HealthMetric.WEIGHT, 7315, 90, impedanceOhms = 478),
-                HealthMeasurement(HealthMetric.SYSTOLIC, 118, 100),
-                HealthMeasurement(HealthMetric.DIASTOLIC, 76, 100),
+                HealthMeasurement(HealthMetric.SYSTOLIC, 118, 100, diastolic = 76),
                 HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 63, 100),
             )
         LofitRepository(source).apply {

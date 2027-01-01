@@ -17,10 +17,7 @@ class HealthInsightsTest {
         HealthMeasurement(HealthMetric.RESTING_HEART_RATE, bpm, time(ago))
 
     private fun pressure(ago: Long, upper: Int, lower: Int) =
-        listOf(
-            HealthMeasurement(HealthMetric.SYSTOLIC, upper, time(ago)),
-            HealthMeasurement(HealthMetric.DIASTOLIC, lower, time(ago)),
-        )
+        listOf(HealthMeasurement(HealthMetric.SYSTOLIC, upper, time(ago), diastolic = lower))
 
     private val weight = HealthMeasurement(HealthMetric.WEIGHT, 7000, time(0), impedanceOhms = 500)
     private val normal = pressure(0, 115, 65) + pulse(0, 60) + weight
@@ -58,8 +55,17 @@ class HealthInsightsTest {
         assertNull(period.health(data.copy(heightCm = null), normal).single().score)
         assertNull(period.health(data.copy(birthDate = null), normal).single().score)
         assertNull(period.health(data, normal.drop(1)).single().score)
-        val split = normal.drop(1) + normal.first().copy(measuredAt = time(1))
-        assertNull(period.health(data, split).last().score)
+        val singles =
+            listOf(
+                normal.first().copy(diastolic = null),
+                HealthMeasurement(HealthMetric.DIASTOLIC, 70, time(0)),
+            )
+        assertNull(period.health(data, normal.drop(1) + singles).single().score)
+        val mixed =
+            period.health(data, normal + singles + singles.last().copy(value = 120)).single()
+        assertEquals(115.0, mixed.systolic!!, .001)
+        assertEquals(65.0, mixed.diastolic!!, .001)
+        assertTrue(mixed.severePressure)
         assertNull(period.health(data, pressure(0, 70, 90) + pulse(0, 60) + weight).single().score)
     }
 

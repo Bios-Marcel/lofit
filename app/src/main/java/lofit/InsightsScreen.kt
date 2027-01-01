@@ -481,7 +481,7 @@ internal class InsightsScreen(
 
                         Each point averages the days you logged in the seven days ending on that date. It can include readings before the chart starts. All three scores count equally. The result can be at most one level above the lowest score.
 
-                        Blood pressure · Both numbers must be logged on the same day. A home average of 135 systolic or 85 diastolic or higher caps the score at Poor. Any reading of 180 systolic or 120 diastolic or higher caps it at the lowest level.
+                        Blood pressure · A home average of 135 systolic or 85 diastolic or higher caps the score at Poor. Any reading of 180 systolic or 120 diastolic or higher caps it at the lowest level.
 
                         Resting heart rate · 50–65 bpm scores highest, as can a usual rate in the 40s. A rise of 10 bpm above your prior four weeks costs one point when at least seven days were logged. Training and medication can affect pulse.
 

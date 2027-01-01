@@ -279,7 +279,7 @@ class MainActivity : AppCompatActivity() {
             repository,
             heartRateSettings,
             bodyScaleScreens,
-            { render() },
+            ::renderKeepingScroll,
         ) { tracker ->
             route = Route.HealthDetail(tracker)
             render()

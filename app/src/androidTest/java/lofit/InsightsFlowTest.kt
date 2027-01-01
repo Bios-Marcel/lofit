@@ -145,8 +145,7 @@ class InsightsFlowTest {
             repository.saveHealthMeasurements(
                 listOf(
                     HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 60, time),
-                    HealthMeasurement(HealthMetric.SYSTOLIC, systolic, time),
-                    HealthMeasurement(HealthMetric.DIASTOLIC, 65, time),
+                    HealthMeasurement(HealthMetric.SYSTOLIC, systolic, time, diastolic = 65),
                     HealthMeasurement(HealthMetric.WEIGHT, 7000, time, impedanceOhms = 500),
                 )
             )

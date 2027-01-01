@@ -46,7 +46,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
     fun healthMeasurements(): List<HealthMeasurement> =
         readableDatabase
             .rawQuery(
-                "SELECT id, measured_at, metric, value, impedance_ohms FROM health_measurements ORDER BY measured_at DESC, id DESC",
+                "SELECT id, measured_at, metric, value, impedance_ohms, diastolic FROM health_measurements ORDER BY measured_at DESC, id DESC",
                 null,
             )
             .use { rows ->
@@ -59,6 +59,7 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
                                 metric = HealthMetric.valueOf(rows.getString(2)),
                                 value = rows.getInt(3),
                                 impedanceOhms = if (rows.isNull(4)) null else rows.getInt(4),
+                                diastolic = if (rows.isNull(5)) null else rows.getInt(5),
                             )
                         )
                     }
@@ -66,6 +67,9 @@ internal class BodyStore(context: Context) : LofitDatabase(context) {
             }
 
     fun saveHealthMeasurements(readings: List<HealthMeasurement>) {
+        require(readings.all { it.complete }) {
+            "Enter both blood pressure values with systolic higher than diastolic"
+        }
         writableDatabase.writeData {
             for (reading in readings) saveHealthMeasurement(reading)
         }
@@ -122,6 +126,7 @@ internal fun SQLiteDatabase.saveHealthMeasurement(reading: HealthMeasurement) {
             put("metric", reading.metric.name)
             put("value", reading.value)
             put("impedance_ohms", reading.impedanceOhms)
+            put("diastolic", reading.diastolic)
         }
     replaceOrThrow("health_measurements", null, values)
 }

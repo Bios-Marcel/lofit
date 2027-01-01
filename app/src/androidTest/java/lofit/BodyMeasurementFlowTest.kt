@@ -490,6 +490,49 @@ class BodyMeasurementFlowTest {
     }
 
     @Test
+    fun deletingFromHistoryKeepsScrollInEveryHealthTracker() {
+        val today = LocalDate.now()
+        val history =
+            HealthTracker.entries.associateWith { tracker ->
+                List(14) { daysAgo ->
+                    val time =
+                        today
+                            .minusDays(daysAgo.toLong())
+                            .atStartOfDay(ZoneId.systemDefault())
+                            .toInstant()
+                            .toEpochMilli()
+                    when (tracker) {
+                        HealthTracker.BLOOD_PRESSURE ->
+                            HealthMeasurement(HealthMetric.SYSTOLIC, 120, time, diastolic = 80)
+                        HealthTracker.RESTING_HEART_RATE ->
+                            HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 65, time)
+                        HealthTracker.WEIGHT -> HealthMeasurement(HealthMetric.WEIGHT, 7250, time)
+                    }
+                }
+            }
+        LofitRepository(context).saveHealthMeasurements(history.values.flatten())
+        withMainActivity {
+            openTestScreen(R.string.nav_body_measurements)
+            onView(withText("Health")).perform(tap())
+            for ((tracker, readings) in history) {
+                onView(withContentDescription("Track ${tracker.label}")).perform(scrollTo(), tap())
+                val delete = withContentDescription("Delete measurement ${readings[9].id}")
+                onView(delete).perform(scrollTo(), waitForStableLayout())
+                var before = 0
+                onView(displayedScrollView()).check { view, _ -> before = view.scrollY }
+                assertTrue(tracker.label, before > 0)
+                onView(delete).perform(tap())
+                onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+                onView(delete).check(doesNotExist())
+                onView(displayedScrollView()).perform(waitForStableLayout()).check { view, _ ->
+                    assertEquals(tracker.label, before, view.scrollY)
+                }
+                pressBackTo(withContentDescription("Track Blood pressure"))
+            }
+        }
+    }
+
+    @Test
     fun healthTrackersKeepSeparateDatedGraphsAndHistory() {
         withMainActivity { scenario ->
             openTestScreen(R.string.nav_body_measurements)
@@ -519,30 +562,33 @@ class BodyMeasurementFlowTest {
             scenario.recreate()
             onView(withContentDescription("Systolic")).check(matches(withText("120")))
             save()
-            val pair = readings()
-            assertEquals(2, pair.size)
+            val pair = readings().single()
             val start = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            assertTrue(pair.all { it.measuredAt == start })
-            val systolic = pair.single { it.metric == HealthMetric.SYSTOLIC }
-            val diastolic = pair.single { it.metric == HealthMetric.DIASTOLIC }
-            assertEquals(120, systolic.value)
-            assertEquals(80, diastolic.value)
+            assertEquals(start, pair.measuredAt)
+            assertEquals(120, pair.value)
+            assertEquals(80, pair.diastolic)
+            onView(withText("120/80 mmHg")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(pressureGraph).perform(scrollTo()).check { view, _ ->
-                assertTrue(view.stateDescription.toString().contains("120 mmHg"))
-                assertTrue(view.stateDescription.toString().contains("80 mmHg"))
+                assertTrue(view.stateDescription.toString().endsWith("120/80 mmHg"))
                 assertFalse(view.stateDescription.toString().contains(":"))
             }
             enter("Systolic", "119")
             save()
-            assertEquals(119, readings().first().value)
+            assertEquals(listOf(pair), readings())
+            enter("Diastolic", "75")
+            chooseDay(day)
+            save()
+            val second = readings().first()
+            assertEquals("119/75 mmHg", second.summary)
             pressBackTo(pressure)
+            onView(pressure).check(matches(hasDescendant(withText("119/75 mmHg"))))
             onView(pulse).perform(scrollTo(), tap())
             onView(pressureGraph).check(doesNotExist())
             onView(withText("Pair monitor")).check(matches(isDisplayed()))
             onView(withContentDescription("Measurement time")).check(doesNotExist())
             enter("Resting heart rate", "0")
             save()
-            assertEquals(3, readings().size)
+            assertEquals(2, readings().size)
             enter("Resting heart rate", "63")
             chooseDay(day)
             save()
@@ -560,24 +606,32 @@ class BodyMeasurementFlowTest {
             onView(pressureGraph).check(matches(isDisplayed()))
             onView(pulseGraph).perform(scrollTo()).check(matches(isDisplayed()))
             onView(pressure).perform(scrollTo(), tap())
-            onView(withContentDescription("Edit measurement ${systolic.id}"))
-                .perform(scrollTo(), tap())
+            onView(withContentDescription("Edit measurement ${pair.id}")).perform(scrollTo(), tap())
             onView(withContentDescription("Measurement time"))
                 .inRoot(isDialog())
                 .check(doesNotExist())
-            onView(withContentDescription("Systolic"))
-                .inRoot(isDialog())
-                .perform(replaceText("121"))
+            val upper = onView(withContentDescription("Systolic")).inRoot(isDialog())
+            val lower = onView(withContentDescription("Diastolic")).inRoot(isDialog())
+            upper.check(matches(withText("120"))).perform(replaceText("121"))
+            lower.check(matches(withText("80"))).perform(replaceText(""))
+            onView(withText("Save")).inRoot(isDialog()).perform(tap())
+            assertTrue(pair in readings())
+            lower.perform(replaceText("121"))
+            onView(withText("Save")).inRoot(isDialog()).perform(tap())
+            assertTrue(pair in readings())
+            lower.perform(replaceText("81"))
             closeSoftKeyboard()
             onView(withText("Save")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-            assertTrue(systolic.copy(value = 121) in readings())
-            onView(withContentDescription("Delete measurement ${diastolic.id}"))
+            assertTrue(pair.copy(value = 121, diastolic = 81) in readings())
+            assertTrue(second in readings())
+            onView(withContentDescription("Delete measurement ${pair.id}"))
                 .perform(scrollTo(), tap())
             onView(withText("Delete")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
-            assertEquals(setOf(121, 119, 63), readings().map { it.value }.toSet())
+            assertEquals(2, readings().size)
+            assertTrue(second in readings())
             enter("Diastolic", "75")
             save()
-            assertEquals(75, readings().first().value)
+            assertEquals(2, readings().size)
         }
     }
 

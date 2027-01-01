@@ -60,19 +60,14 @@ internal fun InsightsPeriod.health(
             }
             .groupBy { day(it.measuredAt) }
             .mapValues { (date, entries) ->
-                fun values(metric: HealthMetric) =
-                    entries.filter { it.metric == metric }.map { it.amount }
-                val upper = values(HealthMetric.SYSTOLIC)
-                val lower = values(HealthMetric.DIASTOLIC)
-                // Pressure halves can be entered or edited separately. Only use complete days.
-                val complete =
-                    upper.isNotEmpty() &&
-                        upper.size == lower.size &&
-                        upper.average() > lower.average()
+                val pressures = entries.filter { it.metric == HealthMetric.SYSTOLIC && it.complete }
                 HealthDay(
-                    values(HealthMetric.RESTING_HEART_RATE).mean(),
-                    if (complete) upper.average() else null,
-                    if (complete) lower.average() else null,
+                    entries
+                        .filter { it.metric == HealthMetric.RESTING_HEART_RATE }
+                        .map { it.amount }
+                        .mean(),
+                    pressures.map { it.amount }.mean(),
+                    pressures.mapNotNull { it.diastolic?.toDouble() }.mean(),
                     entries
                         .filter { it.metric == HealthMetric.WEIGHT }
                         .mapNotNull {
@@ -83,7 +78,15 @@ internal fun InsightsPeriod.health(
                                 ?.toDouble()
                         }
                         .mean(),
-                    upper.any { it >= 180 } || lower.any { it >= 120 },
+                    // LEGACY: Keep warnings for old single values even though only pairs count
+                    // toward averages.
+                    entries.any {
+                        when (it.metric) {
+                            HealthMetric.SYSTOLIC -> it.value >= 180 || (it.diastolic ?: 0) >= 120
+                            HealthMetric.DIASTOLIC -> it.value >= 120
+                            else -> false
+                        }
+                    },
                 )
             }
     return days.keys

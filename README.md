@@ -152,11 +152,11 @@ tile’s handle, then drag it to change the order.
   off. **Take photo** uses the manual timer. Matching runs on your phone.
   Play each sequence at different speeds or export it as an MP4 timelapse.
 * **Health** — Open **Blood pressure** to track systolic and diastolic
-  readings in mmHg. Enter either or both and compare their lines on one
+  readings in mmHg. Enter both numbers and compare their lines on one
   graph. **Resting heart rate** has its own graph in bpm. Enter your pulse
   or tap **Measure** with a paired Bluetooth monitor, then **Use reading**.
   Choose the date and tap **Save measurement**. You can edit or
-  delete each reading independently.
+  delete each blood pressure pair as one reading.
 
 ### Meal tracking
 

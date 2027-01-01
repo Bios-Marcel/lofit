@@ -9,7 +9,7 @@ import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 internal open class LofitDatabase(private val context: Context) :
-    SQLiteOpenHelper(context, DATABASE_NAME, null, 18) {
+    SQLiteOpenHelper(context, DATABASE_NAME, null, 19) {
     companion object {
         const val DATABASE_NAME = "data.db"
         const val LEGACY_FOOD_DATABASE = "food.db"
@@ -94,7 +94,7 @@ internal open class LofitDatabase(private val context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 5..17) { "Unsupported food database schema: $oldVersion" }
+        check(oldVersion in 5..18) { "Unsupported food database schema: $oldVersion" }
         if (oldVersion == 5) {
             // LEGACY: Version 5 identified single-item meals by their source item alone.
             db.execSQL("ALTER TABLE meals ADD COLUMN $singleItemColumn")
@@ -116,15 +116,42 @@ internal open class LofitDatabase(private val context: Context) :
         if (oldVersion < 15) db.migrateExerciseCatalog()
         when (oldVersion) {
             16 -> splitHealthMeasurements(db)
-            // LEGACY: Earlier weight entries have no paired impedance.
-            17 -> db.execSQL("ALTER TABLE health_measurements ADD COLUMN impedance_ohms INTEGER")
+            17,
+            18 -> {
+                // LEGACY: Earlier weight entries have no paired impedance.
+                if (oldVersion == 17)
+                    db.execSQL("ALTER TABLE health_measurements ADD COLUMN impedance_ohms INTEGER")
+                mergeBloodPressure(db)
+            }
             else -> createHealthMeasurements(db)
         }
     }
 
+    private fun mergeBloodPressure(db: SQLiteDatabase) {
+        // LEGACY: Versions 17–18 saved a pair as consecutive IDs, systolic first.
+        // Match the exact timestamp too. Leave unmatched values available for correction.
+        db.execSQL("ALTER TABLE health_measurements ADD COLUMN diastolic INTEGER")
+        db.execSQL(
+            """
+            UPDATE health_measurements AS upper
+            SET diastolic = lower.value
+            FROM health_measurements AS lower
+            WHERE upper.metric = 'SYSTOLIC' AND lower.metric = 'DIASTOLIC'
+              AND lower.id = upper.id + 1 AND lower.measured_at = upper.measured_at
+            """
+                .trimIndent()
+        )
+        db.execSQL(
+            """
+            DELETE FROM health_measurements WHERE metric = 'DIASTOLIC'
+            AND id IN (SELECT id + 1 FROM health_measurements WHERE diastolic IS NOT NULL)
+            """
+                .trimIndent()
+        )
+    }
+
     private fun splitHealthMeasurements(db: SQLiteDatabase) {
-        // LEGACY: Version 16 could store pressure and pulse together. Give each value
-        // its own ID so changing its date or deleting it leaves the other readings intact.
+        // LEGACY: Version 16 stored pressure and pulse together. Separate only the pulse.
         db.execSQL("ALTER TABLE health_measurements RENAME TO combined_health")
         createHealthMeasurements(db)
         db.loadIdSequence()
@@ -134,15 +161,26 @@ internal open class LofitDatabase(private val context: Context) :
             )
             .use { rows ->
                 while (rows.moveToNext()) {
-                    fun copy(column: Int, metric: HealthMetric) {
-                        if (!rows.isNull(column))
-                            db.saveHealthMeasurement(
-                                HealthMeasurement(metric, rows.getInt(column), rows.getLong(0))
+                    val time = rows.getLong(0)
+                    val lower = if (rows.isNull(2)) null else rows.getInt(2)
+                    if (!rows.isNull(1)) {
+                        db.saveHealthMeasurement(
+                            HealthMeasurement(
+                                HealthMetric.SYSTOLIC,
+                                rows.getInt(1),
+                                time,
+                                diastolic = lower,
                             )
+                        )
+                    } else if (lower != null) {
+                        db.saveHealthMeasurement(
+                            HealthMeasurement(HealthMetric.DIASTOLIC, lower, time)
+                        )
                     }
-                    copy(1, HealthMetric.SYSTOLIC)
-                    copy(2, HealthMetric.DIASTOLIC)
-                    copy(3, HealthMetric.RESTING_HEART_RATE)
+                    if (!rows.isNull(3))
+                        db.saveHealthMeasurement(
+                            HealthMeasurement(HealthMetric.RESTING_HEART_RATE, rows.getInt(3), time)
+                        )
                 }
             }
         db.saveIdSequence()
@@ -157,7 +195,8 @@ internal open class LofitDatabase(private val context: Context) :
                 measured_at INTEGER NOT NULL,
                 metric TEXT NOT NULL,
                 value INTEGER NOT NULL CHECK (value > 0),
-                impedance_ohms INTEGER
+                impedance_ohms INTEGER,
+                diastolic INTEGER
             )
             """
                 .trimIndent()
