@@ -485,7 +485,7 @@ internal class InsightsScreen(
 
                         Resting heart rate · 50–65 bpm scores highest, as can a usual rate in the 40s. A rise of 10 bpm above your prior four weeks costs one point when at least seven days were logged. Training and medication can affect pulse.
 
-                        Body fat · Requires a scale reading with impedance, height and birth date. The reference range depends on age and sex and covers ages 20–79.
+                        Body fat · Requires a scale reading with impedance, height and birth date. If the week has no estimate, LoFit uses the last available estimate before that week. The reference range depends on age and sex and covers ages 20–79.
 
                         Sources · ESC 2024 home blood pressure guidelines, American Heart Association, Zhang et al. (CMAJ, 2016), Gallagher et al. (AJCN, 2000). LoFit chose the points and limits.
                         """
@@ -549,7 +549,9 @@ internal class InsightsScreen(
                 else null
             reading("Blood pressure", pressure, latest?.pressureScore)
             reading(
-                "Body fat",
+                latest?.fatFallbackDate?.let {
+                    "Body fat · ${it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}"
+                } ?: "Body fat",
                 latest?.fat?.let { WeightStatistic.FAT.format(it) },
                 latest?.fatScore,
             )

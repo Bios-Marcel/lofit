@@ -2,6 +2,7 @@ package lofit
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.TreeMap
 import kotlin.math.roundToInt
 
 internal enum class HealthLevel(val label: String, val color: Int) {
@@ -18,6 +19,7 @@ internal data class HealthSnapshot(
     val systolic: Double?,
     val diastolic: Double?,
     val fat: Double?,
+    val fatFallbackDate: LocalDate?,
     val pulseScore: Int?,
     val pressureScore: Int?,
     val fatScore: Int?,
@@ -52,24 +54,28 @@ internal fun InsightsPeriod.health(
 ): List<HealthSnapshot> {
     // Include six preceding days and four baseline weeks so zooming preserves each score.
     val from = start.minusDays(34).atStartOfDay(zone).toInstant().toEpochMilli()
+    // Only the last impedance reading before the baseline can still be needed.
+    val byTime = compareBy<HealthMeasurement>({ it.measuredAt }, { it.id })
+    val priorWeight =
+        readings
+            .asSequence()
+            .filter { it.measuredAt < from && it.impedanceOhms != null }
+            .maxWithOrNull(byTime)
+    val latestFatByDay = TreeMap<LocalDate, Double>()
     val days =
         readings
             .filter {
-                it.measuredAt in from until endExclusive &&
-                    (it.metric != HealthMetric.WEIGHT || it.impedanceOhms != null)
+                it === priorWeight ||
+                    (it.measuredAt in from until endExclusive &&
+                        (it.metric != HealthMetric.WEIGHT || it.impedanceOhms != null))
             }
             .groupBy { day(it.measuredAt) }
             .mapValues { (date, entries) ->
                 val pressures = entries.filter { it.metric == HealthMetric.SYSTOLIC && it.complete }
-                HealthDay(
-                    entries
-                        .filter { it.metric == HealthMetric.RESTING_HEART_RATE }
-                        .map { it.amount }
-                        .mean(),
-                    pressures.map { it.amount }.mean(),
-                    pressures.mapNotNull { it.diastolic?.toDouble() }.mean(),
+                val fatReadings =
                     entries
                         .filter { it.metric == HealthMetric.WEIGHT }
+                        .sortedWith(byTime)
                         .mapNotNull {
                             data
                                 .weightEstimates(it.amount, it.impedanceOhms, date)
@@ -77,7 +83,15 @@ internal fun InsightsPeriod.health(
                                 ?.fatPercent
                                 ?.toDouble()
                         }
+                fatReadings.lastOrNull()?.let { latestFatByDay[date] = it }
+                HealthDay(
+                    entries
+                        .filter { it.metric == HealthMetric.RESTING_HEART_RATE }
+                        .map { it.amount }
                         .mean(),
+                    pressures.map { it.amount }.mean(),
+                    pressures.mapNotNull { it.diastolic?.toDouble() }.mean(),
+                    fatReadings.mean(),
                     // LEGACY: Keep warnings for old single values even though only pairs count
                     // toward averages.
                     entries.any {
@@ -103,7 +117,9 @@ internal fun InsightsPeriod.health(
             val pulse = week.mapNotNull { it.pulse }.mean()
             val upper = week.mapNotNull { it.systolic }.mean()
             val lower = week.mapNotNull { it.diastolic }.mean()
-            val fat = week.mapNotNull { it.fat }.mean()
+            val weeklyFat = week.mapNotNull { it.fat }.mean()
+            val fallback = if (weeklyFat == null) latestFatByDay.floorEntry(date) else null
+            val fat = weeklyFat ?: fallback?.value
             val severe = week.any { it.severePressure }
             val age = data.birthDate?.let { ChronoUnit.YEARS.between(it, date).toInt() } ?: -1
             HealthSnapshot(
@@ -112,6 +128,7 @@ internal fun InsightsPeriod.health(
                 upper,
                 lower,
                 fat,
+                fallback?.key,
                 if (age >= 18 && pulse != null) pulseScore(pulse, baseline) else null,
                 if (age >= 18 && upper != null && lower != null) pressureScore(upper, lower, severe)
                 else null,

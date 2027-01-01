@@ -87,6 +87,69 @@ class HealthInsightsTest {
     }
 
     @Test
+    fun bodyFatFallsBackToTheLatestValidReadingEvenBeforeTheBaseline() {
+        val last = weight.copy(measuredAt = time(90) + 3600000)
+        val readings =
+            pressure(0, 115, 65) +
+                pulse(0, 60) +
+                last +
+                weight.copy(measuredAt = time(90), value = 8000) +
+                weight.copy(measuredAt = time(1), impedanceOhms = null) +
+                weight.copy(measuredAt = time(-1), value = 9000)
+        val snapshot = period.health(data, readings).single()
+        val date = end.minusDays(90)
+        assertEquals(date, snapshot.fatFallbackDate)
+        assertEquals(
+            data.weightEstimates(70.0, 500, date)!!.composition!!.fatPercent.toDouble(),
+            snapshot.fat!!,
+            .001,
+        )
+        assertNotNull(snapshot.level)
+        assertNull(period.health(data.copy(heightCm = null), readings).single().fat)
+    }
+
+    @Test
+    fun bodyFatFallbackUsesTheLastReadingBeforeEachPointRegardlessOfChartRange() {
+        val readings =
+            normal +
+                pulse(1, 60) +
+                pressure(1, 115, 65) +
+                weight.copy(measuredAt = time(13), value = 8000) +
+                weight.copy(measuredAt = time(13) + 3600000, value = 7500) +
+                weight.copy(measuredAt = time(40))
+        val yesterday = period.health(data, readings).first()
+        val date = end.minusDays(13)
+        assertEquals(date, yesterday.fatFallbackDate)
+        assertEquals(
+            data.weightEstimates(75.0, 500, date)!!.composition!!.fatPercent.toDouble(),
+            yesterday.fat!!,
+            .001,
+        )
+        val month = InsightsPeriod(InsightsRange.FOUR_WEEKS, end, zone)
+        assertEquals(
+            yesterday,
+            month.health(data, readings.reversed()).first { it.date == yesterday.date },
+        )
+    }
+
+    @Test
+    fun bodyFatUsesOnlyPastReadingsAndResumesWeeklyAverages() {
+        val earlier = weight.copy(measuredAt = time(6), value = 8000)
+        val history =
+            period.health(
+                data,
+                normal + earlier + weight.copy(measuredAt = time(7), value = 9000),
+            )
+        val first = data.weightEstimates(80.0, 500, end.minusDays(6))!!.composition!!.fatPercent
+        val last = data.weightEstimates(70.0, 500, end)!!.composition!!.fatPercent
+        assertEquals((first.toDouble() + last) / 2, history.last().fat!!, .001)
+        assertNull(history.last().fatFallbackDate)
+        val gap = period.health(data, normal + pulse(5, 65)).first()
+        assertNull(gap.fat)
+        assertNull(gap.fatFallbackDate)
+    }
+
+    @Test
     fun personalBaselineRequiresSevenPriorDaysAndAllowsTrainedLowRates() {
         val previous = (7L..13L).map { pulse(it, 45) }
         assertEquals(5, period.health(data, normal + previous.drop(1)).single().pulseScore)
