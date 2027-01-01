@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         WORKOUT,
         ROUTINES,
         EXERCISES,
+        ANIMATIONS,
         RECORDS,
         BODY_MEASUREMENTS,
         FOOD,
@@ -214,6 +215,7 @@ class MainActivity : AppCompatActivity() {
             onOpenWorkout = { openWorkoutHistory(it) },
         )
     }
+    private val animations by lazy { AnimationsScreen(this, ui) }
     private val exerciseScreens by lazy {
         ExerciseScreens(
             activityContext = this,
@@ -733,6 +735,10 @@ class MainActivity : AppCompatActivity() {
         onboardingProgressionEnabled =
             savedInstanceState?.getBoolean("onboardingProgressionEnabled")
                 ?: repository.data.progression.enabled
+        savedInstanceState?.getBundle("animations")?.let {
+            currentScreen = Screen.ANIMATIONS
+            animations.restore(it)
+        }
         exerciseDraft = savedInstanceState?.getBundle("exerciseDraft")
         savedInstanceState?.getBundle("exerciseHistory")?.let {
             currentScreen = Screen.EXERCISES
@@ -947,6 +953,9 @@ class MainActivity : AppCompatActivity() {
                     putLong("to", history.dates.endInclusive.toEpochDay())
                 },
             )
+        }
+        if (currentScreen == Screen.ANIMATIONS) {
+            outState.putBundle("animations", animations.save())
         }
         if (currentScreen == Screen.INSIGHTS) {
             insights.saveState(outState)
@@ -1201,6 +1210,7 @@ class MainActivity : AppCompatActivity() {
             item(Screen.HOME, getString(R.string.nav_workout))
             item(Screen.ROUTINES, getString(R.string.nav_routines))
             item(Screen.EXERCISES, getString(R.string.nav_exercises))
+            item(Screen.ANIMATIONS, getString(R.string.nav_animations))
             item(Screen.RECORDS, getString(R.string.nav_records))
             item(Screen.HISTORY, getString(R.string.nav_history))
             item(Screen.INSIGHTS, getString(R.string.nav_insights))
@@ -1405,6 +1415,7 @@ class MainActivity : AppCompatActivity() {
                 repository.data.activeWorkout?.let(::activeWorkoutScreen) ?: workoutHome()
             Screen.ROUTINES -> routines.routinesScreen(routineSearch)
             Screen.EXERCISES -> exerciseScreens.exercisesScreen()
+            Screen.ANIMATIONS -> animations.page(repository.data.biologicalGender)
             Screen.RECORDS -> records.recordsScreen()
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
             Screen.FOOD -> foodScreens.page()
