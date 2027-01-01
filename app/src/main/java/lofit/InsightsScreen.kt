@@ -90,6 +90,7 @@ internal class InsightsScreen(
                         else trainingStats.strengthRhythmCard()
                     InsightCard.NUTRITION -> nutritionCard(period)
                     InsightCard.WEIGHT_TREND -> weightCard(period)
+                    InsightCard.HEALTH -> healthCard(period)
                 }
             )
         }
@@ -466,6 +467,98 @@ internal class InsightsScreen(
             trackCornerRadius = ui.dp(3)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+
+    private fun healthCard(period: InsightsPeriod): View {
+        val history = period.health(repository.data, repository.healthMeasurements())
+        val latest = history.lastOrNull()
+        val details =
+            ui.actionButton("Scoring", secondary = true) {
+                AlertDialog.Builder(context)
+                    .setTitle("Health scoring")
+                    .setMessage(
+                        """
+                        LoFit's five levels are playful wellness estimates. They haven't been clinically validated and can't diagnose illness.
+
+                        Each point averages the days you logged in the seven days ending on that date. It can include readings before the chart starts. All three scores count equally. The result can be at most one level above the lowest score.
+
+                        Blood pressure · Both numbers must be logged on the same day. A home average of 135 systolic or 85 diastolic or higher caps the score at Poor. Any reading of 180 systolic or 120 diastolic or higher caps it at the lowest level.
+
+                        Resting heart rate · 50–65 bpm scores highest, as can a usual rate in the 40s. A rise of 10 bpm above your prior four weeks costs one point when at least seven days were logged. Training and medication can affect pulse.
+
+                        Body fat · Requires a scale reading with impedance, height and birth date. The reference range depends on age and sex and covers ages 20–79.
+
+                        Sources · ESC 2024 home blood pressure guidelines, American Heart Association, Zhang et al. (CMAJ, 2016), Gallagher et al. (AJCN, 2000). LoFit chose the points and limits.
+                        """
+                            .trimIndent()
+                    )
+                    .setPositiveButton("Close", null)
+                    .show()
+            }
+        return insightCard(InsightCard.HEALTH.label, details) {
+            val level = latest?.level
+            addView(
+                ui.titleText(level?.label ?: "Insufficient data").apply {
+                    textSize = 23f
+                    setTextColor(ui.color(level?.color ?: R.color.sage))
+                }
+            )
+            if (latest != null) {
+                val date = latest.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                addView(ui.metaText("7-day estimate · $date"), withBottomMargin(6))
+                if (latest.severePressure) {
+                    addView(
+                        ui.metaText(
+                                "Very high reading · At least 180 systolic or 120 diastolic in these 7 days."
+                            )
+                            .apply {
+                                setTextColor(ui.color(R.color.heart_rate_red))
+                            }
+                    )
+                }
+            }
+            fun reading(label: String, value: String?, score: Int?) {
+                addView(
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ui.metaText(label), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                        addView(
+                            ui.metaText(value ?: "—").apply {
+                                setTextColor(ui.color(R.color.cream))
+                            }
+                        )
+                        addView(
+                            ui.metaText(if (score == null) "—/5" else "$score/5").apply {
+                                if (score != null)
+                                    setTextColor(ui.color(HealthLevel.entries[score - 1].color))
+                            },
+                            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                                marginStart = ui.dp(14)
+                            },
+                        )
+                    }
+                )
+            }
+            reading(
+                "Resting heart rate",
+                latest?.pulse?.let { "${wholeNumber.format(it)} bpm" },
+                latest?.pulseScore,
+            )
+            val pressure =
+                if (latest?.systolic != null && latest.diastolic != null)
+                    "${wholeNumber.format(latest.systolic)}/${wholeNumber.format(latest.diastolic)} mmHg"
+                else null
+            reading("Blood pressure", pressure, latest?.pressureScore)
+            reading(
+                "Body fat",
+                latest?.fat?.let { WeightStatistic.FAT.format(it) },
+                latest?.fatScore,
+            )
+            addView(
+                HealthChart(context, period, history),
+                LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(154)).apply { topMargin = ui.dp(10) },
+            )
+        }
+    }
 
     private fun weightCard(period: InsightsPeriod): View =
         insightCard(InsightCard.WEIGHT_TREND.label) {

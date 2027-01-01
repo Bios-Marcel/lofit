@@ -2,6 +2,7 @@ package lofit
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -131,6 +132,71 @@ class InsightsFlowTest {
             onView(withContentDescription("Custom")).perform(scrollTo(), tap())
             onView(withText("Strength rhythm")).check(doesNotExist())
             onView(withText("Nutrition")).check(isCompletelyBelow(withText("Training")))
+        }
+    }
+
+    @Test
+    fun healthShowsFiveBandsAndUpdatesWithTheSelectedDates() {
+        val repository = LofitRepository(context)
+        repository.data.heightCm = 180.0
+        repository.save()
+        fun readings(daysAgo: Long, systolic: Int) {
+            val time = today.minusDays(daysAgo).atStartOfDay(zone).toInstant().toEpochMilli()
+            repository.saveHealthMeasurements(
+                listOf(
+                    HealthMeasurement(HealthMetric.RESTING_HEART_RATE, 60, time),
+                    HealthMeasurement(HealthMetric.SYSTOLIC, systolic, time),
+                    HealthMeasurement(HealthMetric.DIASTOLIC, 65, time),
+                    HealthMeasurement(HealthMetric.WEIGHT, 7000, time, impedanceOhms = 500),
+                )
+            )
+        }
+        readings(11, 115)
+        readings(10, 185)
+        withMainActivity {
+            openInsights()
+            onView(withText("At death's door")).perform(scrollTo()).check(matches(isDisplayed()))
+            checkMetric("Blood pressure", "1/5")
+            checkMetric("Resting heart rate", "5/5")
+            checkMetric("Body fat", "5/5")
+            onView(withContentDescription("Health trend")).perform(scrollTo()).check { chart, _ ->
+                val bitmap = Bitmap.createBitmap(chart.width, chart.height, Bitmap.Config.ARGB_8888)
+                chart.draw(Canvas(bitmap))
+                // Ignore antialiased edges and glyphs on the date axis.
+                val bands =
+                    (0 until chart.height)
+                        .map { bitmap.getPixel(chart.width - 2, it) }
+                        .filter { Color.alpha(it) > 0 }
+                        .groupingBy { it }
+                        .eachCount()
+                        .filterValues { it > chart.height / 10 }
+                        .keys
+                assertEquals(5, bands.size)
+                assertTrue(Color.blue(bands.first()) > Color.red(bands.first()))
+                assertTrue(Color.red(bands.last()) > Color.blue(bands.last()))
+                val cream = context.getColor(R.color.cream)
+                fun hasLine(y: Int) =
+                    (chart.width / 2 until chart.width).any {
+                        bitmap.getPixel(it, y) == cream
+                    }
+                assertTrue(hasLine(chart.height / 6))
+                assertTrue(hasLine(chart.height / 2))
+                assertTrue(hasLine(chart.height * 3 / 4))
+                assertTrue(chart.stateDescription.toString().contains("Excellent"))
+                assertTrue(chart.stateDescription.toString().contains("At death's door"))
+            }
+            onView(withText("Scoring")).perform(scrollTo(), tap())
+            onView(withText("Health scoring")).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText("Close")).inRoot(isDialog()).perform(tapAndAwaitDismissal())
+            onView(withContentDescription("7 days")).perform(scrollTo(), tap())
+            onView(withText("Insufficient data")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withContentDescription("Custom")).perform(scrollTo(), tap())
+            onView(withContentDescription("Start date")).perform(scrollTo(), tap())
+            selectDate(today.minusDays(11))
+            onView(withContentDescription("End date")).perform(scrollTo(), tap())
+            selectDate(today.minusDays(11))
+            onView(withText("Excellent")).perform(scrollTo()).check(matches(isDisplayed()))
+            checkMetric("Blood pressure", "5/5")
         }
     }
 

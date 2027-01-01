@@ -445,6 +445,7 @@ enum class InsightCard(val label: String) {
     STRENGTH_RHYTHM("Strength rhythm"),
     NUTRITION("Nutrition"),
     WEIGHT_TREND("Weight trend"),
+    HEALTH("Health"),
 }
 
 internal fun WorkoutSession.lastLoggedExercise(exerciseId: Long, tag: String?) =
