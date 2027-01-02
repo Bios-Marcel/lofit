@@ -22,7 +22,6 @@
         <item quantity="other">%d workouts logged</item>
     </plurals>
     <string name="nav_exercises">Exercises</string>
-    <string name="nav_animations">Animations</string>
     <string name="nav_records">Records</string>
     <string name="nav_history">History</string>
     <string name="nav_insights">Insights</string>

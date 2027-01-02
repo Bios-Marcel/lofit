@@ -10,6 +10,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.startsWith
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -74,6 +75,19 @@ class SupersetFlowTest {
 
     private fun done(name: String, round: Int) {
         onView(withContentDescription("$name set $round done")).perform(scrollTo(), tap())
+    }
+
+    @Test
+    fun workoutOpensDetailsForEitherSupersetExercise() {
+        seed(paired = true)
+        withMainActivity {
+            for (name in listOf("Bench press", "Pull-up")) {
+                onView(withText(name)).perform(scrollTo(), tap())
+                onView(withText(startsWith("Primary: "))).check(matches(isDisplayed()))
+                onView(withText(name)).check(matches(isDisplayed()))
+                pressBackTo(withContentDescription("Round 1"))
+            }
+        }
     }
 
     @Test

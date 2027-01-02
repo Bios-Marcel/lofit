@@ -15,6 +15,7 @@ internal class ExerciseScreens(
     private val ui: LofitViews,
     private val data: () -> AppData,
     private val save: () -> Unit,
+    private val onDetails: (Long) -> Unit,
     private val onHistory: (Long) -> Unit,
     private val onEdit: (Long?) -> Unit,
     private val onDelete: (Long) -> Unit,
@@ -107,7 +108,14 @@ internal class ExerciseScreens(
                     if (allMatches.size > matches.size) View.VISIBLE else View.GONE
                 results.update(matches) { movement ->
                     ui.card {
-                            addView(ui.exerciseHeading(movement, large = true))
+                            val history =
+                                ui.iconButton(
+                                    "View ${movement.name} set history",
+                                    R.drawable.ic_history,
+                                ) {
+                                    onHistory(movement.id)
+                                }
+                            addView(ui.exerciseHeading(movement, large = true, actions = history))
                             addView(
                                 ui.metaText(
                                     listOf(
@@ -134,8 +142,8 @@ internal class ExerciseScreens(
                                 )
                         }
                         .apply {
-                            contentDescription = "View ${movement.name} set history"
-                            setOnClickListener { onHistory(movement.id) }
+                            contentDescription = "View ${movement.name} details"
+                            setOnClickListener { onDetails(movement.id) }
                         }
                 }
             }

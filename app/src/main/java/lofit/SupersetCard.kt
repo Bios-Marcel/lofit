@@ -26,6 +26,7 @@ internal class SupersetCard<T : ExercisePlan>(
     private val selections: MutableMap<Long, Int>,
     private val isRunning: (Long) -> Boolean = { false },
     private val onSelection: () -> Unit = {},
+    private val onDetails: ((Long) -> Unit)? = null,
 ) {
     private val rows = mutableListOf<Pair<Int, View>>()
     private val statuses = mutableListOf<TextView>()
@@ -224,6 +225,7 @@ internal class SupersetCard<T : ExercisePlan>(
                                     large = false,
                                     showMuscle = false,
                                     tag = item.tag,
+                                    onDetails = onDetails,
                                 ),
                                 LinearLayout.LayoutParams(
                                     0,

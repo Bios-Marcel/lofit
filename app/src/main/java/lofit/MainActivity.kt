@@ -111,7 +111,6 @@ class MainActivity : AppCompatActivity() {
         WORKOUT,
         ROUTINES,
         EXERCISES,
-        ANIMATIONS,
         RECORDS,
         BODY_MEASUREMENTS,
         FOOD,
@@ -162,6 +161,12 @@ class MainActivity : AppCompatActivity() {
         ) : Route()
 
         data class ExerciseEditor(val exerciseId: Long?) : Route()
+
+        data class ExerciseDetail(
+            val exerciseId: Long,
+            val returnScrollY: Int,
+            val screen: ExerciseDetailScreen,
+        ) : Route()
 
         data class ExerciseHistory(
             val exerciseId: Long,
@@ -215,13 +220,13 @@ class MainActivity : AppCompatActivity() {
             onOpenWorkout = { openWorkoutHistory(it) },
         )
     }
-    private val animations by lazy { AnimationsScreen(this, ui) }
     private val exerciseScreens by lazy {
         ExerciseScreens(
             activityContext = this,
             ui = ui,
             data = { repository.data },
             save = repository::save,
+            onDetails = ::openExerciseDetail,
             onHistory = { id ->
                 route =
                     Route.ExerciseHistory(id, (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0)
@@ -735,9 +740,20 @@ class MainActivity : AppCompatActivity() {
         onboardingProgressionEnabled =
             savedInstanceState?.getBoolean("onboardingProgressionEnabled")
                 ?: repository.data.progression.enabled
-        savedInstanceState?.getBundle("animations")?.let {
-            currentScreen = Screen.ANIMATIONS
-            animations.restore(it)
+        savedInstanceState?.getBundle("exerciseDetail")?.let {
+            if (!savedInstanceState.getBoolean("showActiveWorkout")) {
+                currentScreen = Screen.EXERCISES
+                exerciseScreens.restoreSearch(it)
+            }
+            val id = it.getLong("exerciseId")
+            if (exercise(id) != null && currentScreen != Screen.HOME) {
+                route =
+                    Route.ExerciseDetail(
+                        id,
+                        it.getInt("returnScrollY"),
+                        ExerciseDetailScreen(this, ui, it),
+                    )
+            }
         }
         exerciseDraft = savedInstanceState?.getBundle("exerciseDraft")
         savedInstanceState?.getBundle("exerciseHistory")?.let {
@@ -954,8 +970,15 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         }
-        if (currentScreen == Screen.ANIMATIONS) {
-            outState.putBundle("animations", animations.save())
+        (route as? Route.ExerciseDetail)?.let { detail ->
+            outState.putBundle(
+                "exerciseDetail",
+                detail.screen.save().apply {
+                    if (currentScreen == Screen.EXERCISES) exerciseScreens.saveSearch(this)
+                    putLong("exerciseId", detail.exerciseId)
+                    putInt("returnScrollY", detail.returnScrollY)
+                },
+            )
         }
         if (currentScreen == Screen.INSIGHTS) {
             insights.saveState(outState)
@@ -1210,7 +1233,6 @@ class MainActivity : AppCompatActivity() {
             item(Screen.HOME, getString(R.string.nav_workout))
             item(Screen.ROUTINES, getString(R.string.nav_routines))
             item(Screen.EXERCISES, getString(R.string.nav_exercises))
-            item(Screen.ANIMATIONS, getString(R.string.nav_animations))
             item(Screen.RECORDS, getString(R.string.nav_records))
             item(Screen.HISTORY, getString(R.string.nav_history))
             item(Screen.INSIGHTS, getString(R.string.nav_insights))
@@ -1366,6 +1388,10 @@ class MainActivity : AppCompatActivity() {
                         else repository.data.history.firstOrNull { it.id == activeRoute.workoutId }
                     workout?.let { pastWorkoutScreen(it, activeRoute.editing) } ?: historyScreen()
                 }
+                is Route.ExerciseDetail ->
+                    exercise(activeRoute.exerciseId)?.let {
+                        activeRoute.screen.page(it, repository.data)
+                    } ?: rootScreen(routineSearch)
                 is Route.ExerciseHistory ->
                     exercise(activeRoute.exerciseId)?.let { movement ->
                         ui.exerciseHistoryScreen(repository.data, movement, activeRoute.dates) {
@@ -1415,7 +1441,6 @@ class MainActivity : AppCompatActivity() {
                 repository.data.activeWorkout?.let(::activeWorkoutScreen) ?: workoutHome()
             Screen.ROUTINES -> routines.routinesScreen(routineSearch)
             Screen.EXERCISES -> exerciseScreens.exercisesScreen()
-            Screen.ANIMATIONS -> animations.page(repository.data.biologicalGender)
             Screen.RECORDS -> records.recordsScreen()
             Screen.BODY_MEASUREMENTS -> bodyMeasurements.overview()
             Screen.FOOD -> foodScreens.page()
@@ -2051,6 +2076,7 @@ class MainActivity : AppCompatActivity() {
                                 selections = workoutVoice.session.selectedRounds,
                                 isRunning = workoutVoice.session::isRunning,
                                 onSelection = ::updateTimerVoice,
+                                onDetails = ::openExerciseDetail,
                             )
                         val card = group.attach(exerciseCards, reorder) { editor(it, group) }
                         block.forEach {
@@ -2132,31 +2158,10 @@ class MainActivity : AppCompatActivity() {
         clearActiveHold()
     }
 
-    private fun showWorkoutExerciseInfo(exercise: Exercise) {
-        val data = repository.data
-        val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-        fun date(time: Long?): String = time?.let { dateFormat.format(Date(it)) } ?: "Never"
-        val message = buildString {
-            for (muscle in MuscleGroups.names(exercise.primaryMuscle)) {
-                val exerciseIds =
-                    data.exercises
-                        .filter {
-                            MuscleGroups.names(it.primaryMuscle).any { name ->
-                                name.equals(muscle, ignoreCase = true)
-                            }
-                        }
-                        .mapTo(mutableSetOf()) { it.id }
-                append(
-                    "$muscle last trained as primary: ${date(data.lastLoggedSetAt(exerciseIds))}\n\n"
-                )
-            }
-            append("Exercise last done: ${date(data.lastLoggedSetAt(setOf(exercise.id)))}")
-        }
-        AlertDialog.Builder(this)
-            .setTitle(exercise.name)
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
+    private fun openExerciseDetail(id: Long) {
+        val scrollY = (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0
+        route = Route.ExerciseDetail(id, scrollY, ExerciseDetailScreen(this, ui))
+        render()
     }
 
     private fun createWorkoutSuperset(workout: WorkoutSession, anchor: WorkoutExercise) {
@@ -2205,6 +2210,7 @@ class MainActivity : AppCompatActivity() {
                         large = true,
                         showMuscle = false,
                         tag = item.tag,
+                        onDetails = if (editingHistory) null else ::openExerciseDetail,
                         actions =
                             ui.exerciseActions(
                                 exercise = exercise,
@@ -2240,7 +2246,7 @@ class MainActivity : AppCompatActivity() {
                                     else null,
                                 onInfo =
                                     if (editingHistory) null
-                                    else ({ showWorkoutExerciseInfo(exercise) }),
+                                    else ({ openExerciseDetail(exercise.id) }),
                                 onReorderHandleReady = onReorderHandleReady,
                                 onSelectExercise = { placement ->
                                     openExercisePicker(
@@ -5132,6 +5138,7 @@ class MainActivity : AppCompatActivity() {
                     is Route.ExercisePicker -> previousRoute.returnScrollY
                     is Route.RoutineEditor -> previousRoute.returnScrollY
                     is Route.WorkoutHistory -> previousRoute.returnScrollY
+                    is Route.ExerciseDetail -> previousRoute.returnScrollY
                     is Route.ExerciseHistory -> previousRoute.returnScrollY
                     is Route.ExerciseTrend -> previousRoute.returnScrollY
                     is Route.WorkoutSuggestion ->

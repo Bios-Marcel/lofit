@@ -172,16 +172,16 @@ class WorkoutFlowTest {
             val message =
                 "Chest last trained as primary: ${format.format(Date(chestTime))}\n\n" +
                     "Exercise last done: ${format.format(Date(benchTime))}"
-            onView(withText(message)).inRoot(isDialog()).check(matches(isDisplayed()))
-            onView(withText("OK")).inRoot(isDialog()).perform(tap())
-            onView(withContentDescription("Options for Bench press")).check(matches(isDisplayed()))
+            onView(withText("Primary: Chest")).check(matches(isDisplayed()))
+            onView(withText(message)).perform(scrollTo()).check(matches(isDisplayed()))
+            pressBackTo(withContentDescription("Options for Bench press"))
             openOptionsForSetup("Cossack squat")
             selectMenuItem("Info")
             val cossackInfo =
                 "Quadriceps last trained as primary: ${format.format(Date(secondaryTime))}\n\n" +
                     "Adductors last trained as primary: ${format.format(Date(chestTime))}\n\n" +
                     "Exercise last done: ${format.format(Date(chestTime))}"
-            onView(withText(cossackInfo)).inRoot(isDialog()).check(matches(isDisplayed()))
+            onView(withText(cossackInfo)).perform(scrollTo()).check(matches(isDisplayed()))
         }
     }
 
@@ -212,9 +212,9 @@ class WorkoutFlowTest {
             openOptionsForSetup("Bench press")
             selectMenuItem("Info")
             onView(withText("Chest last trained as primary: Never\n\nExercise last done: Never"))
-                .inRoot(isDialog())
+                .perform(scrollTo())
                 .check(matches(isDisplayed()))
-            onView(withText("OK")).inRoot(isDialog()).perform(tap())
+            pressBackTo(withContentDescription("Options for Bench press"))
 
             openOptionsForSetup("Side steps")
             onMenuItem("Info")
@@ -228,7 +228,7 @@ class WorkoutFlowTest {
                 }
                 .perform(tapAndAwaitDismissal())
             onView(withText("Exercise last done: Never"))
-                .inRoot(isDialog())
+                .perform(scrollTo())
                 .check(matches(isDisplayed()))
         }
     }

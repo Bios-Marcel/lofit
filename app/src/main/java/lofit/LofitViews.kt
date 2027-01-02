@@ -431,10 +431,15 @@ internal class LofitViews(
         showMuscle: Boolean = true,
         actions: View? = null,
         tag: String? = null,
+        onDetails: ((Long) -> Unit)? = null,
     ): View =
         LinearLayout(activityContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            if (onDetails != null) {
+                contentDescription = "View ${exercise.name} details"
+                setOnClickListener { onDetails(exercise.id) }
+            }
             val width = if (large) dp(84) else dp(68)
             val height = if (large) dp(60) else dp(48)
             addView(
@@ -780,18 +785,23 @@ internal class LofitViews(
                     }
         }
 
+    fun iconButton(label: String, icon: Int, action: () -> Unit) =
+        smallButton("", action).apply {
+            contentDescription = label
+            tooltipText = label
+            setIconResource(icon)
+            iconTint = ColorStateList.valueOf(color(R.color.cream))
+            iconSize = dp(20)
+            iconPadding = 0
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            setPadding(dp(14), 0, dp(14), 0)
+            cornerRadius = dp(24)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
+
     fun pictureActions(enabled: Boolean, change: () -> Unit, remove: () -> Unit): View {
         fun button(label: String, icon: Int, action: () -> Unit) =
-            smallButton("", action).apply {
-                contentDescription = label
-                tooltipText = label
-                setIconResource(icon)
-                iconTint = ColorStateList.valueOf(color(R.color.cream))
-                iconSize = dp(20)
-                iconPadding = 0
-                iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-                setPadding(dp(14), 0, dp(14), 0)
-                cornerRadius = dp(24)
+            iconButton(label, icon, action).apply {
                 elevation = dp(4).toFloat()
                 isEnabled = enabled
             }
