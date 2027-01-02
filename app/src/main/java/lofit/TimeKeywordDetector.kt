@@ -2,7 +2,6 @@ package lofit
 
 import android.content.Context
 import java.io.File
-import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -116,25 +115,7 @@ internal class TimeKeywordDetector(
             staging.deleteRecursively()
             check(staging.mkdirs())
             try {
-                ZipInputStream(context.assets.open("voice-time/model.zip").buffered()).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        require(entry.name.startsWith("$MODEL_NAME/"))
-                        val output = File(staging, entry.name.removePrefix("$MODEL_NAME/"))
-                        require(
-                            output.canonicalPath == staging.canonicalPath ||
-                                output.canonicalPath.startsWith(
-                                    staging.canonicalPath + File.separator
-                                )
-                        )
-                        if (entry.isDirectory) output.mkdirs()
-                        else {
-                            output.parentFile!!.mkdirs()
-                            output.outputStream().use { zip.copyTo(it) }
-                        }
-                        zip.closeEntry()
-                    }
-                }
+                extractVoiceModel(context.assets, staging)
                 check(File(staging, "am/final.mdl").isFile)
                 File(staging, ".ready").writeText(MODEL_NAME)
                 directory.deleteRecursively()

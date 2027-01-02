@@ -11,7 +11,9 @@ https://alphacephei.com/vosk/models
 Download: https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
 SHA-256: 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 
-model.zip is the unmodified upstream model archive, renamed for packaging.
+scripts/prepare-voice-model.py losslessly repacks the original ZIP as
+model.zst and model.json using byte shuffling and Zstandard level 16.
+The model files are unchanged after extraction.
 It is bundled with the APK and unpacked locally on first use. No model download
 is needed at runtime. grammar.json limits recognition to "time", "done", "skip",
 competing words (including ignored numbers) and an unknown-word path.

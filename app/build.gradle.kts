@@ -45,6 +45,7 @@ android {
         merges += "META-INF/LICENSE.md"
         excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
     }
+    androidResources.noCompress += "zst"
     buildFeatures {
         buildConfig = true
     }
@@ -187,6 +188,9 @@ dependencies {
     implementation(libs.bcpkix)
     implementation(libs.litert)
     implementation(libs.zip4j)
+    implementation(libs.zstd) {
+        artifact { type = "aar" }
+    }
     implementation(libs.vosk.android)
     implementation(libs.mlkit.text)
     implementation(libs.androidx.appcompat)

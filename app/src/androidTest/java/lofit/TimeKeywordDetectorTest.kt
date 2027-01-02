@@ -4,8 +4,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.util.Random
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -17,6 +19,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TimeKeywordDetectorTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun freshExtractionMatchesOriginalVoskFiles() {
+        val context = instrumentation.targetContext
+        val staging = File(context.cacheDir, "voice-model-${System.nanoTime()}")
+        check(staging.mkdir())
+        try {
+            extractVoiceModel(context.assets, staging)
+            // Digest the sorted relative names and contents of the original upstream ZIP.
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            val files = staging.walk().filter { it.isFile }.sortedBy { it.relativeTo(staging).path }
+            for (file in files) {
+                digest.update(file.relativeTo(staging).path.toByteArray())
+                file.inputStream().use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                }
+            }
+            assertEquals(
+                "bf3363c1ce5e5d7ddb6cc713fdd29e6cb5984ad62c454469d000f2141799bd72",
+                digest.digest().toHexString(),
+            )
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
 
     private fun samples(name: String): ShortArray {
         val bytes =

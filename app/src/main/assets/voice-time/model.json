@@ -1,0 +1,109 @@
+[
+  {
+    "path": "am/final.mdl",
+    "stride": 4,
+    "frames": [
+      5212535,
+      5324663,
+      2848305
+    ]
+  },
+  {
+    "path": "graph/disambig_tid.int",
+    "stride": 1,
+    "frames": [
+      63
+    ]
+  },
+  {
+    "path": "graph/HCLr.fst",
+    "stride": 1,
+    "frames": [
+      625867,
+      1349281,
+      1300825,
+      323956
+    ]
+  },
+  {
+    "path": "graph/Gr.fst",
+    "stride": 1,
+    "frames": [
+      926152,
+      2484293,
+      4234349,
+      4496447
+    ]
+  },
+  {
+    "path": "graph/phones/word_boundary.int",
+    "stride": 1,
+    "frames": [
+      314
+    ]
+  },
+  {
+    "path": "conf/model.conf",
+    "stride": 1,
+    "frames": [
+      169
+    ]
+  },
+  {
+    "path": "conf/mfcc.conf",
+    "stride": 1,
+    "frames": [
+      108
+    ]
+  },
+  {
+    "path": "ivector/splice.conf",
+    "stride": 1,
+    "frames": [
+      43
+    ]
+  },
+  {
+    "path": "ivector/final.dubm",
+    "stride": 4,
+    "frames": [
+      138205
+    ]
+  },
+  {
+    "path": "ivector/global_cmvn.stats",
+    "stride": 1,
+    "frames": [
+      440
+    ]
+  },
+  {
+    "path": "ivector/final.ie",
+    "stride": 8,
+    "frames": [
+      5593844,
+      1763666
+    ]
+  },
+  {
+    "path": "ivector/online_cmvn.conf",
+    "stride": 1,
+    "frames": [
+      92
+    ]
+  },
+  {
+    "path": "ivector/final.mat",
+    "stride": 4,
+    "frames": [
+      37732
+    ]
+  },
+  {
+    "path": "README",
+    "stride": 1,
+    "frames": [
+      171
+    ]
+  }
+]
