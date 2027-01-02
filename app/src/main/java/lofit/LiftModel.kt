@@ -5,6 +5,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -23,9 +24,6 @@ internal class LiftModel(athlete: Athlete) {
     private val coral = 0xe56c55
     private val steel = 0xb0aba7
 
-    val shadow = mesh {
-        oval(0x101212, 0, 0, 5, 48, 0.2, 31)
-    }
     val shoe = mesh {
         loft(
             0x94897c,
@@ -294,6 +292,95 @@ internal class LiftModel(athlete: Athlete) {
                 loft(0x2b3134, band(centre - 2.4, 8.1, 8.1), band(centre + 2.4, 8.1, 8.1))
                 loft(coral, band(centre - 4.6, 3, 3), band(centre + 4.6, 3, 3))
             }
+        }
+    }
+
+    val palm by lazy {
+        mesh {
+            oval(skin, 0, 0, 2, 4.7, 2.7, 5.5)
+            for (i in 0..3) oval(skin, (i - 1.5) * 2.3, -1.2, 9, 1.18, 1.45, 5.3 - abs(i - 1) * 0.7)
+        }
+    }
+
+    val kettlebell by lazy {
+        mesh {
+            loft(
+                0x42494b,
+                band(-26, 6, 6),
+                band(-24, 9, 9),
+                band(-17, 11, 11),
+                band(-11, 9, 9),
+                band(-8, 6, 6),
+            )
+            for (x in listOf(-10, 10)) {
+                loft(0x697478, band(-15, 2, 2), band(-1, 2, 2), x = x.toFloat())
+                oval(0x697478, x, -1, 0, 2, 2, 2)
+            }
+            box(0x697478, 0, -0.5, 0, 21, 3.8, 3.8)
+            oval(coral, 0, -17, 10.6, 3, 3, 0.7)
+        }
+    }
+
+    val pullBar by lazy {
+        mesh {
+            box(steel, 0, 0, 0, 136, 3.5, 3.5)
+            for (x in listOf(-68, 68)) box(0x586165, x, 0, 0, 4, 13, 12)
+        }
+    }
+
+    val step by lazy {
+        mesh {
+            val h = STEP_HEIGHT
+            box(0x4a5355, 0, h / 2, 0, 62, h - 3, 45)
+            box(0x303738, 0, h - 2, 0, 64, 4, 47)
+            box(0x858d89, 0, h - 4, 0, 63, 1.5, 46)
+            for (x in listOf(-31, 31)) box(0x303738, x, h * 0.68f, 0, 1.2, 5, 12)
+        }
+    }
+
+    val trapBar by lazy {
+        mesh {
+            for (s in listOf(-1, 1)) {
+                box(steel, s * 57, 0, 0, 28, 3.6, 3.6)
+                box(steel, s * 43, 0, 0, 3.6, 3.6, 54)
+                box(steel, s * 32, 0, 0, 3.4, 3.4, 54)
+                box(steel, 0, 0, s * 27, 89, 3.6, 3.6)
+            }
+        }
+    }
+
+    val dipBars by lazy { parallelBars(DIP_HEIGHT) }
+    val parallettes by lazy { parallelBars(PARALLETTE_HEIGHT) }
+
+    private fun parallelBars(height: Float) = mesh {
+        for (x in listOf(-29, 29)) {
+            val end = if (height > 50) 34 else 22
+            for (z in listOf(-end, end)) {
+                box(0x424e50, x, height / 2, z, 4, height, 4)
+                box(0x303738, x, 2, z, 21, 4, 6)
+            }
+            box(steel, x, height, 0, 4, 4, end * 2 + 4)
+            box(0x586165, x, height, 0, 4.4, 4.4, 27)
+        }
+    }
+
+    val wheel by lazy {
+        mesh {
+            loft(0x303738, band(-5, 9, 9), band(-4, 10, 10), band(4, 10, 10), band(5, 9, 9))
+            loft(coral, band(-5.3, 7, 7), band(5.3, 7, 7))
+            loft(steel, band(-19, 1.8, 1.8), band(19, 1.8, 1.8))
+            for (s in listOf(-1, 1)) box(0x80362c, 0, s * 5.5, 4, 2, 0.4, 4)
+        }
+    }
+
+    val anklePad by lazy {
+        mesh {
+            box(0x303738, 0, 2, 0, 45, 4, 74)
+            for (s in listOf(-1, 1)) {
+                box(0x596568, s * 21, 14, -23, 4, 28, 5)
+                box(0x303738, s * 22, 2, -23, 12, 4, 8)
+            }
+            box(0x424e50, 0, 27, -23, 44, 10, 11)
         }
     }
 

@@ -229,6 +229,9 @@ internal class ExerciseDetailScreen(
             val edge =
                 when (lift) {
                     LiftMotion.BARBELL_SQUAT,
+                    LiftMotion.OVERHEAD_PRESS,
+                    LiftMotion.FRONT_SQUAT,
+                    LiftMotion.GOOD_MORNING,
                     LiftMotion.BENCH_PRESS -> Gravity.BOTTOM
                     else -> Gravity.TOP
                 }
@@ -301,49 +304,3 @@ internal class ExerciseDetailScreen(
         }
     }
 }
-
-private fun LiftMotion.cues() =
-    when (this) {
-        LiftMotion.ROMANIAN_DEADLIFT ->
-            listOf(
-                "Set up" to
-                    "Stand hip-width apart, bar at your thighs. Brace your trunk and soften your knees.",
-                "Hinge" to
-                    "Push your hips back. Keep your arms straight and the bar close to your legs. Stop at a hamstring stretch, before your back rounds.",
-                "Stand tall" to "Drive your hips forward. Finish upright without leaning back.",
-            )
-        LiftMotion.BARBELL_SQUAT ->
-            listOf(
-                "Set up" to
-                    "Rest the bar on your upper traps, clear of your neck. Stand shoulder-width apart, toes slightly out.",
-                "Lower" to
-                    "Brace and bend your hips and knees together. Track knees over toes. Keep your heels down and spine steady.",
-                "Drive up" to
-                    "Press through your whole foot. Raise hips and chest together, bar over midfoot.",
-            )
-        LiftMotion.BENCH_PRESS ->
-            listOf(
-                "Set up" to
-                    "Lie back with your feet planted. Draw your shoulders back and grip the bar just outside shoulder width.",
-                "Lower" to
-                    "Bring the bar down to your lower chest. Keep your wrists over your elbows.",
-                "Press" to
-                    "Push the bar up and slightly back over your shoulders. Keep your hips on the bench.",
-            )
-        LiftMotion.BULGARIAN_SPLIT_SQUAT ->
-            listOf(
-                "Set up" to
-                    "Rest the top of your rear foot on the bench. Hold a dumbbell at each side.",
-                "Lower" to
-                    "Bend your front knee and lower your rear knee toward the floor. Keep the front heel planted.",
-                "Stand" to "Push through the front foot to rise. Switch legs after the set.",
-            )
-        LiftMotion.COSSACK_SQUAT ->
-            listOf(
-                "Set up" to
-                    "Stand wide with your toes turned out. Hold the dumbbell close to your chest.",
-                "Shift" to
-                    "Sit back toward one heel as that knee bends. Keep the other leg long and let its toes lift.",
-                "Return" to "Push through the bent leg to stand tall. Repeat on the other side.",
-            )
-    }

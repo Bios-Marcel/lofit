@@ -1,0 +1,40 @@
+[
+  {
+    "resource": "app/src/main/res/drawable-nodpi/exercise_db_363.webp",
+    "tool": "image_gen",
+    "references": [
+      "art/exercise-images/style-seed.png",
+      "app/src/main/res/drawable-nodpi/exercise_db_363.webp"
+    ],
+    "prompt": "Use case: stylized-concept. Lofit exercise card illustration. First image is style seed. Only the man from the first reference, matte chestnut hair. Last image is the target to edit. Remove the entire squat rack, both uprights, feet, pegs and ALL machinery. Keep the same inverted full body of the single athlete doing a freestanding HANDSTAND PUSH-UP. Same centered back view, high straight legs together, toes up at the top, both flat palms pressing down on floor, elbows slightly bent, head just above floor at bottom. Nothing else in the image. No equipment or supports. Match the reference athlete's build, off-white T-shirt, deep green shorts, white socks, light grey slip-on shoes. Flat 2D softly cel-shaded graphic art, broad shapes, subtle folds. Flat uniform #1B1F24 blue charcoal background edge to edge, no floor line or cast shadows. Wide 2:1 landscape canvas, centered, full body and all equipment visible, fill 90% height with margins. Exactly ONE figure, no extra poses, text, watermarks or motion trails."
+  },
+  {
+    "resource": "app/src/main/res/drawable-nodpi/exercise_db_363_female.webp",
+    "tool": "image_gen",
+    "references": [
+      "art/exercise-images/style-seed.png",
+      "art/exercise-images/style-seed-female.png",
+      "app/src/main/res/drawable-nodpi/exercise_db_363_female.webp"
+    ],
+    "prompt": "Use case: stylized-concept. Lofit exercise card illustration. First image is style seed. Second image is female identity seed. Only the woman with chestnut ponytail, same outfit as female seed. Last image is the target to edit. Remove the entire squat rack, both uprights, feet, pegs and ALL machinery. Keep the same inverted full body of the single athlete doing a freestanding HANDSTAND PUSH-UP. Same centered back view, high straight legs together, toes up at the top, both flat palms pressing down on floor, elbows slightly bent, head just above floor at bottom. Nothing else in the image. No equipment or supports. Match the reference athlete's build, off-white T-shirt, deep green shorts, white socks, light grey slip-on shoes. Flat 2D softly cel-shaded graphic art, broad shapes, subtle folds. Flat uniform #1B1F24 blue charcoal background edge to edge, no floor line or cast shadows. Wide 2:1 landscape canvas, centered, full body and all equipment visible, fill 90% height with margins. Exactly ONE figure, no extra poses, text, watermarks or motion trails."
+  },
+  {
+    "resource": "app/src/main/res/drawable-nodpi/exercise_db_364.webp",
+    "tool": "image_gen",
+    "references": [
+      "art/exercise-images/style-seed.png",
+      "app/src/main/res/drawable-nodpi/exercise_db_364.webp"
+    ],
+    "prompt": "Use case: stylized-concept. Lofit exercise card illustration. First image is style seed. Only the man from the first reference, matte chestnut hair. Last image is the target to redraw. CHANGE THE POSE to the TOP of a HANGING LEG RAISE. One athlete hangs from a single horizontal overhead pull-up bar with two straight vertical arms, BOTH hands visibly grip it. Both straight legs together lifted out in front PARALLEL to the ground at hip height, feet pointing LEFT, hips bent 90 degrees, body clearly forms a capital L. Three quarter side view so both arms and both shoes are visible. Slender matte gray overhead bar held by two simple narrow end supports well clear of the legs. No other equipment. Legs MUST BE HORIZONTAL and knees straight. No dangling legs. Match the reference athlete's build, off-white T-shirt, deep green shorts, white socks, light grey slip-on shoes. Flat 2D softly cel-shaded graphic art, broad shapes, subtle folds. Flat uniform #1B1F24 blue charcoal background edge to edge, no floor line or cast shadows. Wide 2:1 landscape canvas, centered, full body and all equipment visible, fill 90% height with margins. Exactly ONE figure, no extra poses, text, watermarks or motion trails."
+  },
+  {
+    "resource": "app/src/main/res/drawable-nodpi/exercise_db_364_female.webp",
+    "tool": "image_gen",
+    "references": [
+      "art/exercise-images/style-seed.png",
+      "art/exercise-images/style-seed-female.png",
+      "app/src/main/res/drawable-nodpi/exercise_db_364_female.webp"
+    ],
+    "prompt": "Use case: stylized-concept. Lofit exercise card illustration. First image is style seed. Second image is female identity seed. Only the woman with chestnut ponytail, same outfit as female seed. Last image is the target to redraw. CHANGE THE POSE to the TOP of a HANGING LEG RAISE. One athlete hangs from a single horizontal overhead pull-up bar with two straight vertical arms, BOTH hands visibly grip it. Both straight legs together lifted out in front PARALLEL to the ground at hip height, feet pointing LEFT, hips bent 90 degrees, body clearly forms a capital L. Three quarter side view so both arms and both shoes are visible. Slender matte gray overhead bar held by two simple narrow end supports well clear of the legs. No other equipment. Legs MUST BE HORIZONTAL and knees straight. No dangling legs. Match the reference athlete's build, off-white T-shirt, deep green shorts, white socks, light grey slip-on shoes. Flat 2D softly cel-shaded graphic art, broad shapes, subtle folds. Flat uniform #1B1F24 blue charcoal background edge to edge, no floor line or cast shadows. Wide 2:1 landscape canvas, centered, full body and all equipment visible, fill 90% height with margins. Exactly ONE figure, no extra poses, text, watermarks or motion trails."
+  }
+]

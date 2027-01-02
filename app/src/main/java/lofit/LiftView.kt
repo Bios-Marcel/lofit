@@ -11,6 +11,7 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import lofit.LiftMotion.*
 
 internal class LiftView(
     context: Context,
@@ -66,12 +67,14 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
     @Volatile var time = 0
     @Volatile var angle = lift.defaultAngle
     private val model by lazy { LiftModel(athlete) }
+    private val camera = lift.camera()
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val bone = FloatArray(16)
     private val transform = FloatArray(16)
     private var matrixLocation = 0
     private var shadeLocation = 0
+    private var archLocation = 0
     private var projectionLocation = 0
     private val buffers = mutableMapOf<LiftMesh, IntArray>()
 
@@ -95,15 +98,25 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
             uniform mat4 projection;
             uniform mat4 transform;
             uniform float shade;
+            uniform vec2 arch;
             attribute vec3 position;
             attribute vec3 normal;
             attribute vec3 color;
             varying mediump vec3 surface;
             varying mediump vec3 base;
             void main() {
-                surface = mat3(transform) * normal;
+                vec3 p = position;
+                vec3 n = normal;
+                if (arch.x > 0.0) {
+                    // Bow the upper torso forward, keeping the waist and neck fixed.
+                    float t = clamp((p.y - 10.0) / arch.y, 0.0, 1.0);
+                    p.z += 4.0 * arch.x * t * (1.0 - t);
+                    if (t > 0.0 && t < 1.0)
+                        n.y -= 4.0 * arch.x * (1.0 - 2.0 * t) / arch.y * n.z;
+                }
+                surface = mat3(transform) * n;
                 base = color * (vec3(1.0) - shade * vec3(0.08,0.13,0.16));
-                gl_Position = projection * transform * vec4(position,1.0);
+                gl_Position = projection * transform * vec4(p,1.0);
             }
         """,
         )
@@ -137,6 +150,7 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
         check(linked[0] != 0) { glGetProgramInfoLog(program) }
         glUseProgram(program)
         shadeLocation = glGetUniformLocation(program, "shade")
+        archLocation = glGetUniformLocation(program, "arch")
         matrixLocation = glGetUniformLocation(program, "transform")
         projectionLocation = glGetUniformLocation(program, "projection")
         glClearColor(23f / 255, 26f / 255, 26f / 255, 1f)
@@ -145,9 +159,7 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         glViewport(0, 0, width, height)
-        val scale =
-            if (lift == LiftMotion.BENCH_PRESS) minOf(width / 248f, height / 190f)
-            else minOf(width / 230f, height / 206f)
+        val scale = minOf(width / camera.width, height / camera.height)
         val x = width / (2 * scale)
         val y = height / (2 * scale)
         Matrix.orthoM(projection, 0, -x, x, -y, y, -180f, 180f)
@@ -159,29 +171,31 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
         val yaw = angle
         val fromSide = abs(yaw % 180f - 90f)
         val visibility = ((fromSide - 6f) / 25f).coerceIn(0f, 1f)
-        val benchPress = lift == LiftMotion.BENCH_PRESS
-        Matrix.setRotateM(view, 0, (if (benchPress) 14f else 6f) * visibility, 1f, 0f, 0f)
+        Matrix.setRotateM(view, 0, camera.elevation * visibility, 1f, 0f, 0f)
         Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
-        if (benchPress) Matrix.translateM(view, 0, 0f, -70f, 16f)
-        else Matrix.translateM(view, 0, 0f, -89f, -6f)
-        draw(model.shadow, Joint(0f, 0f))
-        when (lift) {
-            LiftMotion.BENCH_PRESS -> draw(model.bench, Joint(-30f, 0f))
-            LiftMotion.BULGARIAN_SPLIT_SQUAT ->
-                draw(model.support, Joint(REAR_SUPPORT_X, 0f), yaw = 90f)
-            else -> Unit
-        }
-        val (left, right, neck, head, bar) = lift.pose(time, athlete)
+        Matrix.translateM(view, 0, 0f, -camera.centerHeight, -camera.centerX)
+        drawSupport()
+        val (left, right, neck, head, bar, twist, arch) = lift.pose(time, athlete)
         val hip = left.hip.towards(right.hip, 0.5f)
-        val shoulder = left.shoulder.towards(right.shoulder, 0.5f)
-        draw(model.torso, hip, shoulder - hip)
+        if (arch > 0f) glUniform2f(archLocation, arch, athlete.spine)
+        draw(model.torso, hip, neck - hip, yaw = twist)
+        if (arch > 0f) glUniform2f(archLocation, 0f, athlete.spine)
         val headAxis = head - neck
-        draw(model.head, head, headAxis)
+        draw(model.head, head, headAxis, yaw = twist)
         model.ponytail?.let { tail ->
             // Lay the ponytail along the pad when the athlete is lying down.
             val back = Joint(headAxis.y, -headAxis.x)
-            val tie = head + headAxis * (6f / 14f) + back * (11.2f / 14f)
-            draw(tail, tie, if (benchPress) Joint(1f, 0.1f) else headAxis + Joint(0f, -12f))
+            val offset = up(11.2f, twist)
+            val tie = (head + headAxis * (6f / 14f) + back * (-offset.y / 14f)).lateral(-offset.x)
+            draw(
+                tail,
+                tie,
+                if (lift == TURKISH_GET_UP) Joint(1f, -0.1f)
+                else if (lift == HANDSTAND_PUSH_UP)
+                    Joint(-1f, 0.1f - 0.9f * (-tie.y).during(12f, 34f))
+                else if (headAxis.x < -11f) Joint(1f, 0.1f)
+                else if (headAxis.y > 0) Joint(-1f, -0.65f) else headAxis + Joint(0f, -12f),
+            )
         }
         for (side in listOf(left, right)) {
             val distance = if (side === left) view[2] else -view[2]
@@ -192,22 +206,21 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
             draw(model.thigh, side.knee, side.hip - side.knee)
             draw(model.upperArm, side.elbow, side.shoulder - side.elbow)
             draw(model.forearm, side.elbow, side.grip - side.elbow)
-            val handYaw =
-                when (lift) {
-                    LiftMotion.ROMANIAN_DEADLIFT -> 180f
-                    LiftMotion.BULGARIAN_SPLIT_SQUAT,
-                    LiftMotion.COSSACK_SQUAT -> if (side === left) 90f else -90f
-                    else -> 0f
-                }
-            draw(model.hand, side.grip, yaw = handYaw)
-            if (lift == LiftMotion.BULGARIAN_SPLIT_SQUAT)
-                draw(model.dumbbell, side.grip, Joint(1f, 0f))
+            drawHand(side, side === left)
         }
         glUniform1f(shadeLocation, 0f)
-        if (lift == LiftMotion.COSSACK_SQUAT)
-            draw(model.dumbbell, left.grip.towards(right.grip, 0.5f) + Joint(0f, 9f))
+        val grip = left.grip.towards(right.grip, 0.5f)
+        when (lift) {
+            COSSACK_SQUAT,
+            GOBLET_SQUAT -> draw(model.dumbbell, grip + Joint(0f, 9f))
+            SWING ->
+                draw(model.kettlebell, grip, left.shoulder.towards(right.shoulder, 0.5f) - grip)
+            AB_ROLLER -> draw(model.wheel, grip, Joint(0f, 0f, 1f), yaw = grip.x * 5.73f)
+            else -> Unit
+        }
         if (bar == null) return
-        draw(model.bar, bar.centre, bar.axis)
+        if (lift == TRAP_BAR_DEADLIFT) draw(model.trapBar, bar.centre)
+        else draw(model.bar, bar.centre, bar.axis)
         if (visibility < 1f) {
             // Fade only the outer surface so the stacked plates don't obscure the shoulders.
             glColorMask(false, false, false, false)
@@ -221,6 +234,90 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
         draw(model.plates, bar.centre, bar.axis)
         glDisable(GL_BLEND)
         glDepthFunc(GL_LESS)
+    }
+
+    private fun drawSupport() {
+        val origin = Joint(0f, 0f)
+        when (lift) {
+            BENCH_PRESS,
+            DUMBBELL_BENCH -> draw(model.bench, Joint(-30f, 0f))
+            DUMBBELL_ROW -> draw(model.bench, origin)
+            BULGARIAN_SPLIT_SQUAT -> draw(model.support, Joint(REAR_SUPPORT_X, 0f), yaw = 90f)
+            HIP_THRUST -> draw(model.bench, Joint(-54f, 0f), yaw = 90f)
+            STEP_UP -> draw(model.step, Joint(STEP_CENTER, 0f))
+            PULL_UP,
+            SCAPULAR_PULL_UP,
+            HANGING_LEG_RAISE,
+            MUSCLE_UP -> draw(model.pullBar, Joint(0f, -HIGH_BAR))
+            DIPS -> draw(model.dipBars, origin)
+            L_SIT -> draw(model.parallettes, origin)
+            NORDIC_CURL -> draw(model.anklePad, Joint(-45f, 0f))
+            else -> Unit
+        }
+    }
+
+    private fun drawHand(side: BodySide, near: Boolean) {
+        val palm =
+            when (lift) {
+                PUSH_UP,
+                SERRATUS_PUSH_UP,
+                ARCHER_PUSH_UP,
+                PLANK,
+                HANDSTAND_PUSH_UP,
+                DEAD_BUG -> true
+                DUMBBELL_ROW -> !near
+                TURKISH_GET_UP -> !near && side.grip.y > -10f
+                else -> false
+            }
+        val yaw =
+            when (lift) {
+                ROMANIAN_DEADLIFT,
+                BARBELL_ROW,
+                DEADLIFT,
+                SUMO_DEADLIFT,
+                CLEAN -> 180f
+                BULGARIAN_SPLIT_SQUAT,
+                COSSACK_SQUAT,
+                GOBLET_SQUAT,
+                TRAP_BAR_DEADLIFT,
+                FARMER_CARRY,
+                REVERSE_LUNGE,
+                STEP_UP,
+                DIPS,
+                L_SIT,
+                RENEGADE_ROW -> if (near) 90f else -90f
+                DUMBBELL_ROW -> if (near) 90f else 0f
+                else -> 0f
+            }
+        if (lift == DEAD_BUG)
+            draw(
+                model.palm,
+                side.grip,
+                pitch = degrees(side.grip.y - side.elbow.y, side.grip.x - side.elbow.x),
+            )
+        else draw(if (palm) model.palm else model.hand, side.grip, yaw = yaw)
+        when (lift) {
+            BULGARIAN_SPLIT_SQUAT,
+            FARMER_CARRY,
+            REVERSE_LUNGE,
+            STEP_UP,
+            RENEGADE_ROW -> draw(model.dumbbell, side.grip, Joint(1f, 0f))
+            DUMBBELL_ROW -> if (near) draw(model.dumbbell, side.grip, Joint(1f, 0f))
+            DUMBBELL_BENCH -> draw(model.dumbbell, side.grip, Joint(0f, 0f, 1f))
+            SINGLE_LEG_DEADLIFT -> if (!near) draw(model.kettlebell, side.grip)
+            TURKISH_GET_UP -> if (near) draw(model.kettlebell, side.grip, Joint(0f, -1f, 1f))
+            KETTLEBELL_CLEAN ->
+                if (near) {
+                    val turn =
+                        (1f - (side.grip - side.shoulder).length() / athlete.reach).during(0f, 0.8f)
+                    draw(
+                        model.kettlebell,
+                        side.grip,
+                        (side.shoulder - side.grip).unit().towards(Joint(0f, -1f, 1f), turn),
+                    )
+                }
+            else -> Unit
+        }
     }
 
     private fun degrees(y: Float, x: Float) = Math.toDegrees(atan2(y, x).toDouble()).toFloat()
@@ -239,6 +336,7 @@ private class LiftRenderer(private val lift: LiftMotion, private val athlete: At
             val horizontal = hypot(axis.across, axis.x)
             if (horizontal > 0.0001f)
                 Matrix.rotateM(bone, 0, degrees(horizontal, -axis.y), axis.x, 0f, -axis.across)
+            else if (axis.y > 0f) Matrix.rotateM(bone, 0, 180f, 1f, 0f, 0f)
         }
         if (yaw != 0f) Matrix.rotateM(bone, 0, yaw, 0f, 1f, 0f)
         if (pitch != 0f) Matrix.rotateM(bone, 0, pitch, 1f, 0f, 0f)

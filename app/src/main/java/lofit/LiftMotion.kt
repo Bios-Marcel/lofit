@@ -39,6 +39,8 @@ internal data class LiftPose(
     val neck: Joint,
     val head: Joint,
     val bar: Barbell? = null,
+    val twist: Float = 0f,
+    val arch: Float = 0f,
 )
 
 // Proportions from the two style sheets, normalised to a common drawing height.
@@ -62,6 +64,8 @@ private data class Angles(val shin: Int, val thigh: Int, val spine: Int, val hea
 internal enum class LiftMotion(
     val exerciseId: Long,
     private vararg val keys: Angles,
+    val defaultAngle: Float = 52f,
+    val durationMs: Int = 4000,
 ) {
     ROMANIAN_DEADLIFT(
         catalogId("barbell-romanian-deadlift"),
@@ -79,39 +83,112 @@ internal enum class LiftMotion(
         Angles(28, 73, 31, 11),
         Angles(33, 95, 29, 12),
     ),
-    BENCH_PRESS(catalogId("bench-press")),
+    BENCH_PRESS(catalogId("bench-press"), defaultAngle = 34f),
     BULGARIAN_SPLIT_SQUAT(catalogId("dumbbell-bulgarian-split-squat")),
-    COSSACK_SQUAT(catalogId("cossack-squat"));
-
-    val durationMs
-        get() = if (this == COSSACK_SQUAT) 2 * DURATION_MS else DURATION_MS
-
-    val defaultAngle
-        get() =
-            when (this) {
-                COSSACK_SQUAT -> 15f
-                BENCH_PRESS -> 34f
-                else -> 52f
-            }
+    COSSACK_SQUAT(catalogId("cossack-squat"), defaultAngle = 15f, durationMs = 8000),
+    DEADLIFT(catalogId("deadlift"), defaultAngle = 62f),
+    OVERHEAD_PRESS(catalogId("overhead-press"), defaultAngle = 61f),
+    BARBELL_ROW(catalogId("bent-over-barbell-row"), defaultAngle = 60f),
+    PULL_UP(catalogId("pull-up"), defaultAngle = 39f),
+    SWING(catalogId("two-handed-kettlebell-swing"), defaultAngle = 70f, durationMs = 2400),
+    PUSH_UP(catalogId("push-up"), defaultAngle = 67f),
+    HIP_THRUST(catalogId("barbell-hip-thrust"), defaultAngle = 62f),
+    FRONT_SQUAT(catalogId("front-barbell-squat"), defaultAngle = 51f),
+    DUMBBELL_ROW(catalogId("one-arm-dumbbell-row"), defaultAngle = 64f),
+    REVERSE_LUNGE(catalogId("dumbbell-rear-lunge"), defaultAngle = 57f),
+    AB_ROLLER(catalogId("ab-roller"), defaultAngle = 71f),
+    SUMO_DEADLIFT(catalogId("sumo-deadlift"), defaultAngle = 32f),
+    DUMBBELL_BENCH(catalogId("dumbbell-bench-press"), defaultAngle = 41f),
+    GOBLET_SQUAT(catalogId("goblet-squat"), defaultAngle = 42f),
+    SINGLE_LEG_DEADLIFT(catalogId("kettlebell-one-legged-deadlift"), defaultAngle = 58f),
+    HANGING_LEG_RAISE(catalogId("hanging-leg-raise"), defaultAngle = 62f),
+    TRAP_BAR_DEADLIFT(catalogId("trap-bar-deadlift"), defaultAngle = 52f),
+    DIPS(catalogId("dips-triceps-version"), defaultAngle = 56f),
+    STEP_UP(catalogId("dumbbell-step-ups"), defaultAngle = 61f),
+    DEAD_BUG(catalogId("dead-bug"), defaultAngle = 59f, durationMs = 8000),
+    GOOD_MORNING(catalogId("good-morning"), defaultAngle = 64f),
+    SCAPULAR_PULL_UP(catalogId("scapular-pull-up"), defaultAngle = 24f),
+    SERRATUS_PUSH_UP(catalogId("serratus-push-up"), defaultAngle = 63f),
+    PLANK(catalogId("plank"), defaultAngle = 71f),
+    LATERAL_LUNGE(catalogId("lateral-lunge"), defaultAngle = 19f, durationMs = 8000),
+    RENEGADE_ROW(catalogId("alternating-renegade-row"), defaultAngle = 45f, durationMs = 8000),
+    FARMER_CARRY(catalogId("farmer-carry"), defaultAngle = 40f, durationMs = 2000),
+    TURKISH_GET_UP(
+        catalogId("kettlebell-turkish-get-up-lunge-style"),
+        defaultAngle = 52f,
+        durationMs = 16000,
+    ),
+    CLEAN(catalogId("clean"), defaultAngle = 53f, durationMs = 6000),
+    MUSCLE_UP(catalogId("muscle-up"), defaultAngle = 70f, durationMs = 5500),
+    PISTOL_SQUAT(catalogId("pistol-squat"), defaultAngle = 57f),
+    NORDIC_CURL(catalogId("nordic-hamstring-curl"), defaultAngle = 65f),
+    KETTLEBELL_CLEAN(catalogId("one-arm-kettlebell-clean"), defaultAngle = 41f, durationMs = 3000),
+    HANDSTAND_PUSH_UP(catalogId("handstand-push-ups"), defaultAngle = 248f),
+    ARCHER_PUSH_UP(catalogId("archer-push-up"), defaultAngle = 26f, durationMs = 8000),
+    L_SIT(catalogId("l-sit-hold"), defaultAngle = 78f);
 
     fun pose(millis: Int, athlete: Athlete): LiftPose {
-        val time = millis.coerceIn(0, durationMs) % DURATION_MS
-        val depth =
-            when {
-                time < 2000 -> time / 2000f
-                time < 3500 -> (3500 - time) / 1500f
-                else -> 0f
+        val progress = (millis.coerceIn(0, durationMs) % durationMs).toFloat() / durationMs
+        val alternating =
+            when (this) {
+                COSSACK_SQUAT,
+                DEAD_BUG,
+                RENEGADE_ROW,
+                LATERAL_LUNGE,
+                ARCHER_PUSH_UP -> true
+                else -> false
             }
-        val phase = depth * depth * (3 - 2 * depth)
+        val time = if (alternating) progress * 2f % 1f else progress
+        // Most reps pause briefly at the start. A swing flows straight into the next hike.
+        val phase =
+            when {
+                time <= 0.5f -> smooth(time * 2f)
+                this == SWING -> smooth((1f - time) * 2f)
+                else -> smooth((0.875f - time) / 0.375f)
+            }
+        val side = if (phase > 0f && progress >= 0.5f) 1f else -1f
         return when (this) {
+            DEADLIFT,
+            SUMO_DEADLIFT,
+            TRAP_BAR_DEADLIFT -> athlete.floorPull(this, phase)
+            PULL_UP -> athlete.pullUp(phase)
+            HANGING_LEG_RAISE,
+            SCAPULAR_PULL_UP -> athlete.hanging(this, phase)
+            MUSCLE_UP -> athlete.muscleUp(progress)
+            SWING,
+            KETTLEBELL_CLEAN -> athlete.swing(this, phase)
+            PUSH_UP,
+            SERRATUS_PUSH_UP,
+            PLANK,
+            RENEGADE_ROW,
+            ARCHER_PUSH_UP -> athlete.pushUp(this, phase, side)
+            FRONT_SQUAT,
+            GOBLET_SQUAT,
+            GOOD_MORNING -> athlete.loadedSquat(this, phase)
+            REVERSE_LUNGE,
+            STEP_UP -> athlete.splitStep(this, phase)
+            DIPS,
+            L_SIT -> athlete.parallelBars(this, phase)
             BENCH_PRESS -> athlete.benchPress(phase)
             BULGARIAN_SPLIT_SQUAT -> athlete.bulgarianSplitSquat(phase)
-            COSSACK_SQUAT -> {
-                val secondSide = phase > 0f && millis >= DURATION_MS
-                athlete.cossack(phase, if (secondSide) 1f else -1f)
-            }
+            COSSACK_SQUAT -> athlete.cossack(phase, side)
             ROMANIAN_DEADLIFT,
             BARBELL_SQUAT -> poseFromAngles(phase, athlete)
+            OVERHEAD_PRESS -> athlete.overheadPress(phase)
+            BARBELL_ROW -> athlete.barbellRow(phase)
+            HIP_THRUST -> athlete.hipThrust(phase)
+            DUMBBELL_ROW -> athlete.dumbbellRow(phase)
+            AB_ROLLER -> athlete.rollout(phase)
+            DUMBBELL_BENCH -> athlete.benchPress(phase, dumbbells = true)
+            SINGLE_LEG_DEADLIFT -> athlete.singleLegHinge(phase)
+            DEAD_BUG -> athlete.deadBug(phase, side)
+            LATERAL_LUNGE -> athlete.lateralLunge(phase, side)
+            FARMER_CARRY -> athlete.carry(progress)
+            TURKISH_GET_UP -> athlete.getUp(phase)
+            CLEAN -> athlete.clean(progress)
+            PISTOL_SQUAT -> athlete.pistol(phase)
+            NORDIC_CURL -> athlete.nordic(phase)
+            HANDSTAND_PUSH_UP -> athlete.handstand(phase)
         }
     }
 
@@ -142,13 +219,13 @@ internal enum class LiftMotion(
     }
 }
 
-private fun up(length: Float, degrees: Float): Joint {
+internal fun up(length: Float, degrees: Float): Joint {
     val radians = Math.toRadians(degrees.toDouble()).toFloat()
     return Joint(length * sin(radians), -length * cos(radians))
 }
 
 // Only the component in the sagittal plane contributes to the forward and vertical travel.
-private fun projectedLength(length: Float, lateral: Float) =
+internal fun projectedLength(length: Float, lateral: Float) =
     sqrt(length * length - lateral * lateral)
 
 private fun Athlete.hinge(shin: Float, thigh: Float, spine: Float, head: Float): LiftPose {
@@ -208,24 +285,25 @@ private fun Athlete.squat(shin: Float, thigh: Float, spine: Float, head: Float):
 }
 
 // Intersect the two bone-length spheres. The pole selects the bend direction around their axis.
-private fun bend(start: Joint, end: Joint, first: Float, second: Float, pole: Joint): Joint {
+internal fun bend(start: Joint, end: Joint, first: Float, second: Float, pole: Joint): Joint {
     val axis = end - start
     val length = sqrt(axis.dot(axis))
     val direction = axis * (1f / length)
     val along = (first * first - second * second + length * length) / (2 * length)
+    if (length >= first + second - 0.0001f) return start.towards(end, first / (first + second))
     val normal = pole - direction * pole.dot(direction)
     val radiusSquared = (first * first - along * along).coerceAtLeast(0f)
     return start + direction * along + normal * sqrt(radiusSquared / normal.dot(normal))
 }
 
-private fun Athlete.elbow(shoulder: Joint, grip: Joint, pole: Joint) =
+internal fun Athlete.elbow(shoulder: Joint, grip: Joint, pole: Joint) =
     bend(shoulder, grip, reach * 0.49f, reach * 0.51f, pole)
 
 internal const val BENCH_HEIGHT = 42f
 internal const val REAR_SUPPORT_X = -65f
 internal const val REAR_SUPPORT_HEIGHT = 35f
 
-private fun Athlete.benchPress(depth: Float): LiftPose {
+private fun Athlete.benchPress(depth: Float, dumbbells: Boolean = false): LiftPose {
     val hip = Joint(6f, -BENCH_HEIGHT - 12f)
     val shoulder = hip + Joint(-spine, 0.5f)
     val neck = shoulder + Joint(-10f, 0.5f)
@@ -238,7 +316,11 @@ private fun Athlete.benchPress(depth: Float): LiftPose {
         val ankle = Joint(43f, -8f, sign * 32f)
         val knee = bend(pelvis, ankle, thigh, shin, Joint(1f, 0f, sign * 0.4f))
         val arm = shoulder.copy(across = sign * this.shoulder)
-        val grip = bar.at(sign * (this.shoulder + gripWidth) / 108f)
+        val grip =
+            if (dumbbells) {
+                val extended = arm + Joint(0f, -projectedLength(reach, 4f), sign * 4f)
+                extended.towards(arm + Joint(14f, -15f, sign * 25f), depth)
+            } else bar.at(sign * (this.shoulder + gripWidth) / 108f)
         return BodySide(
             pelvis,
             knee,
@@ -249,7 +331,7 @@ private fun Athlete.benchPress(depth: Float): LiftPose {
             grip,
         )
     }
-    return LiftPose(side(-1f), side(1f), neck, neck + Joint(-14f, 0f), bar)
+    return LiftPose(side(-1f), side(1f), neck, neck + Joint(-14f, 0f), if (dumbbells) null else bar)
 }
 
 private fun Athlete.bulgarianSplitSquat(depth: Float): LiftPose {

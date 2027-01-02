@@ -55,12 +55,12 @@ class ExerciseDetailFlowTest {
             scenario.recreate()
             pressBackTo(withText("Barbell Romanian Deadlift"))
             search.check(matches(withText("Romanian")))
-            search.perform(scrollTo(), replaceText("Goblet"))
-            onView(withText("Goblet squat")).perform(scrollTo(), tap())
-            onView(withContentDescription("Goblet squat illustration"))
+            search.perform(scrollTo(), replaceText("Barbell Cur"))
+            onView(withText("Barbell Curl")).perform(scrollTo(), tap())
+            onView(withContentDescription("Barbell Curl illustration"))
                 .check(matches(isDisplayed()))
-            onView(withText("Primary: Quadriceps")).check(matches(isDisplayed()))
-            onView(withText(startsWith("Secondary: Glutes"))).check(matches(isDisplayed()))
+            onView(withText("Primary: Biceps")).check(matches(isDisplayed()))
+            onView(withText(startsWith("Secondary: Forearms"))).check(matches(isDisplayed()))
             onView(withText("Repetitions · Weighted")).check(matches(isDisplayed()))
             onView(withContentDescription("Animation position")).check(doesNotExist())
             onView(withText(startsWith("Set up "))).check(doesNotExist())
@@ -90,6 +90,27 @@ class ExerciseDetailFlowTest {
     @Test
     fun cossackSquatRotatesAndRestoresTheCamera() {
         checkCamera("cossack-squat", "Cossack squat")
+    }
+
+    @Test
+    fun hangingLegRaiseRotatesAndRestoresTheCamera() {
+        checkCamera("hanging-leg-raise", "Hanging Leg Raise")
+    }
+
+    @Test
+    fun handstandPushUpsRotateAndRestoreTheCamera() {
+        checkCamera("handstand-push-ups", "Handstand Push-Ups")
+    }
+
+    @Test
+    fun conventionalDeadliftShowsFloorSetupInsteadOfRomanianCues() {
+        seedWorkout(WorkoutExercise(exerciseId = catalogId("deadlift")))
+        withMainActivity {
+            onView(withText("Deadlift")).perform(scrollTo(), tap())
+            onView(withContentDescription("Deadlift animation")).check(matches(isDisplayed()))
+            onView(withText(startsWith("Pull "))).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(startsWith("Hinge "))).check(doesNotExist())
+        }
     }
 
     private fun checkCamera(slug: String, name: String) {
