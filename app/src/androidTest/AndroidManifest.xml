@@ -3,6 +3,6 @@
         <service
             android:name="lofit.TestMusicService"
             android:exported="true"
-            android:permission="lofit.app.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+            android:permission="lofit.app.r8.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
     </application>
 </manifest>

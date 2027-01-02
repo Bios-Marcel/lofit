@@ -234,6 +234,8 @@ tile’s handle, then drag it to change the order.
 The debug APK supports ARM64 phones and x86_64 emulators. Local release builds
 default to ARM64. To build both GitHub release APKs, run
 `./gradlew :app:assembleRelease -PsplitApksByAbi=true`.
+Both APKs share the same R8 `mapping.txt`. Download it from the matching GitHub
+release to retrace a crash.
 
 Kotlin uses ktfmt 0.64 (Kotlin style). Zed formats on save with the same version.
 To format or check all Kotlin source and Gradle scripts:
@@ -243,14 +245,27 @@ To format or check all Kotlin source and Gradle scripts:
 ./gradlew spotlessCheck
 ```
 
-To measure debug test coverage, with an emulator running:
+Run the JVM and Android suites with
 
 ```sh
-./gradlew :app:createDebugUnitTestCoverageReport :app:createDebugAndroidTestCoverageReport
+./gradlew test
+./scripts/test-sharded.py --shards 1
 ```
 
-Reports are in `app/build/reports/coverage/test/debug/` and
-`app/build/reports/coverage/androidTest/debug/connected/`.
+Android tests use the `optimized` build (`lofit.app.r8`) with release-mode R8,
+the shared keep rules, debug fixtures and JaCoCo coverage. Tests call some
+app methods directly, so the build generates extra keep rules for those calls
+only in the test target. JVM tests run on the host before R8.
+
+The runner saves test results and `coverage.ec` under `build/reports/sharded-tests/`.
+To generate Gradle coverage reports with one emulator connected, run
+
+```sh
+./gradlew :app:createOptimizedUnitTestCoverageReport :app:createOptimizedAndroidTestCoverageReport
+```
+
+Reports are in `app/build/reports/coverage/test/optimized/` and
+`app/build/reports/coverage/androidTest/optimized/connected/`.
 
 This is my first open source project that is PURELY vibecoded. I do NOT read the
 code and I do NOT care. It is somewhat of an experiment. UX/UI come first and

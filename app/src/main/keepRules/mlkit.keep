@@ -1,0 +1,4 @@
+# ML Kit discovers these classes in manifest metadata and calls their constructors by reflection.
+-keep class com.google.mlkit.** implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}

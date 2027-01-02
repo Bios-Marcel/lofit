@@ -19,8 +19,8 @@ import time
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "lofit.app.test"
-RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
+PACKAGE = "lofit.app.r8"
+RUNNER = f"{PACKAGE}.test/lofit.LofitTestRunner"
 
 
 @dataclass
@@ -183,7 +183,8 @@ def run_shard(adb, serial, index, count, selection, expected, report, timeout):
     started = time.monotonic()
     log = report / f"shard-{index}.log"
     coverage_name = f"shard-{report.name}-{index}.ec"
-    remote = f"/data/user/0/{PACKAGE}/files/{coverage_name}"
+    # The optimized app isn't debuggable, so adb run-as cannot read its internal files.
+    remote = f"/sdcard/Android/data/{PACKAGE}/files/{coverage_name}"
     errors = []
     with log.open("w") as output:
         try:
@@ -198,12 +199,12 @@ def run_shard(adb, serial, index, count, selection, expected, report, timeout):
     tests, protocol_errors = parse_results(log.read_text())
     errors += protocol_errors + validate_tests(tests, expected)
     try:
-        coverage = subprocess.run([str(adb), "-s", serial, "exec-out", "run-as", PACKAGE,
-                                   "cat", f"files/{coverage_name}"], capture_output=True, timeout=30, check=True).stdout
+        coverage = subprocess.run([str(adb), "-s", serial, "exec-out", "cat", remote],
+                                  capture_output=True, timeout=30, check=True).stdout
         if not coverage.startswith(b"\x01\xc0\xc0"):
             raise RuntimeError("Invalid or empty JaCoCo coverage")
         (report / f"shard-{index}.ec").write_bytes(coverage)
-        adb_command(adb, serial, "shell", "run-as", PACKAGE, "rm", f"files/{coverage_name}")
+        adb_command(adb, serial, "shell", "rm", remote)
     except (subprocess.SubprocessError, RuntimeError) as error:
         errors.append(f"Coverage collection failed: {error}")
     elapsed = time.monotonic() - started
@@ -246,11 +247,11 @@ def main():
         sdk = Path(properties(ROOT / "local.properties")["sdk.dir"])
         adb = sdk / "platform-tools/adb"
         serials = args.serial or create_emulators(sdk, args.shards, args.avd)
-        print("Building debug APKs…", flush=True)
-        subprocess.run([str(ROOT / "gradlew"), ":app:assembleDebug", ":app:assembleDebugAndroidTest"],
+        print("Building R8-optimized APKs…", flush=True)
+        subprocess.run([str(ROOT / "gradlew"), ":app:assembleOptimized", ":app:assembleOptimizedAndroidTest"],
                        cwd=ROOT, env={**os.environ, "ANDROID_SERIAL": serials[0]}, check=True)
         def prepare(serial):
-            for apk in ("debug/app-debug.apk", "androidTest/debug/app-debug-androidTest.apk"):
+            for apk in ("optimized/app-optimized.apk", "androidTest/optimized/app-optimized-androidTest.apk"):
                 adb_command(adb, serial, "install", "-r", ROOT / "app/build/outputs/apk" / apk)
             for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
                 adb_command(adb, serial, "shell", "settings", "put", "global", scale, "0")

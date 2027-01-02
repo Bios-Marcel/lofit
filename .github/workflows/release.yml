@@ -84,7 +84,7 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           ./gradlew --no-daemon --no-configuration-cache --stacktrace \
-            :app:testDebugUnitTest :app:lintRelease :app:assembleRelease \
+            :app:testOptimizedUnitTest :app:lintRelease :app:assembleRelease \
             -PsplitApksByAbi=true -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Publish GitHub release
@@ -97,10 +97,13 @@ jobs:
           apk_dir=app/build/outputs/apk/release
           cp "$apk_dir/app-arm64-v8a-release.apk" "dist/lofit-$VERSION_NAME.apk"
           cp "$apk_dir/app-armeabi-v7a-release.apk" "dist/lofit-$VERSION_NAME-arm32.apk"
+          # Both ABI splits share one R8 run.
+          cp app/build/outputs/mapping/release/mapping.txt dist/mapping.txt
+          test -s dist/mapping.txt
           (
             cd dist
-            for apk in *.apk; do
-              sha256sum "$apk" > "$apk.sha256"
+            for asset in *.apk mapping.txt; do
+              sha256sum "$asset" > "$asset.sha256"
             done
           )
 

@@ -1,3 +1,9 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+import com.android.tools.r8.tracereferences.TraceReferences
+import com.android.tools.r8.tracereferences.TraceReferencesCommand
+import com.android.tools.r8.tracereferences.TraceReferencesKeepRules
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -53,7 +59,7 @@ android {
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
         versionName = providers.gradleProperty("versionName").orElse(localVersion).get()
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "lofit.LofitTestRunner"
     }
 
     val releaseKeystore = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull
@@ -72,18 +78,27 @@ android {
             applicationIdSuffix = ".test"
             buildConfigField("int", "MCP_PORT", "8765")
             enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
         }
         release {
             if (!splitApksByAbi) ndk.abiFilters += "arm64-v8a"
             buildConfigField("int", "MCP_PORT", "8766")
             signingConfig =
                 signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlinx.**")
-            }
+            optimization { enable = true }
         }
+        create("optimized") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".r8"
+            enableAndroidTestCoverage = true
+            optimization { enable = true }
+            matchingFallbacks += "release"
+        }
+    }
+    testBuildType = "optimized"
+    sourceSets.getByName("optimized") {
+        manifest.srcFile("src/debug/AndroidManifest.xml")
+        kotlin.directories += "src/debug/java"
+        res.directories += "src/debug/res"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -92,6 +107,76 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// R8 shrinks the app before it processes the separate instrumentation APK. Preserve the
+// entry points that tests call directly, without keeping whole packages in either build.
+abstract class TraceTestReferences : DefaultTask() {
+    @get:Classpath abstract val appJars: ListProperty<RegularFile>
+    @get:Classpath abstract val appDirs: ListProperty<Directory>
+    @get:Classpath abstract val testJars: ListProperty<RegularFile>
+    @get:Classpath abstract val testDirs: ListProperty<Directory>
+    @get:Classpath abstract val bootClasspath: ListProperty<RegularFile>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun trace() {
+        fun paths(jars: ListProperty<RegularFile>, dirs: ListProperty<Directory>) =
+            jars.get().map { it.asFile.toPath() } +
+                dirs.get().flatMap {
+                    it.asFileTree
+                        .matching { include("**/*.class") }
+                        .files
+                        .map { file -> file.toPath() }
+                }
+
+        val rules =
+            TraceReferencesKeepRules.builder()
+                .setOutputPath(output.file("test-api.keep").get().asFile.toPath())
+                .build()
+        TraceReferences.run(
+            TraceReferencesCommand.builder()
+                .addLibraryFiles(bootClasspath.get().map { it.asFile.toPath() })
+                .addTargetFiles(paths(appJars, appDirs))
+                .addSourceFiles(paths(testJars, testDirs))
+                .setConsumer(rules)
+                .build()
+        )
+    }
+}
+
+androidComponents {
+    // Coverage otherwise makes the APK debuggable, disabling release-mode R8 optimizations.
+    beforeVariants(selector().withBuildType("optimized")) {
+        it.debuggable = false
+    }
+    onVariants(selector().withBuildType("optimized")) { variant ->
+        check(variant.isMinifyEnabled && !variant.debuggable)
+        val boot = sdkComponents.bootClasspath
+        val trace =
+            tasks.register<TraceTestReferences>("traceTestReferences") {
+                bootClasspath.set(boot)
+            }
+        variant.artifacts
+            .forScope(ScopedArtifacts.Scope.ALL)
+            .use(trace)
+            .toGet(
+                ScopedArtifact.CLASSES,
+                TraceTestReferences::appJars,
+                TraceTestReferences::appDirs,
+            )
+        checkNotNull(variant.androidTest)
+            .artifacts
+            .forScope(ScopedArtifacts.Scope.ALL)
+            .use(trace)
+            .toGet(
+                ScopedArtifact.CLASSES,
+                TraceTestReferences::testJars,
+                TraceTestReferences::testDirs,
+            )
+        checkNotNull(variant.sources.keepRules)
+            .addGeneratedSourceDirectory(trace, TraceTestReferences::output)
     }
 }
 

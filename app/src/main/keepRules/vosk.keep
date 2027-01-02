@@ -1,3 +1,9 @@
 # JNA resolves native methods by their Java names.
 -keep class org.vosk.** { *; }
 -keep class com.sun.jna.** { *; }
+
+# JNA's desktop window helpers reference AWT, which Android doesn't provide.
+-dontwarn java.awt.Component
+-dontwarn java.awt.GraphicsEnvironment
+-dontwarn java.awt.HeadlessException
+-dontwarn java.awt.Window

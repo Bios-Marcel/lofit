@@ -1,0 +1,16 @@
+# Keep Kotlin's multifile implementation classes in the same package as their
+# package-private parents when tests pin only part of the inheritance chain.
+-keep,allowshrinking,allowoptimization class kotlin.**Kt__*
+
+# The scale tests replace the Bluetooth scanner after each activity recreation.
+-keepclassmembers class lofit.MainActivity {
+    *** craneScaleScreens$delegate;
+    *** workoutScaleReader$delegate;
+}
+-keepclassmembers class lofit.CraneScaleScreens {
+    *** scanner;
+    *** withBluetooth;
+}
+-keepclassmembers class lofit.WorkoutScaleReader {
+    *** scanner;
+}
